@@ -1,7 +1,7 @@
 /* ================= PLAYER ================= */
 const keys={},stick={x:0,y:0};let tUse=false,tRun=false;
 function updatePlayer(dt){
- if(P.cams){P.mv=0;P.crank=false;return;}
+ if(P.cams){P.mv=0;P.noise=0;P.crank=false;return;}
  let turn=0;if(keys.ArrowLeft)turn-=1;if(keys.ArrowRight)turn+=1;P.a+=turn*2.3*dt;
  let mx=0,my=0;if(keys.KeyW||keys.ArrowUp)my+=1;if(keys.KeyS||keys.ArrowDown)my-=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;
  mx+=stick.x;my+=stick.y;let len=Math.hypot(mx,my);if(len>1){mx/=len;my/=len;len=1;}
@@ -10,7 +10,7 @@ function updatePlayer(dt){
  if(P.crank)len=0;
  const sp=(want?3.05:1.75)*len,dX=Math.cos(P.a),dY=Math.sin(P.a),rX=-dY,rY=dX,vx=dX*my+rX*mx,vy=dY*my+rY*mx,vl=Math.hypot(vx,vy)||1;
  if(len>0.05)movePlayer(vx/vl*sp*dt,vy/vl*sp*dt);
- P.mv=len;
+ P.mv=len;P.noise=len>0.05?(want?6.5:2.4*Math.min(1,len)):0;
  if(len>0.05){const prev=Math.sin(P.bob*2);P.bob+=dt*sp*2.6;const cur=Math.sin(P.bob*2);if(prev>0&&cur<=0){sfxStep(want?1:0.55);if(want)emitNoise(P.x,P.y,5.5);onPlayerStep();}}
  P.bobY=Math.sin(P.bob*2)*0.022*Math.min(1,len)*(want?1.5:1);
  const fh=FH[clamp(Math.floor(P.y),0,MH-1)*MW+clamp(Math.floor(P.x),0,MW-1)]||0;P.fy+=(fh-P.fy)*Math.min(1,dt*9);}
@@ -19,10 +19,12 @@ function updateInteract(){INTER=null;if(P.cams||PO)return;const io=inOffice(P.x,
  {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}}
 function toggleDoor(d){if(PO)return;
  if(d.target===1){if(P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1){toast={t:1.6,s:'STEP OUT OF THE DOORWAY'};return;}
-  for(const a of ANIMS){if((a.x|0)===d.x&&(a.y|0)===d.y){a.x=d.ox+0.5;a.y=d.oy+0.5;a.path=[];}}d.target=0;}else d.target=1;
+  for(const a of ANIMS){if(!a.hidden&&Math.abs(a.x-(d.x+0.5))<0.72&&Math.abs(a.y-(d.y+0.5))<0.55){jamDoor(d);return;}}d.target=0;}else d.target=1;
  sfxWhir(d.x+.5,d.y+.5);}
+// Something is standing in the doorway: the shutter drops a little, grinds against it and springs back up.
+function jamDoor(d){if(d.jam>0)return;d.jam=0.5;d.shake=0.4;sfxJam(d.x+.5,d.y+.5);toast={t:1.4,s:"IT WON'T CLOSE"};}
 function useAction(){if(STATE!=='play'||paused||P.cams)return;if(INTER&&INTER.type==='door')toggleDoor(INTER.d);}
-function toggleFlash(){if(STATE!=='play'||paused)return;sfxClick();if(PO)return;P.flash=!P.flash;updateTouchUI();}
+function toggleFlash(){if(STATE!=='play'||paused)return;if(PO){sfxClick();return;}P.flash=!P.flash;if(!playS(P.flash?'flash_on':'flash_off',{vol:0.55,vary:0.03,rev:0.05}))sfxClick();updateTouchUI();}
 function toggleCams(){if(STATE!=='play'||paused||PO)return;if(!P.cams&&!inOffice(P.x,P.y)){toast={t:2,s:'THE CAMERAS ONLY WORK FROM THE OFFICE'};sfxBlip(200);return;}
  P.cams=!P.cams;camStatic=0.8;tabletT=0.16;P.crank=false;sfxBlip(P.cams?520:360);CUR.x=W/2;CUR.y=H/2;updateTouchUI();}
 function selectCam(i){P.cam=i;camStatic=0.7;sfxBlip(700);}

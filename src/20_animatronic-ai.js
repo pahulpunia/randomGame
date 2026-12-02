@@ -7,24 +7,34 @@ function pickRoam(a){a.lurked=false;let w;const r=Math.random();
 function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=(P.flash&&!P.cams&&!PO)?9.5:(pl>0.12?6.5:2.8);if(P.crank)range=12;if(d>range)return false;
  if(a.state!=='hunt'&&a.state!=='charge'&&d>2.2){const f=(Math.cos(a.face)*(P.x-a.x)+Math.sin(a.face)*(P.y-a.y))/d;if(f<0.3)return false;}
  return los(a.x,a.y,P.x,P.y);}
+// Gus hears footsteps: walking carries about 2.4 tiles, running 6.5 (less through walls). Right next to him, he always notices you.
+function gusHears(a,dP){if(dP<1.35)return true;if(P.noise<=0||gameT<a.ignoreUntil)return false;return dP<P.noise*(los(a.x,a.y,P.x,P.y)?1:0.55);}
+function doorOutside(a){const tx=a.x|0,ty=a.y|0;for(const d of DOORS)if(d.ox===tx&&d.oy===ty)return d;return null;}
+// Gus has walked up to an office door while you're inside: bang if it's shut, otherwise peek in, then come in.
+function atOfficeDoor(a,chasing){const d=doorOutside(a);if(!d||!inOffice(P.x,P.y))return false;a.face=Math.atan2(d.y+0.5-a.y,d.x+0.5-a.x);
+ if(d.target===0||d.open<0.9){a.state='door';a.bdoor=d;a.timer=rand(3.5,6.5);a.bangT=0.3;return true;}
+ if(!a.lurked){a.lurked=true;a.state='lurk';a.lurkDoor=d;a.timer=chasing?rand(0.45,0.85):rand(NC.gus.lurk[0],NC.gus.lurk[1]);a.lurkDur=a.timer;a.lurkV=chasing?0:(Math.random()<0.4?1:0);sfxGrowl(a.x,a.y);return true;}
+ a.state='charge';a.repath=0;return true;}
 function updateGus(a,dt){const c=NC.gus;
  if(a.state==='off'){if(gameT>=c.start){a.state='idle';a.timer=rand(2,6);}return;}
  a.moving=false;const dP=Math.hypot(P.x-a.x,P.y-a.y);
  const calm=a.state==='idle'||a.state==='roam'||a.state==='pause'||a.state==='search';
- if(calm&&gameT>a.ignoreUntil&&gusSees(a,dP)){a.state='hunt';a.lost=0;a.repath=0;a.lkx=P.x;a.lky=P.y;if(gameT>a.bleatCD){sfxBleat(a.x,a.y);a.bleatCD=gameT+7;}if(dP<10&&!P.cams)sfxStinger(0.9);}
+ const heard=calm&&gusHears(a,dP),seen=calm&&gameT>a.ignoreUntil&&gusSees(a,dP),clear=(seen||heard)&&los(a.x,a.y,P.x,P.y);
+ if(calm&&(seen||heard&&clear)){a.state='hunt';a.lost=0;a.repath=0;a.lkx=P.x;a.lky=P.y;if(gameT>a.bleatCD){sfxBleat(a.x,a.y);a.bleatCD=gameT+7;}if(dP<10&&!P.cams)sfxStinger(0.9);}
+ else if(heard&&a.state!=='search'){a.state='search';a.lkx=P.x;a.lky=P.y;setPath(a,a.lkx,a.lky,true);}
  else if(calm&&NEV&&gameT>a.ignoreUntil&&a.state!=='search'&&Math.hypot(NEV.x-a.x,NEV.y-a.y)<NEV.r){a.state='search';a.lkx=NEV.x;a.lky=NEV.y;setPath(a,a.lkx,a.lky,true);}
  switch(a.state){
   case'idle':a.timer-=dt;if(a.timer<=0){a.state='roam';pickRoam(a);}break;
   case'roam':case'search':{const r=follow(a,dt,c.walk);
-   if(r==='done'){a.state='pause';a.timer=rand(1.5,4);}
+   if(r==='done'){if(!atOfficeDoor(a,false)){a.state='pause';a.timer=rand(1.5,4);}}
    else if(r==='blocked'){if(inOffice(P.x,P.y)){a.state='door';a.timer=rand(3.5,6.5);a.bangT=0;}else{a.state='pause';a.timer=1;}}
    break;}
-  case'pause':a.timer-=dt;a.face+=Math.sin(NOW*1.3)*dt*2;if(a.timer<=0){a.state='roam';pickRoam(a);}break;
+  case'pause':if(atOfficeDoor(a,false))break;a.timer-=dt;a.face+=Math.sin(NOW*1.3)*dt*2;if(a.timer<=0){a.state='roam';pickRoam(a);}break;
   case'hunt':{const sees=gusSees(a,dP);
    if(sees){a.lkx=P.x;a.lky=P.y;a.lost=0;}else{a.lost+=dt;if(a.lost>4.5){a.state='search';setPath(a,a.lkx,a.lky,true);break;}}
    a.repath-=dt;if(a.repath<=0){a.repath=0.35;setPath(a,a.lkx,a.lky,true);}
    if(sees&&dP<1.3)moveToward(a,P.x,P.y,c.chase*dt);
-   else{const r=follow(a,dt,c.chase);if(r==='blocked'){a.state='door';a.timer=rand(3.5,6.5);a.bangT=0;}else if(r==='done'&&!sees&&a.lost>1.5){a.state='search';a.path=[];}}
+   else{const r=follow(a,dt,c.chase);if(r==='blocked'){a.state='door';a.timer=rand(3.5,6.5);a.bangT=0;}else if(r==='done'&&!atOfficeDoor(a,true)&&!sees&&a.lost>1.5){a.state='search';a.path=[];}}
    if(dP<5)shake=Math.max(shake,0.35*(1-dP/5));break;}
   case'lurk':{const d=a.lurkDoor;a.timer-=dt;a.face=Math.atan2(d.y+0.5-a.y,d.x+0.5-a.x);
    if(d.target===0){a.state='door';a.bdoor=d;a.timer=rand(3.5,6);a.bangT=0.4;break;}
@@ -36,6 +46,7 @@ function updateGus(a,dt){const c=NC.gus;
    shake=Math.max(shake,0.3);break;}
   case'door':{const d=a.bdoor||a.lurkDoor||DOORS[0];a.timer-=dt;a.bangT-=dt;a.bangPh+=dt;a.face=Math.atan2(d.y+0.5-a.y,d.x+0.5-a.x);
    if(d.target===1&&d.open>0.9&&inOffice(P.x,P.y)){a.state='charge';a.repath=0;break;}
+   if(!inOffice(P.x,P.y)&&(gusHears(a,dP)||gusSees(a,dP))){a.state='hunt';a.lost=0;a.repath=0;a.lkx=P.x;a.lky=P.y;if(gameT>a.bleatCD){sfxBleat(a.x,a.y);a.bleatCD=gameT+5;}break;}
    if(a.bangT<=0){a.bangT=rand(0.55,1.0);a.bangPh=0;a.bangArm^=1;d.shake=0.3;sfxBang(d.x+.5,d.y+.5);}
    if(a.timer<=0){a.state='roam';a.ignoreUntil=gameT+7;a.lurked=false;if(!setPath(a,15.5,3.5,true))pickRoam(a);}break;}}
  if(dP<0.62&&a.state!=='door')jumpscare('gus');}

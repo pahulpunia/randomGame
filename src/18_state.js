@@ -1,7 +1,7 @@
 /* ================= STATE ================= */
 let STATE='boot',paused=false;
 let NIGHT=1,NC=NIGHTS[1],gameT=0;
-const P={x:16,y:21.4,a:-Math.PI/2,pitch:0,fy:0,bob:0,bobY:0,flash:true,cams:false,cam:0,stam:STAM_MAX,exh:false,crank:false,mv:0};
+const P={x:16,y:21.4,a:-Math.PI/2,pitch:0,fy:0,bob:0,bobY:0,flash:true,cams:false,cam:0,stam:STAM_MAX,exh:false,crank:false,mv:0,noise:0};
 let ANIMS=[],GUS,OPH,GRIN,curFlash=0,killerA=null;
 let INTER=null,NEV=null,msgQ=[],msgCur=null,toast=null;
 let jsT=0,killer='gus',killCause='gus',deadT=0,winT=0,introT=0,overlayShown=false;

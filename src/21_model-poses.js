@@ -99,7 +99,7 @@ function poseOph(a,dt){const m=a.mdl;poseReset(m);(OPH_POSE[a.variant]||OPH_POSE
  poseApply(m,dt,k);m.eyes.tint[3]=a.state==='off'?0.12:0.6;}
 
 // Mr. Grin moves like stop-motion: his limbs update in steps about nine times a second.
-function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a.stepT>=0.11){a.stepT=0;a.snap=true;}
+function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a.stepT>=0.11){a.stepT=0;a.snap=true;if(a.moving&&a.state==='stalk'&&!a.hidden&&STATE==='play'&&Math.random()<0.45)playS('squeak_1',{x:a.x,y:a.y,max:11,vol:0.22,rate:1.7,vary:0.18,rev:0.3});}
  const mv=a.moving;if(mv)a.wph+=dt*3.6;const s=Math.sin(a.wph),c=Math.cos(a.wph),dP=Math.hypot(P.x-a.x,P.y-a.y);
  RT(m.torso,0.12,0,0);RT(m.head,0.12,0,0.32);RT(m.armL.up,0.05,0,-0.04);RT(m.armR.up,0.05,0,0.04);RT(m.armL.fore,-0.12,0,0);RT(m.armR.fore,-0.12,0,0);curl(m.armL.fingers,0.35,0.06);curl(m.armR.fingers,0.35,0.06);
  if(mv){const l=Math.max(0,s),r=Math.max(0,-s);RT(m.legL.th,-0.8*l,0,0);RT(m.legL.sh,1.3*l,0,0);RT(m.legR.th,-0.8*r,0,0);RT(m.legR.sh,1.3*r,0,0);
@@ -144,7 +144,7 @@ function updateModels(dt){for(const a of ANIMS){const m=a.mdl,fh=FH[clamp(Math.f
  if(a.id==='gus')poseGus(a,dt);else if(a.id==='oph')poseOph(a,dt);else poseGrin(a,dt);
  if(a.id!=='grin'||a.snap||a.state!=='stalk'||a.jit){m.root.p[0]=a.x+a.ox;m.root.p[1]=a.vy;m.root.p[2]=a.y+a.oz;m.root.r[1]=Math.atan2(Math.cos(a.face),Math.sin(a.face));}}}
 function updateProps(dt){const pw=!PO&&power>0;
- for(const d of DOORS){d.node.p[1]=d.open*1.33;d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);d.btn.tint=pw?(d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
+ for(const d of DOORS){d.node.p[1]=d.open*1.33-(d.jam>0?Math.sin((1-d.jam/0.5)*Math.PI)*0.4:0);d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);d.btn.tint=pw?(d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
  for(const L of LIGHTS)if(L.node)L.node.tint[3]=L.cur*1.6;
  for(const n of POWERED){n.tint[3]=pw?n.pem*(n.isScreen?0.85+0.15*Math.random():1):0;}
  for(const n of PROPN)if(n.isFan&&pw)n.r[2]+=dt*18;

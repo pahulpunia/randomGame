@@ -5,6 +5,7 @@ function texWall(){srand(101);const t=mk(64,100);
   if(y<75){const w=((x>>3)^((y-59)>>3))&1;return w?[176+n*16,172+n*16,160+n*16]:[22+n*6,22+n*6,24+n*6];}
   if(y<95){if(y===75)return[66,56,46];if(x%16===0)return[30,25,21];return[46+n*8,38+n*8,31+n*6];}
   return[24+n*4,20+n*4,17+n*4];});
+ pDetail(t,'plaster',0.55,{y1:56});pGrime(t,'grime',0.45,{},[40,34,22]);
  drips(t,18,30,0.65);blotch(t,8,8,0.72);return t;}
 function texPoster(kind,cr){const t=texWall();srand(300+kind*7+(cr?3:0));const X=13,Y=8,PW=38,PH=44,cx=X+19,cy=Y+18,BK=[10,10,10];
  rect(t,X-1,Y-1,PW+2,PH+2,[16,12,10]);
@@ -23,12 +24,12 @@ function texPoster(kind,cr){const t=texWall();srand(300+kind*7+(cr?3:0));const X
   if(!cr){ell(t,cx-3.5,cy-1,1.6,1.6,BK);ell(t,cx+3.5,cy-1,1.6,1.6,BK);px(t,cx-3,cy-2,[255,255,255]);px(t,cx+4,cy-2,[255,255,255]);rect(t,cx-3,cy+7,7,1,[60,20,10]);txt(t,'PARTY!',cx-11,Y+33,[255,250,230]);}
   else{ell(t,cx-3.5,cy-1,2.4,2.4,BK);ell(t,cx+3.5,cy-1,2.4,2.4,BK);px(t,cx-3,cy-1,[255,40,20]);px(t,cx+4,cy-1,[255,40,20]);rect(t,cx-4,cy+5,9,5,[20,0,0]);for(let x=cx-4;x<=cx+4;x+=2){px(t,x,cy+5,[230,220,200]);px(t,x+1,cy+9,[230,220,200]);}txt(t,'RUN',cx-5,Y+33,[230,30,30]);}}
  for(let k=0;k<6;k++)for(let j=0;j<=k;j++)blend(t,X+PW-1-j,Y+PH-1-(k-j),[30,26,22],0.9);
- blotch(t,3,4,0.8);return t;}
+ pGrime(t,'grime',0.3,{ox:0.41,y0:Y-1,y1:Y+PH+1},[60,48,26]);blotch(t,3,4,0.8);return t;}
 function texTile(){srand(32);const t=mk(64,100);
  for(let ty=0;ty<13;ty++)for(let tx=0;tx<8;tx++){const v=(sr()-.5)*14,yel=sr()<0.2?1:0,broken=sr()<0.05;
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){const Y=ty*8+y;let c;if(x===0||y===0)c=[86,86,78];else if(broken)c=[46,44,40];else{const n=(sr()-.5)*8;c=[168+v+n,172+v+n-yel*6,162+v+n-yel*28];if(x===1||y===1)c=[c[0]+10,c[1]+10,c[2]+10];}px(t,tx*8+x,Y,c);}}
  for(let y=0;y<100;y++)for(let x=0;x<64;x++)dark(t,x,y,1-0.4*(y/100));
- rect(t,0,96,64,4,[40,38,34]);drips(t,12,30,0.65);blotch(t,6,7,0.72);
+ rect(t,0,96,64,4,[40,38,34]);pDetail(t,'plaster',0.3,{ox:0.5});pGrime(t,'grime',0.5,{ox:0.37},[52,44,26]);drips(t,12,30,0.65);blotch(t,6,7,0.72);
  const hm=mk(64,100),hx=42,hy=40,O=[1,1,1];ell(hm,hx,hy,3.2,3.8,O);
  line(hm,hx-2.5,hy-3,hx-3.5,hy-9,O,1.6);line(hm,hx-0.8,hy-3.5,hx-1,hy-10.5,O,1.6);line(hm,hx+1,hy-3.5,hx+1.5,hy-10,O,1.6);line(hm,hx+2.6,hy-3,hx+3.8,hy-8,O,1.6);line(hm,hx+3,hy,hx+6,hy-3,O,1.6);
  for(let k=0;k<4;k++){const x=hx-2+k*1.5;line(hm,x,hy+3,x+(sr()-.5),hy+6+sr()*14,O,1);}
@@ -37,6 +38,9 @@ function texTile(){srand(32);const t=mk(64,100);
 function texMetal(){srand(33);const t=mk(64,100);
  for(let y=0;y<100;y++){const row=Math.floor(y/10),off=(row&1)*8;for(let x=0;x<64;x++){const bx=(x+off)>>4,sv=((bx*31+row*17)%7)/7,n=(sr()-.5)*14;let c;if(y%10===0||(x+off)%16===0)c=[38,38,40];else{const b=70+sv*14;c=[b+n,b+n,b+4+n];}px(t,x,y,c);}}
  for(let k=0;k<5;k++){let x=sr()*64,y=sr()*100;for(let j=0;j<16;j++){dark(t,x,y,0.45);x+=(sr()-.5)*2;y+=sr()*1.5;}}
+ const R=pColor('rust',64,100,[104,68,50],1.0,1.1),RP=PHOTO.rust;// grey panels keep the photo's grain; rust only where the photo is rusty
+ if(RP)for(let i=0;i<64*100;i++){const k=i<<2;if(t.d[k]<44)continue;const j=pIdx(RP,i%64,(i/64)|0,64,100,{}),ru=clamp(((RP.u[j*3]-RP.u[j*3+2])/255-0.08)*4,0,0.85),f=clamp(1+0.5*(RP.L[j]-RP.m)/RP.m,0.5,1.5);
+  for(let c=0;c<3;c++)t.d[k+c]=t.d[k+c]*f*(1-ru)+R.d[k+c]*ru;}
  for(let k=0;k<8;k++){const x=Math.floor(sr()*64),y0=Math.floor(sr()*40),L=10+sr()*36;for(let j=0;j<L;j++)blend(t,x,y0+j,[100,52,26],0.5*(1-j/L));}
  for(let y=0;y<100;y++)for(let x=0;x<64;x++)dark(t,x,y,0.75+0.25*(y/100));
  return t;}
@@ -48,28 +52,38 @@ function texOffice(draw){srand(34);const t=mk(64,100);
   ell(t,16,25,3,3,[236,236,236]);line(t,14,26,18,26,CR);px(t,15,24,CK);px(t,17,24,CK);rect(t,14,28,5,5,CK);rect(t,14,20,5,2,CK);rect(t,13,22,7,1,CK);line(t,9,31,9,33,CR);
   paper(38,24,16,13);ell(t,42,28,1.5,1.5,[150,90,40]);line(t,42,30,42,35,CR);ell(t,47,28,1.5,1.5,[150,90,40]);line(t,47,30,47,35,[40,140,60]);
   for(let k=0;k<14;k++)line(t,49+sr()*4,26+sr()*9,49+sr()*4,26+sr()*9,CK);}
- drips(t,8,20,0.78);blotch(t,4,6,0.78);return t;}
-function texStageWall(){srand(35);const t=mk(64,100);fill(t,(x,y,n)=>{const f=0.6+0.4*Math.abs(Math.sin(x*TAU/32));return[(30+n*8)*f,(9+n*4)*f,(26+n*6)*f];});return t;}
+ pDetail(t,'plaster',0.4,{ox:0.5});pGrime(t,'grime',0.4,{oy:0.3},[46,40,26]);drips(t,8,20,0.78);blotch(t,4,6,0.78);return t;}
+function texStageWall(){srand(35);const t=mk(64,100);fill(t,(x,y,n)=>{const f=0.6+0.4*Math.abs(Math.sin(x*TAU/32));return[(30+n*8)*f,(9+n*4)*f,(26+n*6)*f];});pDetail(t,'fabric',0.7);pGrime(t,'grime',0.3,{ox:0.6});return t;}
 function texDoor(){srand(36);const t=mk(64,84);
  fill(t,(x,y,n)=>{const s=y%6;if(y>=70){if(y===70)return[40,40,40];return(((x+y)>>3)&1)?[196+n*10,162+n*10,30]:[26+n*10,22+n*10,20];}return s===0?[50,52,56]:s===1?[146,150,156]:[110+n*10,114+n*10,120+n*10];});
  for(let y=3;y<66;y+=12)for(let x=4;x<64;x+=14)px(t,x,y,[180,182,186]);
+ const R=pColor('rust',64,84,[118,96,84],0.8,1.2);for(let i=0;i<64*70;i++){const k=i<<2;for(let c=0;c<3;c++)t.d[k+c]+=(R.d[k+c]-t.d[k+c])*0.32;}
  for(let k=0;k<6;k++){const x=Math.floor(sr()*64),y0=Math.floor(sr()*10)+20;for(let j=0;j<24;j++)blend(t,x,y0+j,[96,56,28],0.35*(1-j/24));}
- blotch(t,5,6,0.75);return t;}
+ pGrime(t,'grime',0.3,{ox:0.2});blotch(t,5,6,0.75);return t;}
 function texCurtain(){srand(37);const t=mk(32,64);fill(t,(x,y,n)=>{const f=0.42+0.58*Math.pow(Math.sin(x/32*Math.PI),0.8);if(y>=57){if(y<59)return[150*f,112*f,38*f];return(x%4<2)?[132*f,96*f,32*f]:[12,4,6];}const g=0.75+0.25*(y/57);return[(112+n*8)*f*g,(16+n*3)*f*g,(24+n*4)*f*g];});return t;}
 function texSkirt(){srand(38);const t=mk(64,20);fill(t,(x,y,n)=>{if(y<2||y>=18)return[160+n*10,122+n*10,46];return[46+n*6,14+n*3,40+n*5];});const ST=[200,160,60];for(const[x,y]of[[6,9],[20,12],[34,8],[48,11],[58,7]]){px(t,x,y,ST);px(t,x-1,y,ST);px(t,x+1,y,ST);px(t,x,y-1,ST);px(t,x,y+1,ST);}return t;}
 function texBanner(){srand(39);const t=mk(96,20);fill(t,(x,y,n)=>[222+n*10,206+n*10,160+n*8]);for(let x=1;x<96;x+=4){px(t,x,1,[255,210,80]);px(t,x,18,[255,210,80]);}for(let y=1;y<20;y+=4){px(t,1,y,[255,210,80]);px(t,94,y,[255,210,80]);}txt(t,"GRINWELL'S",9,5,[170,24,28],2);blotch(t,4,4,0.85);return t;}
-function fChecker(){srand(40);const t=mk(32,32);fill(t,(x,y,n)=>{const w=((x>>3)^(y>>3))&1;return w?[150+n*12,148+n*12,140+n*12]:[22+n*5,22+n*5,24+n*5];});blotch(t,3,4,0.72);return t;}
-function fConc(){srand(41);const t=mk(32,32);fill(t,(x,y,n)=>[62+n*16,62+n*16,64+n*16]);for(let k=0;k<2;k++){let x=sr()*32,y=sr()*32;for(let j=0;j<16;j++){dark(t,x,y,0.55);x+=sr()*1.6-0.3;y+=sr()*1.6-0.8;}}blotch(t,2,6,0.65);return t;}
-function fKTile(){srand(42);const t=mk(32,32);for(let ty=0;ty<4;ty++)for(let tx=0;tx<4;tx++){const v=(sr()-.5)*16;for(let y=0;y<8;y++)for(let x=0;x<8;x++){const n=(sr()-.5)*8;px(t,tx*8+x,ty*8+y,(x===0||y===0)?[60,60,54]:[106+v+n,104+v+n,98+v+n]);}}blotch(t,3,5,0.7);return t;}
-function fCarpet(){srand(43);const t=mk(32,32);fill(t,(x,y,n)=>{if(Math.abs(x%16-8)+Math.abs(y%16-8)===6)return[66,28,44];const r=sr();if(r<0.04)return[120,36,44];if(r<0.06)return[150,130,50];if(r<0.08)return[40,110,130];return[28+n*12,30+n*12,58+n*12];});blotch(t,2,4,0.7);return t;}
-function fWood(){srand(44);const t=mk(32,32);const tones=[0,0,0,0].map(()=>(sr()-.5)*22),off=[0,12,5,20];fill(t,(x,y,n)=>{const pl=y>>3;if(y%8===0)return[34,22,12];if((x+off[pl])%32===0)return[40,26,14];const gr=Math.sin((x+off[pl])*0.9+y*2.1)*6;return[80+tones[pl]+n*8+gr,48+tones[pl]*0.7+n*8+gr*0.6,28+tones[pl]*0.5+n*4];});return t;}
-function ceilT(){srand(45);const t=mk(32,32);fill(t,(x,y,n)=>{if(x===0||y===0)return[26,26,26];if(x===1||y===1)return[66,66,62];if(sr()<0.06)return[38,38,36];return[52+n*8,52+n*8,50+n*8];});for(let k=0;k<2;k++){const cx=4+sr()*24,cy=4+sr()*24,r=2+sr()*5;for(let y=0;y<32;y++)for(let x=0;x<32;x++){const d=Math.hypot(x-cx,y-cy);if(d<r)blend(t,x,y,[70,54,34],0.4*(1-d/r));}}return t;}
+function fChecker(){srand(40);const t=mk(64,64),tone=[];for(let i=0;i<16;i++)tone.push((sr()-.5)*16);
+ fill(t,(x,y,n)=>{const cx=x>>4,cy=y>>4,w=(cx^cy)&1,v=tone[(cy&3)*4+(cx&3)];if(x%16===0||y%16===0)return[70+n*6,68+n*6,62+n*6];return w?[156+v+n*8,152+v+n*8,142+v+n*8]:[24+v*0.3+n*4,24+v*0.3+n*4,26+v*0.3+n*4];});
+ pDetail(t,'stone',0.45);pGrime(t,'grime',0.55,{ox:0.13,oy:0.61},[40,34,22]);
+ for(let k=0;k<6;k++){const x=Math.floor(sr()*64),y=Math.floor(sr()*64);dark(t,x,y,0.45);dark(t,x+1,y,0.7);dark(t,x,y+1,0.75);}return t;}
+function fConc(){srand(41);const t=pColor('conc',64,64,[60,60,62],0.55,1.0);for(let k=0;k<2;k++){let x=sr()*64,y=sr()*64;for(let j=0;j<30;j++){dark(t,x,y,0.55);x+=sr()*1.6-0.3;y+=sr()*1.6-0.8;}}pGrime(t,'grime',0.35,{ox:0.4});return t;}
+function fKTile(){srand(42);const t=mk(64,64);for(let ty=0;ty<4;ty++)for(let tx=0;tx<4;tx++){const v=(sr()-.5)*18;for(let y=0;y<16;y++)for(let x=0;x<16;x++){const n=(sr()-.5)*6,g=x===0||y===0,e=x===1||y===1;
+  px(t,tx*16+x,ty*16+y,g?[54,52,46]:e?[122+v+n,118+v+n,108+v+n]:[108+v+n,104+v+n,96+v+n]);}}
+ pDetail(t,'stone',0.5,{ox:0.3});pGrime(t,'grime',0.55,{oy:0.45},[44,38,24]);return t;}
+function fCarpet(){srand(43);const t=mk(64,64);fill(t,(x,y,n)=>{const d=Math.abs(x%32-16)+Math.abs(y%32-16);if(d===12||d===13)return[70,30,46];if(d<2)return[150,120,48];const r=sr();if(r<0.03)return[130,36,46];if(r<0.045)return[160,136,52];if(r<0.06)return[44,116,136];return[28+n*10,30+n*10,58+n*12];});
+ pDetail(t,'carpet',0.7);pGrime(t,'grime',0.4,{ox:0.7});return t;}
+function fWood(){srand(44);const t=pColor('wood',64,64,[80,50,30],0.9,1.1);pGrime(t,'grime',0.3,{ox:0.25,oy:0.8});return t;}
+function ceilT(){srand(45);const p=PHOTO.ceil,t=mk(64,64);
+ fill(t,(x,y,n)=>{let v=(x%32===0||y%32===0)?26:52;if(p){const l=p.L[pIdx(p,x,y,64,64,{})];v=58*Math.pow(Math.min(1,l/p.hi),5);}v+=n*4;return[v,v,v*0.96];});
+ for(let k=0;k<3;k++){const cx=4+sr()*56,cy=4+sr()*56,r=3+sr()*10;for(let y=0;y<64;y++)for(let x=0;x<64;x++){const d=Math.hypot(x-cx,y-cy);if(d<r)blend(t,x,y,[70,54,34],0.4*(1-d/r));else if(d-r<0.8)blend(t,x,y,[44,34,22],0.3);}}
+ pGrime(t,'grime',0.3,{ox:0.55});return t;}
 function ceilD(){srand(46);const t=mk(32,32);fill(t,(x,y,n)=>{if(x%16===0||y%16===0)return[34,32,38];return[13+n*6,11+n*6,15+n*6];});return t;}
 function tCloth(){srand(47);const t=mk(32,32);fill(t,(x,y,n)=>{const w=((x>>3)^(y>>3))&1;return w?[150+n*10,28+n*6,28+n*6]:[206+n*10,200+n*10,186+n*10];});blotch(t,3,4,0.8);return t;}
 function tCard(){srand(48);const t=mk(32,32);fill(t,(x,y,n)=>{if(x>=14&&x<18)return[184+n*10,164+n*10,104];return[146+n*14,104+n*12,60+n*8];});blotch(t,3,4,0.8);return t;}
-function tWood(){srand(49);const t=mk(32,32);fill(t,(x,y,n)=>{const g=Math.sin(y*1.7+Math.sin(x*0.3)*2)*10;if(y%8===0)return[60,40,24];return[118+g+n*10,80+g*0.7+n*8,50+n*6];});return t;}
-function tMetal(){srand(50);const t=mk(32,32);const rows=[];for(let y=0;y<32;y++)rows.push((sr()-.5)*18);fill(t,(x,y,n)=>{const v=150+rows[y]+n*8;return[v,v+2,v+6];});for(const[x,y]of[[2,2],[29,2],[2,29],[29,29]]){px(t,x,y,[200,200,205]);px(t,x+1,y+1,[80,80,84]);}blotch(t,2,4,0.8);return t;}
-function tFur(){srand(51);const t=mk(32,32);fill(t,(x,y,n)=>{const v=150+n*70;return[v,v,v];});for(let k=0;k<40;k++){const x=sr()*32,y=sr()*32;for(let j=0;j<4;j++)dark(t,x+(sr()-.5),y+j,0.72);}blotch(t,4,4,0.75);return t;}
+function tWood(){srand(49);const t=mk(32,32);fill(t,(x,y,n)=>{const g=Math.sin(y*1.7+Math.sin(x*0.3)*2)*10;if(y%8===0)return[60,40,24];return[118+g+n*10,80+g*0.7+n*8,50+n*6];});pDetail(t,'wood',0.35);return t;}
+function tMetal(){srand(50);const t=mk(32,32);const rows=[];for(let y=0;y<32;y++)rows.push((sr()-.5)*18);fill(t,(x,y,n)=>{const v=150+rows[y]+n*8;return[v,v+2,v+6];});for(const[x,y]of[[2,2],[29,2],[2,29],[29,29]]){px(t,x,y,[200,200,205]);px(t,x+1,y+1,[80,80,84]);}pGrime(t,'grime',0.3,{ox:0.8});blotch(t,2,4,0.8);return t;}
+function tFur(){srand(51);const t=mk(32,32);fill(t,(x,y,n)=>{const v=150+n*70;return[v,v,v];});for(let k=0;k<40;k++){const x=sr()*32,y=sr()*32;for(let j=0;j<4;j++)dark(t,x+(sr()-.5),y+j,0.72);}pDetail(t,'carpet',0.5);blotch(t,4,4,0.75);return t;}
 function tFeather(){srand(52);const t=mk(32,32);fill(t,(x,y,n)=>{const r=(y+Math.abs((x%8)-4))%6;const v=r===0?150:205+n*20;return[v,v,v];});return t;}
 function tSuit(){srand(53);const t=mk(32,32);fill(t,(x,y,n)=>{const v=x%5===0?96:70+n*14;return[v,v,v];});return t;}
 function tScreenG(){srand(54);const t=mk(32,24);fill(t,(x,y,n)=>[6,22+n*6,10]);for(let y=2;y<22;y+=3){let x=2;while(x<30){const L=1+Math.floor(sr()*5);if(sr()<0.75)for(let i=0;i<L&&x+i<30;i++)px(t,x+i,y,[70,210,100]);x+=L+1;}}for(let y=0;y<24;y+=2)for(let x=0;x<32;x++)dark(t,x,y,0.7);return t;}
@@ -103,10 +117,10 @@ function tEndo(){srand(55);const t=mk(32,32);const rows=[];for(let y=0;y<32;y++)
  fill(t,(x,y,n)=>{const v=100+rows[y]+n*10;return[v,v+1,v+5];});
  for(let k=0;k<16;k++){const x=sr()*32,y=sr()*32,L=2+sr()*6;line(t,x,y,x+L,y+(sr()-.5)*2,[156,158,164]);}
  for(const[x,y]of[[3,3],[28,3],[3,28],[28,28],[16,16],[9,22],[23,9]]){px(t,x,y,[176,176,182]);px(t,x+1,y+1,[36,36,40]);}
- blotch(t,6,5,0.5);drips(t,5,9,0.55);return t;}
+ pGrime(t,'grime',0.35,{oy:0.2},[70,44,24]);blotch(t,6,5,0.5);drips(t,5,9,0.55);return t;}
 function tPorcelain(){srand(56);const t=mk(32,32);fill(t,(x,y,n)=>{const v=228+n*10;return[v,v-3,v-11];});
  for(let k=0;k<4;k++){let x=sr()*32,y=sr()*10;for(let s=0;s<9;s++){const nx=x+(sr()-.5)*6,ny=y+1+sr()*3.5;line(t,x,y,nx,ny,[92,82,76]);x=nx;y=ny;}}
  blotch(t,5,3,0.9);drips(t,2,8,0.86);return t;}
 function tFurD(){srand(57);const t=mk(32,32);fill(t,(x,y,n)=>{const v=140+n*80;return[v,v,v];});
  for(let k=0;k<64;k++){const x=sr()*32,y=sr()*32;for(let j=0;j<5;j++)dark(t,x+(sr()-.5)*1.5,y+j,0.68);}
- blotch(t,8,5,0.5);for(let k=0;k<3;k++)ell(t,sr()*32,sr()*32,1.5+sr()*2.5,1.5+sr()*2,[74,40,32]);return t;}
+ pDetail(t,'carpet',0.5,{ox:0.5});blotch(t,8,5,0.5);for(let k=0;k<3;k++)ell(t,sr()*32,sr()*32,1.5+sr()*2.5,1.5+sr()*2,[74,40,32]);return t;}

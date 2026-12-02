@@ -2,7 +2,8 @@
 // Builds the single self-contained index.html from src/.
 // Usage: node build.js            -> writes index.html
 //        node build.js --watch    -> rebuilds whenever a file in src/ changes
-// No dependencies: everything (renderer, textures, models, audio) is generated in code.
+// No dependencies. Everything is generated in code except the small CC0 sound and texture files in assets/,
+// which are inlined so index.html stays one self-contained file.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -10,12 +11,31 @@ const vm = require('vm');
 const ROOT = __dirname;
 const SRC = path.join(ROOT, 'src');
 const OUT = path.join(ROOT, 'index.html');
+const SFX = path.join(ROOT, 'assets', 'sfx');
+const TEX = path.join(ROOT, 'assets', 'tex');
+
+// Recorded sounds are inlined as base64 MP3 so index.html keeps working as a single file.
+function sfxModule() {
+  if (!fs.existsSync(path.join(SFX, 'manifest.json'))) return 'const SFX_DATA={},SFX_META={};';
+  const meta = JSON.parse(fs.readFileSync(path.join(SFX, 'manifest.json'), 'utf8')), data = {};
+  for (const name of Object.keys(meta)) data[name] = fs.readFileSync(path.join(SFX, name + '.mp3')).toString('base64');
+  return 'const SFX_META=' + JSON.stringify(meta) + ';\nconst SFX_DATA=' + JSON.stringify(data) + ';';
+}
+
+// Photo texture maps are tiny raw byte arrays. They sit in a function declaration at the end of the script;
+// declarations are hoisted, so the texture code at the top can call TEXPACK() while the page starts up.
+function texModule() {
+  if (!fs.existsSync(path.join(TEX, 'manifest.json'))) return 'function TEXPACK(){return {};}';
+  const meta = JSON.parse(fs.readFileSync(path.join(TEX, 'manifest.json'), 'utf8')), pack = {};
+  for (const [name, m] of Object.entries(meta)) pack[name] = { w: m.w, h: m.h, c: m.c, d: fs.readFileSync(path.join(TEX, name + '.raw')).toString('base64') };
+  return 'function TEXPACK(){return ' + JSON.stringify(pack) + ';}';
+}
 
 function build() {
   const shell = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8');
   const files = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).sort();
   const parts = files.map(f => `/* ---- ${f} ---- */\n` + fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\s+$/, ''));
-  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n})();';
+  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n})();';
   try {
     new vm.Script(js, { filename: 'game.js' });
   } catch (e) {
@@ -41,6 +61,6 @@ function build() {
 const ok = build();
 if (process.argv.includes('--watch')) {
   let t = null;
-  fs.watch(SRC, () => { clearTimeout(t); t = setTimeout(build, 120); });
+  for (const dir of [SRC, SFX, TEX]) if (fs.existsSync(dir)) fs.watch(dir, () => { clearTimeout(t); t = setTimeout(build, 120); });
   console.log('watching src/ ...');
 } else if (!ok) process.exit(1);

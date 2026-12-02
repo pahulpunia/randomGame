@@ -12,3 +12,22 @@ function blotch(t,n,rm,f){for(let k=0;k<n;k++){const cx=sr()*t.w,cy=sr()*t.h,r=1
 function nz(t,a){for(let i=0;i<t.w*t.h;i++){const k=i<<2;if(t.d[k+3]!==255)continue;const n=(sr()-.5)*a;t.d[k]+=n;t.d[k+1]+=n;t.d[k+2]+=n;}}
 function txt(t,s,x,y,c,sc){sc=sc||1;for(let i=0;i<s.length;i++){const g=FONT[s[i]];if(!g)continue;for(let r=0;r<5;r++)for(let q=0;q<3;q++)if(g.charCodeAt(r*3+q)===49)rect(t,x+(i*4+q)*sc,y+r*sc,sc,sc,c);}}
 function fill(t,f){for(let y=0;y<t.h;y++)for(let x=0;x<t.w;x++)px(t,x,y,f(x,y,sr()-.5));return t;}
+/* photo layers: small CC0 maps from assets/tex (see tools/make-tex.js), never shown raw.
+   Each map keeps its luminance L (0..1), mean m, and 3rd/97th percentiles lo/hi. */
+const PHOTO=(()=>{const P=TEXPACK(),o={};for(const k in P){const p=P[k],b=atob(p.d),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  const N=p.w*p.h,L=new Float32Array(N);let m=0;for(let i=0;i<N;i++){L[i]=(p.c===1?u[i]:u[i*3]*0.299+u[i*3+1]*0.587+u[i*3+2]*0.114)/255;m+=L[i];}
+  const s=Float32Array.from(L).sort();o[k]={w:p.w,h:p.h,c:p.c,u,L,m:m/N,lo:s[(N*0.03)|0],hi:s[(N*0.97)|0]};}return o;})();
+// map index for texel (x,y) of a w*h texture; o.ox/o.oy shift the map (fractions) so two textures don't share the same stains
+function pIdx(p,x,y,w,h,o){const sx=Math.floor((x/w+(o.ox||0))*p.w),sy=Math.floor((y/h+(o.oy||0))*p.h);return(((sy%p.h)+p.h)%p.h)*p.w+(((sx%p.w)+p.w)%p.w);}
+function pEach(t,name,o,f){const p=PHOTO[name];if(!p)return t;o=o||{};const y0=o.y0||0,y1=o.y1===undefined?t.h:o.y1;
+  for(let y=y0;y<y1;y++)for(let x=0;x<t.w;x++)f(p,pIdx(p,x,y,t.w,t.h,o),(y*t.w+x)<<2);return t;}
+// fine detail: scale texels by the map's deviation from its mean
+function pDetail(t,name,k,o){return pEach(t,name,o,(p,j,i)=>{const f=clamp(1+k*(p.L[j]-p.m)/p.m,0.3,1.7);t.d[i]*=f;t.d[i+1]*=f;t.d[i+2]*=f;});}
+// grime: darken (and optionally tint) where the map is dark
+function pGrime(t,name,k,o,tint){return pEach(t,name,o,(p,j,i)=>{const v=1-clamp((p.L[j]-p.lo)/(p.hi-p.lo),0,1),f=1-k*v*v;
+  t.d[i]*=f;t.d[i+1]*=f;t.d[i+2]*=f;if(tint){const a=v*v*k*0.6;t.d[i]+=(tint[0]-t.d[i])*a;t.d[i+1]+=(tint[1]-t.d[i+1])*a;t.d[i+2]+=(tint[2]-t.d[i+2])*a;}});}
+// a texture from a colour map, graded to a target mean colour; sat scales saturation, con contrast
+function pColor(name,w,h,mean,sat,con){const t=mk(w,h),p=PHOTO[name];if(!p){fill(t,()=>mean);return t;}
+  const M=[0,0,0],N=p.w*p.h;for(let i=0;i<N;i++)for(let c=0;c<3;c++)M[c]+=p.u[i*3+c]/N;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=pIdx(p,x,y,w,h,{}),c=[0,1,2].map(q=>mean[q]*(1+con*(p.u[j*3+q]-M[q])/M[q])),l=c[0]*0.299+c[1]*0.587+c[2]*0.114;
+    px(t,x,y,c.map(v=>clamp(l+(v-l)*sat,0,255)));}return t;}

@@ -40,8 +40,8 @@ function renderBoot(dt){bootT+=dt;const t=bootT;
  P.x=15;P.y=7.8;P.a=-1.75;stagePositions();for(const a of ANIMS)a.myaw=0;updateModels(dt);updateProps(dt);for(const a of ANIMS)a.mdl.eyes.tint[3]=1.3;
  setCam(15.0,0.9,7.8,-1.75+Math.sin(NOW*0.2)*0.04,0.05,0.95);
  drawScene({amb:[0.003,0.003,0.006],fog:0.11,lg:0.16,spot:null,shadows:false});postPass({cam:0,grain:0.07,bloom:1.5,glitch:Math.random()<0.03?0.6:0,bright:Math.min(1,bootT*1.5)});
- HB.fill(0);const sc=W>=300?6:5,tw=textW("GRINWELL'S",sc),tx=Math.round((W-tw)/2),ty=Math.round(H*0.18);
- drawTitle(tx,ty,sc,Math.random()<0.04);drawC('NIGHT SHIFT',ty+sc*5+10,C.r,2,C.sh);
+ HB.fill(0);let sc=clamp(Math.round(H/36),5,8);while(sc>4&&textW("GRINWELL'S",sc)>W-24)sc--;const tw=textW("GRINWELL'S",sc),tx=Math.round((W-tw)/2),ty=Math.round(H*0.18);
+ drawTitle(tx,ty,sc,Math.random()<0.04);drawC('NIGHT SHIFT',ty+sc*5+10,C.r,sc>=7?3:2,C.sh);
  if(bootT>0.8&&Math.floor(bootT*1.6)%2===0)drawC(TOUCH?'TAP TO START':'PRESS ANY KEY',Math.round(H*0.72),C.w,1,C.sh);
  drawC('HEADPHONES RECOMMENDED',H-14,C.g,1);vhsOverlay(bootT+5,false);hudFlush();}
 function bootPress(){if(STATE!=='boot')return;initAudio();
@@ -55,7 +55,8 @@ function renderMenu(dt){P.x=15;P.y=7.8;P.a=-1.75;stagePositions();menuFade=Math.
  for(const a of ANIMS){const toCam=-wrapA(Math.atan2(7.8-a.y,15.0-a.x)-a.face);a.myaw=menuStare>0?toCam:clamp(toCam+(mx-0.5)*0.9,-1.1,1.1);if(menuStare>0)a.tyaw=toCam;}
  if(menuStare>0)menuStare-=dt;else{menuStareT-=dt;if(menuStareT<=0){menuStareT=rand(25,45);menuStare=1.6;for(const a of ANIMS)sfxServo(a.x,a.y);}}
  menuTw-=dt;if(menuTw<=0){menuTw=rand(2.5,6);const a=ANIMS[Math.floor(Math.random()*3)];if(a.id==='oph')a.variant=Math.floor(Math.random()*OPH_NV);else{a.twT=0.35;a.twA=(Math.random()-.5)*1.2;}sfxServo(a.x,a.y);}
- if(AC){menuNote.t-=dt;if(menuNote.t<=0){const nn=MBOX[menuNote.i%MBOX.length];menuNote.i++;menuNote.t=nn[1]*0.6+(menuNote.i%MBOX.length===0?3.5:0);if(nn[0])sfxBox(nn[0]-12,0.9,Math.random()<0.12?(Math.random()<0.5?-0.45:0.55):0);}}
+ if(AC&&(!SL||!SL.done)&&Math.random()<0.04)setLoops();
+ if(AC){menuNote.t-=dt;if(menuNote.t<=0){if(menuNote.i%MBOX.length===0)playS('wind',{vol:0.22,rev:0.5,vary:0.02});const nn=MBOX[menuNote.i%MBOX.length];menuNote.i++;menuNote.t=nn[1]*0.6+(menuNote.i%MBOX.length===0?3.5:0);if(nn[0])sfxBox(nn[0]-12,0.9,Math.random()<0.12?(Math.random()<0.5?-0.45:0.55):0);}}
  updateModels(dt);updateProps(dt);
  setCam(15.0,0.9,7.8,-1.75+Math.sin(NOW*0.22)*0.05,0.05,0.95);curFlash=0;
  const spot={x:16,y:1.9,z:8.4,dx:0.03,dy:-0.18,dz:-0.983,col:[0.85,0.7,0.62],ci:Math.cos(0.24),co:Math.cos(0.5),rng:11};

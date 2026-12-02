@@ -1,0 +1,56 @@
+{
+ "grime": {
+  "w": 64,
+  "h": 100,
+  "c": 1,
+  "src": "Wallpaper002C"
+ },
+ "plaster": {
+  "w": 64,
+  "h": 100,
+  "c": 1,
+  "src": "Plaster007"
+ },
+ "rust": {
+  "w": 64,
+  "h": 100,
+  "c": 3,
+  "src": "Metal026"
+ },
+ "fabric": {
+  "w": 64,
+  "h": 100,
+  "c": 1,
+  "src": "Fabric040"
+ },
+ "carpet": {
+  "w": 64,
+  "h": 64,
+  "c": 1,
+  "src": "Carpet012"
+ },
+ "conc": {
+  "w": 64,
+  "h": 64,
+  "c": 3,
+  "src": "Concrete042B"
+ },
+ "wood": {
+  "w": 64,
+  "h": 64,
+  "c": 3,
+  "src": "WoodFloor043"
+ },
+ "stone": {
+  "w": 64,
+  "h": 64,
+  "c": 1,
+  "src": "Concrete036"
+ },
+ "ceil": {
+  "w": 64,
+  "h": 64,
+  "c": 1,
+  "src": "OfficeCeiling001"
+ }
+}

@@ -1,8 +1,8 @@
 /* ================= UPDATE ================= */
 function updatePlay(dt){
- gameT+=dt;if(gameT>=HOUR*6){win();return;}
+ gameT+=dt;if(phoneT>0){phoneT-=dt;if(phoneT<=0)sfxPhone();}if(gameT>=HOUR*6){win();return;}
  if(NEV){NEV.t-=dt;if(NEV.t<=0)NEV=null;}if(toast){toast.t-=dt;if(toast.t<=0)toast=null;}if(tabletT>0)tabletT-=dt;
- for(const d of DOORS){if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;}
+ for(const d of DOORS){if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
  updatePlayer(dt);updateInteract();
  if(P.cams&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
  if(!PO){P.crank=!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse)&&power<100);
@@ -24,5 +24,5 @@ function updatePlay(dt){
   else if(r<0.6)hall={type:'text',t:0.2,text:['STAY','SMILE','BEHIND YOU','JOIN US','NO EXIT'][Math.floor(Math.random()*5)]};
   else{posterCreepy=rand(6,12);setCreepy(true);}}}
  ambT-=dt;if(ambT<=0&&!PO){ambT=rand(7,18);const cand=FLOORS.filter(i=>{const d=Math.hypot(i%MW+.5-P.x,Math.floor(i/MW)+.5-P.y);return d>5&&d<14;});if(cand.length){const i=cand[Math.floor(Math.random()*cand.length)],x=i%MW+.5,y=Math.floor(i/MW)+.5,r=Math.random();
-  if(r<0.3)sfxClank(x,y);else if(r<0.5)sfxCreak(x,y);else if(r<0.66&&gameT>HOUR*1.5)sfxLaugh(x,y);else if(r<0.82){sfxThud(x,y,0.5);setTimeout(()=>sfxThud(x,y,0.45),450);}else sfxWhisper();}}
+  if(r<0.3)sfxClank(x,y);else if(r<0.5)sfxCreak(x,y);else if(r<0.66&&gameT>HOUR*1.5)sfxLaugh(x,y);else if(r<0.82){sfxThud(x,y,0.5);setTimeout(()=>sfxThud(x,y,0.45),450);}else if(r<0.9&&NIGHT>=3)sfxHum(x,y);else sfxWhisper();}}
  updateLoops();}

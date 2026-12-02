@@ -1,0 +1,102 @@
+{
+ "gstep_1": {},
+ "gstep_2": {},
+ "gstep_3": {},
+ "gstep_4": {},
+ "gstep_5": {},
+ "gstep_6": {},
+ "gthud_1": {},
+ "gthud_2": {},
+ "gthud_3": {},
+ "servo_1": {},
+ "servo_2": {},
+ "squeak_1": {},
+ "clunk_1": {},
+ "clank_1": {},
+ "motor": {
+  "loop": [
+   0.25,
+   0.98
+  ]
+ },
+ "growl_1": {},
+ "growl_2": {},
+ "growl_3": {},
+ "voice_1": {},
+ "voice_2": {},
+ "door_slam": {},
+ "door_move": {},
+ "bang_1": {},
+ "bang_2": {},
+ "bang_3": {},
+ "clang_1": {},
+ "clang_2": {},
+ "clang_3": {},
+ "wobble_1": {},
+ "jam": {},
+ "jumpscare": {},
+ "sting_1": {},
+ "sting_2": {},
+ "laugh_1": {},
+ "laugh_2": {},
+ "ghost_hi": {},
+ "ghost_hum": {},
+ "creak": {},
+ "thunder": {},
+ "amb_rain": {
+  "loop": [
+   0.25002,
+   9.85002
+  ]
+ },
+ "amb_vent": {
+  "loop": [
+   0.25002,
+   6.65002
+  ]
+ },
+ "amb_drone": {
+  "loop": [
+   0.25002,
+   11.75002
+  ]
+ },
+ "amb_horror": {
+  "loop": [
+   0.25002,
+   13.25002
+  ]
+ },
+ "static": {
+  "loop": [
+   0.25002,
+   2.45002
+  ]
+ },
+ "buzz": {
+  "loop": [
+   0.25,
+   1
+  ]
+ },
+ "gen": {
+  "loop": [
+   0.25002,
+   4.85002
+  ]
+ },
+ "powerdown": {},
+ "phone": {},
+ "tape": {},
+ "flash_on": {},
+ "flash_off": {},
+ "tick": {},
+ "wind": {},
+ "step_c1": {},
+ "step_c2": {},
+ "step_c3": {},
+ "step_c4": {},
+ "step_k1": {},
+ "step_k2": {},
+ "step_k3": {}
+}

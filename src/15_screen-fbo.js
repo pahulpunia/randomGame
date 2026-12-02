@@ -9,7 +9,9 @@ function mkTarget(w,h,depth){const tex=gl.createTexture();gl.bindTexture(gl.TEXT
 function freeTarget(t){if(!t)return;gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb);}
 function makeFBO(){freeTarget(FBO);if(BLM){freeTarget(BLM.a);freeTarget(BLM.b);}
  FBO=mkTarget(W,H,true);const bw=Math.ceil(W/4),bh=Math.ceil(H/4);BLM={a:mkTarget(bw,bh,false),b:mkTarget(bw,bh,false),w:bw,h:bh};}
-function resize(){const iw=innerWidth||640,ih=innerHeight||360,asp=clamp(iw/ih,1.2,2.3);H=180;W=Math.round(H*asp/2)*2;
+// The 3D view renders at roughly 240 lines and is scaled up by a whole number, so every game pixel is the same size on screen.
+const TARGET_H=240;
+function resize(){const iw=innerWidth||640,ih=innerHeight||360,k=Math.max(1,Math.round(ih/TARGET_H));H=clamp(Math.floor(ih/k),150,320);W=Math.floor(clamp(iw/k,H*1.2,H*2.3)/2)*2;
  glc.width=W;glc.height=H;hcv.width=W;hcv.height=H;HIMG=hctx.createImageData(W,H);HB=new Uint32Array(HIMG.data.buffer);makeFBO();
- SCALE=Math.min(iw/W,ih/H);const st=$('stack');st.style.width=Math.floor(W*SCALE)+'px';st.style.height=Math.floor(H*SCALE)+'px';
+ SCALE=Math.min(k,iw/W,ih/H);const st=$('stack');st.style.width=Math.floor(W*SCALE)+'px';st.style.height=Math.floor(H*SCALE)+'px';uiResize(Math.floor(W*SCALE),Math.floor(H*SCALE));
  CUR.x=W/2;CUR.y=H/2;const rot=$('rot');if(rot)rot.style.display=(TOUCH&&ih>iw)?'block':'none';}

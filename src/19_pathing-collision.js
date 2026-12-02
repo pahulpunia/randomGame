@@ -12,14 +12,14 @@ function solidAt(x,y){const tx=Math.floor(x),ty=Math.floor(y);if(tx<0||ty<0||tx>
 function freeCircle(x,y){if(solidAt(x-PR,y-PR)||solidAt(x+PR,y-PR)||solidAt(x-PR,y+PR)||solidAt(x+PR,y+PR))return false;for(const b of COLL){const cx=clamp(x,b.x0,b.x1),cz=clamp(y,b.z0,b.z1);if((x-cx)*(x-cx)+(y-cz)*(y-cz)<PR*PR)return false;}return true;}
 function movePlayer(dx,dy){const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/0.08)||1;for(let s=0;s<steps;s++){if(freeCircle(P.x+dx/steps,P.y))P.x+=dx/steps;if(freeCircle(P.x,P.y+dy/steps))P.y+=dy/steps;}}
 function solidA(x,y){const i=(y|0)*MW+(x|0),c=MAP[i];if(c===0)return false;if(c===T_DOOR)return DOORMAP[i].open<0.9;return true;}
-function moveToward(a,x,y,st){const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);if(d<1e-3)return;const k=Math.min(st,d)/d,nx=a.x+dx*k,ny=a.y+dy*k;if(!solidA(nx,ny)){a.x=nx;a.y=ny;}a.face=Math.atan2(dy,dx);a.moving=true;a.stepAcc+=st;if(a.stepAcc>0.62){a.stepAcc=0;if(a.id==='gus')sfxThud(a.x,a.y,1.1);}}
+function moveToward(a,x,y,st){const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);if(d<1e-3)return;const k=Math.min(st,d)/d,nx=a.x+dx*k,ny=a.y+dy*k;if(!solidA(nx,ny)){a.x=nx;a.y=ny;}a.face=Math.atan2(dy,dx);a.moving=true;a.stepAcc+=st;if(a.stepAcc>0.62){a.stepAcc=0;if(a.id==='gus')sfxGusStep(a.x,a.y,1.1);}}
 function follow(a,dt,sp){if(!a.path||!a.path.length)return'done';const n=a.path[0],i=n.y*MW+n.x;
  if(MAP[i]===T_DOOR){const d=DOORMAP[i];if(d.target===0||d.open<0.9){a.bdoor=d;return'blocked';}
-  if(a.id==='gus'&&!a.lurked&&inOffice(P.x,P.y)&&a.state!=='charge'){a.lurked=true;a.state='lurk';a.lurkDoor=d;a.timer=rand(NC.gus.lurk[0],NC.gus.lurk[1]);a.lurkDur=a.timer;a.lurkV=Math.random()<0.4?1:0;sfxGrowl(a.x,a.y);return'lurk';}}
+  if(a.id==='gus'&&!a.lurked&&inOffice(P.x,P.y)&&a.state!=='charge'){const ch=a.state==='hunt';a.lurked=true;a.state='lurk';a.lurkDoor=d;a.timer=ch?rand(0.45,0.85):rand(NC.gus.lurk[0],NC.gus.lurk[1]);a.lurkDur=a.timer;a.lurkV=ch?0:(Math.random()<0.4?1:0);sfxGrowl(a.x,a.y);return'lurk';}}
  else if(MAP[i]!==0){a.path=[];return'done';}
  const tx=n.x+0.5,ty=n.y+0.5,dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy),st=sp*dt;a.moving=true;if(d>1e-3)a.face=Math.atan2(dy,dx);
  if(d<=st){a.x=tx;a.y=ty;a.path.shift();}else{a.x+=dx/d*st;a.y+=dy/d*st;}
- a.stepAcc+=st;if(a.stepAcc>0.62){a.stepAcc=0;if(a.id==='gus')sfxThud(a.x,a.y,(a.state==='hunt'||a.state==='charge')?1.1:0.7);}
+ a.stepAcc+=st;if(a.stepAcc>0.62){a.stepAcc=0;if(a.id==='gus')sfxGusStep(a.x,a.y,(a.state==='hunt'||a.state==='charge')?1.1:0.75);}
  return'moving';}
 function relocate(a,minD){const c=FLOORS.filter(i=>{const x=i%MW+.5,y=Math.floor(i/MW)+.5;return!BLOCK[i]&&!inOffice(x,y)&&Math.hypot(x-P.x,y-P.y)>minD&&!los(P.x,P.y,x,y);});const i=c.length?c[Math.floor(Math.random()*c.length)]:FLOORS[0];a.x=i%MW+.5;a.y=Math.floor(i/MW)+.5;a.path=[];}
 function emitNoise(x,y,r){NEV={x,y,r,t:0.35};}
