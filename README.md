@@ -1,6 +1,6 @@
 # Grinwell's: Night Shift
 
-An original FNAF-style pixel horror game that runs in the browser. Free-roam 3D, jointed animatronics, a custom WebGL renderer, pixel-art textures layered with real photo grime, and recorded CC0 sound effects mixed with procedural music and audio. No libraries; the whole game is one `index.html`.
+An original FNAF-style pixel horror game that runs in the browser. Free-roam 3D, sculpted and jointed animatronics, a custom WebGL renderer, pixel-art textures layered with real photo grime, and recorded CC0 sound effects mixed with procedural music and audio. No libraries; the whole game is one `index.html`.
 
 Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while three mascots roam the building:
 
@@ -24,7 +24,8 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/shell.html` | Page markup, CSS and menus. The game script is inserted at `/*@@GAME@@*/`. |
 | `src/00_core.js` – `06_lights.js` | Helpers, pixel font, procedural textures, texture atlas, map layout, lights. |
 | `src/07_webgl.js` – `09_geometry-builder.js` | Shaders (lighting, bloom, post-processing, dust), matrix math, mesh builder. |
-| `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry, the three jointed mascot models. |
+| `src/09a_sculpt.js` | Sculpting for the mascots: soft-blended signed distance shapes meshed with surface nets, with fur, feathers, shading and grime baked into the vertices. |
+| `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry, the three mascots (sculpted parts on a jointed skeleton). |
 | `src/15_screen-fbo.js` – `17_hud.js` | Render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: the HUD, subtitles and the camera tablet. |

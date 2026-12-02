@@ -1,6 +1,8 @@
 /* ================= GEOMETRY BUILDER ================= */
 class GB{
- constructor(){this.v=[];this.m=M4.I();this.st=[];this.tm=new Float32Array(16);this.uv=[0,0,1,1];this.detail=1;}
+ constructor(){this.v=[];this.ix=[];this.ixFrom=0;this.ixOn=false;this.parts=[];this.m=M4.I();this.st=[];this.tm=new Float32Array(16);this.uv=[0,0,1,1];this.detail=1;}
+ // indexed geometry (sculpted parts): plain triangles added since the last indexed batch get indices too
+ ixFlush(){const n=this.v.length/12;for(let i=this.ixFrom;i<n;i++)this.ix.push(i);this.ixFrom=n;this.ixOn=true;}
  tex(n){this.uv=ATL.r[n];return this;}
  push(){this.st.push(this.m.slice());return this;}
  pop(){this.m=this.st.pop();return this;}
@@ -55,5 +57,7 @@ class GB{
 const Q_UV=[[0,0],[1,0],[1,1],[0,1]];
 const WG=new GB(),DG=new GB();
 function nd(g,p,r,s){return{g:g||null,p:p||[0,0,0],r:r||[0,0,0],s:s===undefined?1:s,kids:[],tint:null,hide:false,glass:false,lm:new Float32Array(16),wm:new Float32Array(16)};}
-function D(fn){DG.m=M4.I();DG.st=[];const first=DG.v.length/12;fn(DG);return{first,count:DG.v.length/12-first};}
+function D(fn){DG.m=M4.I();DG.st=[];const first=DG.v.length/12,ifirst=DG.ix.length;DG.ixFrom=first;DG.ixOn=false;fn(DG);
+ if(!DG.ixOn)return{first,count:DG.v.length/12-first};
+ DG.ixFlush();const part={first,vcount:DG.v.length/12-first,ifirst,count:DG.ix.length-ifirst,idx:true};DG.parts.push(part);return part;}
 const PROPN=[],POWERED=[];
