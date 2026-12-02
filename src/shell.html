@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Grinwell's: Night Shift</title>
+<style>
+/* VOICE: dread, quiet, then sudden noise
+   IDEA: a 1990s pizzeria security shift, rendered like a PS1-era horror game
+   PICTURE: the game itself, full screen, low-poly 3D at 180p
+   COLOUR and TYPE: near-black, bone white, blood red; hand-made 3x5 pixel font
+   LAYOUT: full-bleed canvas, menus as overlays on the left */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:"Courier New",ui-monospace,Menlo,monospace}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+#stack{position:relative}
+#stack canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;outline:none}
+#hud{pointer-events:none}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;align-items:flex-start;padding:max(5vh,env(safe-area-inset-top)) max(7vw,env(safe-area-inset-right)) max(5vh,env(safe-area-inset-bottom)) max(7vw,env(safe-area-inset-left));gap:.35rem;z-index:5}
+.ov.show{display:flex}
+#menu.show{animation:fadein 1.2s ease both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+#title{animation:flick 7s steps(1) infinite}
+@keyframes flick{0%,100%{opacity:1}31%{opacity:.35}32%{opacity:1}33%{opacity:.6}34%{opacity:1}77%{opacity:.5}78%{opacity:1}}
+#menu{background:linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.6) 45%,rgba(0,0,0,0) 78%)}
+#pause,#help{background:rgba(0,0,0,.8);align-items:center;text-align:center}
+#dead,#win{justify-content:flex-end;align-items:center;text-align:center;padding-bottom:7vh}
+.pc{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#title{width:min(78vw,560px);height:auto;margin-bottom:.6rem}
+#subtitle{width:min(34vw,240px);height:auto;margin-bottom:.4rem}
+.btn{appearance:none;background:none;border:0;padding:.45rem .3rem .45rem 1.5rem;min-height:44px;cursor:pointer;position:relative;opacity:.7;color:inherit;display:flex;align-items:center}
+.btn:hover,.btn:focus-visible{opacity:1;outline:none}
+.btn:hover::before,.btn:focus-visible::before{content:"";position:absolute;left:.25rem;top:50%;width:.6rem;height:.6rem;margin-top:-.3rem;background:#c8282a}
+.btn[disabled]{opacity:.22;pointer-events:none}
+.sub{font-size:13px;letter-spacing:.06em;opacity:.6;margin:.1rem 0 1rem;max-width:36rem}
+.tip{font-size:14px;line-height:1.5;opacity:.85;max-width:34rem;margin:0 auto .6rem;letter-spacing:.02em}
+.row{display:flex;gap:1.2rem;flex-wrap:wrap;justify-content:center}
+#err{color:#e04040;font-size:14px;max-width:32rem;line-height:1.5;display:none;margin:.2rem 0 .6rem}
+#help .panel{max-width:min(660px,90vw);text-align:left;font-size:14px;line-height:1.55;background:rgba(0,0,0,.88);border:2px solid #2a2a2a;padding:1rem 1.3rem;max-height:76vh;overflow:auto;touch-action:pan-y}
+#help h3{margin:.9rem 0 .25rem;font-size:14px;letter-spacing:.12em;color:#d03030}
+#help h3:first-child{margin-top:0}
+#help b{color:#fff}
+#touch{position:fixed;inset:0;z-index:3;display:none;pointer-events:none}
+#touch.show{display:block}
+.tb{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;border:2px solid rgba(230,226,214,.35);background:rgba(0,0,0,.38);display:flex;align-items:center;justify-content:center;font:bold 11px "Courier New",monospace;letter-spacing:.06em;color:rgba(230,226,214,.85);touch-action:none}
+.tb.on{background:rgba(200,40,42,.5);border-color:rgba(255,130,130,.75)}
+.tb.hide{display:none}
+#tbUse{right:calc(20px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:80px;height:80px;font-size:13px}
+#tbLight{right:calc(112px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
+#tbRun{right:calc(26px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom))}
+#tbCam{right:calc(12px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top))}
+#tbPause{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;font-size:13px}
+#touch.cams #tbUse,#touch.cams #tbLight,#touch.cams #tbRun,#touch.cams #stick{display:none!important}
+#stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(230,226,214,.25);display:none}
+#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(230,226,214,.32)}
+#rot{font-size:12px;letter-spacing:.08em;color:#d03030;margin-top:.8rem;display:none}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stack"><canvas id="gl" tabindex="0" aria-label="Game view"></canvas><canvas id="hud"></canvas></div></div>
+
+<div id="menu" class="ov">
+  <canvas id="title" class="pc" aria-label="Grinwell's"></canvas>
+  <canvas id="subtitle" class="pc" aria-label="Night Shift"></canvas>
+  <div class="sub">An original pixel horror game. Headphones recommended.</div>
+  <div id="err"></div>
+  <button class="btn" id="bNew"></button>
+  <button class="btn" id="bCont"></button>
+  <button class="btn" id="bHelp"></button>
+  <div id="rot">Turn your phone sideways to play.</div>
+</div>
+
+<div id="help" class="ov">
+  <div class="panel">
+    <h3>THE JOB</h3>
+    Survive your shift at Grinwell's Family Pizzeria from <b>12 AM</b> to <b>6 AM</b>. You can leave the office and walk around, but the mascots wander after closing. Don't touch them, even when they're standing still.
+    <h3>CONTROLS</h3>
+    <div id="helpKeys"></div>
+    <h3>THE MASCOTS</h3>
+    <b>GUS</b> (the goat) roams the building. If he spots you, he charges. Light makes you easy to see, so turn off your flashlight and stay in the dark to hide. At the office he waits in the doorway for a moment first. Shut the door.<br><br>
+    <b>OPHELIA</b> (the owl) only moves when nobody is watching her, either in person or on camera. If you hear clattering, find her and keep her in sight.<br><br>
+    <b>MR. GRIN</b> hides in the dark. All you will see is his smile. Hold your flashlight on him until he leaves.
+    <h3>POWER AND CAMERAS</h3>
+    The security cameras only work from the office. Doors, cameras and your flashlight all use power. If it hits 0%, everything goes dark. The generator off the west hall recharges it (hold USE), but it is very loud.
+  </div>
+  <button class="btn" id="bBack"></button>
+</div>
+
+<div id="pause" class="ov">
+  <canvas id="pauseTitle" class="pc" style="width:min(50vw,260px);height:auto;margin-bottom:1rem"></canvas>
+  <button class="btn" id="bResume"></button>
+  <button class="btn" id="bQuit"></button>
+</div>
+
+<div id="dead" class="ov">
+  <div class="tip" id="deadTip"></div>
+  <div class="row"><button class="btn" id="bRetry"></button><button class="btn" id="bMenuD"></button></div>
+</div>
+
+<div id="win" class="ov">
+  <div class="tip" id="winTip"></div>
+  <div class="row"><button class="btn" id="bNext"></button><button class="btn" id="bMenuW"></button></div>
+</div>
+
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <div class="tb" id="tbUse" data-k="use">USE</div>
+  <div class="tb on" id="tbLight" data-k="light">LIGHT</div>
+  <div class="tb" id="tbRun" data-k="run">RUN</div>
+  <div class="tb hide" id="tbCam" data-k="cam">CAM</div>
+  <div class="tb" id="tbPause" data-k="pause">II</div>
+</div>
+
+<script>
+/*@@GAME@@*/
+</script>
+</body>
+</html>

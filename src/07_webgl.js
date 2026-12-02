@@ -1,0 +1,84 @@
+/* ================= WEBGL ================= */
+const glc=$('gl'),hcv=$('hud'),hctx=hcv.getContext('2d');
+let gl=null;
+try{gl=glc.getContext('webgl',{antialias:false,alpha:false,depth:true,stencil:false,premultipliedAlpha:false,powerPreference:'high-performance'})||glc.getContext('experimental-webgl');}catch(e){gl=null;}
+function fatal(msg){const e=$('err');e.textContent=msg;e.style.display='block';showOv('menu',true);['bNew','bCont','bHelp'].forEach(id=>{const b=$(id);if(b)b.disabled=true;});}
+if(!gl){fatal("Your browser couldn't start WebGL, which this game needs for its 3D graphics. Try another browser, or turn on hardware acceleration.");return;}
+const PREC=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+`;
+// Vertex: pos3 nrm3 uv2 col3 em1. em>0 = emissive, em<0 = shininess (specular amount).
+const MAIN_VS=`attribute vec3 aPos;attribute vec3 aNrm;attribute vec2 aUV;attribute vec3 aCol;attribute float aEm;
+uniform mat4 uVP;uniform mat4 uM;uniform vec2 uSnap;
+varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
+void main(){vec4 wp=uM*vec4(aPos,1.0);vPos=wp.xyz;vNrm=(uM*vec4(aNrm,0.0)).xyz;vUV=aUV;vCol=aCol;vEm=aEm;
+vec4 cp=uVP*wp;if(uSnap.x>0.0&&cp.w>0.05){vec2 s=uSnap*0.5;cp.xy=floor(cp.xy/cp.w*s+0.5)/s*cp.w;}gl_Position=cp;}`;
+const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];
+uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
+uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;
+varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
+void main(){if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
+vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*vCol;vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
+vec3 n=normalize(vNrm);vec3 V=normalize(uEye-vPos);vec3 L=uAmb;vec3 S=vec3(0.0);
+for(int i=0;i<16;i++){vec3 d=uLPos[i]-vPos;float dl=length(d)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;float nd=max(dot(n,l),0.0);
+ L+=uLCol[i]*a*(nd*0.75+0.25);if(sp>0.0)S+=uLCol[i]*a*nd*pow(max(dot(n,normalize(l+V)),0.0),18.0);}
+vec3 sd=vPos-uSPos;float sl=length(sd)+0.0001;vec3 sn=sd/sl;float ca=dot(sn,uSDir);float cone=smoothstep(uSCone.y,uSCone.x,ca);
+float rr=clamp((1.0-ca)/max(1.0-uSCone.y,0.0001),0.0,1.0);
+float ck=0.82+0.3*exp(-rr*rr*16.0)-0.16*smoothstep(0.38,0.46,rr)*(1.0-smoothstep(0.46,0.6,rr));
+float sa=clamp(1.0-sl/uSRng,0.0,1.0);sa*=sa;float snd=max(dot(n,-sn),0.0);
+L+=uSCol*cone*ck*sa*(snd*0.8+0.2);
+if(sp>0.0)S+=uSCol*cone*sa*snd*pow(max(dot(n,normalize(V-sn)),0.0),30.0)*0.6;
+vec3 c=base*L+base*(em+uTint.a)+S*sp*step(0.0,dot(n,V));
+if(uSil>0.0){float rim=pow(1.0-abs(dot(n,V)),2.5);c=mix(c,alb*em*2.6+vec3(0.2,0.22,0.28)*rim+vec3(0.01,0.01,0.014),uSil);}
+float fd=length(vPos-uEye);c=mix(uFogC,c,exp(-uFogD*uFogD*fd*fd));gl_FragColor=vec4(c,uAlpha<0.99?uAlpha:clamp(0.15+(em+uTint.a)*0.8,0.0,1.0));}`;
+const POST_VS=`attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}`;
+const POST_FS=PREC+`uniform sampler2D uScene;uniform sampler2D uBloom;uniform vec2 uRes;uniform float uTime;uniform float uCam;uniform float uStatic;uniform float uRed;uniform float uGlitch;uniform float uGrain;uniform float uLevels;uniform float uBright;
+uniform float uBloomK;uniform float uCA;uniform float uFear;uniform float uPulse;
+varying vec2 vUv;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float b2(vec2 a){a=floor(a);return fract(a.x*0.5+a.y*a.y*0.75);}
+float bayer(vec2 a){return b2(0.5*a)*0.25+b2(a);}
+void main(){vec2 uv=vUv;vec2 fc=gl_FragCoord.xy;float row=floor(uv.y*uRes.y);
+if(uGlitch>0.0){float r=h(vec2(row,floor(uTime*24.0)));if(r<uGlitch*0.3)uv.x+=(h(vec2(row*1.7,floor(uTime*30.0)))-0.5)*0.2*uGlitch;}
+if(uCam>0.5)uv.x+=sin(uv.y*50.0+uTime*4.0)*0.0012;
+vec2 d=vUv-0.5;vec3 c;
+if(uCA>0.0){vec2 o=d*uCA;c=vec3(texture2D(uScene,uv+o).r,texture2D(uScene,uv).g,texture2D(uScene,uv-o).b);}else c=texture2D(uScene,uv).rgb;
+c+=texture2D(uBloom,uv).rgb*uBloomK;
+if(uCam>0.5){float l=pow(max(dot(c,vec3(0.3,0.59,0.11)),0.0),0.6)*1.05;float band=1.0+0.25*smoothstep(0.06,0.0,abs(fract(uv.y-uTime*0.12)-0.5));
+l*=band*(mod(fc.y,2.0)<1.0?0.78:1.0);l+=(h(fc+fract(uTime)*91.0)-0.5)*(0.1+uStatic*1.3);
+if(h(fc*1.31+fract(uTime*7.0)*13.0)<uStatic*0.45)l=h(fc.yx+fract(uTime));l*=1.0-dot(d,d)*0.9;c=vec3(l*0.82,l,l*0.78);}
+else{float vs=1.7+uFear*1.5+uPulse*0.9;float vig=clamp(1.0-dot(d*vec2(1.1,1.0),d)*vs,0.0,1.0);c*=vig;
+ float lum=dot(c,vec3(0.3,0.59,0.11));c=mix(c,vec3(lum)*vec3(1.02,0.98,0.96),uFear*0.4);
+ float e=clamp(length(d)*2.2-0.45,0.0,1.0)*uRed;c=mix(c,vec3(c.r*0.5+0.32,c.g*0.15,c.b*0.15),e);c+=(h(fc+fract(uTime)*57.0)-0.5)*uGrain;}
+c*=uBright;c=floor(c*uLevels+bayer(fc))/uLevels;gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`;
+// Bloom: bright-pass + 4x downsample, then a separable blur at quarter resolution.
+const BRIGHT_FS=PREC+`uniform sampler2D uS;uniform vec2 uTx;varying vec2 vUv;
+// alpha holds how much a surface glows (emissive), so lit-but-plain surfaces barely bloom
+void main(){vec4 s=texture2D(uS,vUv+uTx*vec2(-1.0,-1.0))+texture2D(uS,vUv+uTx*vec2(1.0,-1.0))+texture2D(uS,vUv+uTx*vec2(-1.0,1.0))+texture2D(uS,vUv+uTx*vec2(1.0,1.0));s*=0.25;
+float m=max(s.r,max(s.g,s.b));gl_FragColor=vec4(s.rgb*(smoothstep(0.2,0.65,s.a)*smoothstep(0.03,0.25,m)+0.12*smoothstep(0.9,1.0,m)),1.0);}`;
+const BLUR_FS=PREC+`uniform sampler2D uS;uniform vec2 uDir;varying vec2 vUv;
+void main(){vec3 c=texture2D(uS,vUv).rgb*0.227;c+=(texture2D(uS,vUv+uDir*1.3846).rgb+texture2D(uS,vUv-uDir*1.3846).rgb)*0.3162;c+=(texture2D(uS,vUv+uDir*3.2308).rgb+texture2D(uS,vUv-uDir*3.2308).rgb)*0.0703;gl_FragColor=vec4(c,1.0);}`;
+// Dust motes: points that wrap around the viewer and only show inside the light cone.
+const DUST_VS=`attribute vec3 aP;uniform mat4 uVP;uniform vec3 uCen;uniform float uT;uniform vec3 uSPos;uniform vec3 uSDir;uniform vec2 uSCone;uniform float uSRng;uniform float uPx;varying float vA;
+void main(){vec3 q=aP*4.0+vec3(sin(uT*0.31+aP.y*40.0)*0.09,uT*(0.012+0.03*aP.z)-0.02*uT,cos(uT*0.27+aP.x*37.0)*0.09);
+vec3 p=uCen+(fract((q-uCen)/4.0+0.5)-0.5)*4.0;vec3 sd=p-uSPos;float sl=length(sd)+0.0001;float cone=smoothstep(uSCone.y,uSCone.x,dot(sd/sl,uSDir));
+float sa=clamp(1.0-sl/(uSRng*0.4),0.0,1.0);vA=cone*sa*sa*smoothstep(0.2,0.6,sl)*(0.4+0.6*fract(aP.x*91.7));
+vec4 cp=uVP*vec4(p,1.0);if(vA<0.004){gl_Position=vec4(2.0,2.0,2.0,1.0);gl_PointSize=1.0;}else{gl_Position=cp;gl_PointSize=clamp(uPx/cp.w,1.0,3.0);}}`;
+const DUST_FS=PREC+`uniform vec3 uCol;varying float vA;void main(){gl_FragColor=vec4(uCol*vA,1.0);}`;
+function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;};
+ const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
+ if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
+let MP,PP,BRP,BLP,DUP;
+try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uSPos','uSDir','uSCol','uSCone','uSRng','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil']);
+ PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse']);
+ BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
+ DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}
+catch(e){console.error(e);fatal("Your graphics driver couldn't compile this game's shaders. Try another browser.");return;}
+const ATEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,ATL.S,ATL.S,0,gl.RGBA,gl.UNSIGNED_BYTE,ATL.d);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+let creepyOn=false;
+function setCreepy(on){if(on===creepyOn)return;creepyOn=on;gl.bindTexture(gl.TEXTURE_2D,ATEX);for(const n of['posterA','posterB']){const t=ATL.px[n][on?1:0],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<buf.length;i++)buf[i]=(i&3)===3?255:t.d[i];gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}}
