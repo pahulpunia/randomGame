@@ -105,7 +105,8 @@ function buildProps(){const g=WG;srand(777);
  g.tex('white').tube([[19.35,0,22.6],[19.38,0.6,22.6],[19.33,1.12,22.62]],[0.004,0.004,0.004],3,[.8,.8,.8]).sph(19.33,1.22,22.62,0.09,0.11,0.09,7,5,[.75,.06,.06],0.03);
  g.push().t(12.3,0.03,18.6).rz(1.5).ry(0.4).tex('white').cyl(0,0,0,0.05,0,0.14,6,[.2,.6,.9]).pop();
  // ---- security cameras
- for(const c of CAMS){const yaw=Math.atan2(Math.cos(c.a),Math.sin(c.a)),cy=c.h+0.05,top=CH[Math.floor(c.y)*MW+Math.floor(c.x)];g.tex('metalp').tube([[c.x,top,c.y],[c.x,cy+0.03,c.y]],[0.015,0.015],4,[.3,.3,.3]);g.push().t(c.x,cy,c.y).ry(yaw).rx(-c.p).tex('white').box(0,0,0.0,0.09,0.07,0.17,[.75,.75,.72]).cyl(0,0.085,0,0.03,0.03,0.02,6,[.1,.1,.1]).pop();
+ for(const c of CAMS){const yaw=Math.atan2(Math.cos(c.a),Math.sin(c.a)),cy=c.h+0.06,top=CH[Math.floor(c.y)*MW+Math.floor(c.x)],bx=c.x-Math.cos(c.a)*0.13,by=c.y-Math.sin(c.a)*0.13;// housing sits behind and above the lens so it never blocks the feed
+  g.tex('metalp').tube([[bx,top,by],[bx,cy+0.03,by]],[0.015,0.015],4,[.3,.3,.3]);g.push().t(bx,cy,by).ry(yaw).rx(-c.p).tex('white').box(0,0,0.0,0.09,0.07,0.17,[.75,.75,.72]).cyl(0,0.085,0,0.03,0.03,0.02,6,[.1,.1,.1]).pop();
   c.led=nd(D(q=>{q.tex('white').sph(0.03,0.04,0.04,0.012,0.012,0.012,4,3,[1,.1,.08],0);}),[c.x,cy,c.y],[-c.p,yaw,0]);c.led.tint=[1,1,1,1];PROPN.push(c.led);}
  // ---- light fixtures
  for(const L of LIGHTS){const n=Math.max(L.c[0],L.c[1],L.c[2])||1,fc=[Math.min(1,L.c[0]/n),Math.min(1,L.c[1]/n),Math.min(1,L.c[2]/n)];let q=null;

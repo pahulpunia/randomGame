@@ -128,7 +128,8 @@ function spatialL(L,x,y,vol,maxD){if(!L)return;const dx=x-P.x,dy=y-P.y,d=Math.hy
  L.g.gain.setTargetAtTime(g,t,0.08);L.lp.frequency.setTargetAtTime(occ?700:16000,t,0.1);L.rs.gain.setTargetAtTime(g*0.35,t,0.1);
  if(L.pn){const rx=-Math.sin(P.a),ry=Math.cos(P.a);L.pn.pan.setTargetAtTime(d>0.05?clamp((dx*rx+dy*ry)/d,-1,1)*0.85:0,t,0.05);}}
 // Gus's feet: a metal step, a heavy metal thud and a low synth thump, with the odd servo whir.
-function sfxGusStep(x,y,v){if(!AC||!near(x,y,22))return;const ok=playS('gstep',{x,y,max:22,vol:0.95*v,rate:0.7,vary:0.08,rev:0.35});
- playS('gthud',{x,y,max:22,vol:0.75*v,rate:0.78,vary:0.06,rev:0.3});sfxThud(x,y,ok?0.55*v:v);if(ok&&Math.random()<0.22)playS('servo',{x,y,max:16,vol:0.22*v,rate:0.85,delay:0.06});}
+// Gus's feet: a deep, muffled metal stomp (pitched-down impact + low synth thump) with only a little clank on top
+function sfxGusStep(x,y,v){if(!AC||!near(x,y,22))return;const ok=playS('gthud',{x,y,max:22,vol:0.95*v,rate:0.5,vary:0.05,lp:900,rev:0.35});
+ playS('gstep',{x,y,max:22,vol:0.28*v,rate:0.5,vary:0.05,lp:600,rev:0.3});sfxThud(x,y,ok?0.9*v:1.2*v);if(ok&&Math.random()<0.18)playS('servo',{x,y,max:16,vol:0.2*v,rate:0.8,delay:0.08});}
 function sfxThunder(){if(playS('thunder',{vol:0.55,lp:900,rev:0.15,vary:0.06}))return;sfxBoom(0.5);}
 function sfxPhone(){if(playS('phone',{x:16.9,y:19.3,max:12,vol:0.6,rev:0.35,vary:0}))return;for(let k=0;k<2;k++){setTimeout(()=>{if(STATE==='play')sfxBlip(880);},k*900);}}
