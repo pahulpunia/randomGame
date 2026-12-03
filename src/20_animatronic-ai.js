@@ -1,5 +1,6 @@
 /* ================= ANIMATRONIC AI ================= */
 function pickRoam(a){a.lurked=false;let w;const r=Math.random();
+ if(gameT<(a.calmUntil||0)){const far=WAYPOINTS.filter(p=>Math.hypot(p[0]-P.x,p[1]-P.y)>9&&p[1]<13);if(far.length){w=far[Math.floor(Math.random()*far.length)];if(!setPath(a,w[0],w[1],true))a.path=[];return;}}
  if(inOffice(P.x,P.y)&&r<0.5)w=Math.random()<0.5?[12.5,21.5]:[19.5,21.5];
  else if(r<0.75){const s=WAYPOINTS.slice().sort((p,q)=>Math.hypot(p[0]-P.x,p[1]-P.y)-Math.hypot(q[0]-P.x,q[1]-P.y));w=s[Math.floor(Math.random()*3)];}
  else w=WAYPOINTS[Math.floor(Math.random()*WAYPOINTS.length)];
@@ -15,8 +16,11 @@ function atOfficeDoor(a,chasing){const d=doorOutside(a);if(!d||!inOffice(P.x,P.y
  if(d.target===0||d.open<0.9){a.state='door';a.bdoor=d;a.timer=rand(3.5,6.5);a.bangT=0.3;return true;}
  if(!a.lurked){a.lurked=true;a.state='lurk';a.lurkDoor=d;a.timer=chasing?rand(0.45,0.85):rand(NC.gus.lurk[0],NC.gus.lurk[1]);a.lurkDur=a.timer;a.lurkV=chasing?0:(Math.random()<0.4?1:0);sfxGrowl(a.x,a.y);return true;}
  a.state='charge';a.repath=0;return true;}
+// Gus wakes once the phone call is over (plus c.call seconds), or at the latest 90 s after c.start.
+// For the first c.calm seconds he only wanders the far side of the building.
+function gusWakes(c){if(gameT<c.start)return false;return c.call===undefined||gameT>=c.start+90||(callEnd>=0&&gameT>=callEnd+c.call);}
 function updateGus(a,dt){const c=NC.gus;
- if(a.state==='off'){if(gameT>=c.start){a.state='idle';a.timer=rand(2,6);}return;}
+ if(a.state==='off'){if(gusWakes(c)){a.state='idle';a.timer=rand(2,6);a.calmUntil=gameT+(c.calm||0);}return;}
  a.moving=false;const dP=Math.hypot(P.x-a.x,P.y-a.y);
  const calm=a.state==='idle'||a.state==='roam'||a.state==='pause'||a.state==='search';
  const heard=calm&&gusHears(a,dP),seen=calm&&gameT>a.ignoreUntil&&gusSees(a,dP),clear=(seen||heard)&&los(a.x,a.y,P.x,P.y);

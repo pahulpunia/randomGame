@@ -81,4 +81,5 @@ const ATEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.pixelStorei(
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,ATL.S,ATL.S,0,gl.RGBA,gl.UNSIGNED_BYTE,ATL.d);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 let creepyOn=false;
+function swapTex(n,v){const t=ATL.px[n][v],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<t.w*t.h;i++){buf[i*4]=t.d[i*4];buf[i*4+1]=t.d[i*4+1];buf[i*4+2]=t.d[i*4+2];buf[i*4+3]=255;}gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}
 function setCreepy(on){if(on===creepyOn)return;creepyOn=on;gl.bindTexture(gl.TEXTURE_2D,ATEX);for(const n of['posterA','posterB']){const t=ATL.px[n][on?1:0],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<buf.length;i++)buf[i]=(i&3)===3?255:t.d[i];gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}}

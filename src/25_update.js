@@ -16,8 +16,8 @@ function updatePlay(dt){
  let nd_=99;for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
  if(nd_<6.5){heartT-=dt;if(heartT<=0){const k=1-nd_/6.5;sfxHeart(0.35+k*0.65);heartT=1.15-k*0.7;redPulse=Math.max(redPulse,0.15+k*0.45);}}
  redPulse=Math.max(0,redPulse-dt*1.2);glitch=Math.max(0,glitch-dt);camStatic=Math.max(0,camStatic-dt*1.6);shake=Math.max(0,shake-dt*2);
- if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state!=='off':m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0};msgQ.splice(i,1);break;}}}
- else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+4.5)msgCur=null;}
+ if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state!=='off':m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
+ else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+(msgCur.hold===undefined?4.5:msgCur.hold)){msgCur=null;if(callEnd<0&&!msgQ.some(m=>typeof m.k==='number'))callEnd=gameT;}}
  if(posterCreepy>0){posterCreepy-=dt;if(posterCreepy<=0)setCreepy(false);}if(hall){hall.t-=dt;if(hall.t<=0)hall=null;}
  if(gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();
   if(r<0.35){hall={type:'face',t:rand(0.06,0.14),who:['gus','oph','grin'][Math.floor(Math.random()*3)]};sfxWhisper();}
@@ -25,4 +25,4 @@ function updatePlay(dt){
   else{posterCreepy=rand(6,12);setCreepy(true);}}}
  ambT-=dt;if(ambT<=0&&!PO){ambT=rand(7,18);const cand=FLOORS.filter(i=>{const d=Math.hypot(i%MW+.5-P.x,Math.floor(i/MW)+.5-P.y);return d>5&&d<14;});if(cand.length){const i=cand[Math.floor(Math.random()*cand.length)],x=i%MW+.5,y=Math.floor(i/MW)+.5,r=Math.random();
   if(r<0.3)sfxClank(x,y);else if(r<0.5)sfxCreak(x,y);else if(r<0.66&&gameT>HOUR*1.5)sfxLaugh(x,y);else if(r<0.82){sfxThud(x,y,0.5);setTimeout(()=>sfxThud(x,y,0.45),450);}else if(r<0.9&&NIGHT>=3)sfxHum(x,y);else sfxWhisper();}}
- updateLoops();}
+ updateEvents(dt);updateInstruments();updateLoops();}

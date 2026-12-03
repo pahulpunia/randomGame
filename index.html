@@ -32,6 +32,8 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
 .btn:hover,.btn:focus-visible{opacity:1;outline:none}
 .btn:hover::before,.btn:focus-visible::before{content:"";position:absolute;left:.25rem;top:50%;width:.6rem;height:.6rem;margin-top:-.3rem;background:#c8282a}
 .btn[disabled]{opacity:.22;pointer-events:none}
+.hide7{display:none}
+#tapeLine{margin:.6rem 0 0 1.5rem;font-size:12px}
 .sub{font-size:13px;letter-spacing:.06em;opacity:.6;margin:.1rem 0 1rem;max-width:36rem}
 .tip{font-size:14px;line-height:1.5;opacity:.85;max-width:34rem;margin:0 auto .6rem;letter-spacing:.02em}
 .row{display:flex;gap:1.2rem;flex-wrap:wrap;justify-content:center}
@@ -48,9 +50,10 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
 #tbUse{right:calc(20px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:80px;height:80px;font-size:13px}
 #tbLight{right:calc(112px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
 #tbRun{right:calc(26px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom))}
+#tbWatch{right:calc(112px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom))}
 #tbCam{right:calc(12px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top))}
 #tbPause{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;font-size:13px}
-#touch.cams #tbUse,#touch.cams #tbLight,#touch.cams #tbRun,#touch.cams #stick{display:none!important}
+#touch.cams #tbUse,#touch.cams #tbLight,#touch.cams #tbRun,#touch.cams #tbWatch,#touch.cams #stick{display:none!important}
 #stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(230,226,214,.25);display:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(230,226,214,.32)}
 #rot{font-size:12px;letter-spacing:.08em;color:#d03030;margin-top:.8rem;display:none}
@@ -66,7 +69,9 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
   <div id="err"></div>
   <button class="btn" id="bNew"></button>
   <button class="btn" id="bCont"></button>
+  <button class="btn hide7" id="b7"></button>
   <button class="btn" id="bHelp"></button>
+  <div class="sub" id="tapeLine"></div>
   <div id="rot">Turn your phone sideways to play.</div>
 </div>
 
@@ -107,6 +112,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
   <div class="tb" id="tbUse" data-k="use">USE</div>
   <div class="tb on" id="tbLight" data-k="light">LIGHT</div>
   <div class="tb" id="tbRun" data-k="run">RUN</div>
+  <div class="tb" id="tbWatch" data-k="watch">TIME</div>
   <div class="tb hide" id="tbCam" data-k="cam">CAM</div>
   <div class="tb" id="tbPause" data-k="pause">II</div>
 </div>
@@ -256,6 +262,7 @@ function tSuit(){srand(53);const t=mk(32,32);fill(t,(x,y,n)=>{const v=x%5===0?96
 function tScreenG(){srand(54);const t=mk(32,24);fill(t,(x,y,n)=>[6,22+n*6,10]);for(let y=2;y<22;y+=3){let x=2;while(x<30){const L=1+Math.floor(sr()*5);if(sr()<0.75)for(let i=0;i<L&&x+i<30;i++)px(t,x+i,y,[70,210,100]);x+=L+1;}}for(let y=0;y<24;y+=2)for(let x=0;x<32;x++)dark(t,x,y,0.7);return t;}
 function tScreenB(){srand(55);const t=mk(32,24);fill(t,(x,y,n)=>{const v=n*80;return[40+v,62+v,96+v];});return t;}
 function tArcade(){srand(56);const t=mk(32,24);fill(t,()=>[4,4,10]);const G=[70,230,90];for(let r=0;r<3;r++)for(let c=0;c<5;c++){const x=3+c*6,y=3+r*4;px(t,x,y,G);px(t,x+2,y,G);rect(t,x,y+1,3,1,G);px(t,x+1,y+2,G);}rect(t,14,20,4,2,[230,230,80]);px(t,15,19,[230,230,80]);for(let x=0;x<32;x+=3)px(t,x,23,[60,60,200]);return t;}
+function tArcadeHi(){const t=mk(32,24);fill(t,()=>[4,4,10]);const Y=[230,230,80],R=[230,60,60];txt(t,'HISCORE',2,1,Y,1);for(let r=0;r<3;r++)txt(t,'GUS 999',2,8+r*5,r?[180,40,40]:R,1);return t;}
 function tMarquee(){srand(57);const t=mk(32,12);fill(t,(x,y,n)=>[230+n*10,150+n*10,40]);txt(t,'PLAY',8,3,[120,20,20]);return t;}
 function tHazard(){const t=mk(16,16);fill(t,(x,y)=>(((x+y)>>2)&1)?[210,170,30]:[22,20,18]);return t;}
 function tWhite(){const t=mk(4,4);fill(t,()=>[255,255,255]);return t;}
@@ -296,8 +303,10 @@ function tFurD(){srand(57);const t=mk(32,32);fill(t,(x,y,n)=>{const v=140+n*80;r
 const ATL={S:512,d:new Uint8Array(512*512*4),r:{},px:{}};
 (function(){const list=[['wall',texWall()],['posterA',texPoster(0,0)],['posterB',texPoster(1,0)],['tile',texTile()],['metal',texMetal()],['office',texOffice(1)],['office2',texOffice(0)],['stagewall',texStageWall()],['door',texDoor()],['curtain',texCurtain()],['skirt',texSkirt()],['banner',texBanner()],
   ['fCheck',fChecker()],['fConc',fConc()],['fKTile',fKTile()],['fCarpet',fCarpet()],['fWood',fWood()],['ceil',ceilT()],['ceilD',ceilD()],['cloth',tCloth()],['card',tCard()],['woodp',tWood()],['metalp',tMetal()],['fur',tFur()],['feather',tFeather()],['suit',tSuit()],
-  ['screenG',tScreenG()],['screenB',tScreenB()],['arcadeS',tArcade()],['marquee',tMarquee()],['hazard',tHazard()],['white',tWhite()],['endo',tEndo()],['porcelain',tPorcelain()],['furD',tFurD()]];
+  ['screenG',tScreenG()],['screenB',tScreenB()],['arcadeS',tArcade()],['marquee',tMarquee()],['hazard',tHazard()],['white',tWhite()],['endo',tEndo()],['porcelain',tPorcelain()],['furD',tFurD()],
+  ['clockF',mk(64,24)],['meterF',mk(64,24)],['drawing',texDrawing(0)]];
  ATL.px.posterA=[list[1][1],texPoster(0,1)];ATL.px.posterB=[list[2][1],texPoster(1,1)];
+ const arc=list.find(e=>e[0]==='arcadeS')[1],drw=list.find(e=>e[0]==='drawing')[1];ATL.px.arcadeS=[arc,tArcadeHi()];ATL.px.drawing=[drw,texDrawing(1)];
  list.sort((a,b)=>b[1].h-a[1].h);let x=0,y=0,rowH=0;const S=ATL.S;
  for(const[n,t]of list){if(x+t.w>S){x=0;y+=rowH+1;rowH=0;}
   for(let j=0;j<t.h;j++)for(let i=0;i<t.w;i++){const s=(j*t.w+i)*4,d=((y+j)*S+x+i)*4;ATL.d[d]=t.d[s];ATL.d[d+1]=t.d[s+1];ATL.d[d+2]=t.d[s+2];ATL.d[d+3]=255;}
@@ -356,7 +365,7 @@ let lampFlick=0;
 // Lights near an active Gus stutter as he passes, and the desk lamp flickers when something is at the office.
 function updateLights(dt){LR.fill(AMB[0]);LG.fill(AMB[1]);LB.fill(AMB[2]);
  const gx=(STATE==='play'&&GUS&&GUS.state!=='off'&&!GUS.hidden&&!PO)?GUS:null;
- for(const L of LIGHTS){let m0=lightMul(L,NOW,dt)*globalLight;
+ for(const L of LIGHTS){let m0=lightMul(L,NOW,dt)*globalLight*(L.ev===undefined?1:L.ev);
   if(L.gf>0){L.gf-=dt;m0*=0.08;}else if(gx&&L.h>1.3){const d=Math.hypot(L.x-gx.x,L.z-gx.y);if(d<3.4&&Math.random()<dt*4*(1-d/3.4))L.gf=rand(0.04,0.2);}
   if(L.f==='lamp'&&lampFlick>0&&!(L.gf>0)&&Math.random()<dt*7)L.gf=rand(0.03,0.14);
   L.cur=m0;const m=L.cur;if(m<=0.002)continue;const cr=L.c[0]*m,cg=L.c[1]*m,cb=L.c[2]*m,mp=L.map;for(let i=0;i<NT;i++){const v=mp[i];if(v>0){LR[i]+=v*cr;LG[i]+=v*cg;LB[i]+=v*cb;}}}}
@@ -448,6 +457,7 @@ const ATEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.pixelStorei(
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,ATL.S,ATL.S,0,gl.RGBA,gl.UNSIGNED_BYTE,ATL.d);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 let creepyOn=false;
+function swapTex(n,v){const t=ATL.px[n][v],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<t.w*t.h;i++){buf[i*4]=t.d[i*4];buf[i*4+1]=t.d[i*4+1];buf[i*4+2]=t.d[i*4+2];buf[i*4+3]=255;}gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}
 function setCreepy(on){if(on===creepyOn)return;creepyOn=on;gl.bindTexture(gl.TEXTURE_2D,ATEX);for(const n of['posterA','posterB']){const t=ATL.px[n][on?1:0],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<buf.length;i++)buf[i]=(i&3)===3?255:t.d[i];gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}}
 /* ---- 08_math.js ---- */
 /* ================= MATH ================= */
@@ -790,6 +800,11 @@ function buildProps(){const g=WG;srand(777);
  g.tex('metalp').cyl(15.15,0.515,19.22,0.06,0.06,0.02,8,[.2,.2,.2]).tube([[15.15,0.53,19.22],[15.17,0.78,19.25],[15.22,0.88,19.38]],[0.012,0.012,0.012],4,[.2,.2,.2]);g.push().t(15.24,0.86,19.43).rx(0.5).cyl(0,-0.08,0,0.08,0.035,0.09,8,[.15,.32,.22],0,true).pop();
  g.cyl(16.72,0.515,19.24,0.05,0.05,0.02,8,[.2,.2,.2]).tube([[16.72,0.53,19.24],[16.72,0.66,19.24]],[0.012,0.012],4,[.25,.25,.25]).sph(16.72,0.68,19.25,0.04,0.04,0.05,6,4,[.35,.37,.35]);
  const fan=nd(D(q=>{for(let b=0;b<3;b++)q.push().rz(b*TAU/3).tex('metalp').box(0,0.055,0,0.035,0.1,0.006,[.62,.64,.62]).pop();}),[16.72,0.68,19.31]);fan.isFan=true;PROPN.push(fan);
+ // wall clock and power panel: dark housings, faces drawn by DESK INSTRUMENTS (em 1 = they glow)
+ for(const[cx,nm]of[[15.55,'clockF'],[16.48,'meterF']]){g.tex('white').box(cx,1.17,19.035,0.47,0.2,0.07,[.05,.05,.055]);
+  g.tex(nm).quad([cx-0.21,1.0915,19.071],[cx+0.21,1.0915,19.071],[cx+0.21,1.2485,19.071],[cx-0.21,1.2485,19.071],[1,1,1],1,null,[0,0,1],[[0,0],[1,0],[1,1],[0,1]]);}
+ g.tex('white').tube([[15.55,1.07,19.03],[15.62,0.92,19.04],[15.6,0.86,19.2]],[0.006,0.006,0.006],3,[.08,.08,.08]);
+ g.tex('white').box(16.92,0.98,22.985,0.33,0.43,0.004,[.9,.88,.82]);g.tex('drawing').quad([17.07,0.775,22.981],[16.77,0.775,22.981],[16.77,1.175,22.981],[17.07,1.175,22.981],[1,1,1],0,null,[0,0,-1],[[0,0],[1,0],[1,1],[0,1]]);
  powered(nd(D(q=>{q.tex('screenG').box(15.55,0.69,19.545,0.34,0.24,0.006,[1,1,1]);q.tex('screenB').box(16.5,0.665,19.545,0.28,0.2,0.006,[1,1,1]);})),0.85).isScreen=true;
  g.tex('white').box(16.0,0.42,22.25,0.42,0.06,0.42,[.12,.12,.14]).box(16.0,0.7,22.45,0.42,0.5,0.05,[.12,.12,.14]);g.tex('metalp').cyl(16.0,0.08,22.25,0.025,0.025,0.32,5,[.3,.3,.3]);for(let k=0;k<5;k++){const a=k/5*TAU;g.box(16+Math.cos(a)*0.14,0.04,22.25+Math.sin(a)*0.14,0.06,0.03,0.06,[.2,.2,.2]);}
  g.cyl(14.35,0,22.65,0.12,0.14,0.32,8,[.24,.26,.24]);g.box(16,1.595,21,0.5,0.01,0.5,[.12,.12,.12]);
@@ -816,6 +831,27 @@ function buildProps(){const g=WG;srand(777);
   else if(L.fx==='lamp'){q=D(b=>{b.tex('white').sph(0,0,0,0.026,0.026,0.026,5,3,fc,0);});}
   if(q){L.node=nd(q,L.fxp||[L.x,L.h,L.z]);L.node.tint=[1,1,1,0];PROPN.push(L.node);}}
  return genLight;}
+/* ---- 11b_event-props.js ---- */
+/* ================= EVENT PROPS ================= */
+// Models for the night events and tapes. They are built here, with the rest of the props, before the mesh buffers are uploaded.
+// a chair "audience" lined up in the west hall, facing the office (night 3)
+const AUD=[];
+function buildAudience(){for(let i=0;i<4;i++){const n=nd(D(g=>{g.tex('woodp').box(0,0.22,0,0.3,0.04,0.3,[.5,.36,.22]).box(0,0.48,-0.13,0.3,0.5,0.04,[.46,.33,.2]);for(const[sx,sz]of[[-0.12,-0.12],[0.12,-0.12],[-0.12,0.12],[0.12,0.12]])g.box(sx,0.1,sz,0.03,0.2,0.03,[.4,.28,.18]);
+  g.tex('white').box(0,0.62,-0.105,0.16,0.07,0.01,[.9,.85,.7]);}),[0,0,0],[0,0,0]);n.hide=true;AUD.push(n);PROPN.push(n);}}
+// ---- collectible tapes ----
+const TAPES=[
+ {n:1,x:16.6,y:15.35,h:0.94,lines:["TAPE 1. HAROLD GRINWELL, MAINTENANCE LOG. MARCH 3, 1983.","THE BAND IS FINISHED. GUS, OPHELIA, AND MY PRIDE AND JOY, MR. GRIN. THE KIDS ARE GOING TO LOVE THEM.","I CAST MR. GRIN'S FACE FROM MY OWN. CALL IT VANITY. HE SMILES BETTER THAN I DO."]},
+ {n:2,x:3.3,y:1.55,h:0.03,lines:["TAPE 2. JUNE 1985.","GUS KEEPS WALKING OFF THE STAGE AFTER CLOSING. HIS PROGRAM SAYS 'FIND THE BIRTHDAY KID'. I NEVER WROTE THAT.","I TOLD THE NIGHT STAFF TO KEEP THEIR LIGHTS LOW AND THEIR FEET QUIET. HE CAN'T SEE WELL IN THE DARK."]},
+ {n:3,x:29.5,y:11.5,h:0.03,lines:["TAPE 3. NOVEMBER 1986.","OPHELIA'S EYE CRACKED DURING A SHOW. SHE FROZE THE MOMENT A CHILD LOOKED AT HER.","SHE ONLY MOVES WHEN NOBODY IS WATCHING. LIKE SHE'S SHY. LIKE SHE'S HIDING SOMETHING."]},
+ {n:3,x:4.5,y:11.6,h:0.03,lines:["TAPE 4. MAY 1987.","THE INCIDENT. I WON'T SAY IT ON TAPE. MR. GRIN IS OFF THE STAGE FOR GOOD.","THE COMPANY WANTS HIM SCRAPPED. I CAN'T DO IT. NOT WITH MY FACE ON HIM."]},
+ {n:4,x:2.6,y:21.5,h:0.03,lines:["TAPE 5. JULY 1987.","I'VE BEEN STAYING LATE TO FIX HIM. HE HUMS WHILE I WORK. THE SAME SONG THE MUSIC BOX PLAYS.","THE LIGHT HURTS HIS EYES. HOLD IT ON HIS SMILE AND HE SCREAMS AND GOES AWAY. BUT HE ALWAYS COMES BACK."]},
+ {n:5,x:29.4,y:1.5,h:0.03,lines:["TAPE 6. AUGUST 1987.","THE NEW NIGHT GUARD, DALE, ASKED WHO KEEPS CALLING THE OFFICE AT MIDNIGHT. I SAID NOBODY. HE PLAYED ME THE ANSWERING MACHINE.","IT WAS MY VOICE."]},
+ {n:5,x:28.5,y:21.55,h:0.03,lines:["TAPE 7. SEPTEMBER 1987.","I CAN'T FEEL MY HANDS ANYMORE. MR. GRIN DOESN'T NEED ME TO FIX HIM NOW. HE SAYS HE'LL FIX ME.","IF ANYONE FINDS THESE: DON'T STAY PAST SIX. AND DON'T LET HIM SMILE AT YOU."]},
+ {n:6,x:15.5,y:1.5,h:0.03,lines:["TAPE 8. NO DATE.","HI, NEW HIRE. YOU'VE BEEN SUCH A GOOD LISTENER.","THE BAND NEEDS ONE MORE MEMBER BEFORE THE LAST SHOW. COME AND FIND ME AFTER CLOSING. I'LL BE SMILING."]}];
+const tapeHave=i=>((store.tapes||0)>>i)&1,tapeCount=()=>TAPES.reduce((s,_,i)=>s+tapeHave(i),0);
+function buildTapes(){TAPES.forEach((t,i)=>{t.node=nd(D(g=>{g.tex('white').box(0,0.012,0,0.1,0.022,0.064,[.06,.06,.07]).box(0,0.0235,0,0.07,0.002,0.03,[.85,.8,.62],0.35).box(-0.018,0.024,0,0.012,0.002,0.012,[.12,.12,.12]).box(0.018,0.024,0,0.012,0.002,0.012,[.12,.12,.12]);}),[t.x,0,t.y],[0,0.4+i,0]);
+  t.glint=nd(D(g=>{g.tex('white').box(0,0.035,0,0.02,0.02,0.02,[1,1,.9],1.8);}),[t.x+0.03,0,t.y]);t.glint.tint=[1,1,1,0];t.node.hide=t.glint.hide=true;PROPN.push(t.node,t.glint);});}
+buildAudience();buildTapes();
 /* ---- 12_mascot-models.js ---- */
 /* ================= MASCOT MODELS ================= */
 // Each mascot is a tree of jointed nodes. rig() (MODEL POSES) records rest positions so poses can be blended.
@@ -1062,19 +1098,22 @@ function buildGrin(){
 /* ================= GAME DATA ================= */
 const HOUR=60;
 const NIGHTS=[null,
- {gus:{start:18,walk:1.21,chase:2.26,lurk:[3.6,5.0]},oph:{start:120,interval:4.2},grin:{start:185,speed:0.58},drain:0.09},
- {gus:{start:8,walk:1.35,chase:2.48,lurk:[3.1,4.4]},oph:{start:70,interval:3.4},grin:{start:125,speed:0.66},drain:0.1},
- {gus:{start:4,walk:1.47,chase:2.69,lurk:[2.7,3.9]},oph:{start:40,interval:2.8},grin:{start:80,speed:0.75},drain:0.11},
+ {gus:{start:0,call:20,calm:60,walk:1.21,chase:2.26,lurk:[3.6,5.0]},oph:{start:120,interval:4.2},grin:{start:185,speed:0.58},drain:0.09},
+ {gus:{start:30,call:8,calm:40,walk:1.35,chase:2.48,lurk:[3.1,4.4]},oph:{start:70,interval:3.4},grin:{start:125,speed:0.66},drain:0.1},
+ {gus:{start:18,call:4,calm:25,walk:1.47,chase:2.69,lurk:[2.7,3.9]},oph:{start:40,interval:2.8},grin:{start:80,speed:0.75},drain:0.11},
  {gus:{start:0,walk:1.6,chase:2.91,lurk:[2.3,3.4]},oph:{start:25,interval:2.3},grin:{start:50,speed:0.84},drain:0.12},
  {gus:{start:0,walk:1.75,chase:3.14,lurk:[2.0,3.0]},oph:{start:12,interval:1.9},grin:{start:30,speed:0.93},drain:0.13},
- {gus:{start:0,walk:1.94,chase:3.36,lurk:[1.7,2.6]},oph:{start:0,interval:1.5},grin:{start:12,speed:1.05},drain:0.14}];
+ {gus:{start:0,walk:1.94,chase:3.36,lurk:[1.7,2.6]},oph:{start:0,interval:1.5},grin:{start:12,speed:1.05},drain:0.14},
+ {gus:{start:0,walk:2.0,chase:3.4,lurk:[1.5,2.4]},oph:{start:0,interval:1.35},grin:{start:6,speed:1.12},drain:0.15}];
+const SECRET_END="Harold Grinwell cast Mr. Grin's face from his own. In 1987 he stayed late to fix him, and he never went home. The voice on the phone was his, all along. Grinwell's was torn down on October 19, 1992. The demolition crew never found the mascots' heads. Thanks for playing.";
 const MSGS={
- 1:[[7,"HEY, NEW HIRE. WELCOME TO GRINWELL'S. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],[15,"THE MASCOTS GET... RESTLESS AFTER CLOSING. AND DON'T TOUCH THEM. EVER."],[23,"GUS WANDERS. IF HE SEES YOU, HE CHARGES. KILL YOUR LIGHT AND HIDE, OR SHUT A DOOR."],[32,"THE CAMERAS ONLY WORK FROM THE OFFICE. DOORS AND CAMERAS EAT POWER, SO BE CAREFUL."],['oph',"OPHELIA IS AWAKE. SHE ONLY MOVES WHEN NOBODY IS WATCHING. SO... KEEP WATCHING."],['grin',"IF YOU EVER SEE A SMILE IN THE DARK, SHINE YOUR LIGHT ON IT. DON'T ASK WHY."],['pow',"POWER LOW? THE GENERATOR IS OFF THE WEST HALL. IT'S LOUD THOUGH. REAL LOUD."]],
+ 1:[[7,"HEY, NEW HIRE. WELCOME TO GRINWELL'S. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],[15,"THE MASCOTS GET... RESTLESS AFTER CLOSING. AND DON'T TOUCH THEM. EVER."],[23,"GUS WANDERS. IF HE SEES YOU, HE CHARGES. KILL YOUR LIGHT AND HIDE, OR SHUT A DOOR."],[32,"THE CAMERAS ONLY WORK FROM THE OFFICE. DOORS AND CAMERAS EAT POWER, SO BE CAREFUL."],[41,"ONE MORE THING. IF YOU EVER HEAR BREATHING ON THIS LINE, HANG UP AND DON'T-",{cut:true}],['oph',"OPHELIA IS AWAKE. SHE ONLY MOVES WHEN NOBODY IS WATCHING. SO... KEEP WATCHING."],['grin',"IF YOU EVER SEE A SMILE IN THE DARK, SHINE YOUR LIGHT ON IT. DON'T ASK WHY."],['pow',"POWER LOW? THE GENERATOR IS OFF THE WEST HALL. IT'S LOUD THOUGH. REAL LOUD."]],
  2:[[7,"NIGHT TWO. THEY'RE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],[16,"TIP: OPHELIA FREEZES ON CAMERA TOO. USE THAT."],['grin',"HE'S SMILING AGAIN. KEEP YOUR LIGHT READY."],['pow',"GENERATOR. WEST HALL. YOU REMEMBER."]],
  3:[[7,"NIGHT THREE. IF YOU HEAR CLATTERING BEHIND YOU... TURN AROUND. SLOWLY."],[17,"AND DON'T STARE AT THE POSTERS TOO LONG."]],
- 4:[[7,"NIGHT FOUR. THE LAST GUY WHO HAD THIS SHIFT... NEVER MIND."],[17,"I'M SURE YOU'LL BE FINE. MOSTLY SURE."]],
+ 4:[[7,"HELLO? HELLO. YOU'RE NOT DALE.",{style:'other'}],[15,"DALE DOESN'T WORK HERE ANYMORE. NOBODY ANSWERS THIS PHONE BUT ME.",{style:'other'}],[25,"KEEP SMILING, NEW HIRE. THE BAND LIKES YOU.",{style:'other'}]],
  5:[[7,"NIGHT FIVE. LAST ONE THIS WEEK. THEY KNOW YOUR FACE BY NOW."]],
- 6:[[7,"WHY ARE YOU STILL HERE? NOBODY IS SCHEDULED TONIGHT."],[19,"...WHO LET YOU IN?"]]};
+ 6:[[7,"WHY ARE YOU STILL HERE? NOBODY IS SCHEDULED TONIGHT."],[19,"...WHO LET YOU IN?"],[28,"LISTEN TO ME. GET OUT OF THE BUILDING BEFORE HE-",{cut:true}]],
+ 7:[[6,"YOU FOUND ALL OF MY TAPES.",{style:'other'}],[13,"THEN YOU KNOW WHO I AM. AND YOU KNOW WHAT I WANT.",{style:'other'}],[22,"ONE LAST SHOW. THE WHOLE BAND IS AWAKE TONIGHT.",{style:'other'}]]};
 const WAYPOINTS=[[15.5,3.5],[10,6.5],[21,6.5],[15.5,9.5],[15.5,12.5],[3,9.5],[28,9],[26,2],[5,2],[11.5,16],[19.5,16],[5,19],[25,19],[15.5,16],[12.5,21.5],[19.5,21.5]];
 const CAMS=[
  {n:'SHOW STAGE',x:15.5,y:8.35,h:1.55,p:-0.07,a:-Math.PI/2,sw:0.3},{n:'DINING AREA',x:24.7,y:13.7,h:1.85,p:-0.3,a:-2.5,sw:0.3},{n:'PRIZE ARCADE',x:5.7,y:12.7,h:1.42,p:-0.3,a:-2.3,sw:0.3},
@@ -1216,13 +1255,64 @@ function uText(s,x,y,col,u,align,alpha,shadow){s=String(s).toUpperCase();u=u||UI
  uctx.globalAlpha=alpha==null?1:alpha;if(shadow!==false){uctx.fillStyle='rgba(0,0,0,0.7)';const o=Math.max(1,Math.round(u/2));uGlyphs(s,x+o,y+o,u);}uctx.fillStyle=col;uGlyphs(s,x,y,u);uctx.globalAlpha=1;return w;}
 function uBox(x,y,w,h,col,alpha){uctx.globalAlpha=alpha==null?1:alpha;uctx.fillStyle=col;uctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));uctx.globalAlpha=1;}
 function uRound(x,y,w,h,r){uctx.beginPath();uctx.moveTo(x+r,y);uctx.lineTo(x+w-r,y);uctx.quadraticCurveTo(x+w,y,x+w,y+r);uctx.lineTo(x+w,y+h-r);uctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);uctx.lineTo(x+r,y+h);uctx.quadraticCurveTo(x,y+h,x,y+h-r);uctx.lineTo(x,y+r);uctx.quadraticCurveTo(x,y,x+r,y);uctx.closePath();}
+/* ---- 17b_desk-instruments.js ---- */
+/* ================= DESK INSTRUMENTS ================= */
+// The time and power live in the office, not on the screen: a red digital clock and a power panel hang on the
+// wall above the desk. Their faces are small atlas textures redrawn (and re-uploaded) only when they change.
+// Away from the office, the player checks a wristwatch instead (see drawWatch in HUD DRAWING).
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+// a seven-segment digit at (x,y), w wide and h tall with stroke s; unlit segments stay faintly visible
+function seg7(t,x,y,w,h,s,ch,on,off){const lit=SEG[ch]||'',m=Math.floor((h-s)/2);
+ const bar={a:[x+s,y,w-2*s,s],g:[x+s,y+m,w-2*s,s],d:[x+s,y+h-s,w-2*s,s],f:[x,y+s,s,m-s+1],b:[x+w-s,y+s,s,m-s+1],e:[x,y+m+s,s,h-m-2*s],c:[x+w-s,y+m+s,s,h-m-2*s]};
+ for(const k in bar){const r=bar[k];rect(t,r[0],r[1],r[2],r[3],lit.includes(k)?on:off);}}
+let instKey='',instUp=0;
+function instFace(name){const p=ATL.r[name].pix;return{t:mk(p[2],p[3]),p};}
+function uploadFace(f){const{t,p}=f,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<t.w*t.h;i++){buf[i*4]=t.d[i*4];buf[i*4+1]=t.d[i*4+1];buf[i*4+2]=t.d[i*4+2];buf[i*4+3]=255;}
+ gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}
+function gameClock(){const tot=Math.floor(gameT/HOUR*60),h=Math.floor(tot/60),m=tot%60;return{h:h===0?12:h,m};}
+function updateInstruments(){
+ const dead=PO||power<=0||STATE!=='play',{h,m}=gameClock(),pw=Math.max(0,Math.ceil(power)),n=usage(),blink=Math.floor(NOW*2)%2===0,low=pw<20;
+ // low power makes both faces stutter
+ const fl=!dead&&low&&Math.random()<0.08;
+ const key=dead?'dead':[h,m,pw,n,blink,low&&Math.floor(NOW*3)%2,fl].join();if(key===instKey)return;instKey=key;
+ const C=instFace('clockF'),M=instFace('meterF');
+ const RED=[255,46,30],RGH=[46,10,8],GRN=[90,255,120],GGH=[10,38,18],AMB=[255,190,60],BG=[8,3,3],BG2=[3,7,4];
+ fill(C.t,()=>BG);fill(M.t,()=>BG2);
+ if(!dead&&!fl){
+  // clock: hh:mm with a blinking colon, and AM
+  const s=String(h).padStart(2,' ')+String(m).padStart(2,'0');let x=3;
+  for(let i=0;i<4;i++){if(s[i]!==' ')seg7(C.t,x,4,9,16,2,s[i],RED,RGH);else seg7(C.t,x,4,9,16,2,'',RED,RGH);x+=11;if(i===1){if(blink){rect(C.t,x,8,2,2,RED);rect(C.t,x,15,2,2,RED);}x+=4;}}
+  txt(C.t,'AM',x+1,4,RED,1);txt(C.t,'PM',x+1,15,RGH,1);
+  // power: big percentage, a ten-step bar and five usage lights
+  const ps=String(pw).padStart(3,' '),col=low?(Math.floor(NOW*3)%2?RED:AMB):GRN;
+  for(let i=0;i<3;i++)seg7(M.t,2+i*9,2,7,12,2,ps[i]===' '?'':ps[i],col,GGH);txt(M.t,'%',30,9,col,1);txt(M.t,'PWR',30,2,GGH,1);
+  for(let i=0;i<10;i++){const on=pw>i*10,c=i<2?RED:i<4?AMB:GRN;rect(M.t,2+i*5,18,4,4,on?c:[c[0]*0.14,c[1]*0.14,c[2]*0.14]);}
+  for(let i=0;i<5;i++){const on=i<n,c=i<2?GRN:i<3?AMB:RED;rect(M.t,56,3+i*3.2|0,5,2,on?c:[c[0]*0.14,c[1]*0.14,c[2]*0.14]);}}
+ uploadFace(C);uploadFace(M);}
+// ---- the child's drawing on the office wall (night 1 changes it while you aren't looking) ----
+function texDrawing(v){srand(77);const t=mk(48,64);fill(t,(x,y,n)=>{const b=224+n*10;return[b,b-6,b-22];});
+ const cr=(x0,y0,x1,y1,c)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*2+1;for(let i=0;i<=n;i++){const k=i/n;px(t,Math.round(x0+(x1-x0)*k+(sr()-0.5)*0.8),Math.round(y0+(y1-y0)*k+(sr()-0.5)*0.8),c);}};
+ const BRN=[120,70,30],RD=[200,40,40],BL=[50,80,200],BK=[30,26,24],YL=[230,190,40],GR=[60,150,60];
+ if(!v){// Gus holding hands with a kid under a sun
+  for(let a=0;a<6.3;a+=0.4)cr(38,10,38+Math.cos(a)*7,10+Math.sin(a)*7,YL);ell(t,38,10,3.5,3.5,YL);
+  ell(t,15,26,6,7,BRN);cr(11,20,7,13,BK);cr(19,20,23,13,BK);px(t,13,25,BK);px(t,17,25,BK);cr(13,30,17,30,BK);
+  rect(t,10,33,10,14,BRN);cr(10,36,4,44,BRN);cr(20,37,27,40,BRN);cr(12,47,11,56,BRN);cr(18,47,19,56,BRN);rect(t,13,33,4,2,RD);
+  ell(t,31,34,3,3,[240,200,160]);rect(t,29,37,5,9,BL);cr(29,40,27,40,BL);cr(31,46,30,54,BK);cr(33,46,34,54,BK);
+  for(let x=2;x<46;x++)px(t,x,58+Math.round(Math.sin(x*0.7)),GR);txt(t,'GUS',4,2,RD,1);}
+ else{// the office: two doors, the desk, and something standing in the left doorway
+  cr(3,8,45,8,BK);cr(3,8,3,56,BK);cr(45,8,45,56,BK);cr(3,56,45,56,BK);
+  rect(t,6,22,9,30,[60,58,56]);rect(t,33,22,9,30,[60,58,56]);rect(t,16,40,16,4,BRN);rect(t,18,34,5,5,[90,200,120]);rect(t,25,34,5,5,[90,200,120]);
+  ell(t,24,47,2,3,[240,200,160]);rect(t,22,50,5,5,BL);
+  rect(t,7,24,7,26,BK);ell(t,10,25,3.5,3.5,BK);cr(8,22,6,17,BK);cr(12,22,14,17,BK);px(t,9,25,[255,200,40]);px(t,11,25,[255,200,40]);
+  txt(t,'YOU',17,2,RD,1);for(let i=0;i<4;i++)cr(10+i*0.5,30,10+i,52,RD);}
+ nz(t,6);return t;}
 /* ---- 18_state.js ---- */
 /* ================= STATE ================= */
 let STATE='boot',paused=false;
 let NIGHT=1,NC=NIGHTS[1],gameT=0;
 const P={x:16,y:21.4,a:-Math.PI/2,pitch:0,fy:0,bob:0,bobY:0,flash:true,cams:false,cam:0,stam:STAM_MAX,exh:false,crank:false,mv:0,noise:0};
 let ANIMS=[],GUS,OPH,GRIN,curFlash=0,killerA=null;
-let INTER=null,NEV=null,msgQ=[],msgCur=null,toast=null;
+let INTER=null,NEV=null,msgQ=[],msgCur=null,toast=null,callEnd=-1,fanOn=true;
 let jsT=0,killer='gus',killCause='gus',deadT=0,winT=0,introT=0,overlayShown=false;
 let glitch=0,hall=null,hallT=30,posterCreepy=0,camStatic=0,tabletT=0,shake=0,heartT=0,redPulse=0,ambT=8,genNoiseT=0;
 function makeAnims(){
@@ -1258,6 +1348,7 @@ function emitNoise(x,y,r){NEV={x,y,r,t:0.35};}
 /* ---- 20_animatronic-ai.js ---- */
 /* ================= ANIMATRONIC AI ================= */
 function pickRoam(a){a.lurked=false;let w;const r=Math.random();
+ if(gameT<(a.calmUntil||0)){const far=WAYPOINTS.filter(p=>Math.hypot(p[0]-P.x,p[1]-P.y)>9&&p[1]<13);if(far.length){w=far[Math.floor(Math.random()*far.length)];if(!setPath(a,w[0],w[1],true))a.path=[];return;}}
  if(inOffice(P.x,P.y)&&r<0.5)w=Math.random()<0.5?[12.5,21.5]:[19.5,21.5];
  else if(r<0.75){const s=WAYPOINTS.slice().sort((p,q)=>Math.hypot(p[0]-P.x,p[1]-P.y)-Math.hypot(q[0]-P.x,q[1]-P.y));w=s[Math.floor(Math.random()*3)];}
  else w=WAYPOINTS[Math.floor(Math.random()*WAYPOINTS.length)];
@@ -1273,8 +1364,11 @@ function atOfficeDoor(a,chasing){const d=doorOutside(a);if(!d||!inOffice(P.x,P.y
  if(d.target===0||d.open<0.9){a.state='door';a.bdoor=d;a.timer=rand(3.5,6.5);a.bangT=0.3;return true;}
  if(!a.lurked){a.lurked=true;a.state='lurk';a.lurkDoor=d;a.timer=chasing?rand(0.45,0.85):rand(NC.gus.lurk[0],NC.gus.lurk[1]);a.lurkDur=a.timer;a.lurkV=chasing?0:(Math.random()<0.4?1:0);sfxGrowl(a.x,a.y);return true;}
  a.state='charge';a.repath=0;return true;}
+// Gus wakes once the phone call is over (plus c.call seconds), or at the latest 90 s after c.start.
+// For the first c.calm seconds he only wanders the far side of the building.
+function gusWakes(c){if(gameT<c.start)return false;return c.call===undefined||gameT>=c.start+90||(callEnd>=0&&gameT>=callEnd+c.call);}
 function updateGus(a,dt){const c=NC.gus;
- if(a.state==='off'){if(gameT>=c.start){a.state='idle';a.timer=rand(2,6);}return;}
+ if(a.state==='off'){if(gusWakes(c)){a.state='idle';a.timer=rand(2,6);a.calmUntil=gameT+(c.calm||0);}return;}
  a.moving=false;const dP=Math.hypot(P.x-a.x,P.y-a.y);
  const calm=a.state==='idle'||a.state==='roam'||a.state==='pause'||a.state==='search';
  const heard=calm&&gusHears(a,dP),seen=calm&&gameT>a.ignoreUntil&&gusSees(a,dP),clear=(seen||heard)&&los(a.x,a.y,P.x,P.y);
@@ -1408,7 +1502,8 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
  else if(st==='off'){ // slumped on stage. When nobody is watching, the head turns to follow you.
   RT(m.torso,0.16,0,0);RT(m.neck,0.14,0,0);RT(m.armL.up,0.04,0,-0.04);RT(m.armR.up,0,0,0.05);RT(m.armL.fore,-0.12,0,0);RT(m.armR.fore,-0.05,0,0);
   curl(m.armL.fingers,0.5,0.1);curl(m.armR.fingers,0.3,0.2);RT(m.jaw,0.08,0,0);
-  trackHead(a,dt,rel,dP,1.15);RT(m.head,0.28+a.tpitch,a.tyaw,0.1);k=4;glow=a.track?0.16:0;twitch(a,dt,0.12,0.9);}
+  if(a.stare){const s=a.stare,sd=Math.hypot(s.x-a.x,s.y-a.y);trackHead(a,dt,wrapA(Math.atan2(s.y-a.y,s.x-a.x)-a.face),sd,1.15,s.h);}else trackHead(a,dt,rel,dP,1.15);
+  RT(m.head,0.28+a.tpitch,a.tyaw,0.1);k=4;glow=a.stare?0.7:a.track?0.16:0;twitch(a,dt,0.12,0.9);}
  else{ // idle / paused: breathing, scanning the room, fingers twitching
   const br=Math.sin(NOW*1.6+a.x);RT(m.legL.th,0.02,0,-0.04);RT(m.legR.th,-0.02,0,0.04);RT(m.legL.sh,0.08,0,0);RT(m.legR.sh,0.06,0,0);
   RT(m.torso,0.12+br*0.015,0,0);RT(m.armL.up,0.05,0,-0.06);RT(m.armL.fore,-0.25,0,0);RT(m.armR.up,0,0,0.08);RT(m.armR.fore,-0.1,0,0);
@@ -1421,11 +1516,11 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
  a.ox+=(fx*F-a.ox)*q;a.oz+=(fz*F+Z-a.oz)*q;a.glow+=(glow-a.glow)*Math.min(1,dt*6);m.eyes.tint[3]=a.glow;}
 
 // Head tracking for "inactive" mascots: only moves while the player isn't looking at them.
-function trackHead(a,dt,rel,dP,lim){
+function trackHead(a,dt,rel,dP,lim,th){
  if(STATE==='menu'){a.track=true;a.tyaw+=(a.myaw-a.tyaw)*Math.min(1,dt*2);a.tpitch+=(0.05-a.tpitch)*Math.min(1,dt*2);return;}
  a.track=STATE==='play'&&gameT>HOUR*0.4&&dP<9;
  if(!a.track){a.tyaw*=1-Math.min(1,dt*0.5);a.tpitch*=1-Math.min(1,dt*0.5);return;}
- if(a.obs)return;const want=clamp(-rel,-lim,lim),wp=clamp(Math.atan2((a.vy+a.headY)-(P.fy+EYE),Math.max(0.5,dP))-0.25,-0.3,0.4);
+ if(a.obs)return;const want=clamp(-rel,-lim,lim),wp=clamp(Math.atan2((a.vy+a.headY)-(th===undefined?P.fy+EYE:th),Math.max(0.5,dP))-0.25,-0.3,0.4);
  a.tyaw+=(want-a.tyaw)*Math.min(1,dt*1.6);a.tpitch+=(wp-a.tpitch)*Math.min(1,dt*1.6);}
 
 // Ophelia: a set of frozen poses. She only changes pose while unseen; when you look back you catch the last bit of the motion.
@@ -1492,12 +1587,12 @@ function updateProps(dt){const pw=!PO&&power>0;
  for(const d of DOORS){d.node.p[1]=d.open*1.33-(d.jam>0?Math.sin((1-d.jam/0.5)*Math.PI)*0.4:0);d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);d.btn.tint=pw?(d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
  for(const L of LIGHTS)if(L.node)L.node.tint[3]=L.cur*1.6;
  for(const n of POWERED){n.tint[3]=pw?n.pem*(n.isScreen?0.85+0.15*Math.random():1):0;}
- for(const n of PROPN)if(n.isFan&&pw)n.r[2]+=dt*18;
+ for(const n of PROPN)if(n.isFan&&pw&&fanOn)n.r[2]+=dt*18;
  for(const c of CAMS)c.led.tint[3]=pw&&(NOW%1.6)<0.2?1.2:0;
  genLight.tint[3]=(NOW%1)<(P.crank?0.7:0.15)?1.4:0.1;}
 /* ---- 22_player.js ---- */
 /* ================= PLAYER ================= */
-const keys={},stick={x:0,y:0};let tUse=false,tRun=false;
+const keys={},stick={x:0,y:0};let tUse=false,tRun=false,tWatch=false;
 function updatePlayer(dt){
  if(P.cams){P.mv=0;P.noise=0;P.crank=false;return;}
  let turn=0;if(keys.ArrowLeft)turn-=1;if(keys.ArrowRight)turn+=1;P.a+=turn*2.3*dt;
@@ -1514,7 +1609,10 @@ function updatePlayer(dt){
  const fh=FH[clamp(Math.floor(P.y),0,MH-1)*MW+clamp(Math.floor(P.x),0,MW-1)]||0;P.fy+=(fh-P.fy)*Math.min(1,dt*9);}
 function updateInteract(){INTER=null;if(P.cams||PO)return;const io=inOffice(P.x,P.y);
  for(const d of DOORS){const cx=d.x+.5,cy=d.y+.5,dx=cx-P.x,dy=cy-P.y,dist=Math.hypot(dx,dy);if(dist<(io?2.9:1.7)){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>(dist>1.6?0.6:0.35)||dist<0.8){if(!INTER||dist<INTER.dist)INTER={type:'door',d,dist};}}}
- {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}}
+ {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}
+ // the desk fan: look straight at it from close by
+ if(!INTER||INTER.dist>1){const dx=16.72-P.x,dy=19.31-P.y,dist=Math.hypot(dx,dy);if(dist<1.5&&dist>0.3){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/dist;if(f>0.96)INTER={type:'fan',dist};}}
+ extraInteract();}
 function inDoorway(d){return P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1;}
 // a short cooldown after each use, so the door can't be spammed
 function toggleDoor(d){if(PO||d.cool>0)return;
@@ -1523,7 +1621,7 @@ function toggleDoor(d){if(PO||d.cool>0)return;
  d.cool=0.8;sfxWhir(d.x+.5,d.y+.5);}
 // Something is standing in the doorway: the shutter drops a little, grinds against it and springs back up.
 function jamDoor(d){if(d.jam>0)return;d.jam=0.5;d.shake=0.4;sfxJam(d.x+.5,d.y+.5);toast={t:1.4,s:"IT WON'T CLOSE"};}
-function useAction(){if(STATE!=='play'||paused||P.cams)return;if(INTER&&INTER.type==='door')toggleDoor(INTER.d);}
+function useAction(){if(STATE!=='play'||paused||P.cams)return;if(!INTER)return;if(INTER.type==='door')toggleDoor(INTER.d);else if(INTER.type==='fan'){fanOn=!fanOn;sfxClick();}else useExtra(INTER);}
 function toggleFlash(){if(STATE!=='play'||paused)return;if(PO){sfxClick();return;}P.flash=!P.flash;if(!playS(P.flash?'flash_on':'flash_off',{vol:0.55,vary:0.03,rev:0.05}))sfxClick();updateTouchUI();}
 function toggleCams(){if(STATE!=='play'||paused||PO)return;if(!P.cams&&!inOffice(P.x,P.y)){toast={t:2,s:'THE CAMERAS ONLY WORK FROM THE OFFICE'};sfxBlip(200);return;}
  P.cams=!P.cams;camStatic=0.8;tabletT=0.16;P.crank=false;sfxBlip(P.cams?520:360);CUR.x=W/2;CUR.y=H/2;updateTouchUI();}
@@ -1545,11 +1643,11 @@ function grinLit(a){if(!P.flash||PO||a.hidden)return false;const hy=a.vy+a.headY
 function startNight(n){NIGHT=n;NC=NIGHTS[n];gameT=0;power=100;PO=null;globalLight=1;
  Object.assign(P,{x:16,y:21.4,a:-Math.PI/2,pitch:0,fy:0,bob:0,bobY:0,flash:true,cams:false,cam:0,stam:STAM_MAX,exh:false,crank:false,mv:0,noise:0});
  DOORS.forEach(d=>{d.open=1;d.target=1;d.shake=0;d.jam=0;d.cool=0;});makeAnims();setCreepy(false);
- msgQ=(MSGS[n]||[]).map(m=>({k:m[0],text:m[1]}));msgCur=null;toast=null;NEV=null;glitch=0;hall=null;hallT=rand(25,45);posterCreepy=0;camStatic=0;tabletT=0;shake=0;redPulse=0;ambT=rand(5,10);
- tRun=false;stick.x=stick.y=0;resetScares();beginIntro(n);paused=false;overlayShown=false;['menu','dead','win','pause','help'].forEach(i=>showOv(i,false));showTouch(false);updateTouchUI();setLoops();}
+ msgQ=(MSGS[n]||[]).map(m=>({k:m[0],text:m[1],...(m[2]||{})}));msgCur=null;callEnd=msgQ.some(m=>typeof m.k==='number')?-1:0;fanOn=true;toast=null;NEV=null;glitch=0;hall=null;hallT=rand(25,45);posterCreepy=0;camStatic=0;tabletT=0;shake=0;redPulse=0;ambT=rand(5,10);
+ tRun=false;stick.x=stick.y=0;resetScares();resetEvents(true);instKey='';beginIntro(n);paused=false;overlayShown=false;['menu','dead','win','pause','help'].forEach(i=>showOv(i,false));showTouch(false);updateTouchUI();setLoops();}
 function jumpscare(who,cause){if(STATE!=='play')return;STATE='jumpscare';killer=who;killCause=cause||who;killerA=ANIMS.find(a=>a.id===who);killerA.hidden=false;jsT=0;P.cams=false;P.crank=false;showTouch(false);sfxScream();setLoops();exitLock();}
-function win(){STATE='win';winT=0;P.cams=false;overlayShown=false;showTouch(false);setLoops();exitLock();chime();store.night=Math.min(6,NIGHT+1);store.max=Math.max(store.max,store.night);save();}
-function toMenu(){STATE='menu';paused=false;PO=null;globalLight=1;setCreepy(false);makeAnims();resetScares();menuFade=0;menuShown=true;menuNote={i:0,t:1.5};['dead','win','pause','help'].forEach(i=>showOv(i,false));showOv('menu',true);buildMenu();showTouch(false);exitLock();setLoops();}
+function win(){STATE='win';winT=0;P.cams=false;overlayShown=false;showTouch(false);setLoops();exitLock();chime();if(NIGHT<=6){store.night=Math.min(6,NIGHT+1);store.max=Math.max(store.max,store.night);}if(NIGHT===6&&tapeCount()>=TAPES.length)store.n7=true;if(NIGHT===7)store.n7done=true;save();}
+function toMenu(){STATE='menu';paused=false;PO=null;globalLight=1;setCreepy(false);makeAnims();resetScares();resetEvents(false);menuFade=0;menuShown=true;menuNote={i:0,t:1.5};['dead','win','pause','help'].forEach(i=>showOv(i,false));showOv('menu',true);buildMenu();showTouch(false);exitLock();setLoops();}
 function setPause(on){if(on&&STATE!=='play')return;paused=on;showOv('pause',on);if(on){exitLock();if(AC&&AC.state==='running')AC.suspend();}else{if(AC&&AC.state==='suspended')AC.resume();}}
 /* ---- 25_update.js ---- */
 /* ================= UPDATE ================= */
@@ -1570,8 +1668,8 @@ function updatePlay(dt){
  let nd_=99;for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
  if(nd_<6.5){heartT-=dt;if(heartT<=0){const k=1-nd_/6.5;sfxHeart(0.35+k*0.65);heartT=1.15-k*0.7;redPulse=Math.max(redPulse,0.15+k*0.45);}}
  redPulse=Math.max(0,redPulse-dt*1.2);glitch=Math.max(0,glitch-dt);camStatic=Math.max(0,camStatic-dt*1.6);shake=Math.max(0,shake-dt*2);
- if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state!=='off':m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0};msgQ.splice(i,1);break;}}}
- else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+4.5)msgCur=null;}
+ if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state!=='off':m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
+ else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+(msgCur.hold===undefined?4.5:msgCur.hold)){msgCur=null;if(callEnd<0&&!msgQ.some(m=>typeof m.k==='number'))callEnd=gameT;}}
  if(posterCreepy>0){posterCreepy-=dt;if(posterCreepy<=0)setCreepy(false);}if(hall){hall.t-=dt;if(hall.t<=0)hall=null;}
  if(gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();
   if(r<0.35){hall={type:'face',t:rand(0.06,0.14),who:['gus','oph','grin'][Math.floor(Math.random()*3)]};sfxWhisper();}
@@ -1579,7 +1677,7 @@ function updatePlay(dt){
   else{posterCreepy=rand(6,12);setCreepy(true);}}}
  ambT-=dt;if(ambT<=0&&!PO){ambT=rand(7,18);const cand=FLOORS.filter(i=>{const d=Math.hypot(i%MW+.5-P.x,Math.floor(i/MW)+.5-P.y);return d>5&&d<14;});if(cand.length){const i=cand[Math.floor(Math.random()*cand.length)],x=i%MW+.5,y=Math.floor(i/MW)+.5,r=Math.random();
   if(r<0.3)sfxClank(x,y);else if(r<0.5)sfxCreak(x,y);else if(r<0.66&&gameT>HOUR*1.5)sfxLaugh(x,y);else if(r<0.82){sfxThud(x,y,0.5);setTimeout(()=>sfxThud(x,y,0.45),450);}else if(r<0.9&&NIGHT>=3)sfxHum(x,y);else sfxWhisper();}}
- updateLoops();}
+ updateEvents(dt);updateInstruments();updateLoops();}
 /* ---- 25a_scares.js ---- */
 /* ================= SCARES ================= */
 // fear (0..1) drives breathing, camera shake and the post-processing. Apparitions, fake footsteps and
@@ -1621,26 +1719,117 @@ function updateScares(dt){updateFear(dt);updatePhantom(dt);
  if(bf>0.28){breathT-=dt;if(breathT<=0){const per=lerp(2.6,0.85,clamp((bf-0.28)/0.72,0,1));breathT=per;sfxBreath(lerp(0.025,0.085,bf),per);}}else breathT=Math.min(breathT,0.6);}
 function onPlayerStep(){if(echo&&echo.n>0){echo.n--;sfxStepAt(P.x-Math.cos(P.a)*2.6,P.y-Math.sin(P.a)*2.6,0.85,0.17+Math.random()*0.05);if(echo.n<=0)echo=null;}}
 function resetScares(){phoneT=0.6;thunderT=rand(25,60);fear=0;phantom=null;phantomT=rand(40,70);echo=null;echoT=rand(60,110);breathT=0;camHallT=rand(40,70);lampFlick=0;flkT=0;}
+/* ---- 25b_events.js ---- */
+/* ================= NIGHT EVENTS ================= */
+// Scripted moments that keep each night eventful without giving the player chores, plus the collectible tapes.
+// Night 1 teaches and unsettles; nights 2 to 6 each get a signature event; night 7 (secret) gets everything.
+let EV={},sighting=null;
+const ARCADE_POS=[3.2,9.0],DRAWING_POS=[16.92,22.98];
+// which events run on which night
+const EVN={stare:[1],window:[1,6,7],arcade:{1:130,6:60,7:40},lights:{1:200,6:150,7:100},drawing:[1,7],finale:[1],surge:{2:120,6:240,7:200},audience:[3,7],camMsg:[5,6,7]};
+function resetEvents(playing){if(EV.drawn)swapTex('drawing',0);if(EV.arcadeOn)swapTex('arcadeS',0);
+ for(const L of LIGHTS)L.ev=undefined;GUS.stare=null;sighting=null;
+ EV={stare:0,stareT:0,windowDone:false,arcadeOn:false,arcadeT:0,lights:0,lightsT:0,lightsI:0,drawn:false,drawSeen:false,drawT:0,finale:false,surge:0,surgeT:0,lampT:0,cut:0,cutT:0,camMsgT:0,camMsgCam:-1};
+ placeAudience(playing&&EVN.audience.includes(NIGHT));
+ if(playing&&EVN.audience.includes(NIGHT)){OPH.x=11.6;OPH.y=14.6;OPH.face=Math.PI/2;OPH.vy=FH[14*MW+11];}
+ placeTapes(playing);}
+const evOn=(k)=>Array.isArray(EVN[k])?EVN[k].includes(NIGHT):EVN[k][NIGHT]!==undefined;
+const lookAt=(x,y)=>{const dx=x-P.x,dy=y-P.y;return{d:Math.hypot(dx,dy),da:Math.abs(wrapA(Math.atan2(dy,dx)-P.a))};};
+
+function updateEvents(dt){if(STATE!=='play'||PO)return;
+ // ---- camera stare: Gus turns to look into the stage camera while you're watching another feed, then he's gone
+ if(evOn('stare')&&GUS.state==='off'&&EV.stare<4){
+  const onStage=P.cams&&P.cam===0;
+  if(EV.stare===0&&onStage){EV.stareT+=dt;if(EV.stareT>1.5){EV.stare=1;EV.stareT=0;}}
+  else if(EV.stare===1&&!onStage){EV.stare=2;GUS.stare={x:CAMS[0].x,y:CAMS[0].y,h:CAMS[0].h};}
+  else if(EV.stare===2&&onStage){EV.stareT+=dt;if(EV.stareT>1.4){EV.stare=3;camStatic=1.4;sfxStatic(0.6,0.35);GUS.hidden=true;GUS.stare=null;EV.stareT=0;}}
+  else if(EV.stare===3&&!onStage)EV.stare=4;}
+ if(GUS.hidden&&GUS.state!=='off'&&EV.stare>=3&&EV.stare<9){EV.stare=9;GUS.hidden=false;const far=WAYPOINTS.filter(p=>Math.hypot(p[0]-P.x,p[1]-P.y)>10);const w=far[Math.floor(Math.random()*far.length)]||WAYPOINTS[2];GUS.x=w[0];GUS.y=w[1];GUS.vy=FH[Math.floor(w[1])*MW+Math.floor(w[0])];GUS.path=[];}
+ // ---- a figure standing in the dark dining room that's gone once you look away
+ if(evOn('window')&&!EV.windowDone&&gameT>20&&!P.cams){const r=ROOM[Math.floor(P.y)*MW+Math.floor(P.x)];if(r===R_WHALL||r===R_EHALL||r===R_DINING){if(spawnSighting())EV.windowDone=true;}}
+ if(sighting){const s=sighting,{d,da}=lookAt(s.x,s.y);s.t+=dt;if(da<0.25&&!s.seen){s.seenT+=dt;if(s.seenT>0.35){s.seen=true;sfxStinger(0.5);}}
+  if(P.cams||d<3.2||(s.seen&&da>0.75)||s.t>14||!los(P.x,P.y,s.x,s.y)){if(da<0.3&&d<3.2)glitch=Math.max(glitch,0.4);sighting=null;}}
+ // ---- the arcade switches itself on and plays its tune; every machine now shows the same high score
+ if(evOn('arcade')&&!EV.arcadeOn&&gameT>=EVN.arcade[NIGHT]){EV.arcadeOn=true;swapTex('arcadeS',1);sfxArcadeTune(ARCADE_POS[0],ARCADE_POS[1]);LIGHTS[4].ev=1.8;setTimeout(()=>{if(LIGHTS[4].ev)LIGHTS[4].ev=undefined;},6000);}
+ // ---- the lights go out one by one, coming closer to the office, then all come back
+ if(evOn('lights')&&EV.lights===0&&gameT>=EVN.lights[NIGHT]){EV.lights=1;EV.lightsI=0;EV.lightsT=0;
+  EV.order=LIGHTS.map((L,i)=>i).filter(i=>!inOffice(LIGHTS[i].x,LIGHTS[i].z)).sort((a,b)=>Math.hypot(LIGHTS[b].x-16,LIGHTS[b].z-21)-Math.hypot(LIGHTS[a].x-16,LIGHTS[a].z-21));}
+ if(EV.lights===1){EV.lightsT-=dt;if(EV.lightsT<=0){const i=EV.order[EV.lightsI++],L=LIGHTS[i];L.ev=0;sfxBreaker(L.x,L.z);EV.lightsT=0.55;if(EV.lightsI>=EV.order.length){EV.lights=2;EV.lightsT=4.5;}}}
+ else if(EV.lights===2){EV.lightsT-=dt;if(EV.lightsT<=0){EV.lights=3;for(const L of LIGHTS){if(L.ev===0){L.ev=undefined;L.gf=rand(0.05,0.4);}}sfxBreaker(16,12,1.2);sfxStinger(0.45);}}
+ // ---- the child's drawing in the office changes while your back is turned
+ if(evOn('drawing')&&gameT>=240){const{d,da}=lookAt(DRAWING_POS[0],DRAWING_POS[1]);
+  if(!EV.drawn&&(da>1.1||!inOffice(P.x,P.y))){EV.drawn=true;swapTex('drawing',1);}
+  else if(EV.drawn&&!EV.drawSeen&&inOffice(P.x,P.y)&&da<0.35&&d<3.4){EV.drawT+=dt;if(EV.drawT>0.6){EV.drawSeen=true;sfxStinger(0.55);sfxWhisper();}}}
+ // ---- night 1 finale: just before six, Gus comes for the office
+ if(evOn('finale')&&!EV.finale&&gameT>=HOUR*5.5&&GUS.state!=='off'&&!GUS.hidden){const st=GUS.state;if(st==='idle'||st==='roam'||st==='pause'||st==='search'){EV.finale=true;
+  const d=DOORS.slice().sort((a,b)=>Math.hypot(a.ox-GUS.x,a.oy-GUS.y)-Math.hypot(b.ox-GUS.x,b.oy-GUS.y))[0];GUS.state='search';GUS.lkx=d.ox+0.5;GUS.lky=d.oy+0.5;GUS.lurked=false;setPath(GUS,GUS.lkx,GUS.lky,true);}}
+ // ---- power surge: every light flares, then a blackout, and the desk lamp blows
+ if(evOn('surge')&&EV.surge===0&&gameT>=EVN.surge[NIGHT]){EV.surge=1;EV.surgeT=0.45;for(const L of LIGHTS)L.ev=2.4;sfxBoom(0.7);sfxBreaker(16,20,1.4);}
+ if(EV.surge===1){EV.surgeT-=dt;if(EV.surgeT<=0){EV.surge=2;EV.surgeT=0.9;for(const L of LIGHTS)L.ev=0;power=Math.max(1,power-8);sfxPop(15.24,19.47);}}
+ else if(EV.surge===2){EV.surgeT-=dt;if(EV.surgeT<=0){EV.surge=3;EV.lampT=45;for(const L of LIGHTS)L.ev=undefined;LIGHTS[8].ev=0;}}
+ if(EV.lampT>0){EV.lampT-=dt;if(EV.lampT<=0){LIGHTS[8].ev=undefined;LIGHTS[8].gf=0.3;}}
+ // ---- Mr. Grin's messages, only visible on the cameras
+ if(evOn('camMsg')&&P.cams){if(EV.camMsgCam!==P.cam){EV.camMsgCam=P.cam;EV.camMsgT=0;}EV.camMsgT+=dt;if(EV.camMsgT>1.6&&EV.camMsgT-dt<=1.6){camStatic=Math.max(camStatic,0.9);sfxStatic(0.25,0.2);}}else EV.camMsgCam=-1;
+ updateCut(dt);updateTapes(dt);}
+
+function spawnSighting(){let best=null,bs=-1;
+ for(const i of FLOORS){if(BLOCK[i]||ROOM[i]!==R_DINING)continue;const x=i%MW+.5,y=Math.floor(i/MW)+.5,{d,da}=lookAt(x,y);if(d<5||d>10||da>0.32||!los(P.x,P.y,x,y))continue;
+  sampleL(x,y);const lum=(SR+SG+SB)/3;if(lum>0.2)continue;const sc=Math.random()*0.5+(0.2-lum)*6-da*2;if(sc>bs){bs=sc;best={x,y};}}
+ if(!best)return false;sighting={id:'gus',x:best.x,y:best.y,vy:FH[Math.floor(best.y)*MW+Math.floor(best.x)],face:Math.atan2(P.y-best.y,P.x-best.x),t:0,seen:false,seenT:0};return true;}
+function drawEventsFor(cam){if(sighting&&!cam)drawSilhouette(sighting.id,sighting.x,sighting.y,sighting.vy,sighting.face);}
+
+// the phone call that gets cut off mid-sentence (messages marked cut in MSGS)
+function updateCut(dt){if(msgCur&&msgCur.cut&&!msgCur.cutDone&&msgCur.t*34>=msgCur.text.length){msgCur.cutDone=true;msgCur.hold=0.35;EV.cut=1;EV.cutT=0.4;sfxPhoneCut();}
+ if(EV.cut===1){EV.cutT-=dt;if(EV.cutT<=0){EV.cut=2;msgQ.unshift({k:'now',text:'(THE LINE IS SILENT. THEN, SLOW BREATHING.)',style:'aside'});sfxBreath(0.09,2.2);setTimeout(()=>{if(STATE==='play')sfxBreath(0.1,2.4);},2300);}}}
+
+function placeAudience(on){AUD.forEach((n,i)=>{n.hide=!on;n.p[0]=11.22;n.p[1]=0;n.p[2]=17.6+i*1.05;n.r[1]=Math.PI/2;});}
+
+// ---- collectible tapes (data and models in EVENT PROPS) ----
+function placeTapes(playing){TAPES.forEach((t,i)=>{const on=playing&&NIGHT>=t.n&&NIGHT<7&&!tapeHave(i);t.node.hide=t.glint.hide=!on;const fy=FH[Math.floor(t.y)*MW+Math.floor(t.x)]+t.h;t.node.p[1]=fy;t.glint.p[1]=fy;});}
+function updateTapes(dt){for(const t of TAPES){if(t.glint.hide)continue;const ph=(NOW+t.x)%1.6;t.glint.tint[3]=ph<0.14?1:0;}}
+function extraInteract(){for(let i=0;i<TAPES.length;i++){const t=TAPES[i];if(t.node.hide)continue;const dx=t.x-P.x,dy=t.y-P.y,dist=Math.hypot(dx,dy);if(dist>1.3)continue;
+  const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.55&&(!INTER||dist<INTER.dist))INTER={type:'tape',i,dist,label:'PICK UP THE TAPE'};}}
+function useExtra(it){if(it.type!=='tape')return;const t=TAPES[it.i];store.tapes=(store.tapes||0)|(1<<it.i);save();t.node.hide=t.glint.hide=true;sfxTape();
+ const k=tapeCount();msgQ.unshift(...t.lines.map((s,j)=>({k:'now',text:s,style:'tape'})),{k:'now',text:k>=TAPES.length?'ALL 8 TAPES FOUND. SOMETHING IS WAITING AFTER NIGHT 6.':'TAPES FOUND: '+k+' OF '+TAPES.length,style:'aside'});}
+// Mr. Grin's messages, scrawled across the camera feeds (night 5 onwards); nothing is there in person
+const CAMMSG=['HE SEES YOU','SMILE','1987','WE KEPT HIS FACE','NO EXIT','STAY FOR CAKE','BEHIND YOU','HE IS STILL HERE','6 AM IS A LIE'];
+function drawCamMsg(){if(!evOn('camMsg')||!P.cams||EV.camMsgT<1.6)return;const s=CAMMSG[P.cam%CAMMSG.length],sc=W>=400?3:2,w=textW(s,sc),x=Math.round(W*0.12+((P.cam*37)%5)*W*0.08),y=Math.round(H*(0.28+((P.cam*17)%4)*0.08)),j=Math.random()<0.15?2:0;
+ const col=colA(170,12,10,0.8+0.2*Math.sin(NOW*9));for(let i=0;i<s.length;i++)drawText(s[i],Math.min(W-w-4,x)+i*4*sc+(j?(Math.random()-0.5)*j:0),y+Math.round(Math.sin(i*1.7+P.cam)*2),col,sc);}
 /* ---- 26_hud-drawing.js ---- */
 /* ================= HUD DRAWING ================= */
-// The HUD is kept small and quiet: time and power in a corner, prompts only when something can be used.
+// There is no permanent HUD: time and power are on the office wall (DESK INSTRUMENTS) and on your wristwatch.
+// Prompts only appear when something can be used.
 const UI_W='#e6e2d6',UI_G='#969288',UI_R='#d62828',UI_Y='#e2c43c',UI_GR='#5ad264';
-const NIGHT_DATE=['','OCT 12 1992','OCT 13 1992','OCT 14 1992','OCT 15 1992','OCT 16 1992','OCT 17 1992'];
+const NIGHT_DATE=['','OCT 12 1992','OCT 13 1992','OCT 14 1992','OCT 15 1992','OCT 16 1992','OCT 17 1992','OCT 18 1992'];
 function hourStr(){const h=Math.floor(gameT/HOUR);return h===0?'12':String(h);}
 function clockStr(){const tot=gameT/HOUR*3600,h=Math.floor(tot/3600),m=Math.floor(tot/60)%60,s=Math.floor(tot)%60,hh=h===0?12:h,p=v=>(v<10?'0':'')+v;return p(hh)+':'+p(m)+':'+p(s)+' AM';}
 function usage(){return 1+DOORS.filter(d=>d.target===0).length+(P.cams?1:0)+(P.flash&&!PO?1:0);}
-function drawStatus(x,y,u){const pw=Math.max(0,Math.ceil(power)),big=Math.round(u*1.5);
- uText(hourStr()+' AM',x,y,UI_W,big,null,0.8);const py=y+big*5+2*u,w=uText('POWER '+pw+'%',x,py,pw<20?UI_R:UI_W,u,null,0.65);
- const n=usage();uctx.globalAlpha=0.65;for(let i=0;i<5;i++){uctx.fillStyle=i<n?(i<2?UI_GR:i<3?UI_Y:UI_R):'rgba(70,66,62,0.9)';uctx.fillRect(x+w+3*u+i*3*u,py+u,2*u,3*u);}uctx.globalAlpha=1;
- if(P.crank)uText('+ CHARGING',x,py+7*u,UI_GR,u,null,0.8);}
-function drawHUD(){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawStatus(m,m,u);
+// Wristwatch: hold Q (or TIME on touch) to raise it; it also comes up by itself while you crank the generator.
+let watchK=0,watchUsed=false,watchHintT=0,leftOffice=false;
+function drawWatch(dt){const want=STATE==='play'&&!P.cams&&(keys.KeyQ||tWatch||P.crank);if(want&&!P.crank)watchUsed=true;watchK+=((want?1:0)-watchK)*Math.min(1,dt*9);if(watchK<0.01)return;
+ const u=UIU,UW=ucv.width,UH=ucv.height,e=watchK*watchK*(3-2*watchK),s=Math.max(3,Math.round(UH/150)),cx=Math.round(UW*0.24),cy=Math.round(UH-(46*s)*e+22*s);
+ uctx.save();uctx.translate(cx,cy);uctx.rotate(-0.18);
+ // sleeve, wrist and hand
+ uctx.fillStyle='#1b2130';uctx.fillRect(-26*s,14*s,52*s,90*s);uctx.fillStyle='#262e40';uctx.fillRect(-26*s,14*s,52*s,4*s);
+ uctx.fillStyle='#a87a5e';uctx.fillRect(-18*s,-30*s,36*s,46*s);uctx.fillStyle='#93684f';uctx.fillRect(-18*s,-30*s,6*s,46*s);
+ // strap and case
+ uctx.fillStyle='#231f1c';uctx.fillRect(-13*s,-34*s,26*s,54*s);uctx.fillStyle='#111';uRound(-19*s,-17*s,38*s,30*s,5*s);uctx.fill();uctx.fillStyle='#2c2c2c';uctx.fillRect(19*s,-6*s,3*s,6*s);
+ // backlit display
+ const dead=power<=0&&!P.crank,lit=dead?'#1a221c':'#53cbb0',ink='#0d2a24';uctx.fillStyle=lit;uRound(-15*s,-13*s,30*s,22*s,2*s);uctx.fill();
+ if(!dead){const{h,m}=gameClock(),blink=Math.floor(NOW*2)%2===0;uText(h+(blink?':':' ')+String(m).padStart(2,'0'),12*s,-10*s,ink,Math.round(s*1.5),'r',1,false);uText('AM',13*s,-10*s+s,ink,Math.max(1,Math.round(s*0.6)),null,0.8,false);
+  const pw=Math.max(0,Math.ceil(power));uText('PWR '+pw+'%',-12*s,1*s,pw<20&&Math.floor(NOW*3)%2?'#7a1010':ink,Math.max(1,Math.round(s*0.75)),null,1,false);
+  const n=usage();for(let i=0;i<5;i++){uctx.fillStyle=i<n?ink:'rgba(13,42,36,0.25)';uctx.fillRect((-12+i*3)*s,6.5*s,2*s,1.5*s);}}
+ uctx.restore();}
+function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawWatch(dt||0.016);
+ if(!inOffice(P.x,P.y))leftOffice=true;if(leftOffice&&!watchUsed&&NIGHT<=2&&watchHintT<5)watchHintT+=dt||0.016;
  if(P.stam<STAM_MAX-0.01){const w=36*u,h=Math.max(2,Math.round(u*0.6)),x=Math.round(UW/2-w/2),y=UH-9*u;uBox(x,y,w,h,'#2e2c2a',0.6);uBox(x,y,w*P.stam/STAM_MAX,h,P.exh?UI_R:UI_G,0.7);}
- let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
+ let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
  else if(inOffice(P.x,P.y)&&!TOUCH&&!PO&&NIGHT<=2&&gameT<40)pr='[TAB] CAMERAS';
+ else if(watchHintT>0&&watchHintT<5&&!watchUsed)pr=TOUCH?'HOLD TIME: CHECK YOUR WATCH':'HOLD [Q]: CHECK YOUR WATCH';
  if(pr){const y=Math.round(UH*0.7),w=(pr.length*4-1)*u+8*u;uBox(UW/2-w/2,y-3*u,w,11*u,'#000',0.4);uText(pr,UW/2,y,UI_W,u,'c',0.92,false);}
  if(msgCur){const shown=msgCur.text.slice(0,Math.floor(msgCur.t*34)),n=Math.max(24,Math.floor(UW*0.62/(4*u))),lines=wrap(shown,n),lh=8*u,y0=UH-14*u-lines.length*lh;
   const g=uctx.createLinearGradient(0,y0-6*u,0,UH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(0.35,'rgba(0,0,0,0.5)');g.addColorStop(1,'rgba(0,0,0,0.5)');uctx.fillStyle=g;uctx.fillRect(0,y0-6*u,UW,UH-y0+6*u);
-  lines.forEach((l,i)=>uText(l,UW/2,y0+i*lh,'#f0dc9a',u,'c',0.95));}
+  const mc={tape:'#9ccfe8',aside:'#a8a49a',other:'#e0503c'}[msgCur.style]||'#f0dc9a';lines.forEach((l,i)=>uText(l,UW/2,y0+i*lh,mc,u,'c',0.95));}
  if(!TOUCH&&!PO&&gameT<14&&!usedLook)uText(noLock?'CLICK AND DRAG TO LOOK AROUND':'CLICK THE SCREEN TO LOOK AROUND',UW/2,Math.round(UH*0.56),UI_W,u,'c',0.75);}
 // Hallucinations stay on the chunky 180p layer, they're meant to look like glitches.
 function drawHall(){if(hall){if(hall.type==='face')blitA(FACE[hall.who],W/2-H*0.45,H*0.05,H*0.9,H*0.9,0.4,0.3);else drawC(hall.text,H/2-10,C.r,3);}}
@@ -1682,14 +1871,15 @@ let bootT=0,bootPhase=0,introPhase=0,introNews=null,introEnd=7.5,introTick=-1,la
 let menuTw=0,menuNote={i:0,t:2},menuStare=0,menuStareT=25;
 const menuMouse={x:0.5,y:0.5};
 const BOOT=[["GRINWELL'S FAMILY PIZZERIA",""],["SECURITY SYSTEM V1.4  (C)1986",""],["",""],["MEMORY CHECK","640K OK"],["CAMERAS","9/9 ONLINE"],["DOOR SERVOS","OK"],["ANIMATRONICS","3/3 OK"],["STAFF ON SITE","1"],["MISSING PERSONS","ERR"]];
-const NIGHT_SUB=['','YOUR FIRST SHIFT','THEY REMEMBER YOU',"DON'T LOOK AWAY",'THE SMELL IS WORSE','LAST NIGHT OF THE WEEK','NOBODY IS SCHEDULED'];
+const NIGHT_SUB=['','YOUR FIRST SHIFT','THEY REMEMBER YOU',"DON'T LOOK AWAY",'THE SMELL IS WORSE','LAST NIGHT OF THE WEEK','NOBODY IS SCHEDULED','CLOSING TIME'];
 const NEWS={
  1:{ad:true,date:'MONDAY, OCTOBER 12, 1992',head:'HELP WANTED',lines:["NIGHT SECURITY GUARD","GRINWELL'S FAMILY PIZZERIA","","12 AM TO 6 AM. NO EXPERIENCE","NEEDED. $120.50 A WEEK.","MUST BE ABLE TO WORK ALONE.","","GRINWELL'S IS NOT RESPONSIBLE","FOR INJURY, LOSS OR DEATH.","APPLY IN PERSON. 1 PINE ST."]},
  2:{date:'TUESDAY, OCTOBER 13, 1992',head:"PARTY CUT SHORT AT GRINWELL'S",photo:'stage',cap:'GUS, STAR OF THE SHOW.',body:"A BIRTHDAY PARTY ENDED EARLY ON SATURDAY WHEN THE GOAT MASCOT, GUS, STEPPED OFF THE STAGE IN THE MIDDLE OF A SONG. STAFF CALLED IT A MALFUNCTION. NO ONE WAS HURT."},
  3:{date:'WEDNESDAY, OCTOBER 14, 1992',head:'NIGHT GUARD MISSING',photo:'office',cap:'THE OFFICE, AS IT WAS FOUND.',body:"POLICE ARE SEARCHING FOR A SECURITY GUARD WHO NEVER FINISHED HIS SHIFT. BOTH OFFICE DOORS WERE FOUND SHUT. THE POWER WAS AT ZERO."},
  4:{date:'THURSDAY, OCTOBER 15, 1992',head:'ODOR COMPLAINTS NEAR STAGE',photo:'oph',cap:"OPHELIA, AFTER A 'DEEP CLEAN'.",body:"NEIGHBORS REPORT A SMELL COMING FROM GRINWELL'S. THE OWNER BLAMES THE OLD COSTUMES. A HEALTH INSPECTION IS PLANNED FOR MONDAY."},
  5:{date:'FRIDAY, OCTOBER 16, 1992',head:'MR. GRIN RETIRED IN 1987',photo:'grin',cap:'MR. GRIN, 1983. HAVE YOU SEEN HIM?',body:"THE ORIGINAL MASCOT WAS PULLED FROM THE SHOW AFTER WHAT STAFF WILL ONLY CALL 'THE INCIDENT'. NOBODY KNOWS WHERE HE IS NOW."},
- 6:{date:'SATURDAY, OCTOBER 17, 1992',head:"GRINWELL'S TO CLOSE FOREVER",photo:'all',cap:'THE BAND PLAYS ONE LAST SHOW.',body:"AFTER YEARS OF COMPLAINTS THE PIZZERIA WILL SHUT ITS DOORS. THE MASCOTS WILL BE SOLD FOR PARTS. NO STAFF ARE SCHEDULED FOR THE LAST NIGHT."}};
+ 6:{date:'SATURDAY, OCTOBER 17, 1992',head:"GRINWELL'S TO CLOSE FOREVER",photo:'all',cap:'THE BAND PLAYS ONE LAST SHOW.',body:"AFTER YEARS OF COMPLAINTS THE PIZZERIA WILL SHUT ITS DOORS. THE MASCOTS WILL BE SOLD FOR PARTS. NO STAFF ARE SCHEDULED FOR THE LAST NIGHT."},
+ 7:{date:'SUNDAY, OCTOBER 18, 1992',head:"MUSIC HEARD INSIDE EMPTY PIZZERIA",photo:'grin',cap:'THE FOUNDER, HAROLD GRINWELL. MISSING SINCE 1987.',body:"NEIGHBORS SAY A MUSIC BOX HAS BEEN PLAYING INSIDE GRINWELL'S ALL WEEKEND, THOUGH THE POWER WAS CUT ON FRIDAY. THE BUILDING COMES DOWN ON MONDAY."}};
 
 // ---- small 2D helpers for these screens ----
 function drawTextChroma(s,x,y,col,sc){sc=sc||1;drawText(s,x-1,y,pk(120,0,10),sc);drawText(s,x+1,y,pk(0,30,140),sc);drawText(s,x,y,col,sc);}
@@ -1807,16 +1997,16 @@ function renderPlay(dt){updateModels(dt);updateProps(dt);HB.fill(0);
   drawScene({amb:[0.06,0.07,0.06],fog:0.05,lg:1.3,dust:true,spot:{x:c.x,y:c.h-0.35,z:c.y,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[0.95,1.05,0.95],ci:Math.cos(0.45),co:Math.cos(0.9),rng:15},extra:()=>drawPhantomFor(true)});
   for(const a of ANIMS){a.obs=!a.hidden&&checkSeen(a,true);a.lit=false;}
   let st=Math.min(1,camStatic);if(GUS.state!=='off'&&Math.hypot(GUS.x-c.x,GUS.y-c.y)<2.6)st=Math.max(st,0.3);
-  postPass({cam:1,st,bloom:0.6});drawCamHUD();}
+  postPass({cam:1,st,bloom:0.6});drawCamHUD();drawCamMsg();}
  else{const sh=shake+fear*0.22,ey=eyeY();setCam(P.x+(Math.random()-.5)*sh*0.02,ey+(Math.random()-.5)*sh*0.02,P.y,P.a+(Math.random()-.5)*sh*0.03,P.pitch,0.95);
   // the flashlight stutters when power is low, when Mr. Grin is close, or when something is watching
   let fl=(P.flash&&!PO)?1:0;
   if(fl){let rate=power<15?3:0;if(GRIN.state==='stalk'&&!GRIN.hidden){const d=Math.hypot(GRIN.x-P.x,GRIN.y-P.y);if(d<6)rate+=(1-d/6)*2.5;}if(phantom&&phantom.cam===undefined)rate+=4;
    if(flkT>0){flkT-=dt;fl=0.12;}else if(Math.random()<dt*rate)flkT=rand(0.04,0.16);}
   curFlash=fl;const rx=-Math.sin(P.a),rz=Math.cos(P.a);
-  drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>drawPhantomFor(false)});
+  drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});
   for(const a of ANIMS){a.obs=!a.hidden&&checkSeen(a,false);a.lit=a.id==='grin'&&grinLit(a);}
-  postPass({cam:0,red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012});drawHUD();drawHall();}
+  postPass({cam:0,red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012});drawHUD(dt);drawHall();}
  if(tabletT>0)noiseScreen(200,true);hudFlush();}
 function renderJump(dt){jsT+=dt;const a=killerA,m=a.mdl,ey=P.fy+EYE,fx=Math.cos(P.a),fz=Math.sin(P.a),rx=-fz,rz=fx;
  updateProps(dt);const J=jumpChoreo(a,jsT,dt);
@@ -1838,8 +2028,8 @@ function renderDead(dt){deadT+=dt;const a=killerA,m=a.mdl,ey=P.fy+EYE,fx=Math.co
 function renderWin(dt){winT+=dt;clearGL();HB.fill(0xFF000000);const sc=6,t=clamp((winT-1.0)/1.2,0,1),e=t*t*(3-2*t),tw=textW('5 AM',sc),x0=Math.round((W-tw)/2),y0=Math.round(H/2-24);
  CLY0=y0;CLY1=y0+5*sc;drawText('5',x0,y0-e*7*sc,C.w,sc);drawText('6',x0,y0+(1-e)*7*sc,C.w,sc);CLY0=0;CLY1=1e9;drawText('AM',x0+8*sc,y0,C.w,sc);
  if(winT>3)drawC('NIGHT '+NIGHT+' COMPLETE',y0+5*sc+12,C.y,2);hudFlush();
- if(winT>3.8&&!overlayShown){overlayShown=true;$('winTip').textContent=NIGHT===5?'You survived the week. Paycheck: $120.50. Night 6 is now unlocked.':NIGHT>=6?"You beat Night 6. Grinwell's has never had an employee like you.":'The sun is up. The mascots are back on stage, as if nothing happened.';
-  label($('bNext'),NIGHT>=6?'PLAY NIGHT 6 AGAIN':'NIGHT '+(NIGHT+1),3);label($('bMenuW'),'MAIN MENU',3);showOv('win',true);}}
+ if(winT>3.8&&!overlayShown){overlayShown=true;const tc=tapeCount();$('winTip').textContent=NIGHT===5?'You survived the week. Paycheck: $120.50. Night 6 is now unlocked.':NIGHT===7?SECRET_END:NIGHT===6?(store.n7?"You beat Night 6, and you found every tape. The phone is ringing. Night 7 is open.":"You beat Night 6. Grinwell's has never had an employee like you."+(tc<TAPES.length?' Tapes found: '+tc+' of '+TAPES.length+'.':'')):'The sun is up. The mascots are back on stage, as if nothing happened.'+(tc<TAPES.length&&NIGHT>=1?' Tapes found: '+tc+' of '+TAPES.length+'.':'');
+  label($('bNext'),NIGHT===6?(store.n7?'NIGHT 7':'PLAY NIGHT 6 AGAIN'):NIGHT===7?'PLAY NIGHT 7 AGAIN':'NIGHT '+(NIGHT+1),3);label($('bMenuW'),'MAIN MENU',3);showOv('win',true);}}
 /* ---- 28_audio.js ---- */
 /* ================= AUDIO ================= */
 let AC=null,MASTER=null,REV=null,NB=null,BB=null,loops=null,DIST=null;
@@ -1902,20 +2092,20 @@ function chime(){if(!AC)return;const t=tnow();for(let k=0;k<6;k++){const tt=t+0.
 function startLoops(){const d1=O('sawtooth',48.5),d2=O('sawtooth',49.2),dlp=F('lowpass',150,1),dg=G(0.04);d1.connect(dlp);d2.connect(dlp);dlp.connect(dg);dg.connect(MASTER);d1.start();d2.start();
  const lfo=O('sine',0.07),lfg=G(60);lfo.connect(lfg);lfg.connect(dlp.frequency);lfo.start();
  const an=N(BB),abp=F('bandpass',280,0.5),ag=G(0.05);an.connect(abp);abp.connect(ag);ag.connect(MASTER);an.start();
- const fn=N(),fbp=F('bandpass',520,1.4),fam=G(0.6),flfo=O('sine',9),flg=G(0.35),fg=G(0);flfo.connect(flg);flg.connect(fam.gain);fn.connect(fbp);fbp.connect(fam);fam.connect(fg);fg.connect(MASTER);fn.start();flfo.start();
+ const fn=N(),fbp=F('bandpass',380,1.1),fam=G(0.6),flfo=O('sine',9),flg=G(0.12),fg=G(0);flfo.connect(flg);flg.connect(fam.gain);fn.connect(fbp);fbp.connect(fam);fam.connect(fg);fg.connect(MASTER);fn.start();flfo.start();
  const sn=N(),shp=F('highpass',1200),sg=G(0);sn.connect(shp);shp.connect(sg);sg.connect(MASTER);sn.start();
  const g1=O('sawtooth',44),g2=O('sawtooth',88.5),glp=F('lowpass',500,2),gg=G(0);g1.connect(glp);g2.connect(glp);glp.connect(gg);gg.connect(MASTER);g1.start();g2.start();
  loops={drone:dg,fan:fg,stat:sg,gen:gg,air:ag};}
 function setL(n,v,tc){if(!loops)return;loops[n].gain.setTargetAtTime(v,tnow(),tc||0.08);}
 function setLoops(){if(!loops)return;const pl=STATE==='play';setL('fan',0);setL('stat',0);setL('gen',0);setL('drone',pl?0.05:0.035);setL('air',pl?0.06:0.04);
  ensureSampleLoops();const menu=STATE==='menu'||STATE==='boot';
- if(SL){setG(SL.amb_rain,menu?0.2:pl?0.12:0.1);setG(SL.amb_horror,menu?0.22:0,1.2);setG(SL.amb_drone,pl?0.14:menu?0.09:0.07);setG(SL.amb_vent,pl?0.12:0);if(!pl){for(const k of['static','gen','motor','buzz','tick'])setG(SL[k],0,0.1);}}}
-function updateLoops(){if(!loops)return;ensureSampleLoops();const od=Math.hypot(P.x-16.7,P.y-19.3);setL('fan',(!PO&&power>0)?0.1*Math.max(0,1-od/8):0,0.2);
+ if(SL){setG(SL.amb_rain,menu?0.2:pl?0.12:0.1);setG(SL.amb_horror,menu?0.22:0,1.2);setG(SL.amb_drone,pl?0.14:menu?0.09:0.07);setG(SL.amb_vent,pl?0.05:0);if(!pl){for(const k of['static','gen','motor','buzz','tick'])setG(SL[k],0,0.1);}}}
+function updateLoops(){if(!loops)return;ensureSampleLoops();const od=Math.hypot(P.x-16.7,P.y-19.3);setL('fan',(!PO&&power>0&&fanOn)?0.032*Math.max(0,1-od/7):0,0.25);
  const hs=SL&&SL.static,hg=SL&&SL.gen;setL('stat',P.cams&&!hs?0.03+Math.min(1,camStatic)*0.25:0,0.05);if(hs)setG(SL.static,P.cams?0.05+Math.min(1,camStatic)*0.35:0,0.05);
  setL('gen',P.crank&&!hg?0.22:0,0.1);if(hg)setG(SL.gen,P.crank?0.55:0,0.15);
  if(SL){const gm=GUS.state!=='off'&&!GUS.hidden&&!PO?(GUS.moving?(GUS.state==='hunt'||GUS.state==='charge'?0.5:0.32):0.07):0;spatialL(SL.motor,GUS.x,GUS.y,gm,13);
   if(SL.motor)SL.motor.s.playbackRate.setTargetAtTime(GUS.moving?(GUS.state==='charge'?1.25:GUS.state==='hunt'?1.12:0.92):0.7,tnow(),0.2);
-  const BL=LIGHTS[5];spatialL(SL.buzz,BL.x,BL.z,0.22*BL.cur,8);spatialL(SL.tick,16.0,19.05,PO?0:0.1,4.5);setG(SL.amb_vent,(!PO&&power>0)?0.12:0.02,0.5);}}
+  const BL=LIGHTS[5];spatialL(SL.buzz,BL.x,BL.z,0.22*BL.cur,8);spatialL(SL.tick,16.0,19.05,PO?0:0.1,4.5);setG(SL.amb_vent,(!PO&&power>0)?0.05:0.01,0.5);}}
 // ---- scares and atmosphere ----
 let lastSting=-99;
 function sfxStinger(v){if(!AC||NOW-lastSting<7)return;lastSting=NOW;v=v||1;if(playS('sting',{vol:0.95*v,rev:0.3,vary:0.04}))v*=0.6;const t=tnow(),g=G(0),ws=AC.createWaveShaper();ws.curve=DIST;const lp=F('lowpass',2800);ws.connect(lp);lp.connect(g);g.connect(MASTER);const rs=G(0.6);g.connect(rs);rs.connect(REV);
@@ -1976,6 +2166,17 @@ function sfxGusStep(x,y,v){if(!AC||!near(x,y,22))return;const ok=playS('gthud',{
  playS('gstep',{x,y,max:22,vol:0.28*v,rate:0.5,vary:0.05,lp:600,rev:0.3});sfxThud(x,y,ok?0.9*v:1.2*v);if(ok&&Math.random()<0.18)playS('servo',{x,y,max:16,vol:0.2*v,rate:0.8,delay:0.08});}
 function sfxThunder(){if(playS('thunder',{vol:0.55,lp:900,rev:0.15,vary:0.06}))return;sfxBoom(0.5);}
 function sfxPhone(){if(playS('phone',{x:16.9,y:19.3,max:12,vol:0.6,rev:0.35,vary:0}))return;for(let k=0;k<2;k++){setTimeout(()=>{if(STATE==='play')sfxBlip(880);},k*900);}}
+// ---- night event sounds ----
+// the arcade's attract tune, a little square-wave jingle played three times
+function sfxArcadeTune(x,y){if(!AC)return;const N=[72,76,79,84,79,76,72,67,69,72,76,72,0,79,78,79];const t0=tnow()+0.05;
+ for(let r=0;r<3;r++)N.forEach((m,i)=>{if(!m)return;const t=t0+r*2.6+i*0.15,f=440*Math.pow(2,(m-69)/12),o=O('square',f),g=G(0);o.connect(g);dest(g,x,y,26,0.5);env(g,t,0.004,0.09,0.13);o.start(t);o.stop(t+0.16);});}
+// a heavy breaker clunk with a fading electrical buzz
+function sfxBreaker(x,y,v){if(!AC)return;v=v||1;if(!playS('clunk',{x,y,max:26,vol:0.6*v,rate:0.7,rev:0.5}))sfxThud(x,y,0.6*v);const t=tnow(),o=O('sawtooth',60),f=F('lowpass',300,1),g=G(0);o.connect(f);f.connect(g);dest(g,x,y,20,0.3);env(g,t,0.01,0.05*v,0.6);o.start(t);o.stop(t+0.7);}
+// a bulb blowing: a sharp pop and a little tinkle of glass
+function sfxPop(x,y){if(!AC)return;const t=tnow(),s=N(),f=F('highpass',2500,0.7),g=G(0);s.connect(f);f.connect(g);dest(g,x,y,14,0.4);env(g,t,0.002,0.5,0.12);s.start(t);s.stop(t+0.2);
+ for(let i=0;i<5;i++){const tt=t+0.08+Math.random()*0.35,o=O('sine',3000+Math.random()*3000),gg=G(0);o.connect(gg);dest(gg,x,y,10,0.3);env(gg,tt,0.002,0.04,0.08);o.start(tt);o.stop(tt+0.1);}}
+// the phone line being cut: a crunch of static, then dead air
+function sfxPhoneCut(){if(!AC)return;sfxStatic(0.45,0.38);playS('clank',{x:16.9,y:19.3,max:12,vol:0.4,rate:1.3,rev:0.2});}
 /* ---- 29_input.js ---- */
 /* ================= INPUT ================= */
 let locked=false,noLock=false,dragging=false,lastMX=0,lastMY=0,usedLook=false,pauseOnUnlock=true,lastTouch=-9999;
@@ -2007,7 +2208,7 @@ addEventListener('pointerup',()=>{if(STATE==='menu'||STATE==='intro')initAudio()
 addEventListener('pointermove',e=>{menuMouse.x=e.clientX/(innerWidth||1);menuMouse.y=e.clientY/(innerHeight||1);},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&STATE==='play'&&!paused)setPause(true);});
 const TS={stick:null,sx:0,sy:0,look:null,lx:0,ly:0},BTNP={},stickEl=$('stick'),knobEl=$('knob');
-function touchBtn(k,down){if(k==='use'){tUse=down;if(down)useAction();}else if(!down)return;else if(k==='light')toggleFlash();else if(k==='cam')toggleCams();else if(k==='run'){tRun=!tRun;updateTouchUI();}else if(k==='pause')setPause(true);}
+function touchBtn(k,down){if(k==='watch'){tWatch=down;return;}if(k==='use'){tUse=down;if(down)useAction();}else if(!down)return;else if(k==='light')toggleFlash();else if(k==='cam')toggleCams();else if(k==='run'){tRun=!tRun;updateTouchUI();}else if(k==='pause')setPause(true);}
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;lastTouch=performance.now();initAudio();if(STATE!=='play'||paused)return;
  const tb=e.target&&e.target.closest?e.target.closest('.tb'):null;if(tb){e.preventDefault();BTNP[e.pointerId]=tb.dataset.k;touchBtn(tb.dataset.k,true);return;}
  if(e.target&&e.target.closest&&e.target.closest('.ov'))return;
@@ -2022,7 +2223,7 @@ addEventListener('pointerup',endPtr);addEventListener('pointercancel',endPtr);
 /* ---- 30_dom-ui.js ---- */
 /* ================= DOM UI ================= */
 function showOv(id,on){$(id).classList.toggle('show',on);}
-function showTouch(on){$('touch').classList.toggle('show',!!(on&&TOUCH));if(!on){TS.stick=null;TS.look=null;stick.x=stick.y=0;stickEl.style.display='none';tUse=false;}}
+function showTouch(on){$('touch').classList.toggle('show',!!(on&&TOUCH));if(!on){TS.stick=null;TS.look=null;stick.x=stick.y=0;stickEl.style.display='none';tUse=false;tWatch=false;}}
 let lastCamVis=null;
 function updateTouchUI(){$('touch').classList.toggle('cams',P.cams);$('tbLight').classList.toggle('on',P.flash);$('tbRun').classList.toggle('on',tRun);$('tbCam').classList.toggle('on',P.cams);}
 function updateCamBtn(){const v=STATE==='play'&&inOffice(P.x,P.y)&&!PO;if(v!==lastCamVis){lastCamVis=v;$('tbCam').classList.toggle('hide',!v);}}
@@ -2032,18 +2233,20 @@ function buildMenu(){
  pixCanvas($('title'),"GRINWELL'S",'#ece6d6',c=>{c.fillStyle='#b01818';for(const[x,h]of[[1,2],[13,3],[22,2],[30,3],[37,1]])c.fillRect(x,5,1,h);});
  pixCanvas($('subtitle'),'NIGHT SHIFT','#c82828');pixCanvas($('pauseTitle'),'PAUSED','#e6e2d6');
  label($('bNew'),'NEW GAME',4);label($('bCont'),'CONTINUE NIGHT '+store.night,4);label($('bHelp'),'HOW TO PLAY',4);label($('bBack'),'BACK',3);label($('bResume'),'RESUME',4);label($('bQuit'),'QUIT TO MENU',4);
- $('bCont').disabled=store.night<=1;
- $('helpKeys').innerHTML=TOUCH?'<b>Left thumb</b>: drag to walk. <b>Right thumb</b>: drag to look.<br><b>USE</b>: doors (hold it at the generator). <b>LIGHT</b>: flashlight. <b>RUN</b>: sprint on/off. <b>CAM</b>: security cameras (only in the office); tap a number to switch.':
-  '<b>WASD</b> walk, <b>mouse</b> look (click the screen first), <b>Shift</b> run.<br><b>F</b> flashlight, <b>E</b> doors (hold E at the generator).<br><b>Tab</b> or <b>Space</b> opens the cameras (only in the office); <b>1 to 9</b> or <b>A/D</b> switch cameras. <b>Esc</b> pauses.';}
+ $('bCont').disabled=store.night<=1;label($('b7'),'NIGHT 7',4);$('b7').classList.toggle('hide7',!store.n7);
+ const tc=tapeCount();$('tapeLine').textContent=tc?'Tapes found: '+tc+' of '+TAPES.length+(tc>=TAPES.length?(store.n7?'':'. Beat night 6 to open night 7.'):''):'';
+ $('helpKeys').innerHTML=TOUCH?'<b>Left thumb</b>: drag to walk. <b>Right thumb</b>: drag to look.<br><b>USE</b>: doors (hold it at the generator). <b>LIGHT</b>: flashlight. <b>RUN</b>: sprint on/off. <b>CAM</b>: security cameras (only in the office); tap a number to switch. Hold <b>TIME</b> to check your watch.<br>The time and power are also on the wall above the office desk.':
+  '<b>WASD</b> walk, <b>mouse</b> look (click the screen first), <b>Shift</b> run.<br><b>F</b> flashlight, <b>E</b> doors (hold E at the generator).<br><b>Tab</b> or <b>Space</b> opens the cameras (only in the office); <b>1 to 9</b> or <b>A/D</b> switch cameras. Hold <b>Q</b> to check your watch. <b>Esc</b> pauses.<br>The time and power are also on the wall above the office desk.';}
 $('bNew').onclick=()=>{initAudio();startNight(1);};
 $('bCont').onclick=()=>{initAudio();startNight(clamp(store.night,1,6));};
 $('bHelp').onclick=()=>{showOv('help',true);};
+$('b7').onclick=()=>{initAudio();startNight(7);};
 $('bBack').onclick=()=>{showOv('help',false);};
 $('bResume').onclick=()=>{setPause(false);tryLock();};
 $('bQuit').onclick=()=>toMenu();
 $('bRetry').onclick=()=>{initAudio();startNight(NIGHT);};
 $('bMenuD').onclick=()=>toMenu();$('bMenuW').onclick=()=>toMenu();
-$('bNext').onclick=()=>{initAudio();startNight(Math.min(6,NIGHT+1));};
+$('bNext').onclick=()=>{initAudio();startNight(NIGHT===6&&store.n7?7:NIGHT>=7?7:Math.min(6,NIGHT+1));};
 /* ---- 31_loop.js ---- */
 /* ================= LOOP ================= */
 resize();addEventListener('resize',resize);buildMenu();

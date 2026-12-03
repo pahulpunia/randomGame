@@ -27,7 +27,7 @@ let lampFlick=0;
 // Lights near an active Gus stutter as he passes, and the desk lamp flickers when something is at the office.
 function updateLights(dt){LR.fill(AMB[0]);LG.fill(AMB[1]);LB.fill(AMB[2]);
  const gx=(STATE==='play'&&GUS&&GUS.state!=='off'&&!GUS.hidden&&!PO)?GUS:null;
- for(const L of LIGHTS){let m0=lightMul(L,NOW,dt)*globalLight;
+ for(const L of LIGHTS){let m0=lightMul(L,NOW,dt)*globalLight*(L.ev===undefined?1:L.ev);
   if(L.gf>0){L.gf-=dt;m0*=0.08;}else if(gx&&L.h>1.3){const d=Math.hypot(L.x-gx.x,L.z-gx.y);if(d<3.4&&Math.random()<dt*4*(1-d/3.4))L.gf=rand(0.04,0.2);}
   if(L.f==='lamp'&&lampFlick>0&&!(L.gf>0)&&Math.random()<dt*7)L.gf=rand(0.03,0.14);
   L.cur=m0;const m=L.cur;if(m<=0.002)continue;const cr=L.c[0]*m,cg=L.c[1]*m,cb=L.c[2]*m,mp=L.map;for(let i=0;i<NT;i++){const v=mp[i];if(v>0){LR[i]+=v*cr;LG[i]+=v*cg;LB[i]+=v*cb;}}}}

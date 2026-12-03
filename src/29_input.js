@@ -28,7 +28,7 @@ addEventListener('pointerup',()=>{if(STATE==='menu'||STATE==='intro')initAudio()
 addEventListener('pointermove',e=>{menuMouse.x=e.clientX/(innerWidth||1);menuMouse.y=e.clientY/(innerHeight||1);},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&STATE==='play'&&!paused)setPause(true);});
 const TS={stick:null,sx:0,sy:0,look:null,lx:0,ly:0},BTNP={},stickEl=$('stick'),knobEl=$('knob');
-function touchBtn(k,down){if(k==='use'){tUse=down;if(down)useAction();}else if(!down)return;else if(k==='light')toggleFlash();else if(k==='cam')toggleCams();else if(k==='run'){tRun=!tRun;updateTouchUI();}else if(k==='pause')setPause(true);}
+function touchBtn(k,down){if(k==='watch'){tWatch=down;return;}if(k==='use'){tUse=down;if(down)useAction();}else if(!down)return;else if(k==='light')toggleFlash();else if(k==='cam')toggleCams();else if(k==='run'){tRun=!tRun;updateTouchUI();}else if(k==='pause')setPause(true);}
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;lastTouch=performance.now();initAudio();if(STATE!=='play'||paused)return;
  const tb=e.target&&e.target.closest?e.target.closest('.tb'):null;if(tb){e.preventDefault();BTNP[e.pointerId]=tb.dataset.k;touchBtn(tb.dataset.k,true);return;}
  if(e.target&&e.target.closest&&e.target.closest('.ov'))return;

@@ -5,16 +5,16 @@ function renderPlay(dt){updateModels(dt);updateProps(dt);HB.fill(0);
   drawScene({amb:[0.06,0.07,0.06],fog:0.05,lg:1.3,dust:true,spot:{x:c.x,y:c.h-0.35,z:c.y,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[0.95,1.05,0.95],ci:Math.cos(0.45),co:Math.cos(0.9),rng:15},extra:()=>drawPhantomFor(true)});
   for(const a of ANIMS){a.obs=!a.hidden&&checkSeen(a,true);a.lit=false;}
   let st=Math.min(1,camStatic);if(GUS.state!=='off'&&Math.hypot(GUS.x-c.x,GUS.y-c.y)<2.6)st=Math.max(st,0.3);
-  postPass({cam:1,st,bloom:0.6});drawCamHUD();}
+  postPass({cam:1,st,bloom:0.6});drawCamHUD();drawCamMsg();}
  else{const sh=shake+fear*0.22,ey=eyeY();setCam(P.x+(Math.random()-.5)*sh*0.02,ey+(Math.random()-.5)*sh*0.02,P.y,P.a+(Math.random()-.5)*sh*0.03,P.pitch,0.95);
   // the flashlight stutters when power is low, when Mr. Grin is close, or when something is watching
   let fl=(P.flash&&!PO)?1:0;
   if(fl){let rate=power<15?3:0;if(GRIN.state==='stalk'&&!GRIN.hidden){const d=Math.hypot(GRIN.x-P.x,GRIN.y-P.y);if(d<6)rate+=(1-d/6)*2.5;}if(phantom&&phantom.cam===undefined)rate+=4;
    if(flkT>0){flkT-=dt;fl=0.12;}else if(Math.random()<dt*rate)flkT=rand(0.04,0.16);}
   curFlash=fl;const rx=-Math.sin(P.a),rz=Math.cos(P.a);
-  drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>drawPhantomFor(false)});
+  drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});
   for(const a of ANIMS){a.obs=!a.hidden&&checkSeen(a,false);a.lit=a.id==='grin'&&grinLit(a);}
-  postPass({cam:0,red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012});drawHUD();drawHall();}
+  postPass({cam:0,red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012});drawHUD(dt);drawHall();}
  if(tabletT>0)noiseScreen(200,true);hudFlush();}
 function renderJump(dt){jsT+=dt;const a=killerA,m=a.mdl,ey=P.fy+EYE,fx=Math.cos(P.a),fz=Math.sin(P.a),rx=-fz,rz=fx;
  updateProps(dt);const J=jumpChoreo(a,jsT,dt);
@@ -36,5 +36,5 @@ function renderDead(dt){deadT+=dt;const a=killerA,m=a.mdl,ey=P.fy+EYE,fx=Math.co
 function renderWin(dt){winT+=dt;clearGL();HB.fill(0xFF000000);const sc=6,t=clamp((winT-1.0)/1.2,0,1),e=t*t*(3-2*t),tw=textW('5 AM',sc),x0=Math.round((W-tw)/2),y0=Math.round(H/2-24);
  CLY0=y0;CLY1=y0+5*sc;drawText('5',x0,y0-e*7*sc,C.w,sc);drawText('6',x0,y0+(1-e)*7*sc,C.w,sc);CLY0=0;CLY1=1e9;drawText('AM',x0+8*sc,y0,C.w,sc);
  if(winT>3)drawC('NIGHT '+NIGHT+' COMPLETE',y0+5*sc+12,C.y,2);hudFlush();
- if(winT>3.8&&!overlayShown){overlayShown=true;$('winTip').textContent=NIGHT===5?'You survived the week. Paycheck: $120.50. Night 6 is now unlocked.':NIGHT>=6?"You beat Night 6. Grinwell's has never had an employee like you.":'The sun is up. The mascots are back on stage, as if nothing happened.';
-  label($('bNext'),NIGHT>=6?'PLAY NIGHT 6 AGAIN':'NIGHT '+(NIGHT+1),3);label($('bMenuW'),'MAIN MENU',3);showOv('win',true);}}
+ if(winT>3.8&&!overlayShown){overlayShown=true;const tc=tapeCount();$('winTip').textContent=NIGHT===5?'You survived the week. Paycheck: $120.50. Night 6 is now unlocked.':NIGHT===7?SECRET_END:NIGHT===6?(store.n7?"You beat Night 6, and you found every tape. The phone is ringing. Night 7 is open.":"You beat Night 6. Grinwell's has never had an employee like you."+(tc<TAPES.length?' Tapes found: '+tc+' of '+TAPES.length+'.':'')):'The sun is up. The mascots are back on stage, as if nothing happened.'+(tc<TAPES.length&&NIGHT>=1?' Tapes found: '+tc+' of '+TAPES.length+'.':'');
+  label($('bNext'),NIGHT===6?(store.n7?'NIGHT 7':'PLAY NIGHT 6 AGAIN'):NIGHT===7?'PLAY NIGHT 7 AGAIN':'NIGHT '+(NIGHT+1),3);label($('bMenuW'),'MAIN MENU',3);showOv('win',true);}}

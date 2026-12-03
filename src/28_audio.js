@@ -59,20 +59,20 @@ function chime(){if(!AC)return;const t=tnow();for(let k=0;k<6;k++){const tt=t+0.
 function startLoops(){const d1=O('sawtooth',48.5),d2=O('sawtooth',49.2),dlp=F('lowpass',150,1),dg=G(0.04);d1.connect(dlp);d2.connect(dlp);dlp.connect(dg);dg.connect(MASTER);d1.start();d2.start();
  const lfo=O('sine',0.07),lfg=G(60);lfo.connect(lfg);lfg.connect(dlp.frequency);lfo.start();
  const an=N(BB),abp=F('bandpass',280,0.5),ag=G(0.05);an.connect(abp);abp.connect(ag);ag.connect(MASTER);an.start();
- const fn=N(),fbp=F('bandpass',520,1.4),fam=G(0.6),flfo=O('sine',9),flg=G(0.35),fg=G(0);flfo.connect(flg);flg.connect(fam.gain);fn.connect(fbp);fbp.connect(fam);fam.connect(fg);fg.connect(MASTER);fn.start();flfo.start();
+ const fn=N(),fbp=F('bandpass',380,1.1),fam=G(0.6),flfo=O('sine',9),flg=G(0.12),fg=G(0);flfo.connect(flg);flg.connect(fam.gain);fn.connect(fbp);fbp.connect(fam);fam.connect(fg);fg.connect(MASTER);fn.start();flfo.start();
  const sn=N(),shp=F('highpass',1200),sg=G(0);sn.connect(shp);shp.connect(sg);sg.connect(MASTER);sn.start();
  const g1=O('sawtooth',44),g2=O('sawtooth',88.5),glp=F('lowpass',500,2),gg=G(0);g1.connect(glp);g2.connect(glp);glp.connect(gg);gg.connect(MASTER);g1.start();g2.start();
  loops={drone:dg,fan:fg,stat:sg,gen:gg,air:ag};}
 function setL(n,v,tc){if(!loops)return;loops[n].gain.setTargetAtTime(v,tnow(),tc||0.08);}
 function setLoops(){if(!loops)return;const pl=STATE==='play';setL('fan',0);setL('stat',0);setL('gen',0);setL('drone',pl?0.05:0.035);setL('air',pl?0.06:0.04);
  ensureSampleLoops();const menu=STATE==='menu'||STATE==='boot';
- if(SL){setG(SL.amb_rain,menu?0.2:pl?0.12:0.1);setG(SL.amb_horror,menu?0.22:0,1.2);setG(SL.amb_drone,pl?0.14:menu?0.09:0.07);setG(SL.amb_vent,pl?0.12:0);if(!pl){for(const k of['static','gen','motor','buzz','tick'])setG(SL[k],0,0.1);}}}
-function updateLoops(){if(!loops)return;ensureSampleLoops();const od=Math.hypot(P.x-16.7,P.y-19.3);setL('fan',(!PO&&power>0)?0.1*Math.max(0,1-od/8):0,0.2);
+ if(SL){setG(SL.amb_rain,menu?0.2:pl?0.12:0.1);setG(SL.amb_horror,menu?0.22:0,1.2);setG(SL.amb_drone,pl?0.14:menu?0.09:0.07);setG(SL.amb_vent,pl?0.05:0);if(!pl){for(const k of['static','gen','motor','buzz','tick'])setG(SL[k],0,0.1);}}}
+function updateLoops(){if(!loops)return;ensureSampleLoops();const od=Math.hypot(P.x-16.7,P.y-19.3);setL('fan',(!PO&&power>0&&fanOn)?0.032*Math.max(0,1-od/7):0,0.25);
  const hs=SL&&SL.static,hg=SL&&SL.gen;setL('stat',P.cams&&!hs?0.03+Math.min(1,camStatic)*0.25:0,0.05);if(hs)setG(SL.static,P.cams?0.05+Math.min(1,camStatic)*0.35:0,0.05);
  setL('gen',P.crank&&!hg?0.22:0,0.1);if(hg)setG(SL.gen,P.crank?0.55:0,0.15);
  if(SL){const gm=GUS.state!=='off'&&!GUS.hidden&&!PO?(GUS.moving?(GUS.state==='hunt'||GUS.state==='charge'?0.5:0.32):0.07):0;spatialL(SL.motor,GUS.x,GUS.y,gm,13);
   if(SL.motor)SL.motor.s.playbackRate.setTargetAtTime(GUS.moving?(GUS.state==='charge'?1.25:GUS.state==='hunt'?1.12:0.92):0.7,tnow(),0.2);
-  const BL=LIGHTS[5];spatialL(SL.buzz,BL.x,BL.z,0.22*BL.cur,8);spatialL(SL.tick,16.0,19.05,PO?0:0.1,4.5);setG(SL.amb_vent,(!PO&&power>0)?0.12:0.02,0.5);}}
+  const BL=LIGHTS[5];spatialL(SL.buzz,BL.x,BL.z,0.22*BL.cur,8);spatialL(SL.tick,16.0,19.05,PO?0:0.1,4.5);setG(SL.amb_vent,(!PO&&power>0)?0.05:0.01,0.5);}}
 // ---- scares and atmosphere ----
 let lastSting=-99;
 function sfxStinger(v){if(!AC||NOW-lastSting<7)return;lastSting=NOW;v=v||1;if(playS('sting',{vol:0.95*v,rev:0.3,vary:0.04}))v*=0.6;const t=tnow(),g=G(0),ws=AC.createWaveShaper();ws.curve=DIST;const lp=F('lowpass',2800);ws.connect(lp);lp.connect(g);g.connect(MASTER);const rs=G(0.6);g.connect(rs);rs.connect(REV);
@@ -133,3 +133,14 @@ function sfxGusStep(x,y,v){if(!AC||!near(x,y,22))return;const ok=playS('gthud',{
  playS('gstep',{x,y,max:22,vol:0.28*v,rate:0.5,vary:0.05,lp:600,rev:0.3});sfxThud(x,y,ok?0.9*v:1.2*v);if(ok&&Math.random()<0.18)playS('servo',{x,y,max:16,vol:0.2*v,rate:0.8,delay:0.08});}
 function sfxThunder(){if(playS('thunder',{vol:0.55,lp:900,rev:0.15,vary:0.06}))return;sfxBoom(0.5);}
 function sfxPhone(){if(playS('phone',{x:16.9,y:19.3,max:12,vol:0.6,rev:0.35,vary:0}))return;for(let k=0;k<2;k++){setTimeout(()=>{if(STATE==='play')sfxBlip(880);},k*900);}}
+// ---- night event sounds ----
+// the arcade's attract tune, a little square-wave jingle played three times
+function sfxArcadeTune(x,y){if(!AC)return;const N=[72,76,79,84,79,76,72,67,69,72,76,72,0,79,78,79];const t0=tnow()+0.05;
+ for(let r=0;r<3;r++)N.forEach((m,i)=>{if(!m)return;const t=t0+r*2.6+i*0.15,f=440*Math.pow(2,(m-69)/12),o=O('square',f),g=G(0);o.connect(g);dest(g,x,y,26,0.5);env(g,t,0.004,0.09,0.13);o.start(t);o.stop(t+0.16);});}
+// a heavy breaker clunk with a fading electrical buzz
+function sfxBreaker(x,y,v){if(!AC)return;v=v||1;if(!playS('clunk',{x,y,max:26,vol:0.6*v,rate:0.7,rev:0.5}))sfxThud(x,y,0.6*v);const t=tnow(),o=O('sawtooth',60),f=F('lowpass',300,1),g=G(0);o.connect(f);f.connect(g);dest(g,x,y,20,0.3);env(g,t,0.01,0.05*v,0.6);o.start(t);o.stop(t+0.7);}
+// a bulb blowing: a sharp pop and a little tinkle of glass
+function sfxPop(x,y){if(!AC)return;const t=tnow(),s=N(),f=F('highpass',2500,0.7),g=G(0);s.connect(f);f.connect(g);dest(g,x,y,14,0.4);env(g,t,0.002,0.5,0.12);s.start(t);s.stop(t+0.2);
+ for(let i=0;i<5;i++){const tt=t+0.08+Math.random()*0.35,o=O('sine',3000+Math.random()*3000),gg=G(0);o.connect(gg);dest(gg,x,y,10,0.3);env(gg,tt,0.002,0.04,0.08);o.start(tt);o.stop(tt+0.1);}}
+// the phone line being cut: a crunch of static, then dead air
+function sfxPhoneCut(){if(!AC)return;sfxStatic(0.45,0.38);playS('clank',{x:16.9,y:19.3,max:12,vol:0.4,rate:1.3,rev:0.2});}

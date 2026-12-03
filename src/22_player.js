@@ -1,5 +1,5 @@
 /* ================= PLAYER ================= */
-const keys={},stick={x:0,y:0};let tUse=false,tRun=false;
+const keys={},stick={x:0,y:0};let tUse=false,tRun=false,tWatch=false;
 function updatePlayer(dt){
  if(P.cams){P.mv=0;P.noise=0;P.crank=false;return;}
  let turn=0;if(keys.ArrowLeft)turn-=1;if(keys.ArrowRight)turn+=1;P.a+=turn*2.3*dt;
@@ -16,7 +16,10 @@ function updatePlayer(dt){
  const fh=FH[clamp(Math.floor(P.y),0,MH-1)*MW+clamp(Math.floor(P.x),0,MW-1)]||0;P.fy+=(fh-P.fy)*Math.min(1,dt*9);}
 function updateInteract(){INTER=null;if(P.cams||PO)return;const io=inOffice(P.x,P.y);
  for(const d of DOORS){const cx=d.x+.5,cy=d.y+.5,dx=cx-P.x,dy=cy-P.y,dist=Math.hypot(dx,dy);if(dist<(io?2.9:1.7)){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>(dist>1.6?0.6:0.35)||dist<0.8){if(!INTER||dist<INTER.dist)INTER={type:'door',d,dist};}}}
- {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}}
+ {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}
+ // the desk fan: look straight at it from close by
+ if(!INTER||INTER.dist>1){const dx=16.72-P.x,dy=19.31-P.y,dist=Math.hypot(dx,dy);if(dist<1.5&&dist>0.3){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/dist;if(f>0.96)INTER={type:'fan',dist};}}
+ extraInteract();}
 function inDoorway(d){return P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1;}
 // a short cooldown after each use, so the door can't be spammed
 function toggleDoor(d){if(PO||d.cool>0)return;
@@ -25,7 +28,7 @@ function toggleDoor(d){if(PO||d.cool>0)return;
  d.cool=0.8;sfxWhir(d.x+.5,d.y+.5);}
 // Something is standing in the doorway: the shutter drops a little, grinds against it and springs back up.
 function jamDoor(d){if(d.jam>0)return;d.jam=0.5;d.shake=0.4;sfxJam(d.x+.5,d.y+.5);toast={t:1.4,s:"IT WON'T CLOSE"};}
-function useAction(){if(STATE!=='play'||paused||P.cams)return;if(INTER&&INTER.type==='door')toggleDoor(INTER.d);}
+function useAction(){if(STATE!=='play'||paused||P.cams)return;if(!INTER)return;if(INTER.type==='door')toggleDoor(INTER.d);else if(INTER.type==='fan'){fanOn=!fanOn;sfxClick();}else useExtra(INTER);}
 function toggleFlash(){if(STATE!=='play'||paused)return;if(PO){sfxClick();return;}P.flash=!P.flash;if(!playS(P.flash?'flash_on':'flash_off',{vol:0.55,vary:0.03,rev:0.05}))sfxClick();updateTouchUI();}
 function toggleCams(){if(STATE!=='play'||paused||PO)return;if(!P.cams&&!inOffice(P.x,P.y)){toast={t:2,s:'THE CAMERAS ONLY WORK FROM THE OFFICE'};sfxBlip(200);return;}
  P.cams=!P.cams;camStatic=0.8;tabletT=0.16;P.crank=false;sfxBlip(P.cams?520:360);CUR.x=W/2;CUR.y=H/2;updateTouchUI();}

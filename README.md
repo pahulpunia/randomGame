@@ -8,12 +8,14 @@ Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while three 
 - **Ophelia** (owl) only moves when nobody is watching, in person or on camera.
 - **Mr. Grin** hides in the dark. Shine your light on his smile until he leaves.
 
+There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk, and on your wristwatch. Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
+
 ## Play
 
 Open `index.html` in a browser. To put it online, turn on GitHub Pages for this repo (Settings → Pages → deploy from the `main` branch).
 
-**Desktop:** WASD move, mouse look, Shift run, F flashlight, E doors (hold at the generator), Tab or Space cameras (office only), Esc pause.
-**Phone:** on-screen joystick and buttons (landscape).
+**Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, the desk fan; hold at the generator), hold Q to check your watch, Tab or Space cameras (office only), Esc pause.
+**Phone:** on-screen joystick and buttons (landscape); hold TIME to check your watch.
 
 ## Project layout
 
@@ -28,7 +30,10 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry, the three mascots (sculpted parts on a jointed skeleton). |
 | `src/15_screen-fbo.js` – `17_hud.js` | Render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
-| `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: the HUD, subtitles and the camera tablet. |
+| `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
+| `src/17b_desk-instruments.js` | The office wall clock and power panel (live textures), and the child's drawing. |
+| `src/11b_event-props.js` | Models and data for the collectible tapes and the night 3 "audience". |
+| `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
 | `src/26_hud-drawing.js` – `27_render-states.js` | HUD, camera tablet, boot screen, title, menu, newspaper night intros, gameplay, jumpscares, game over and win screens. |
 | `src/28_audio.js` – `31_loop.js` | Procedural and recorded audio (positional loops, occlusion), input, DOM menus, main loop. |
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |

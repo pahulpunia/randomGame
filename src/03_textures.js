@@ -89,6 +89,7 @@ function tSuit(){srand(53);const t=mk(32,32);fill(t,(x,y,n)=>{const v=x%5===0?96
 function tScreenG(){srand(54);const t=mk(32,24);fill(t,(x,y,n)=>[6,22+n*6,10]);for(let y=2;y<22;y+=3){let x=2;while(x<30){const L=1+Math.floor(sr()*5);if(sr()<0.75)for(let i=0;i<L&&x+i<30;i++)px(t,x+i,y,[70,210,100]);x+=L+1;}}for(let y=0;y<24;y+=2)for(let x=0;x<32;x++)dark(t,x,y,0.7);return t;}
 function tScreenB(){srand(55);const t=mk(32,24);fill(t,(x,y,n)=>{const v=n*80;return[40+v,62+v,96+v];});return t;}
 function tArcade(){srand(56);const t=mk(32,24);fill(t,()=>[4,4,10]);const G=[70,230,90];for(let r=0;r<3;r++)for(let c=0;c<5;c++){const x=3+c*6,y=3+r*4;px(t,x,y,G);px(t,x+2,y,G);rect(t,x,y+1,3,1,G);px(t,x+1,y+2,G);}rect(t,14,20,4,2,[230,230,80]);px(t,15,19,[230,230,80]);for(let x=0;x<32;x+=3)px(t,x,23,[60,60,200]);return t;}
+function tArcadeHi(){const t=mk(32,24);fill(t,()=>[4,4,10]);const Y=[230,230,80],R=[230,60,60];txt(t,'HISCORE',2,1,Y,1);for(let r=0;r<3;r++)txt(t,'GUS 999',2,8+r*5,r?[180,40,40]:R,1);return t;}
 function tMarquee(){srand(57);const t=mk(32,12);fill(t,(x,y,n)=>[230+n*10,150+n*10,40]);txt(t,'PLAY',8,3,[120,20,20]);return t;}
 function tHazard(){const t=mk(16,16);fill(t,(x,y)=>(((x+y)>>2)&1)?[210,170,30]:[22,20,18]);return t;}
 function tWhite(){const t=mk(4,4);fill(t,()=>[255,255,255]);return t;}

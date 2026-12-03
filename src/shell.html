@@ -32,6 +32,8 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
 .btn:hover,.btn:focus-visible{opacity:1;outline:none}
 .btn:hover::before,.btn:focus-visible::before{content:"";position:absolute;left:.25rem;top:50%;width:.6rem;height:.6rem;margin-top:-.3rem;background:#c8282a}
 .btn[disabled]{opacity:.22;pointer-events:none}
+.hide7{display:none}
+#tapeLine{margin:.6rem 0 0 1.5rem;font-size:12px}
 .sub{font-size:13px;letter-spacing:.06em;opacity:.6;margin:.1rem 0 1rem;max-width:36rem}
 .tip{font-size:14px;line-height:1.5;opacity:.85;max-width:34rem;margin:0 auto .6rem;letter-spacing:.02em}
 .row{display:flex;gap:1.2rem;flex-wrap:wrap;justify-content:center}
@@ -48,9 +50,10 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
 #tbUse{right:calc(20px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:80px;height:80px;font-size:13px}
 #tbLight{right:calc(112px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
 #tbRun{right:calc(26px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom))}
+#tbWatch{right:calc(112px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom))}
 #tbCam{right:calc(12px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top))}
 #tbPause{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;font-size:13px}
-#touch.cams #tbUse,#touch.cams #tbLight,#touch.cams #tbRun,#touch.cams #stick{display:none!important}
+#touch.cams #tbUse,#touch.cams #tbLight,#touch.cams #tbRun,#touch.cams #tbWatch,#touch.cams #stick{display:none!important}
 #stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(230,226,214,.25);display:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(230,226,214,.32)}
 #rot{font-size:12px;letter-spacing:.08em;color:#d03030;margin-top:.8rem;display:none}
@@ -66,7 +69,9 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
   <div id="err"></div>
   <button class="btn" id="bNew"></button>
   <button class="btn" id="bCont"></button>
+  <button class="btn hide7" id="b7"></button>
   <button class="btn" id="bHelp"></button>
+  <div class="sub" id="tapeLine"></div>
   <div id="rot">Turn your phone sideways to play.</div>
 </div>
 
@@ -107,6 +112,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
   <div class="tb" id="tbUse" data-k="use">USE</div>
   <div class="tb on" id="tbLight" data-k="light">LIGHT</div>
   <div class="tb" id="tbRun" data-k="run">RUN</div>
+  <div class="tb" id="tbWatch" data-k="watch">TIME</div>
   <div class="tb hide" id="tbCam" data-k="cam">CAM</div>
   <div class="tb" id="tbPause" data-k="pause">II</div>
 </div>

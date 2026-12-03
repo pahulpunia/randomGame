@@ -1,22 +1,37 @@
 /* ================= HUD DRAWING ================= */
-// The HUD is kept small and quiet: time and power in a corner, prompts only when something can be used.
+// There is no permanent HUD: time and power are on the office wall (DESK INSTRUMENTS) and on your wristwatch.
+// Prompts only appear when something can be used.
 const UI_W='#e6e2d6',UI_G='#969288',UI_R='#d62828',UI_Y='#e2c43c',UI_GR='#5ad264';
-const NIGHT_DATE=['','OCT 12 1992','OCT 13 1992','OCT 14 1992','OCT 15 1992','OCT 16 1992','OCT 17 1992'];
+const NIGHT_DATE=['','OCT 12 1992','OCT 13 1992','OCT 14 1992','OCT 15 1992','OCT 16 1992','OCT 17 1992','OCT 18 1992'];
 function hourStr(){const h=Math.floor(gameT/HOUR);return h===0?'12':String(h);}
 function clockStr(){const tot=gameT/HOUR*3600,h=Math.floor(tot/3600),m=Math.floor(tot/60)%60,s=Math.floor(tot)%60,hh=h===0?12:h,p=v=>(v<10?'0':'')+v;return p(hh)+':'+p(m)+':'+p(s)+' AM';}
 function usage(){return 1+DOORS.filter(d=>d.target===0).length+(P.cams?1:0)+(P.flash&&!PO?1:0);}
-function drawStatus(x,y,u){const pw=Math.max(0,Math.ceil(power)),big=Math.round(u*1.5);
- uText(hourStr()+' AM',x,y,UI_W,big,null,0.8);const py=y+big*5+2*u,w=uText('POWER '+pw+'%',x,py,pw<20?UI_R:UI_W,u,null,0.65);
- const n=usage();uctx.globalAlpha=0.65;for(let i=0;i<5;i++){uctx.fillStyle=i<n?(i<2?UI_GR:i<3?UI_Y:UI_R):'rgba(70,66,62,0.9)';uctx.fillRect(x+w+3*u+i*3*u,py+u,2*u,3*u);}uctx.globalAlpha=1;
- if(P.crank)uText('+ CHARGING',x,py+7*u,UI_GR,u,null,0.8);}
-function drawHUD(){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawStatus(m,m,u);
+// Wristwatch: hold Q (or TIME on touch) to raise it; it also comes up by itself while you crank the generator.
+let watchK=0,watchUsed=false,watchHintT=0,leftOffice=false;
+function drawWatch(dt){const want=STATE==='play'&&!P.cams&&(keys.KeyQ||tWatch||P.crank);if(want&&!P.crank)watchUsed=true;watchK+=((want?1:0)-watchK)*Math.min(1,dt*9);if(watchK<0.01)return;
+ const u=UIU,UW=ucv.width,UH=ucv.height,e=watchK*watchK*(3-2*watchK),s=Math.max(3,Math.round(UH/150)),cx=Math.round(UW*0.24),cy=Math.round(UH-(46*s)*e+22*s);
+ uctx.save();uctx.translate(cx,cy);uctx.rotate(-0.18);
+ // sleeve, wrist and hand
+ uctx.fillStyle='#1b2130';uctx.fillRect(-26*s,14*s,52*s,90*s);uctx.fillStyle='#262e40';uctx.fillRect(-26*s,14*s,52*s,4*s);
+ uctx.fillStyle='#a87a5e';uctx.fillRect(-18*s,-30*s,36*s,46*s);uctx.fillStyle='#93684f';uctx.fillRect(-18*s,-30*s,6*s,46*s);
+ // strap and case
+ uctx.fillStyle='#231f1c';uctx.fillRect(-13*s,-34*s,26*s,54*s);uctx.fillStyle='#111';uRound(-19*s,-17*s,38*s,30*s,5*s);uctx.fill();uctx.fillStyle='#2c2c2c';uctx.fillRect(19*s,-6*s,3*s,6*s);
+ // backlit display
+ const dead=power<=0&&!P.crank,lit=dead?'#1a221c':'#53cbb0',ink='#0d2a24';uctx.fillStyle=lit;uRound(-15*s,-13*s,30*s,22*s,2*s);uctx.fill();
+ if(!dead){const{h,m}=gameClock(),blink=Math.floor(NOW*2)%2===0;uText(h+(blink?':':' ')+String(m).padStart(2,'0'),12*s,-10*s,ink,Math.round(s*1.5),'r',1,false);uText('AM',13*s,-10*s+s,ink,Math.max(1,Math.round(s*0.6)),null,0.8,false);
+  const pw=Math.max(0,Math.ceil(power));uText('PWR '+pw+'%',-12*s,1*s,pw<20&&Math.floor(NOW*3)%2?'#7a1010':ink,Math.max(1,Math.round(s*0.75)),null,1,false);
+  const n=usage();for(let i=0;i<5;i++){uctx.fillStyle=i<n?ink:'rgba(13,42,36,0.25)';uctx.fillRect((-12+i*3)*s,6.5*s,2*s,1.5*s);}}
+ uctx.restore();}
+function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawWatch(dt||0.016);
+ if(!inOffice(P.x,P.y))leftOffice=true;if(leftOffice&&!watchUsed&&NIGHT<=2&&watchHintT<5)watchHintT+=dt||0.016;
  if(P.stam<STAM_MAX-0.01){const w=36*u,h=Math.max(2,Math.round(u*0.6)),x=Math.round(UW/2-w/2),y=UH-9*u;uBox(x,y,w,h,'#2e2c2a',0.6);uBox(x,y,w*P.stam/STAM_MAX,h,P.exh?UI_R:UI_G,0.7);}
- let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
+ let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
  else if(inOffice(P.x,P.y)&&!TOUCH&&!PO&&NIGHT<=2&&gameT<40)pr='[TAB] CAMERAS';
+ else if(watchHintT>0&&watchHintT<5&&!watchUsed)pr=TOUCH?'HOLD TIME: CHECK YOUR WATCH':'HOLD [Q]: CHECK YOUR WATCH';
  if(pr){const y=Math.round(UH*0.7),w=(pr.length*4-1)*u+8*u;uBox(UW/2-w/2,y-3*u,w,11*u,'#000',0.4);uText(pr,UW/2,y,UI_W,u,'c',0.92,false);}
  if(msgCur){const shown=msgCur.text.slice(0,Math.floor(msgCur.t*34)),n=Math.max(24,Math.floor(UW*0.62/(4*u))),lines=wrap(shown,n),lh=8*u,y0=UH-14*u-lines.length*lh;
   const g=uctx.createLinearGradient(0,y0-6*u,0,UH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(0.35,'rgba(0,0,0,0.5)');g.addColorStop(1,'rgba(0,0,0,0.5)');uctx.fillStyle=g;uctx.fillRect(0,y0-6*u,UW,UH-y0+6*u);
-  lines.forEach((l,i)=>uText(l,UW/2,y0+i*lh,'#f0dc9a',u,'c',0.95));}
+  const mc={tape:'#9ccfe8',aside:'#a8a49a',other:'#e0503c'}[msgCur.style]||'#f0dc9a';lines.forEach((l,i)=>uText(l,UW/2,y0+i*lh,mc,u,'c',0.95));}
  if(!TOUCH&&!PO&&gameT<14&&!usedLook)uText(noLock?'CLICK AND DRAG TO LOOK AROUND':'CLICK THE SCREEN TO LOOK AROUND',UW/2,Math.round(UH*0.56),UI_W,u,'c',0.75);}
 // Hallucinations stay on the chunky 180p layer, they're meant to look like glitches.
 function drawHall(){if(hall){if(hall.type==='face')blitA(FACE[hall.who],W/2-H*0.45,H*0.05,H*0.9,H*0.9,0.4,0.3);else drawC(hall.text,H/2-10,C.r,3);}}

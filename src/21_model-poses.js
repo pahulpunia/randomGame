@@ -63,7 +63,8 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
  else if(st==='off'){ // slumped on stage. When nobody is watching, the head turns to follow you.
   RT(m.torso,0.16,0,0);RT(m.neck,0.14,0,0);RT(m.armL.up,0.04,0,-0.04);RT(m.armR.up,0,0,0.05);RT(m.armL.fore,-0.12,0,0);RT(m.armR.fore,-0.05,0,0);
   curl(m.armL.fingers,0.5,0.1);curl(m.armR.fingers,0.3,0.2);RT(m.jaw,0.08,0,0);
-  trackHead(a,dt,rel,dP,1.15);RT(m.head,0.28+a.tpitch,a.tyaw,0.1);k=4;glow=a.track?0.16:0;twitch(a,dt,0.12,0.9);}
+  if(a.stare){const s=a.stare,sd=Math.hypot(s.x-a.x,s.y-a.y);trackHead(a,dt,wrapA(Math.atan2(s.y-a.y,s.x-a.x)-a.face),sd,1.15,s.h);}else trackHead(a,dt,rel,dP,1.15);
+  RT(m.head,0.28+a.tpitch,a.tyaw,0.1);k=4;glow=a.stare?0.7:a.track?0.16:0;twitch(a,dt,0.12,0.9);}
  else{ // idle / paused: breathing, scanning the room, fingers twitching
   const br=Math.sin(NOW*1.6+a.x);RT(m.legL.th,0.02,0,-0.04);RT(m.legR.th,-0.02,0,0.04);RT(m.legL.sh,0.08,0,0);RT(m.legR.sh,0.06,0,0);
   RT(m.torso,0.12+br*0.015,0,0);RT(m.armL.up,0.05,0,-0.06);RT(m.armL.fore,-0.25,0,0);RT(m.armR.up,0,0,0.08);RT(m.armR.fore,-0.1,0,0);
@@ -76,11 +77,11 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
  a.ox+=(fx*F-a.ox)*q;a.oz+=(fz*F+Z-a.oz)*q;a.glow+=(glow-a.glow)*Math.min(1,dt*6);m.eyes.tint[3]=a.glow;}
 
 // Head tracking for "inactive" mascots: only moves while the player isn't looking at them.
-function trackHead(a,dt,rel,dP,lim){
+function trackHead(a,dt,rel,dP,lim,th){
  if(STATE==='menu'){a.track=true;a.tyaw+=(a.myaw-a.tyaw)*Math.min(1,dt*2);a.tpitch+=(0.05-a.tpitch)*Math.min(1,dt*2);return;}
  a.track=STATE==='play'&&gameT>HOUR*0.4&&dP<9;
  if(!a.track){a.tyaw*=1-Math.min(1,dt*0.5);a.tpitch*=1-Math.min(1,dt*0.5);return;}
- if(a.obs)return;const want=clamp(-rel,-lim,lim),wp=clamp(Math.atan2((a.vy+a.headY)-(P.fy+EYE),Math.max(0.5,dP))-0.25,-0.3,0.4);
+ if(a.obs)return;const want=clamp(-rel,-lim,lim),wp=clamp(Math.atan2((a.vy+a.headY)-(th===undefined?P.fy+EYE:th),Math.max(0.5,dP))-0.25,-0.3,0.4);
  a.tyaw+=(want-a.tyaw)*Math.min(1,dt*1.6);a.tpitch+=(wp-a.tpitch)*Math.min(1,dt*1.6);}
 
 // Ophelia: a set of frozen poses. She only changes pose while unseen; when you look back you catch the last bit of the motion.
@@ -147,6 +148,6 @@ function updateProps(dt){const pw=!PO&&power>0;
  for(const d of DOORS){d.node.p[1]=d.open*1.33-(d.jam>0?Math.sin((1-d.jam/0.5)*Math.PI)*0.4:0);d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);d.btn.tint=pw?(d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
  for(const L of LIGHTS)if(L.node)L.node.tint[3]=L.cur*1.6;
  for(const n of POWERED){n.tint[3]=pw?n.pem*(n.isScreen?0.85+0.15*Math.random():1):0;}
- for(const n of PROPN)if(n.isFan&&pw)n.r[2]+=dt*18;
+ for(const n of PROPN)if(n.isFan&&pw&&fanOn)n.r[2]+=dt*18;
  for(const c of CAMS)c.led.tint[3]=pw&&(NOW%1.6)<0.2?1.2:0;
  genLight.tint[3]=(NOW%1)<(P.crank?0.7:0.15)?1.4:0.1;}
