@@ -17,10 +17,12 @@ function updatePlayer(dt){
 function updateInteract(){INTER=null;if(P.cams||PO)return;const io=inOffice(P.x,P.y);
  for(const d of DOORS){const cx=d.x+.5,cy=d.y+.5,dx=cx-P.x,dy=cy-P.y,dist=Math.hypot(dx,dy);if(dist<(io?2.9:1.7)){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>(dist>1.6?0.6:0.35)||dist<0.8){if(!INTER||dist<INTER.dist)INTER={type:'door',d,dist};}}}
  {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}}
-function toggleDoor(d){if(PO)return;
- if(d.target===1){if(P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1){toast={t:1.6,s:'STEP OUT OF THE DOORWAY'};return;}
+function inDoorway(d){return P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1;}
+// a short cooldown after each use, so the door can't be spammed
+function toggleDoor(d){if(PO||d.cool>0)return;
+ if(d.target===1){if(inDoorway(d)){toast={t:1.2,s:'STEP OUT OF THE DOORWAY',door:d};return;}
   for(const a of ANIMS){if(!a.hidden&&Math.abs(a.x-(d.x+0.5))<0.72&&Math.abs(a.y-(d.y+0.5))<0.55){jamDoor(d);return;}}d.target=0;}else d.target=1;
- sfxWhir(d.x+.5,d.y+.5);}
+ d.cool=0.8;sfxWhir(d.x+.5,d.y+.5);}
 // Something is standing in the doorway: the shutter drops a little, grinds against it and springs back up.
 function jamDoor(d){if(d.jam>0)return;d.jam=0.5;d.shake=0.4;sfxJam(d.x+.5,d.y+.5);toast={t:1.4,s:"IT WON'T CLOSE"};}
 function useAction(){if(STATE!=='play'||paused||P.cams)return;if(INTER&&INTER.type==='door')toggleDoor(INTER.d);}

@@ -781,7 +781,7 @@ function buildProps(){const g=WG;srand(777);
  // ---- supply closet
  g.tex('woodp').box(16,0.9,15.2,2.2,0.04,0.35,[.4,.28,.18]).box(16,1.3,15.2,2.2,0.04,0.35,[.4,.28,.18]);g.tex('card').box(15.3,1.04,15.2,0.3,0.24,0.28,[1,1,1]).box(15.75,1.0,15.2,0.25,0.16,0.26,[1,1,1]).box(16.7,1.44,15.2,0.35,0.24,0.28,[1,1,1]);
  g.tex('white').cyl(14.6,0,17.4,0.17,0.19,0.3,8,[.85,.7,.1]).tube([[14.6,0.25,17.4],[14.3,1.3,17.8]],[0.015,0.015],4,[.55,.4,.25]);
- g.tex('metalp');for(const sz of[16.9,17.3])g.tube([[17.85,0,sz],[17.6,1.5,sz]],[0.02,0.02],4,[.6,.6,.62]);for(let k=0;k<6;k++){const t=0.15+k*0.22;g.tube([[17.85-t*0.165,t,16.9],[17.85-t*0.165,t,17.3]],[0.012,0.012],4,[.6,.6,.62]);}
+ g.tex('metalp');for(const sz of[16.9,17.3])g.tube([[17.52,0,sz],[17.9,1.5,sz]],[0.02,0.02],4,[.6,.6,.62]);for(let k=0;k<6;k++){const t=0.15+k*0.22;g.tube([[17.52+t*0.253,t,16.9],[17.52+t*0.253,t,17.3]],[0.012,0.012],4,[.6,.6,.62]);}// leaning on the east wall
  addBox(14.9,15.0,17.1,15.4,false);addBox(14.4,17.2,14.8,17.6,false);
  // ---- office
  g.tex('woodp').box(16.0,0.49,19.42,2.0,0.05,0.72,[.62,.45,.3]).box(16.0,0.24,19.76,2.0,0.46,0.04,[.42,.3,.2]).box(15.02,0.24,19.42,0.04,0.46,0.7,[.42,.3,.2]).box(16.98,0.24,19.42,0.04,0.46,0.7,[.42,.3,.2]);
@@ -1062,12 +1062,12 @@ function buildGrin(){
 /* ================= GAME DATA ================= */
 const HOUR=60;
 const NIGHTS=[null,
- {gus:{start:18,walk:1.15,chase:2.15,lurk:[3.6,5.0]},oph:{start:120,interval:4.2},grin:{start:185,speed:0.58},drain:0.09},
- {gus:{start:8,walk:1.25,chase:2.3,lurk:[3.1,4.4]},oph:{start:70,interval:3.4},grin:{start:125,speed:0.66},drain:0.1},
- {gus:{start:4,walk:1.32,chase:2.42,lurk:[2.7,3.9]},oph:{start:40,interval:2.8},grin:{start:80,speed:0.75},drain:0.11},
- {gus:{start:0,walk:1.4,chase:2.55,lurk:[2.3,3.4]},oph:{start:25,interval:2.3},grin:{start:50,speed:0.84},drain:0.12},
- {gus:{start:0,walk:1.5,chase:2.68,lurk:[2.0,3.0]},oph:{start:12,interval:1.9},grin:{start:30,speed:0.93},drain:0.13},
- {gus:{start:0,walk:1.62,chase:2.8,lurk:[1.7,2.6]},oph:{start:0,interval:1.5},grin:{start:12,speed:1.05},drain:0.14}];
+ {gus:{start:18,walk:1.21,chase:2.26,lurk:[3.6,5.0]},oph:{start:120,interval:4.2},grin:{start:185,speed:0.58},drain:0.09},
+ {gus:{start:8,walk:1.35,chase:2.48,lurk:[3.1,4.4]},oph:{start:70,interval:3.4},grin:{start:125,speed:0.66},drain:0.1},
+ {gus:{start:4,walk:1.47,chase:2.69,lurk:[2.7,3.9]},oph:{start:40,interval:2.8},grin:{start:80,speed:0.75},drain:0.11},
+ {gus:{start:0,walk:1.6,chase:2.91,lurk:[2.3,3.4]},oph:{start:25,interval:2.3},grin:{start:50,speed:0.84},drain:0.12},
+ {gus:{start:0,walk:1.75,chase:3.14,lurk:[2.0,3.0]},oph:{start:12,interval:1.9},grin:{start:30,speed:0.93},drain:0.13},
+ {gus:{start:0,walk:1.94,chase:3.36,lurk:[1.7,2.6]},oph:{start:0,interval:1.5},grin:{start:12,speed:1.05},drain:0.14}];
 const MSGS={
  1:[[7,"HEY, NEW HIRE. WELCOME TO GRINWELL'S. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],[15,"THE MASCOTS GET... RESTLESS AFTER CLOSING. AND DON'T TOUCH THEM. EVER."],[23,"GUS WANDERS. IF HE SEES YOU, HE CHARGES. KILL YOUR LIGHT AND HIDE, OR SHUT A DOOR."],[32,"THE CAMERAS ONLY WORK FROM THE OFFICE. DOORS AND CAMERAS EAT POWER, SO BE CAREFUL."],['oph',"OPHELIA IS AWAKE. SHE ONLY MOVES WHEN NOBODY IS WATCHING. SO... KEEP WATCHING."],['grin',"IF YOU EVER SEE A SMILE IN THE DARK, SHINE YOUR LIGHT ON IT. DON'T ASK WHY."],['pow',"POWER LOW? THE GENERATOR IS OFF THE WEST HALL. IT'S LOUD THOUGH. REAL LOUD."]],
  2:[[7,"NIGHT TWO. THEY'RE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],[16,"TIP: OPHELIA FREEZES ON CAMERA TOO. USE THAT."],['grin',"HE'S SMILING AGAIN. KEEP YOUR LIGHT READY."],['pow',"GENERATOR. WEST HALL. YOU REMEMBER."]],
@@ -1515,10 +1515,12 @@ function updatePlayer(dt){
 function updateInteract(){INTER=null;if(P.cams||PO)return;const io=inOffice(P.x,P.y);
  for(const d of DOORS){const cx=d.x+.5,cy=d.y+.5,dx=cx-P.x,dy=cy-P.y,dist=Math.hypot(dx,dy);if(dist<(io?2.9:1.7)){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>(dist>1.6?0.6:0.35)||dist<0.8){if(!INTER||dist<INTER.dist)INTER={type:'door',d,dist};}}}
  {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}}
-function toggleDoor(d){if(PO)return;
- if(d.target===1){if(P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1){toast={t:1.6,s:'STEP OUT OF THE DOORWAY'};return;}
+function inDoorway(d){return P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1;}
+// a short cooldown after each use, so the door can't be spammed
+function toggleDoor(d){if(PO||d.cool>0)return;
+ if(d.target===1){if(inDoorway(d)){toast={t:1.2,s:'STEP OUT OF THE DOORWAY',door:d};return;}
   for(const a of ANIMS){if(!a.hidden&&Math.abs(a.x-(d.x+0.5))<0.72&&Math.abs(a.y-(d.y+0.5))<0.55){jamDoor(d);return;}}d.target=0;}else d.target=1;
- sfxWhir(d.x+.5,d.y+.5);}
+ d.cool=0.8;sfxWhir(d.x+.5,d.y+.5);}
 // Something is standing in the doorway: the shutter drops a little, grinds against it and springs back up.
 function jamDoor(d){if(d.jam>0)return;d.jam=0.5;d.shake=0.4;sfxJam(d.x+.5,d.y+.5);toast={t:1.4,s:"IT WON'T CLOSE"};}
 function useAction(){if(STATE!=='play'||paused||P.cams)return;if(INTER&&INTER.type==='door')toggleDoor(INTER.d);}
@@ -1542,7 +1544,7 @@ function grinLit(a){if(!P.flash||PO||a.hidden)return false;const hy=a.vy+a.headY
 /* ================= FLOW ================= */
 function startNight(n){NIGHT=n;NC=NIGHTS[n];gameT=0;power=100;PO=null;globalLight=1;
  Object.assign(P,{x:16,y:21.4,a:-Math.PI/2,pitch:0,fy:0,bob:0,bobY:0,flash:true,cams:false,cam:0,stam:STAM_MAX,exh:false,crank:false,mv:0,noise:0});
- DOORS.forEach(d=>{d.open=1;d.target=1;d.shake=0;d.jam=0;});makeAnims();setCreepy(false);
+ DOORS.forEach(d=>{d.open=1;d.target=1;d.shake=0;d.jam=0;d.cool=0;});makeAnims();setCreepy(false);
  msgQ=(MSGS[n]||[]).map(m=>({k:m[0],text:m[1]}));msgCur=null;toast=null;NEV=null;glitch=0;hall=null;hallT=rand(25,45);posterCreepy=0;camStatic=0;tabletT=0;shake=0;redPulse=0;ambT=rand(5,10);
  tRun=false;stick.x=stick.y=0;resetScares();beginIntro(n);paused=false;overlayShown=false;['menu','dead','win','pause','help'].forEach(i=>showOv(i,false));showTouch(false);updateTouchUI();setLoops();}
 function jumpscare(who,cause){if(STATE!=='play')return;STATE='jumpscare';killer=who;killCause=cause||who;killerA=ANIMS.find(a=>a.id===who);killerA.hidden=false;jsT=0;P.cams=false;P.crank=false;showTouch(false);sfxScream();setLoops();exitLock();}
@@ -1553,8 +1555,8 @@ function setPause(on){if(on&&STATE!=='play')return;paused=on;showOv('pause',on);
 /* ================= UPDATE ================= */
 function updatePlay(dt){
  gameT+=dt;if(phoneT>0){phoneT-=dt;if(phoneT<=0)sfxPhone();}if(gameT>=HOUR*6){win();return;}
- if(NEV){NEV.t-=dt;if(NEV.t<=0)NEV=null;}if(toast){toast.t-=dt;if(toast.t<=0)toast=null;}if(tabletT>0)tabletT-=dt;
- for(const d of DOORS){if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
+ if(NEV){NEV.t-=dt;if(NEV.t<=0)NEV=null;}if(toast){toast.t-=dt;if(toast.t<=0||(toast.door&&!inDoorway(toast.door)))toast=null;}if(tabletT>0)tabletT-=dt;
+ for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
  updatePlayer(dt);updateInteract();
  if(P.cams&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
  if(!PO){P.crank=!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse)&&power<100);

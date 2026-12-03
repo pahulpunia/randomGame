@@ -1,12 +1,12 @@
 /* ================= GAME DATA ================= */
 const HOUR=60;
 const NIGHTS=[null,
- {gus:{start:18,walk:1.15,chase:2.15,lurk:[3.6,5.0]},oph:{start:120,interval:4.2},grin:{start:185,speed:0.58},drain:0.09},
- {gus:{start:8,walk:1.25,chase:2.3,lurk:[3.1,4.4]},oph:{start:70,interval:3.4},grin:{start:125,speed:0.66},drain:0.1},
- {gus:{start:4,walk:1.32,chase:2.42,lurk:[2.7,3.9]},oph:{start:40,interval:2.8},grin:{start:80,speed:0.75},drain:0.11},
- {gus:{start:0,walk:1.4,chase:2.55,lurk:[2.3,3.4]},oph:{start:25,interval:2.3},grin:{start:50,speed:0.84},drain:0.12},
- {gus:{start:0,walk:1.5,chase:2.68,lurk:[2.0,3.0]},oph:{start:12,interval:1.9},grin:{start:30,speed:0.93},drain:0.13},
- {gus:{start:0,walk:1.62,chase:2.8,lurk:[1.7,2.6]},oph:{start:0,interval:1.5},grin:{start:12,speed:1.05},drain:0.14}];
+ {gus:{start:18,walk:1.21,chase:2.26,lurk:[3.6,5.0]},oph:{start:120,interval:4.2},grin:{start:185,speed:0.58},drain:0.09},
+ {gus:{start:8,walk:1.35,chase:2.48,lurk:[3.1,4.4]},oph:{start:70,interval:3.4},grin:{start:125,speed:0.66},drain:0.1},
+ {gus:{start:4,walk:1.47,chase:2.69,lurk:[2.7,3.9]},oph:{start:40,interval:2.8},grin:{start:80,speed:0.75},drain:0.11},
+ {gus:{start:0,walk:1.6,chase:2.91,lurk:[2.3,3.4]},oph:{start:25,interval:2.3},grin:{start:50,speed:0.84},drain:0.12},
+ {gus:{start:0,walk:1.75,chase:3.14,lurk:[2.0,3.0]},oph:{start:12,interval:1.9},grin:{start:30,speed:0.93},drain:0.13},
+ {gus:{start:0,walk:1.94,chase:3.36,lurk:[1.7,2.6]},oph:{start:0,interval:1.5},grin:{start:12,speed:1.05},drain:0.14}];
 const MSGS={
  1:[[7,"HEY, NEW HIRE. WELCOME TO GRINWELL'S. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],[15,"THE MASCOTS GET... RESTLESS AFTER CLOSING. AND DON'T TOUCH THEM. EVER."],[23,"GUS WANDERS. IF HE SEES YOU, HE CHARGES. KILL YOUR LIGHT AND HIDE, OR SHUT A DOOR."],[32,"THE CAMERAS ONLY WORK FROM THE OFFICE. DOORS AND CAMERAS EAT POWER, SO BE CAREFUL."],['oph',"OPHELIA IS AWAKE. SHE ONLY MOVES WHEN NOBODY IS WATCHING. SO... KEEP WATCHING."],['grin',"IF YOU EVER SEE A SMILE IN THE DARK, SHINE YOUR LIGHT ON IT. DON'T ASK WHY."],['pow',"POWER LOW? THE GENERATOR IS OFF THE WEST HALL. IT'S LOUD THOUGH. REAL LOUD."]],
  2:[[7,"NIGHT TWO. THEY'RE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],[16,"TIP: OPHELIA FREEZES ON CAMERA TOO. USE THAT."],['grin',"HE'S SMILING AGAIN. KEEP YOUR LIGHT READY."],['pow',"GENERATOR. WEST HALL. YOU REMEMBER."]],

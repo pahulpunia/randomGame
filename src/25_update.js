@@ -1,8 +1,8 @@
 /* ================= UPDATE ================= */
 function updatePlay(dt){
  gameT+=dt;if(phoneT>0){phoneT-=dt;if(phoneT<=0)sfxPhone();}if(gameT>=HOUR*6){win();return;}
- if(NEV){NEV.t-=dt;if(NEV.t<=0)NEV=null;}if(toast){toast.t-=dt;if(toast.t<=0)toast=null;}if(tabletT>0)tabletT-=dt;
- for(const d of DOORS){if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
+ if(NEV){NEV.t-=dt;if(NEV.t<=0)NEV=null;}if(toast){toast.t-=dt;if(toast.t<=0||(toast.door&&!inDoorway(toast.door)))toast=null;}if(tabletT>0)tabletT-=dt;
+ for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
  updatePlayer(dt);updateInteract();
  if(P.cams&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
  if(!PO){P.crank=!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse)&&power<100);
