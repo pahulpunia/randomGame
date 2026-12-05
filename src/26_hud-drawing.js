@@ -33,7 +33,7 @@ function drawWatch(dt){const want=STATE==='play'&&!P.cams&&(keys.KeyQ||tWatch||P
 function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawWatch(dt||0.016);
  if(!inOffice(P.x,P.y))leftOffice=true;if(leftOffice&&!watchUsed&&NIGHT<=2&&watchHintT<5)watchHintT+=dt||0.016;
  if(P.stam<STAM_MAX-0.01){const w=36*u,h=Math.max(2,Math.round(u*0.6)),x=Math.round(UW/2-w/2),y=UH-9*u;uBox(x,y,w,h,'#2e2c2a',0.6);uBox(x,y,w*P.stam/STAM_MAX,h,P.exh?UI_R:UI_G,0.7);}
- let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
+ let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='rig')pr=rigPrompt();else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
  else if(inOffice(P.x,P.y)&&!TOUCH&&!PO&&NIGHT<=2&&gameT<40)pr='[TAB] CAMERAS';
  else if(watchHintT>0&&watchHintT<5&&!watchUsed)pr=TOUCH?'HOLD TIME: CHECK YOUR WATCH':'HOLD [Q]: CHECK YOUR WATCH';
  if(pr){const y=Math.round(UH*0.7),w=(pr.length*4-1)*u+8*u;uBox(UW/2-w/2,y-3*u,w,11*u,'#000',0.4);uText(pr,UW/2,y,UI_W,u,'c',0.92,false);}

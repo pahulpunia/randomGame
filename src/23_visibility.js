@@ -7,5 +7,5 @@ function checkSeen(a,cam){const vy=a.vy,hy=vy+a.headY,my=vy+a.headY*0.55;
  if(P.flash&&!PO){const dx=a.x-VIEW.x,dy=my-VIEW.y,dz=a.y-VIEW.z,dl=Math.hypot(dx,dy,dz);if((dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz)/dl>Math.cos(0.4)&&dl<9.5)return true;}
  return false;}
 // Flashlight flicker is cosmetic: what counts is whether the light is switched on.
-function grinLit(a){if(!P.flash||PO||a.hidden)return false;const hy=a.vy+a.headY,dx=a.x-VIEW.x,dy=hy-VIEW.y,dz=a.y-VIEW.z,dl=Math.hypot(dx,dy,dz);if(dl>7)return false;
- if((dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz)/dl<Math.cos(0.3))return false;return los(VIEW.x,VIEW.z,a.x,a.y);}
+function grinLit(a){if(!P.flash||PO||a.hidden)return false;const f=xform(a.mdl.head.wm,FACEPT.grin),dx=f[0]-VIEW.x,dy=f[1]-VIEW.y,dz=f[2]-VIEW.z,dl=Math.hypot(dx,dy,dz);if(dl>7)return false;
+ if((dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz)/dl<Math.cos(0.38))return false;return los(VIEW.x,VIEW.z,a.x,a.y);}

@@ -85,7 +85,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
     <h3>THE MASCOTS</h3>
     <b>GUS</b> (the goat) roams the building. If he spots you, he charges. Light makes you easy to see, so turn off your flashlight and stay in the dark to hide. At the office he waits in the doorway for a moment first. Shut the door.<br><br>
     <b>OPHELIA</b> (the owl) only moves when nobody is watching her, either in person or on camera. If you hear clattering, find her and keep her in sight.<br><br>
-    <b>MR. GRIN</b> hides in the dark. All you will see is his smile. Hold your flashlight on him until he leaves.
+    <b>MR. GRIN</b> plays hide and seek. When the APPLAUSE sign lights up he's hiding somewhere in the building: find his smile before it goes out, by holding your flashlight on him or keeping him on a camera. If the sign dies first, he comes for you, and only a shut office keeps him out. While he's awake he also pulls strings on Gus and Ophelia, making them faster; cut the strings at the puppet rig in the passage behind the stage.
     <h3>POWER AND CAMERAS</h3>
     The security cameras only work from the office. Doors, cameras and your flashlight all use power. If it hits 0%, everything goes dark. The generator off the west hall recharges it (hold USE), but it is very loud.
   </div>
@@ -212,6 +212,7 @@ function texPoster(kind,cr){const t=texWall();srand(300+kind*7+(cr?3:0));const X
  for(const sx of[X-2,X+PW-5]){for(let y=Y-3;y<Y+2;y++)for(let x=sx;x<sx+7;x++)blend(t,x,y,[214,206,172],0.55);}
  for(let k=0;k<6;k++)for(let j=0;j<=k;j++)blend(t,X+PW-1-j,Y+PH-1-(k-j),[30,26,22],0.9);
  pGrime(t,'grime',0.3,{ox:0.41,y0:Y-1,y1:Y+PH+1},[60,48,26]);blotch(t,3,4,0.8);return t;}
+function texApplause(){const t=mk(44,12);rect(t,0,0,44,12,[16,9,8]);rect(t,1,1,42,10,[30,14,12]);txt(t,'APPLAUSE',6,4,[255,74,44]);return t;}
 function texTile(hand){srand(32);const t=mk(64,100);
  for(let ty=0;ty<13;ty++)for(let tx=0;tx<8;tx++){const v=(sr()-.5)*14,yel=sr()<0.2?1:0,broken=sr()<0.05;
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){const Y=ty*8+y;let c;if(x===0||y===0)c=[86,86,78];else if(broken)c=[46,44,40];else{const n=(sr()-.5)*8;c=[168+v+n,172+v+n-yel*6,162+v+n-yel*28];if(x===1||y===1)c=[c[0]+10,c[1]+10,c[2]+10];}px(t,tx*8+x,Y,c);}}
@@ -319,7 +320,7 @@ const ATL={S:512,d:new Uint8Array(512*512*4),r:{},px:{}};
 (function(){const list=[['wall',texWall()],['posterA',texPoster(0,0)],['posterB',texPoster(1,0)],['posterC',texPoster(2,0)],['posterD',texPoster(3,0)],['tile',texTile(false)],['tileB',texTile(true)],['metal',texMetal()],['office',texOffice(1)],['office2',texOffice(0)],['stagewall',texStageWall()],['door',texDoor()],['curtain',texCurtain()],['skirt',texSkirt()],['banner',texBanner()],
   ['fCheck',fChecker()],['fConc',fConc()],['fKTile',fKTile()],['fCarpet',fCarpet()],['fWood',fWood()],['ceil',ceilT()],['ceilD',ceilD()],['cloth',tCloth()],['card',tCard()],['woodp',tWood()],['metalp',tMetal()],['fur',tFur()],['feather',tFeather()],['suit',tSuit()],
   ['screenG',tScreenG()],['screenB',tScreenB()],['arcadeS',tArcade()],['marquee',tMarquee()],['hazard',tHazard()],['white',tWhite()],['endo',tEndo()],['porcelain',tPorcelain()],['furD',tFurD()],
-  ['clockF',mk(64,24)],['meterF',mk(64,24)],['drawing',texDrawing(0)]];
+  ['applause',texApplause()],['clockF',mk(64,24)],['meterF',mk(64,24)],['drawing',texDrawing(0)]];
  for(const[k,n]of[[0,'posterA'],[1,'posterB'],[2,'posterC'],[3,'posterD']])ATL.px[n]=[list.find(e=>e[0]===n)[1],texPoster(k,1)];
  const arc=list.find(e=>e[0]==='arcadeS')[1],drw=list.find(e=>e[0]==='drawing')[1];ATL.px.arcadeS=[arc,tArcadeHi()];ATL.px.drawing=[drw,texDrawing(1)];
  list.sort((a,b)=>b[1].h-a[1].h);let x=0,y=0,rowH=0;const S=ATL.S;
@@ -897,7 +898,20 @@ const TAPES=[
 const tapeHave=i=>((store.tapes||0)>>i)&1,tapeCount=()=>TAPES.reduce((s,_,i)=>s+tapeHave(i),0);
 function buildTapes(){TAPES.forEach((t,i)=>{t.node=nd(D(g=>{g.tex('white').box(0,0.012,0,0.1,0.022,0.064,[.06,.06,.07]).box(0,0.0235,0,0.07,0.002,0.03,[.85,.8,.62],0.35).box(-0.018,0.024,0,0.012,0.002,0.012,[.12,.12,.12]).box(0.018,0.024,0,0.012,0.002,0.012,[.12,.12,.12]);}),[t.x,0,t.y],[0,0.4+i,0]);
   t.glint=nd(D(g=>{g.tex('white').box(0,0.035,0,0.02,0.02,0.02,[1,1,.9],1.8);}),[t.x+0.03,0,t.y]);t.glint.tint=[1,1,1,0];t.node.hide=t.glint.hide=true;PROPN.push(t.node,t.glint);});}
-buildAudience();buildTapes();
+// Mr. Grin's APPLAUSE signs (beside the stage banner, and small on the office wall) and the puppet rig in the passage
+// behind the stage (see MR. GRIN). The signs and the rig's bulbs glow through their tint.
+const APPLAUSE=[],RIG={x:9.6,y:2.0,bulbs:[]};
+function buildGrinProps(){
+ for(const[x,y,z,sc]of[[13.35,1.83,5.115,1],[16.0,1.45,19.035,0.5]]){const w=0.7*sc,h=0.22*sc;
+  const n=nd(D(g=>{g.tex('white').box(0,0,0,w+0.04*sc,h+0.04*sc,0.05,[.07,.05,.05]);g.tex('applause').quad([-w/2,-h/2,0.027],[w/2,-h/2,0.027],[w/2,h/2,0.027],[-w/2,h/2,0.027],[1,1,1],0,null,[0,0,1],[[0,0],[1,0],[1,1],[0,1]]);}),[x,y,z]);
+  n.tint=[1,1,1,0];APPLAUSE.push(n);PROPN.push(n);}
+ // the rig: a panel of levers on the passage's north wall, strings running up into the ceiling, five tension bulbs
+ const rg=nd(D(g=>{const M=[.36,.34,.32];g.tex('metalp').box(0,1.0,0.04,0.78,0.56,0.08,M).box(0,0.6,0.12,0.7,0.06,0.16,[.3,.28,.26]);
+  for(const dx of[-0.24,0,0.24])g.box(dx,0.66,0.2,0.04,0.12,0.04,[.55,.55,.56]).box(dx,0.73,0.22,0.06,0.04,0.06,[.7,.12,.1]);
+  g.tex('white');for(const dx of[-0.3,-0.15,0,0.15,0.3])g.tube([[dx,1.28,0.04],[dx*1.1,1.6,0.06]],[0.004,0.004],3,[.82,.8,.72]);
+  g.tex('card').box(0,1.12,0.085,0.5,0.12,0.005,[1,1,1]);}),[RIG.x,0,RIG.y]);PROPN.push(rg);
+ for(let i=0;i<5;i++){const b=nd(D(g=>{g.tex('white').sph(0,0,0,0.022,0.022,0.022,5,4,[1,.2,.1],0.15);}),[RIG.x-0.24+i*0.12,0.88,RIG.y+0.09]);b.tint=[1,1,1,0];RIG.bulbs.push(b);PROPN.push(b);}}
+buildAudience();buildTapes();buildGrinProps();
 /* ---- 12_mascot-models.js ---- */
 /* ================= MASCOT MODELS ================= */
 // Each mascot is a tree of jointed nodes. rig() (MODEL POSES) records rest positions so poses can be blended.
@@ -1062,8 +1076,8 @@ const NIGHTS=[null,
  {gus:{start:0,walk:2.0,chase:3.4,lurk:[1.5,2.4]},oph:{start:0,interval:1.35},grin:{start:6,speed:1.12},drain:0.15}];
 const SECRET_END="Harold Grinwell cast Mr. Grin's face from his own. In 1987 he stayed late to fix him, and he never went home. The voice on the phone was his, all along. Grinwell's was torn down on October 19, 1992. The demolition crew never found the mascots' heads. Thanks for playing.";
 const MSGS={
- 1:[[7,"HEY, NEW HIRE. WELCOME TO GRINWELL'S. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],[15,"THE MASCOTS GET... RESTLESS AFTER CLOSING. AND DON'T TOUCH THEM. EVER."],[23,"GUS WANDERS. IF HE SEES YOU, HE CHARGES. KILL YOUR LIGHT AND HIDE, OR SHUT A DOOR."],[32,"THE CAMERAS ONLY WORK FROM THE OFFICE. DOORS AND CAMERAS EAT POWER, SO BE CAREFUL."],[41,"ONE MORE THING. IF YOU EVER HEAR BREATHING ON THIS LINE, HANG UP AND DON'T-",{cut:true}],['oph',"OPHELIA IS AWAKE. SHE ONLY MOVES WHEN NOBODY IS WATCHING. SO... KEEP WATCHING."],['grin',"IF YOU EVER SEE A SMILE IN THE DARK, SHINE YOUR LIGHT ON IT. DON'T ASK WHY."],['pow',"POWER LOW? THE GENERATOR IS OFF THE WEST HALL. IT'S LOUD THOUGH. REAL LOUD."]],
- 2:[[7,"NIGHT TWO. THEY'RE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],[16,"TIP: OPHELIA FREEZES ON CAMERA TOO. USE THAT."],['grin',"HE'S SMILING AGAIN. KEEP YOUR LIGHT READY."],['pow',"GENERATOR. WEST HALL. YOU REMEMBER."]],
+ 1:[[7,"HEY, NEW HIRE. WELCOME TO GRINWELL'S. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],[15,"THE MASCOTS GET... RESTLESS AFTER CLOSING. AND DON'T TOUCH THEM. EVER."],[23,"GUS WANDERS. IF HE SEES YOU, HE CHARGES. KILL YOUR LIGHT AND HIDE, OR SHUT A DOOR."],[32,"THE CAMERAS ONLY WORK FROM THE OFFICE. DOORS AND CAMERAS EAT POWER, SO BE CAREFUL."],[41,"ONE MORE THING. IF YOU EVER HEAR BREATHING ON THIS LINE, HANG UP AND DON'T-",{cut:true}],['oph',"OPHELIA IS AWAKE. SHE ONLY MOVES WHEN NOBODY IS WATCHING. SO... KEEP WATCHING."],['grin',"SEE THE APPLAUSE SIGN LIGHT UP? MR. GRIN IS HIDING. FIND HIS SMILE WITH YOUR LIGHT, OR ON CAMERA, BEFORE IT GOES OUT."],['pup',"IF THE BAND STARTS MOVING LIKE PUPPETS, HE'S PULLING THE STRINGS. CUT THEM AT THE RIG BEHIND THE STAGE."],['pow',"POWER LOW? THE GENERATOR IS OFF THE WEST HALL. IT'S LOUD THOUGH. REAL LOUD."]],
+ 2:[[7,"NIGHT TWO. THEY'RE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],[16,"TIP: OPHELIA FREEZES ON CAMERA TOO. USE THAT."],['grin',"THERE'S THE APPLAUSE SIGN. HE WANTS TO PLAY AGAIN. GO FIND HIM."],['pup',"STRINGS ON THE BAND AGAIN. THE RIG IS IN THE PASSAGE BEHIND THE STAGE."],['pow',"GENERATOR. WEST HALL. YOU REMEMBER."]],
  3:[[7,"NIGHT THREE. IF YOU HEAR CLATTERING BEHIND YOU... TURN AROUND. SLOWLY."],[17,"AND DON'T STARE AT THE POSTERS TOO LONG."]],
  4:[[7,"HELLO? HELLO. YOU'RE NOT DALE.",{style:'other'}],[15,"DALE DOESN'T WORK HERE ANYMORE. NOBODY ANSWERS THIS PHONE BUT ME.",{style:'other'}],[25,"KEEP SMILING, NEW HIRE. THE BAND LIKES YOU.",{style:'other'}]],
  5:[[7,"NIGHT FIVE. LAST ONE THIS WEEK. THEY KNOW YOUR FACE BY NOW."]],
@@ -1077,7 +1091,7 @@ const CAMS=[
 const KNAME={gus:'GUS',oph:'OPHELIA',grin:'MR. GRIN'};
 const TIPS={gus:"Gus spots you easily in light or with your flashlight on. Turn it off and keep to the dark, and shut the door while he waits in the doorway.",
  oph:"Ophelia can't move while you watch her, in person or on camera. If you hear clattering, turn around and find her.",
- grin:"Hold your flashlight beam right on Mr. Grin's smile until he screams and vanishes. And keep an eye on your power.",
+ grin:"When the APPLAUSE sign lights up, Mr. Grin is hiding somewhere. Find him before it goes out: hold your flashlight on his smile, or keep him on a camera. If you can't, shut both office doors.",
  touch:"The mascots are dangerous even when they're standing still. Don't walk into them."};
 const MBOX=[[76,2],[81,1],[83,1],[84,2],[83,1],[81,1],[80,2],[76,2],[77,1],[76,1],[74,1],[72,1],[71,2],[69,3],[0,2]];
 const STAM_MAX=3.5,PR=0.22;
@@ -1172,7 +1186,7 @@ function drawScene(o){const u=MP.u;
  // soft seams between wall textures (alpha from the vertex colour; keeps the bloom alpha underneath)
  if(FCOUNT){bindVBO(FVBO);gl.uniform1f(u.uFade,1);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
   gl.drawArrays(gl.TRIANGLES,0,FCOUNT);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(u.uFade,0);}
- bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);GLASS.length=0;for(const n of PROPN)drawTree(n,IDM);gl.uniform2f(u.uSnap,0,0);for(const a of ANIMS)if(!a.hidden&&inView(a))drawTree(a.mdl.root,IDM);gl.uniform2f(u.uSnap,snapW,snapH);
+ bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);GLASS.length=0;for(const n of PROPN)drawTree(n,IDM);gl.uniform2f(u.uSnap,0,0);for(const a of ANIMS)if(!a.hidden&&inView(a))drawTree(a.mdl.root,IDM);drawStrings();gl.uniform2f(u.uSnap,snapW,snapH);
  if(o.shadows!==false)drawShadows();
  if(o.extra)o.extra();
  if(GLASS.length){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(u.uAlpha,0.22);for(const n of GLASS){gl.uniformMatrix4fv(u.uM,false,n.wm);gl.uniform4fv(u.uTint,n.tint||DEFT);drawG(n.g);}gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(u.uAlpha,1);}
@@ -1340,7 +1354,7 @@ function atOfficeDoor(a,chasing){const d=doorOutside(a);if(!d||!inOffice(P.x,P.y
 // Gus wakes once the phone call is over (plus c.call seconds), or at the latest 90 s after c.start.
 // For the first c.calm seconds he only wanders the far side of the building.
 function gusWakes(c){if(gameT<c.start)return false;return c.call===undefined||gameT>=c.start+90||(callEnd>=0&&gameT>=callEnd+c.call);}
-function updateGus(a,dt){const c=NC.gus;
+function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.walk*pk,chase:c0.chase*pk}:c0;// Mr. Grin's strings speed him up
  if(a.state==='off'){if(gusWakes(c)){a.state='idle';a.timer=rand(2,6);a.calmUntil=gameT+(c.calm||0);}return;}
  a.moving=false;const dP=Math.hypot(P.x-a.x,P.y-a.y);
  const calm=a.state==='idle'||a.state==='roam'||a.state==='pause'||a.state==='search';
@@ -1380,22 +1394,11 @@ function updateOph(a,dt){const c=NC.oph;
  const dP=Math.hypot(P.x-a.x,P.y-a.y);
  if(a.obs){if(!a.wasObs){a.wasObs=true;if(a.jumped){let v;if(dP<2.4)v=OPH_THREAT;else do{v=Math.floor(Math.random()*OPH_NV);}while(v===a.variant);a.variant=v;a.settle=0.2;a.jumped=false;sfxServo(a.x,a.y);if(dP<3.2&&!P.cams)sfxStinger(1);}}a.unseen=0;}
  else{a.wasObs=false;a.unseen+=dt;a.moveT-=dt;
-  if(a.moveT<=0){a.moveT=c.interval*rand(0.75,1.25);const p=findPath(a.x|0,a.y|0,P.x|0,P.y|0,false);
+  if(a.moveT<=0){a.moveT=c.interval*(1-0.35*PUP.T)*rand(0.75,1.25);const p=findPath(a.x|0,a.y|0,P.x|0,P.y|0,false);
    if(p&&p.length){const n=p[0];a.x=n.x+0.5;a.y=n.y+0.5;a.face=Math.atan2(P.y-a.y,P.x-a.x);a.jumped=true;a.blockT=0;sfxClatter(a.x,a.y);}
    else if(!p){a.blockT+=c.interval;if(a.blockT>9){a.blockT=0;relocate(a,11);}}}}
  if(dP<1.05&&a.unseen>0.45&&los(a.x,a.y,P.x,P.y))jumpscare('oph');}
-function updateGrin(a,dt){const c=NC.grin;
- if(a.state==='off'){if(gameT>=c.start){a.state='stalk';a.repath=0;a.noteT=0;a.mi=0;}return;}
- if(a.state==='gone'){a.timer-=dt;if(a.timer<=0)a.state='stalk';return;}
- const dP=Math.hypot(P.x-a.x,P.y-a.y);a.jit=0;a.moving=false;
- if(a.lit){a.burn+=dt;a.jit=1;a.face=Math.atan2(P.y-a.y,P.x-a.x);if(a.burn>1.1){sfxScreech(a.x,a.y);glitch=0.5;a.state='gone';a.burn=0;a.timer=Math.max(7,rand(15,24)-NIGHT*1.6);relocate(a,12);}return;}
- a.burn=Math.max(0,a.burn-dt*0.5);
- a.repath-=dt;if(a.repath<=0){a.repath=0.9;if(!setPath(a,P.x|0,P.y|0,false))setPath(a,P.x|0,P.y|0,true);}
- if(dP<1.4&&los(a.x,a.y,P.x,P.y))moveToward(a,P.x,P.y,c.speed*dt);
- else{const r=follow(a,dt,c.speed);if(r==='blocked'){a.blockT+=dt;if(a.blockT>9){a.blockT=0;a.state='gone';a.timer=rand(8,14);relocate(a,12);}}else a.blockT=Math.max(0,a.blockT-dt);}
- a.noteT-=dt;if(a.noteT<=0){const nn=MBOX[a.mi%MBOX.length];a.mi++;a.noteT=nn[1]*0.38;if(dP<11&&nn[0])sfxNote(nn[0],a.x,a.y,12,0.9);}
- if(dP<0.85&&los(a.x,a.y,P.x,P.y))jumpscare('grin');}
-
+// updateGrin: see MR. GRIN (25c_grin.js)
 function startPowerOut(){PO={t:0,phase:0,dur:rand(8,16),t2:0,t3:0,noteT:0,mi:0,steps:0};
  P.flash=false;P.cams=false;P.crank=false;updateTouchUI();DOORS.forEach(d=>d.target=1);sfxPowerDown();
  let spot=null;
@@ -1485,7 +1488,7 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
   curl(m.armL.fingers,0.4+0.25*Math.sin(NOW*3.1),0.15);curl(m.armR.fingers,0.2+0.3*Math.max(0,Math.sin(NOW*5.3)),0.3);
   RT(m.head,0.08,st==='pause'?Math.sin(NOW*0.7+a.x)*0.9:Math.sin(NOW*0.4)*0.5,0.05);RT(m.jaw,0.04,0,0);k=6;glow=0.15;twitch(a,dt,0.25,0.9);}
  if(a.twT>0){a.twT-=dt;m.head.tr[1]+=a.twA;m.head.tr[2]+=a.twA*0.3;m.head.kk=38;}
- poseApply(m,dt,k);
+ pupJerk(m,a);poseApply(m,dt,k);
  if(glow>0.5){m.head.r[0]+=(Math.random()-.5)*0.025;m.head.r[1]+=(Math.random()-.5)*0.025;}
  const fx=Math.cos(a.face),fz=Math.sin(a.face),q=Math.min(1,dt*(st==='charge'||st==='hunt'?10:4.5));
  a.ox+=(fx*F-a.ox)*q;a.oz+=(fz*F+Z-a.oz)*q;a.glow+=(glow-a.glow)*Math.min(1,dt*6);m.eyes.tint[3]=a.glow;}
@@ -1511,7 +1514,7 @@ const OPH_POSE=[
 const OPH_NV=7,OPH_THREAT=7;
 function poseOph(a,dt){const m=a.mdl;poseReset(m);(OPH_POSE[a.variant]||OPH_POSE[0])(m);let k;
  if(STATE==='menu')k=3;else if(a.state==='off')k=a.obs?0:3;else if(a.obs){if(a.settle>0){a.settle-=dt;k=26;}else k=0;}else k=0;
- poseApply(m,dt,k);m.eyes.tint[3]=a.state==='off'?0.12:0.6;}
+ pupJerk(m,a);poseApply(m,dt,k);m.eyes.tint[3]=a.state==='off'?0.12:0.6;}
 
 // Mr. Grin moves like stop-motion: his limbs update in steps about nine times a second.
 function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a.stepT>=0.11){a.stepT=0;a.snap=true;if(a.moving&&a.state==='stalk'&&!a.hidden&&STATE==='play'&&Math.random()<0.45)playS('squeak_1',{x:a.x,y:a.y,max:11,vol:0.22,rate:1.7,vary:0.18,rev:0.3});}
@@ -1523,13 +1526,17 @@ function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a
  if(a.state==='po'){ // crouched in the doorway, swaying to the music box, face just under the frame
   const sw=Math.sin((PO?PO.t2:NOW)*2.1);PT(m.hips,0,-0.15,0);RT(m.legL.th,-0.55,0,-0.12);RT(m.legR.th,-0.55,0,0.12);RT(m.legL.sh,0.95,0,0);RT(m.legR.sh,0.95,0,0);
   RT(m.torso,0.4,0,sw*0.12);RT(m.neckA,-0.2,0,0);PT(m.neckB,0,0.08,0);RT(m.head,-0.22,0,-sw*0.45);RT(m.armL.up,0.1,0,-0.1-0.05*sw);RT(m.armR.up,0.1,0,0.1-0.05*sw);curl(m.armL.fingers,0.3+0.5*Math.max(0,sw),0.1);curl(m.armR.fingers,0.3+0.5*Math.max(0,-sw),0.1);}
+ if(a.state==='hide'){ // hiding: crouched low, head cocked, fingers tapping on his knees
+  const tp=Math.max(0,Math.sin(NOW*5.3));PT(m.hips,0,-0.2,0);RT(m.legL.th,-0.85,0,-0.18);RT(m.legR.th,-0.85,0,0.18);RT(m.legL.sh,1.35,0,0);RT(m.legR.sh,1.35,0,0);
+  RT(m.torso,0.42,0,0);RT(m.neckA,-0.15,0,0);RT(m.head,-0.25,0,0.42+Math.sin(NOW*0.6)*0.08);RT(m.armL.up,-0.55,0,-0.25);RT(m.armR.up,-0.55,0,0.25);RT(m.armL.fore,-0.6,0,0);RT(m.armR.fore,-0.6,0,0);
+  curl(m.armL.fingers,0.25+0.5*tp,0.1);curl(m.armR.fingers,0.25+0.5*(1-tp),0.1);}
  if(STATE==='menu'||a.state==='off'){trackHead(a,dt,wrapA(Math.atan2(P.y-a.y,P.x-a.x)-a.face),dP,0.9);RT(m.head,0.12+a.tpitch,a.tyaw,0.32);}
  if(a.jit){const b=clamp(a.burn/1.1,0,1);RT(m.armL.up,-2.1,0,-0.25);RT(m.armR.up,-2.1,0,0.25);RT(m.armL.fore,-1.7,0,0);RT(m.armR.fore,-1.7,0,0);curl(m.armL.fingers,1.2,0.3);curl(m.armR.fingers,1.2,0.3);
   RT(m.torso,-0.15,0,0);RT(m.head,-0.45,0.6,0.2);PT(m.jaw,0,-0.02-0.03*Math.random(),0);poseApply(m,dt,30);
   const j=0.06+0.18*b;for(const n of[m.head,m.torso,m.armL.up,m.armR.up])for(let i=0;i<3;i++)n.r[i]+=(Math.random()-.5)*j;}
  else if(a.twT>0){a.twT-=dt;m.head.tr[1]+=a.twA;poseApply(m,dt,STATE==='menu'?8:30);}
  else poseApply(m,dt,a.snap?1e6:(STATE==='menu'?3:0));
- m.eyes.hide=a.frame===2;m.eyes.tint[3]=a.state==='off'?0.1:a.state==='po'?1.1:0.5;
+ m.eyes.hide=a.frame===2;m.eyes.tint[3]=a.state==='off'?0.1:a.state==='po'?1.1:a.state==='hide'?0.9:0.5;
  // during the power outage his face glows faintly in the doorway
  if(a.state==='po'){if(!m.head.tint)m.head.tint=[1,1,1,0];m.head.tint[3]=(a.frame===2?0.18:0.32)+0.06*Math.sin(NOW*5);}else m.head.tint=null;}
 
@@ -1575,7 +1582,7 @@ function updatePlayer(dt){
  mx+=stick.x;my+=stick.y;let len=Math.hypot(mx,my);if(len>1){mx/=len;my/=len;len=1;}
  const want=(keys.ShiftLeft||keys.ShiftRight||tRun)&&len>0.3&&!P.exh;
  if(want){P.stam-=dt;if(P.stam<=0){P.stam=0;P.exh=true;}}else{P.stam=Math.min(STAM_MAX,P.stam+dt*0.55);if(P.exh&&P.stam>1.2)P.exh=false;}
- if(P.crankHold)len=0;
+ if(P.crankHold||P.rigHold)len=0;
  const sp=(want?3.05:1.75)*len,dX=Math.cos(P.a),dY=Math.sin(P.a),rX=-dY,rY=dX,vx=dX*my+rX*mx,vy=dY*my+rY*mx,vl=Math.hypot(vx,vy)||1;
  if(len>0.05)movePlayer(vx/vl*sp*dt,vy/vl*sp*dt);
  P.mv=len;P.noise=len>0.05?(want?6.5:2.4*Math.min(1,len)):0;
@@ -1587,7 +1594,7 @@ function updateInteract(){INTER=null;if(P.cams||PO)return;const io=inOffice(P.x,
  {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}
  // the desk fan: look straight at it from close by
  if(!INTER||INTER.dist>1){const dx=16.86-P.x,dy=19.31-P.y,dist=Math.hypot(dx,dy);if(dist<1.5&&dist>0.3){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/dist;if(f>0.96)INTER={type:'fan',dist};}}
- extraInteract();}
+ extraInteract();grinInteract();}
 function inDoorway(d){return P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1;}
 // a short cooldown after each use, so the door can't be spammed
 function toggleDoor(d){if(PO||d.cool>0)return;
@@ -1611,15 +1618,15 @@ function checkSeen(a,cam){const vy=a.vy,hy=vy+a.headY,my=vy+a.headY*0.55;
  if(P.flash&&!PO){const dx=a.x-VIEW.x,dy=my-VIEW.y,dz=a.y-VIEW.z,dl=Math.hypot(dx,dy,dz);if((dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz)/dl>Math.cos(0.4)&&dl<9.5)return true;}
  return false;}
 // Flashlight flicker is cosmetic: what counts is whether the light is switched on.
-function grinLit(a){if(!P.flash||PO||a.hidden)return false;const hy=a.vy+a.headY,dx=a.x-VIEW.x,dy=hy-VIEW.y,dz=a.y-VIEW.z,dl=Math.hypot(dx,dy,dz);if(dl>7)return false;
- if((dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz)/dl<Math.cos(0.3))return false;return los(VIEW.x,VIEW.z,a.x,a.y);}
+function grinLit(a){if(!P.flash||PO||a.hidden)return false;const f=xform(a.mdl.head.wm,FACEPT.grin),dx=f[0]-VIEW.x,dy=f[1]-VIEW.y,dz=f[2]-VIEW.z,dl=Math.hypot(dx,dy,dz);if(dl>7)return false;
+ if((dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz)/dl<Math.cos(0.38))return false;return los(VIEW.x,VIEW.z,a.x,a.y);}
 /* ---- 24_flow.js ---- */
 /* ================= FLOW ================= */
 function startNight(n){NIGHT=n;NC=NIGHTS[n];gameT=0;power=100;PO=null;globalLight=1;
  Object.assign(P,{x:16,y:21.4,a:-Math.PI/2,pitch:0,fy:0,bob:0,bobY:0,flash:true,cams:false,cam:0,stam:STAM_MAX,exh:false,crank:false,mv:0,noise:0});
  DOORS.forEach(d=>{d.open=1;d.target=1;d.shake=0;d.jam=0;d.cool=0;});makeAnims();setCreepy(false);
  msgQ=(MSGS[n]||[]).map(m=>({k:m[0],text:m[1],...(m[2]||{})}));msgCur=null;callEnd=msgQ.some(m=>typeof m.k==='number')?-1:0;fanOn=true;toast=null;NEV=null;glitch=0;hall=null;hallT=rand(25,45);posterCreepy=0;camStatic=0;tabletT=0;shake=0;redPulse=0;ambT=rand(5,10);
- tRun=false;stick.x=stick.y=0;resetScares();resetEvents(true);instKey='';beginIntro(n);paused=false;overlayShown=false;['menu','dead','win','pause','help'].forEach(i=>showOv(i,false));showTouch(false);updateTouchUI();setLoops();}
+ tRun=false;stick.x=stick.y=0;resetScares();resetEvents(true);resetGrinGame();instKey='';beginIntro(n);paused=false;overlayShown=false;['menu','dead','win','pause','help'].forEach(i=>showOv(i,false));showTouch(false);updateTouchUI();setLoops();}
 function jumpscare(who,cause){if(STATE!=='play')return;STATE='jumpscare';killer=who;killCause=cause||who;killerA=ANIMS.find(a=>a.id===who);killerA.hidden=false;jsT=0;P.cams=false;P.crank=false;showTouch(false);sfxScream();setLoops();exitLock();}
 function win(){STATE='win';winT=0;P.cams=false;overlayShown=false;showTouch(false);setLoops();exitLock();chime();if(NIGHT<=6){store.night=Math.min(6,NIGHT+1);store.max=Math.max(store.max,store.night);}if(NIGHT===6&&tapeCount()>=TAPES.length)store.n7=true;if(NIGHT===7)store.n7done=true;save();}
 function toMenu(){STATE='menu';paused=false;PO=null;globalLight=1;setCreepy(false);makeAnims();resetScares();resetEvents(false);menuFade=0;menuShown=true;menuNote={i:0,t:1.5};['dead','win','pause','help'].forEach(i=>showOv(i,false));showOv('menu',true);buildMenu();showTouch(false);exitLock();setLoops();}
@@ -1643,7 +1650,7 @@ function updatePlay(dt){
  let nd_=99;for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
  if(nd_<6.5){heartT-=dt;if(heartT<=0){const k=1-nd_/6.5;sfxHeart(0.35+k*0.65);heartT=1.15-k*0.7;redPulse=Math.max(redPulse,0.15+k*0.45);}}
  redPulse=Math.max(0,redPulse-dt*1.2);glitch=Math.max(0,glitch-dt);camStatic=Math.max(0,camStatic-dt*1.6);shake=Math.max(0,shake-dt*2);
- if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state!=='off':m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
+ if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
  else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+(msgCur.hold===undefined?4.5:msgCur.hold)){msgCur=null;if(callEnd<0&&!msgQ.some(m=>typeof m.k==='number'))callEnd=gameT;}}
  if(posterCreepy>0){posterCreepy-=dt;if(posterCreepy<=0)setCreepy(false);}if(hall){hall.t-=dt;if(hall.t<=0)hall=null;}
  if(gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();
@@ -1682,7 +1689,7 @@ function drawPhantomFor(cam){if(!phantom||(phantom.cam!==undefined)!==!!cam)retu
 function updateScares(dt){updateFear(dt);updatePhantom(dt);
  // a storm outside: distant thunder now and then, and the lights stutter with it
  if(!PO){thunderT-=dt;if(thunderT<=0){thunderT=rand(55,120);sfxThunder();setTimeout(()=>{if(STATE==='play'&&!PO)for(const L of LIGHTS)if(Math.random()<0.6)L.gf=rand(0.05,0.25);},250);}}
- lampFlick=(GUS.state==='lurk'||GUS.state==='door'||(GRIN.state==='stalk'&&!GRIN.hidden&&Math.hypot(GRIN.x-16,GRIN.y-21)<4))?1:0;
+ lampFlick=(GUS.state==='lurk'||GUS.state==='door'||(GRIN.state==='show'&&!GRIN.hidden))?1:0;
  const early=gameT<HOUR*(NIGHT>=3?0.8:1.6);
  if(!PO&&!early&&!P.cams&&!phantom){phantomT-=dt;if(phantomT<=0)phantomT=spawnPhantom()?rand(45,90)/(1+NIGHT*0.12):rand(6,12);}
  if(!PO&&P.cams&&NIGHT>=2&&!phantom&&gameT>HOUR){camHallT-=dt;if(camHallT<=0){camHallT=rand(35,80);spawnCamPhantom();}}
@@ -1770,6 +1777,65 @@ function useExtra(it){if(it.type!=='tape')return;const t=TAPES[it.i];store.tapes
 const CAMMSG=['HE SEES YOU','SMILE','1987','WE KEPT HIS FACE','NO EXIT','STAY FOR CAKE','BEHIND YOU','HE IS STILL HERE','6 AM IS A LIE'];
 function drawCamMsg(){if(!evOn('camMsg')||!P.cams||EV.camMsgT<1.6)return;const s=CAMMSG[P.cam%CAMMSG.length],sc=W>=400?3:2,w=textW(s,sc),x=Math.round(W*0.12+((P.cam*37)%5)*W*0.08),y=Math.round(H*(0.28+((P.cam*17)%4)*0.08)),j=Math.random()<0.15?2:0;
  const col=colA(170,12,10,0.8+0.2*Math.sin(NOW*9));for(let i=0;i<s.length;i++)drawText(s[i],Math.min(W-w-4,x)+i*4*sc+(j?(Math.random()-0.5)*j:0),y+Math.round(Math.sin(i*1.7+P.cam)*2),col,sc);}
+/* ---- 25c_grin.js ---- */
+/* ================= MR. GRIN: HIDE AND SEEK, AND THE STRINGS ================= */
+// From NC.grin.start each night Mr. Grin plays hide and seek. He hides in one of GRIN_SPOTS and the APPLAUSE signs (over
+// the stage and on the office wall) light up and slowly die. Find him before they go out: hold your flashlight on his
+// smile, or keep him on a camera feed. If the signs go dark first he comes for you, and only a shut office keeps him out
+// (it costs power).
+// While he's awake he also works the others like puppets: string tension builds on Gus and Ophelia (they get faster and
+// faint strings show above them) until you cut the strings at the puppet rig in the passage behind the stage.
+const GRIN_SPOTS=[{x:19.5,y:1.5,f:Math.PI/2},{x:5.9,y:2.55,f:Math.PI/2},{x:4.5,y:12.4,f:-2.3},{x:29.6,y:11.5,f:-2.4},
+ {x:25.95,y:1.55,f:Math.PI/2},{x:28.3,y:21.85,f:-Math.PI/2},{x:2.75,y:21.55,f:-0.8},{x:23.3,y:12.4,f:-2.6}];
+const HS={t:0,dur:60,last:-1,cool:0,seenT:0,litT:0,showT:0,found:0};
+const PUP={T:0,cool:0,cut:0};
+const hsDur=()=>clamp(80-NIGHT*6,40,72),pupK=()=>1+0.32*PUP.T;
+function resetGrinGame(){Object.assign(HS,{t:0,dur:hsDur(),last:-1,cool:0,seenT:0,litT:0,showT:0,found:0});Object.assign(PUP,{T:0,cool:0,cut:0});P.rigHold=false;applauseLevel(0);rigLights();}
+function applauseLevel(v){for(const n of APPLAUSE)n.tint[3]=v*1.7;}
+function rigLights(){RIG.bulbs.forEach((b,i)=>{const on=PUP.T*5>i+0.15;b.tint[0]=b.tint[1]=b.tint[2]=on?3:0.35;b.tint[3]=on?1.4:0;});}
+// a new round: a spot away from you and out of your sight
+function hsStart(a){const ok=i=>i!==HS.last&&Math.hypot(GRIN_SPOTS[i].x-P.x,GRIN_SPOTS[i].y-P.y)>6&&!los(P.x,P.y,GRIN_SPOTS[i].x,GRIN_SPOTS[i].y);
+ const opts=GRIN_SPOTS.map((s,i)=>i).filter(ok),i=opts.length?opts[Math.floor(Math.random()*opts.length)]:(HS.last+1)%GRIN_SPOTS.length,s=GRIN_SPOTS[i];
+ HS.last=i;HS.t=0;HS.dur=hsDur();HS.seenT=0;HS.litT=0;a.x=s.x;a.y=s.y;a.face=s.f;a.vy=FH[Math.floor(s.y)*MW+Math.floor(s.x)];a.path=[];a.state='hide';a.hidden=false;a.jit=0;
+ sfxHum(APPLAUSE[0].p[0],APPLAUSE[0].p[2]);}
+function hsFound(a){a.state='found';a.hidden=true;a.jit=0;HS.found++;HS.cool=Math.max(8,rand(16,24)-NIGHT*1.5);applauseLevel(0);sfxLaugh(a.x,a.y);sfxServo(a.x,a.y);}
+function updateGrin(a,dt){const c=NC.grin;
+ if(a.state==='off'){if(gameT>=c.start){a.state='found';a.hidden=true;HS.cool=1.5;}return;}
+ updatePuppets(dt);
+ if(a.state==='found'){HS.cool-=dt;if(HS.cool<=0)hsStart(a);return;}
+ if(a.state==='hide'){HS.t+=dt;const left=1-HS.t/HS.dur;applauseLevel(left>0.25?1:(Math.random()<0.18?0.15:left*4));
+  if(a.lit){HS.litT+=dt;a.jit=1;}else{HS.litT=Math.max(0,HS.litT-dt*0.5);a.jit=0;}a.burn=HS.litT*1.8;
+  if(P.cams&&a.obs)HS.seenT+=dt;else HS.seenT=Math.max(0,HS.seenT-dt*0.5);
+  if(HS.litT>0.6||HS.seenT>1.1){hsFound(a);return;}
+  if(HS.t>=HS.dur){a.state='show';HS.showT=0;a.jit=1;applauseLevel(0);sfxScreech(a.x,a.y);glitch=Math.max(glitch,0.45);}
+  return;}
+ if(a.state==='show'){HS.showT+=dt;a.jit=1;a.burn=1.1;
+  if(a.lit&&HS.showT<1.2){hsFound(a);return;}// a last-second save
+  if(HS.showT>3){const shut=inOffice(P.x,P.y)&&DOORS.every(d=>d.target===0&&d.open<0.1);
+   if(shut){for(const d of DOORS){d.shake=0.4;sfxBang(d.x+.5,d.y+.5);}power=Math.max(0,power-6);a.state='found';a.hidden=true;a.jit=0;HS.cool=Math.max(10,rand(18,26)-NIGHT*1.5);}
+   else jumpscare('grin');}}}
+// string tension: builds while he's awake, snaps back to zero at the rig
+function updatePuppets(dt){if(PUP.cool>0)PUP.cool-=dt;else PUP.T=Math.min(1,PUP.T+dt/Math.max(55,100-NIGHT*7));
+ if(PUP.T>0.4&&Math.random()<dt*0.3*PUP.T){const a=Math.random()<0.5?GUS:OPH;if(!a.hidden)sfxCreak(a.x,a.y);}
+ const hold=!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);P.rigHold=hold;
+ if(hold&&PUP.T>0.05){PUP.cut+=dt;if(Math.random()<dt*6)sfxClank(RIG.x,RIG.y);
+  if(PUP.cut>=1.4){PUP.T=0;PUP.cool=28;PUP.cut=0;sfxPop(RIG.x,RIG.y);sfxScreech(GRIN.x,GRIN.y);for(const a of[GUS,OPH])if(!a.hidden)sfxServo(a.x,a.y);}}
+ else PUP.cut=Math.max(0,PUP.cut-dt*2);
+ rigLights();}
+function grinInteract(){const dx=RIG.x-P.x,dy=RIG.y-P.y,dist=Math.hypot(dx,dy);if(dist>1.3||GRIN.state==='off')return;const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.45&&(!INTER||dist<INTER.dist))INTER={type:'rig',dist};}
+function rigPrompt(){if(PUP.T<0.05)return'THE STRINGS ARE SLACK';if(P.rigHold)return'CUTTING THE STRINGS'+'...'.slice(0,1+Math.floor(PUP.cut*2.2)%3);return(TOUCH?'HOLD USE: ':'HOLD [E]: ')+'CUT THE STRINGS';}
+// the strings themselves: faint lines from the ceiling to Gus's and Ophelia's hands and heads
+const STRB=gl.createBuffer(),STRV=new Float32Array(12*12);
+function drawStrings(){if(PUP.T<0.04)return;let n=0;
+ for(const a of[GUS,OPH]){if(a.hidden||a.state==='off'||!inView(a))continue;const m=a.mdl,js=a.id==='gus'?[m.armL.hand,m.armR.hand,m.head]:[m.wingL.fo,m.wingR.fo,m.head];
+  for(const j of js){const p=xform(j.wm,[0,0,0]),top=CH[clamp(Math.floor(p[2]),0,MH-1)*MW+clamp(Math.floor(p[0]),0,MW-1)];
+   for(const y of[top,p[1]]){const o=n*12;STRV[o]=p[0]+(y===top?Math.sin(NOW*0.7+o)*0.02:0);STRV[o+1]=y;STRV[o+2]=p[2];n++;}}}
+ if(!n)return;const u=MP.u;gl.bindBuffer(gl.ARRAY_BUFFER,STRB);gl.bufferData(gl.ARRAY_BUFFER,STRV.subarray(0,n*12),gl.DYNAMIC_DRAW);bindVBO(STRB);
+ gl.uniformMatrix4fv(u.uM,false,IDM);gl.uniform4f(u.uFlat,0.82,0.8,0.72,0.1+0.26*PUP.T);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+ gl.drawArrays(gl.LINES,0,n);gl.disable(gl.BLEND);gl.uniform4f(u.uFlat,0,0,0,0);bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}
+// puppet jerks on top of a pose: arms twitch up as if yanked
+function pupJerk(m,a){if(PUP.T<0.2||a.state==='off'||a.hidden)return;const k=PUP.T,ph=NOW*2.3+(a.id==='gus'?0:1.7),j=Math.max(0,Math.sin(ph))**6*0.35*k;
+ const L=m.armL?m.armL.up:m.wingL.up,R=m.armR?m.armR.up:m.wingR.up;L.tr[0]-=j;R.tr[0]-=j*0.6;L.tr[2]-=j*0.4;R.tr[2]+=j*0.5;m.head.tr[2]+=Math.sin(ph*0.5)*0.12*k;}
 /* ---- 26_hud-drawing.js ---- */
 /* ================= HUD DRAWING ================= */
 // There is no permanent HUD: time and power are on the office wall (DESK INSTRUMENTS) and on your wristwatch.
@@ -1806,7 +1872,7 @@ function drawWatch(dt){const want=STATE==='play'&&!P.cams&&(keys.KeyQ||tWatch||P
 function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawWatch(dt||0.016);
  if(!inOffice(P.x,P.y))leftOffice=true;if(leftOffice&&!watchUsed&&NIGHT<=2&&watchHintT<5)watchHintT+=dt||0.016;
  if(P.stam<STAM_MAX-0.01){const w=36*u,h=Math.max(2,Math.round(u*0.6)),x=Math.round(UW/2-w/2),y=UH-9*u;uBox(x,y,w,h,'#2e2c2a',0.6);uBox(x,y,w*P.stam/STAM_MAX,h,P.exh?UI_R:UI_G,0.7);}
- let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
+ let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='rig')pr=rigPrompt();else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
  else if(inOffice(P.x,P.y)&&!TOUCH&&!PO&&NIGHT<=2&&gameT<40)pr='[TAB] CAMERAS';
  else if(watchHintT>0&&watchHintT<5&&!watchUsed)pr=TOUCH?'HOLD TIME: CHECK YOUR WATCH':'HOLD [Q]: CHECK YOUR WATCH';
  if(pr){const y=Math.round(UH*0.7),w=(pr.length*4-1)*u+8*u;uBox(UW/2-w/2,y-3*u,w,11*u,'#000',0.4);uText(pr,UW/2,y,UI_W,u,'c',0.92,false);}
@@ -2015,7 +2081,7 @@ function renderPlay(dt){updateModels(dt);updateProps(dt);HB.fill(0);
  else{const sh=shake+fear*0.22,ey=eyeY();setCam(P.x+(Math.random()-.5)*sh*0.02,ey+(Math.random()-.5)*sh*0.02,P.y,P.a+(Math.random()-.5)*sh*0.03,P.pitch,0.95);
   // the flashlight stutters when power is low, when Mr. Grin is close, or when something is watching
   let fl=(P.flash&&!PO)?1:0;
-  if(fl){let rate=power<15?3:0;if(GRIN.state==='stalk'&&!GRIN.hidden){const d=Math.hypot(GRIN.x-P.x,GRIN.y-P.y);if(d<6)rate+=(1-d/6)*2.5;}if(phantom&&phantom.cam===undefined)rate+=4;
+  if(fl){let rate=power<15?3:0;if(GRIN.state==='show'&&!GRIN.hidden)rate+=2.5;if(phantom&&phantom.cam===undefined)rate+=4;
    if(flkT>0){flkT-=dt;fl=0.12;}else if(Math.random()<dt*rate)flkT=rand(0.04,0.16);}
   curFlash=fl;const rx=-Math.sin(P.a),rz=Math.cos(P.a);
   drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});

@@ -44,7 +44,7 @@ function drawScene(o){const u=MP.u;
  // soft seams between wall textures (alpha from the vertex colour; keeps the bloom alpha underneath)
  if(FCOUNT){bindVBO(FVBO);gl.uniform1f(u.uFade,1);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
   gl.drawArrays(gl.TRIANGLES,0,FCOUNT);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(u.uFade,0);}
- bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);GLASS.length=0;for(const n of PROPN)drawTree(n,IDM);gl.uniform2f(u.uSnap,0,0);for(const a of ANIMS)if(!a.hidden&&inView(a))drawTree(a.mdl.root,IDM);gl.uniform2f(u.uSnap,snapW,snapH);
+ bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);GLASS.length=0;for(const n of PROPN)drawTree(n,IDM);gl.uniform2f(u.uSnap,0,0);for(const a of ANIMS)if(!a.hidden&&inView(a))drawTree(a.mdl.root,IDM);drawStrings();gl.uniform2f(u.uSnap,snapW,snapH);
  if(o.shadows!==false)drawShadows();
  if(o.extra)o.extra();
  if(GLASS.length){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(u.uAlpha,0.22);for(const n of GLASS){gl.uniformMatrix4fv(u.uM,false,n.wm);gl.uniform4fv(u.uTint,n.tint||DEFT);drawG(n.g);}gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(u.uAlpha,1);}

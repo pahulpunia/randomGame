@@ -6,7 +6,7 @@ Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while three 
 
 - **Gus** (goat) hunts you if he sees or hears you. Walk, don't run, when he's near. If he reaches the office he waits in the doorway (only for a moment if he was chasing you): shut the door before he steps inside. Once he's in the doorway the door won't close, and a closed door just gets pounded on.
 - **Ophelia** (owl) only moves when nobody is watching, in person or on camera.
-- **Mr. Grin** hides in the dark. Shine your light on his smile until he leaves.
+- **Mr. Grin** plays hide and seek: when the APPLAUSE sign lights up, find his smile (flashlight or camera) before it goes out. He also works Gus and Ophelia like puppets until you cut the strings at the rig behind the stage.
 
 There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
 
@@ -36,6 +36,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
 | `src/17b_desk-instruments.js` | The office wall clock and power panel (live textures), and the child's drawing. |
 | `src/11b_event-props.js` | Models and data for the collectible tapes and the night 3 "audience". |
+| `src/25c_grin.js` | Mr. Grin: hide and seek (hiding spots, the APPLAUSE signs, finding him by light or camera) and the strings he pulls on Gus and Ophelia, cut at the puppet rig. |
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
 | `src/26_hud-drawing.js` – `27_render-states.js` | HUD, camera tablet, boot screen, title, menu, newspaper night intros, gameplay, jumpscares, game over and win screens. |
 | `src/28_audio.js` – `31_loop.js` | Procedural and recorded audio (positional loops, occlusion), input, DOM menus, main loop. |

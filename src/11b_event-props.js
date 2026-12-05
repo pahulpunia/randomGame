@@ -17,4 +17,17 @@ const TAPES=[
 const tapeHave=i=>((store.tapes||0)>>i)&1,tapeCount=()=>TAPES.reduce((s,_,i)=>s+tapeHave(i),0);
 function buildTapes(){TAPES.forEach((t,i)=>{t.node=nd(D(g=>{g.tex('white').box(0,0.012,0,0.1,0.022,0.064,[.06,.06,.07]).box(0,0.0235,0,0.07,0.002,0.03,[.85,.8,.62],0.35).box(-0.018,0.024,0,0.012,0.002,0.012,[.12,.12,.12]).box(0.018,0.024,0,0.012,0.002,0.012,[.12,.12,.12]);}),[t.x,0,t.y],[0,0.4+i,0]);
   t.glint=nd(D(g=>{g.tex('white').box(0,0.035,0,0.02,0.02,0.02,[1,1,.9],1.8);}),[t.x+0.03,0,t.y]);t.glint.tint=[1,1,1,0];t.node.hide=t.glint.hide=true;PROPN.push(t.node,t.glint);});}
-buildAudience();buildTapes();
+// Mr. Grin's APPLAUSE signs (beside the stage banner, and small on the office wall) and the puppet rig in the passage
+// behind the stage (see MR. GRIN). The signs and the rig's bulbs glow through their tint.
+const APPLAUSE=[],RIG={x:9.6,y:2.0,bulbs:[]};
+function buildGrinProps(){
+ for(const[x,y,z,sc]of[[13.35,1.83,5.115,1],[16.0,1.45,19.035,0.5]]){const w=0.7*sc,h=0.22*sc;
+  const n=nd(D(g=>{g.tex('white').box(0,0,0,w+0.04*sc,h+0.04*sc,0.05,[.07,.05,.05]);g.tex('applause').quad([-w/2,-h/2,0.027],[w/2,-h/2,0.027],[w/2,h/2,0.027],[-w/2,h/2,0.027],[1,1,1],0,null,[0,0,1],[[0,0],[1,0],[1,1],[0,1]]);}),[x,y,z]);
+  n.tint=[1,1,1,0];APPLAUSE.push(n);PROPN.push(n);}
+ // the rig: a panel of levers on the passage's north wall, strings running up into the ceiling, five tension bulbs
+ const rg=nd(D(g=>{const M=[.36,.34,.32];g.tex('metalp').box(0,1.0,0.04,0.78,0.56,0.08,M).box(0,0.6,0.12,0.7,0.06,0.16,[.3,.28,.26]);
+  for(const dx of[-0.24,0,0.24])g.box(dx,0.66,0.2,0.04,0.12,0.04,[.55,.55,.56]).box(dx,0.73,0.22,0.06,0.04,0.06,[.7,.12,.1]);
+  g.tex('white');for(const dx of[-0.3,-0.15,0,0.15,0.3])g.tube([[dx,1.28,0.04],[dx*1.1,1.6,0.06]],[0.004,0.004],3,[.82,.8,.72]);
+  g.tex('card').box(0,1.12,0.085,0.5,0.12,0.005,[1,1,1]);}),[RIG.x,0,RIG.y]);PROPN.push(rg);
+ for(let i=0;i<5;i++){const b=nd(D(g=>{g.tex('white').sph(0,0,0,0.022,0.022,0.022,5,4,[1,.2,.1],0.15);}),[RIG.x-0.24+i*0.12,0.88,RIG.y+0.09]);b.tint=[1,1,1,0];RIG.bulbs.push(b);PROPN.push(b);}}
+buildAudience();buildTapes();buildGrinProps();

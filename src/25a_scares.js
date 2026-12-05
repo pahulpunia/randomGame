@@ -26,7 +26,7 @@ function drawPhantomFor(cam){if(!phantom||(phantom.cam!==undefined)!==!!cam)retu
 function updateScares(dt){updateFear(dt);updatePhantom(dt);
  // a storm outside: distant thunder now and then, and the lights stutter with it
  if(!PO){thunderT-=dt;if(thunderT<=0){thunderT=rand(55,120);sfxThunder();setTimeout(()=>{if(STATE==='play'&&!PO)for(const L of LIGHTS)if(Math.random()<0.6)L.gf=rand(0.05,0.25);},250);}}
- lampFlick=(GUS.state==='lurk'||GUS.state==='door'||(GRIN.state==='stalk'&&!GRIN.hidden&&Math.hypot(GRIN.x-16,GRIN.y-21)<4))?1:0;
+ lampFlick=(GUS.state==='lurk'||GUS.state==='door'||(GRIN.state==='show'&&!GRIN.hidden))?1:0;
  const early=gameT<HOUR*(NIGHT>=3?0.8:1.6);
  if(!PO&&!early&&!P.cams&&!phantom){phantomT-=dt;if(phantomT<=0)phantomT=spawnPhantom()?rand(45,90)/(1+NIGHT*0.12):rand(6,12);}
  if(!PO&&P.cams&&NIGHT>=2&&!phantom&&gameT>HOUR){camHallT-=dt;if(camHallT<=0){camHallT=rand(35,80);spawnCamPhantom();}}

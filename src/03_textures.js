@@ -37,6 +37,7 @@ function texPoster(kind,cr){const t=texWall();srand(300+kind*7+(cr?3:0));const X
  for(const sx of[X-2,X+PW-5]){for(let y=Y-3;y<Y+2;y++)for(let x=sx;x<sx+7;x++)blend(t,x,y,[214,206,172],0.55);}
  for(let k=0;k<6;k++)for(let j=0;j<=k;j++)blend(t,X+PW-1-j,Y+PH-1-(k-j),[30,26,22],0.9);
  pGrime(t,'grime',0.3,{ox:0.41,y0:Y-1,y1:Y+PH+1},[60,48,26]);blotch(t,3,4,0.8);return t;}
+function texApplause(){const t=mk(44,12);rect(t,0,0,44,12,[16,9,8]);rect(t,1,1,42,10,[30,14,12]);txt(t,'APPLAUSE',6,4,[255,74,44]);return t;}
 function texTile(hand){srand(32);const t=mk(64,100);
  for(let ty=0;ty<13;ty++)for(let tx=0;tx<8;tx++){const v=(sr()-.5)*14,yel=sr()<0.2?1:0,broken=sr()<0.05;
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){const Y=ty*8+y;let c;if(x===0||y===0)c=[86,86,78];else if(broken)c=[46,44,40];else{const n=(sr()-.5)*8;c=[168+v+n,172+v+n-yel*6,162+v+n-yel*28];if(x===1||y===1)c=[c[0]+10,c[1]+10,c[2]+10];}px(t,tx*8+x,Y,c);}}

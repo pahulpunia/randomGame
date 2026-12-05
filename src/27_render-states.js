@@ -9,7 +9,7 @@ function renderPlay(dt){updateModels(dt);updateProps(dt);HB.fill(0);
  else{const sh=shake+fear*0.22,ey=eyeY();setCam(P.x+(Math.random()-.5)*sh*0.02,ey+(Math.random()-.5)*sh*0.02,P.y,P.a+(Math.random()-.5)*sh*0.03,P.pitch,0.95);
   // the flashlight stutters when power is low, when Mr. Grin is close, or when something is watching
   let fl=(P.flash&&!PO)?1:0;
-  if(fl){let rate=power<15?3:0;if(GRIN.state==='stalk'&&!GRIN.hidden){const d=Math.hypot(GRIN.x-P.x,GRIN.y-P.y);if(d<6)rate+=(1-d/6)*2.5;}if(phantom&&phantom.cam===undefined)rate+=4;
+  if(fl){let rate=power<15?3:0;if(GRIN.state==='show'&&!GRIN.hidden)rate+=2.5;if(phantom&&phantom.cam===undefined)rate+=4;
    if(flkT>0){flkT-=dt;fl=0.12;}else if(Math.random()<dt*rate)flkT=rand(0.04,0.16);}
   curFlash=fl;const rx=-Math.sin(P.a),rz=Math.cos(P.a);
   drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});

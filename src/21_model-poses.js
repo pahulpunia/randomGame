@@ -73,7 +73,7 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
   curl(m.armL.fingers,0.4+0.25*Math.sin(NOW*3.1),0.15);curl(m.armR.fingers,0.2+0.3*Math.max(0,Math.sin(NOW*5.3)),0.3);
   RT(m.head,0.08,st==='pause'?Math.sin(NOW*0.7+a.x)*0.9:Math.sin(NOW*0.4)*0.5,0.05);RT(m.jaw,0.04,0,0);k=6;glow=0.15;twitch(a,dt,0.25,0.9);}
  if(a.twT>0){a.twT-=dt;m.head.tr[1]+=a.twA;m.head.tr[2]+=a.twA*0.3;m.head.kk=38;}
- poseApply(m,dt,k);
+ pupJerk(m,a);poseApply(m,dt,k);
  if(glow>0.5){m.head.r[0]+=(Math.random()-.5)*0.025;m.head.r[1]+=(Math.random()-.5)*0.025;}
  const fx=Math.cos(a.face),fz=Math.sin(a.face),q=Math.min(1,dt*(st==='charge'||st==='hunt'?10:4.5));
  a.ox+=(fx*F-a.ox)*q;a.oz+=(fz*F+Z-a.oz)*q;a.glow+=(glow-a.glow)*Math.min(1,dt*6);m.eyes.tint[3]=a.glow;}
@@ -99,7 +99,7 @@ const OPH_POSE=[
 const OPH_NV=7,OPH_THREAT=7;
 function poseOph(a,dt){const m=a.mdl;poseReset(m);(OPH_POSE[a.variant]||OPH_POSE[0])(m);let k;
  if(STATE==='menu')k=3;else if(a.state==='off')k=a.obs?0:3;else if(a.obs){if(a.settle>0){a.settle-=dt;k=26;}else k=0;}else k=0;
- poseApply(m,dt,k);m.eyes.tint[3]=a.state==='off'?0.12:0.6;}
+ pupJerk(m,a);poseApply(m,dt,k);m.eyes.tint[3]=a.state==='off'?0.12:0.6;}
 
 // Mr. Grin moves like stop-motion: his limbs update in steps about nine times a second.
 function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a.stepT>=0.11){a.stepT=0;a.snap=true;if(a.moving&&a.state==='stalk'&&!a.hidden&&STATE==='play'&&Math.random()<0.45)playS('squeak_1',{x:a.x,y:a.y,max:11,vol:0.22,rate:1.7,vary:0.18,rev:0.3});}
@@ -111,13 +111,17 @@ function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a
  if(a.state==='po'){ // crouched in the doorway, swaying to the music box, face just under the frame
   const sw=Math.sin((PO?PO.t2:NOW)*2.1);PT(m.hips,0,-0.15,0);RT(m.legL.th,-0.55,0,-0.12);RT(m.legR.th,-0.55,0,0.12);RT(m.legL.sh,0.95,0,0);RT(m.legR.sh,0.95,0,0);
   RT(m.torso,0.4,0,sw*0.12);RT(m.neckA,-0.2,0,0);PT(m.neckB,0,0.08,0);RT(m.head,-0.22,0,-sw*0.45);RT(m.armL.up,0.1,0,-0.1-0.05*sw);RT(m.armR.up,0.1,0,0.1-0.05*sw);curl(m.armL.fingers,0.3+0.5*Math.max(0,sw),0.1);curl(m.armR.fingers,0.3+0.5*Math.max(0,-sw),0.1);}
+ if(a.state==='hide'){ // hiding: crouched low, head cocked, fingers tapping on his knees
+  const tp=Math.max(0,Math.sin(NOW*5.3));PT(m.hips,0,-0.2,0);RT(m.legL.th,-0.85,0,-0.18);RT(m.legR.th,-0.85,0,0.18);RT(m.legL.sh,1.35,0,0);RT(m.legR.sh,1.35,0,0);
+  RT(m.torso,0.42,0,0);RT(m.neckA,-0.15,0,0);RT(m.head,-0.25,0,0.42+Math.sin(NOW*0.6)*0.08);RT(m.armL.up,-0.55,0,-0.25);RT(m.armR.up,-0.55,0,0.25);RT(m.armL.fore,-0.6,0,0);RT(m.armR.fore,-0.6,0,0);
+  curl(m.armL.fingers,0.25+0.5*tp,0.1);curl(m.armR.fingers,0.25+0.5*(1-tp),0.1);}
  if(STATE==='menu'||a.state==='off'){trackHead(a,dt,wrapA(Math.atan2(P.y-a.y,P.x-a.x)-a.face),dP,0.9);RT(m.head,0.12+a.tpitch,a.tyaw,0.32);}
  if(a.jit){const b=clamp(a.burn/1.1,0,1);RT(m.armL.up,-2.1,0,-0.25);RT(m.armR.up,-2.1,0,0.25);RT(m.armL.fore,-1.7,0,0);RT(m.armR.fore,-1.7,0,0);curl(m.armL.fingers,1.2,0.3);curl(m.armR.fingers,1.2,0.3);
   RT(m.torso,-0.15,0,0);RT(m.head,-0.45,0.6,0.2);PT(m.jaw,0,-0.02-0.03*Math.random(),0);poseApply(m,dt,30);
   const j=0.06+0.18*b;for(const n of[m.head,m.torso,m.armL.up,m.armR.up])for(let i=0;i<3;i++)n.r[i]+=(Math.random()-.5)*j;}
  else if(a.twT>0){a.twT-=dt;m.head.tr[1]+=a.twA;poseApply(m,dt,STATE==='menu'?8:30);}
  else poseApply(m,dt,a.snap?1e6:(STATE==='menu'?3:0));
- m.eyes.hide=a.frame===2;m.eyes.tint[3]=a.state==='off'?0.1:a.state==='po'?1.1:0.5;
+ m.eyes.hide=a.frame===2;m.eyes.tint[3]=a.state==='off'?0.1:a.state==='po'?1.1:a.state==='hide'?0.9:0.5;
  // during the power outage his face glows faintly in the doorway
  if(a.state==='po'){if(!m.head.tint)m.head.tint=[1,1,1,0];m.head.tint[3]=(a.frame===2?0.18:0.32)+0.06*Math.sin(NOW*5);}else m.head.tint=null;}
 

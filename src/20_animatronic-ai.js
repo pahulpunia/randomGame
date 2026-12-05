@@ -19,7 +19,7 @@ function atOfficeDoor(a,chasing){const d=doorOutside(a);if(!d||!inOffice(P.x,P.y
 // Gus wakes once the phone call is over (plus c.call seconds), or at the latest 90 s after c.start.
 // For the first c.calm seconds he only wanders the far side of the building.
 function gusWakes(c){if(gameT<c.start)return false;return c.call===undefined||gameT>=c.start+90||(callEnd>=0&&gameT>=callEnd+c.call);}
-function updateGus(a,dt){const c=NC.gus;
+function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.walk*pk,chase:c0.chase*pk}:c0;// Mr. Grin's strings speed him up
  if(a.state==='off'){if(gusWakes(c)){a.state='idle';a.timer=rand(2,6);a.calmUntil=gameT+(c.calm||0);}return;}
  a.moving=false;const dP=Math.hypot(P.x-a.x,P.y-a.y);
  const calm=a.state==='idle'||a.state==='roam'||a.state==='pause'||a.state==='search';
@@ -59,22 +59,11 @@ function updateOph(a,dt){const c=NC.oph;
  const dP=Math.hypot(P.x-a.x,P.y-a.y);
  if(a.obs){if(!a.wasObs){a.wasObs=true;if(a.jumped){let v;if(dP<2.4)v=OPH_THREAT;else do{v=Math.floor(Math.random()*OPH_NV);}while(v===a.variant);a.variant=v;a.settle=0.2;a.jumped=false;sfxServo(a.x,a.y);if(dP<3.2&&!P.cams)sfxStinger(1);}}a.unseen=0;}
  else{a.wasObs=false;a.unseen+=dt;a.moveT-=dt;
-  if(a.moveT<=0){a.moveT=c.interval*rand(0.75,1.25);const p=findPath(a.x|0,a.y|0,P.x|0,P.y|0,false);
+  if(a.moveT<=0){a.moveT=c.interval*(1-0.35*PUP.T)*rand(0.75,1.25);const p=findPath(a.x|0,a.y|0,P.x|0,P.y|0,false);
    if(p&&p.length){const n=p[0];a.x=n.x+0.5;a.y=n.y+0.5;a.face=Math.atan2(P.y-a.y,P.x-a.x);a.jumped=true;a.blockT=0;sfxClatter(a.x,a.y);}
    else if(!p){a.blockT+=c.interval;if(a.blockT>9){a.blockT=0;relocate(a,11);}}}}
  if(dP<1.05&&a.unseen>0.45&&los(a.x,a.y,P.x,P.y))jumpscare('oph');}
-function updateGrin(a,dt){const c=NC.grin;
- if(a.state==='off'){if(gameT>=c.start){a.state='stalk';a.repath=0;a.noteT=0;a.mi=0;}return;}
- if(a.state==='gone'){a.timer-=dt;if(a.timer<=0)a.state='stalk';return;}
- const dP=Math.hypot(P.x-a.x,P.y-a.y);a.jit=0;a.moving=false;
- if(a.lit){a.burn+=dt;a.jit=1;a.face=Math.atan2(P.y-a.y,P.x-a.x);if(a.burn>1.1){sfxScreech(a.x,a.y);glitch=0.5;a.state='gone';a.burn=0;a.timer=Math.max(7,rand(15,24)-NIGHT*1.6);relocate(a,12);}return;}
- a.burn=Math.max(0,a.burn-dt*0.5);
- a.repath-=dt;if(a.repath<=0){a.repath=0.9;if(!setPath(a,P.x|0,P.y|0,false))setPath(a,P.x|0,P.y|0,true);}
- if(dP<1.4&&los(a.x,a.y,P.x,P.y))moveToward(a,P.x,P.y,c.speed*dt);
- else{const r=follow(a,dt,c.speed);if(r==='blocked'){a.blockT+=dt;if(a.blockT>9){a.blockT=0;a.state='gone';a.timer=rand(8,14);relocate(a,12);}}else a.blockT=Math.max(0,a.blockT-dt);}
- a.noteT-=dt;if(a.noteT<=0){const nn=MBOX[a.mi%MBOX.length];a.mi++;a.noteT=nn[1]*0.38;if(dP<11&&nn[0])sfxNote(nn[0],a.x,a.y,12,0.9);}
- if(dP<0.85&&los(a.x,a.y,P.x,P.y))jumpscare('grin');}
-
+// updateGrin: see MR. GRIN (25c_grin.js)
 function startPowerOut(){PO={t:0,phase:0,dur:rand(8,16),t2:0,t3:0,noteT:0,mi:0,steps:0};
  P.flash=false;P.cams=false;P.crank=false;updateTouchUI();DOORS.forEach(d=>d.target=1);sfxPowerDown();
  let spot=null;
