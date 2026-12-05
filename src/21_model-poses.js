@@ -61,10 +61,11 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
   RT(m.armR.up,-s*0.3,0,0.14);RT(m.armR.fore,-0.15,0,0);curl(m.armR.fingers,0.15,0.25);
   RT(m.neck,0.05,0,0);RT(m.head,-0.05+c*0.05,st==='search'?Math.sin(NOW*1.3)*0.7:Math.sin(a.wph*0.5)*0.12,0.06);RT(m.jaw,0.05,0,0);k=14;glow=st==='search'?0.45:0.2;}
  else if(st==='off'){ // slumped on stage. When nobody is watching, the head turns to follow you.
-  RT(m.torso,0.16,0,0);RT(m.neck,0.14,0,0);RT(m.armL.up,0.04,0,-0.04);RT(m.armR.up,0,0,0.05);RT(m.armL.fore,-0.12,0,0);RT(m.armR.fore,-0.05,0,0);
-  curl(m.armL.fingers,0.5,0.1);curl(m.armR.fingers,0.3,0.2);RT(m.jaw,0.08,0,0);
+  // (a light slump: his long snout points straight at you if the head drops much further)
+  RT(m.torso,0.07,0,0);RT(m.neck,0.03,0,0);RT(m.armL.up,0.04,0,-0.04);RT(m.armR.up,0,0,0.05);RT(m.armL.fore,-0.12,0,0);RT(m.armR.fore,-0.05,0,0);
+  curl(m.armL.fingers,0.5,0.1);curl(m.armR.fingers,0.3,0.2);RT(m.jaw,0.02,0,0);
   if(a.stare){const s=a.stare,sd=Math.hypot(s.x-a.x,s.y-a.y);trackHead(a,dt,wrapA(Math.atan2(s.y-a.y,s.x-a.x)-a.face),sd,1.15,s.h);}else trackHead(a,dt,rel,dP,1.15);
-  RT(m.head,0.28+a.tpitch,a.tyaw,0.1);k=4;glow=a.stare?0.7:a.track?0.16:0;twitch(a,dt,0.12,0.9);}
+  RT(m.head,0.06+a.tpitch*0.6,a.tyaw,0.1);k=4;glow=a.stare?0.7:a.track?0.16:0;twitch(a,dt,0.12,0.9);}
  else{ // idle / paused: breathing, scanning the room, fingers twitching
   const br=Math.sin(NOW*1.6+a.x);RT(m.legL.th,0.02,0,-0.04);RT(m.legR.th,-0.02,0,0.04);RT(m.legL.sh,0.08,0,0);RT(m.legR.sh,0.06,0,0);
   RT(m.torso,0.12+br*0.015,0,0);RT(m.armL.up,0.05,0,-0.06);RT(m.armL.fore,-0.25,0,0);RT(m.armR.up,0,0,0.08);RT(m.armR.fore,-0.1,0,0);

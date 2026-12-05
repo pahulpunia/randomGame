@@ -9,18 +9,28 @@ function usage(){return 1+DOORS.filter(d=>d.target===0).length+(P.cams?1:0)+(P.f
 // Wristwatch: hold Q (or TIME on touch) to raise it; it also comes up by itself while you crank the generator.
 let watchK=0,watchUsed=false,watchHintT=0,leftOffice=false;
 function drawWatch(dt){const want=STATE==='play'&&!P.cams&&(keys.KeyQ||tWatch||P.crank);if(want&&!P.crank)watchUsed=true;watchK+=((want?1:0)-watchK)*Math.min(1,dt*9);if(watchK<0.01)return;
- const u=UIU,UW=ucv.width,UH=ucv.height,e=watchK*watchK*(3-2*watchK),s=Math.max(3,Math.round(UH/150)),cx=Math.round(UW*0.24),cy=Math.round(UH-(46*s)*e+22*s);
- uctx.save();uctx.translate(cx,cy);uctx.rotate(-0.18);
- // sleeve, wrist and hand
- uctx.fillStyle='#1b2130';uctx.fillRect(-26*s,14*s,52*s,90*s);uctx.fillStyle='#262e40';uctx.fillRect(-26*s,14*s,52*s,4*s);
- uctx.fillStyle='#a87a5e';uctx.fillRect(-18*s,-30*s,36*s,46*s);uctx.fillStyle='#93684f';uctx.fillRect(-18*s,-30*s,6*s,46*s);
- // strap and case
- uctx.fillStyle='#231f1c';uctx.fillRect(-13*s,-34*s,26*s,54*s);uctx.fillStyle='#111';uRound(-19*s,-17*s,38*s,30*s,5*s);uctx.fill();uctx.fillStyle='#2c2c2c';uctx.fillRect(19*s,-6*s,3*s,6*s);
- // backlit display
- const dead=power<=0&&!P.crank,lit=dead?'#1a221c':'#53cbb0',ink='#0d2a24';uctx.fillStyle=lit;uRound(-15*s,-13*s,30*s,22*s,2*s);uctx.fill();
- if(!dead){const{h,m}=gameClock(),blink=Math.floor(NOW*2)%2===0;uText(h+(blink?':':' ')+String(m).padStart(2,'0'),12*s,-10*s,ink,Math.round(s*1.5),'r',1,false);uText('AM',13*s,-10*s+s,ink,Math.max(1,Math.round(s*0.6)),null,0.8,false);
-  const pw=Math.max(0,Math.ceil(power));uText('PWR '+pw+'%',-12*s,1*s,pw<20&&Math.floor(NOW*3)%2?'#7a1010':ink,Math.max(1,Math.round(s*0.75)),null,1,false);
-  const n=usage();for(let i=0;i<5;i++){uctx.fillStyle=i<n?ink:'rgba(13,42,36,0.25)';uctx.fillRect((-12+i*3)*s,6.5*s,2*s,1.5*s);}}
+ // The left forearm comes in across the bottom of the screen, watch face up and level, like checking the time.
+ const UW=ucv.width,UH=ucv.height,e=watchK*watchK*(3-2*watchK),s=Math.max(3,Math.round(Math.min(UH/150,UW/210))),cx=Math.round(Math.max(UW*0.3,48*s)),cy=Math.round(UH-(50*s)*e+18*s);
+ uctx.save();uctx.translate(cx,cy);uctx.rotate(-0.07);
+ // sleeve and cuff, out to the left edge
+ uctx.fillStyle='#1b2130';uctx.fillRect(-UW,-17*s,UW-40*s,34*s);uctx.fillStyle='#262e40';uctx.fillRect(-44*s,-18*s,5*s,36*s);
+ // forearm and fist
+ uctx.fillStyle='#a87a5e';uctx.fillRect(-40*s,-11*s,72*s,22*s);uctx.fillStyle='#93684f';uctx.fillRect(-40*s,5*s,72*s,6*s);
+ uctx.fillStyle='#a87a5e';uRound(28*s,-13*s,20*s,26*s,6*s);uctx.fill();uctx.fillStyle='#93684f';for(let k=0;k<3;k++)uctx.fillRect(43*s,(-8+k*6)*s,4*s,1*s);
+ // strap around the wrist, then the case
+ uctx.fillStyle='#231f1c';uctx.fillRect(-10*s,-14*s,20*s,28*s);
+ uctx.fillStyle='#111';uRound(-26*s,-16*s,52*s,32*s,6*s);uctx.fill();uctx.fillStyle='#2c2c2c';uctx.fillRect(26*s,-4*s,3*s,6*s);uctx.fillRect(-2*s,-18*s,4*s,2*s);
+ // backlit display: time on top, power and usage underneath, clipped to the glass
+ const dead=power<=0&&!P.crank,lit=dead?'#1a221c':'#53cbb0',ink='#0d2a24',dx=-22*s,dy=-12*s,dw=44*s,dh=24*s;
+ uctx.fillStyle=lit;uRound(dx,dy,dw,dh,2*s);uctx.fill();
+ if(!dead){uctx.save();uctx.beginPath();uctx.rect(dx,dy,dw,dh);uctx.clip();
+  const{h,m}=gameClock(),blink=Math.floor(NOW*2)%2===0,t=String(h).padStart(2,' ')+(blink?':':' ')+String(m).padStart(2,'0');
+  const tu=Math.max(1,Math.floor(s*1.6)),au=Math.max(1,Math.round(s*0.7)),tw=(t.length*4-1)*tu,aw=7*au,tx=Math.round(-(tw+aw+2*s)/2);
+  uText(t,tx,dy+2*s,ink,tu,null,1,false);uText('AM',tx+tw+2*s,dy+2*s,ink,au,null,0.85,false);
+  const pw=Math.max(0,Math.ceil(power)),pu=Math.max(1,Math.floor(s*0.7)),ps='PWR '+pw+'%',low=pw<20&&Math.floor(NOW*3)%2;
+  uText(ps,dx+3*s,dy+dh-7*s,low?'#7a1010':ink,pu,null,1,false);
+  const n=usage(),bx=dx+dw-3*s-14*s;for(let i=0;i<5;i++){uctx.fillStyle=i<n?ink:'rgba(13,42,36,0.25)';uctx.fillRect(bx+i*3*s,dy+dh-6*s,2*s,3*s);}
+  uctx.restore();}
  uctx.restore();}
 function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawWatch(dt||0.016);
  if(!inOffice(P.x,P.y))leftOffice=true;if(leftOffice&&!watchUsed&&NIGHT<=2&&watchHintT<5)watchHintT+=dt||0.016;
