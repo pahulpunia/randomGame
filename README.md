@@ -1,6 +1,6 @@
 # Grinwell's: Night Shift
 
-An original FNAF-style pixel horror game that runs in the browser. Free-roam 3D, sculpted and jointed animatronics, a custom WebGL renderer, pixel-art textures layered with real photo grime, and recorded CC0 sound effects mixed with procedural music and audio. No libraries; the whole game is one `index.html`.
+An original FNAF-style horror game that runs in the browser. Free-roam 3D, textured and skinned animatronics, a custom WebGL renderer with four picture styles, pixel-art textures layered with real photo grime, and recorded CC0 sound effects mixed with procedural music and audio. No libraries; the whole game is one `index.html`.
 
 Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while three mascots roam the building:
 
@@ -17,6 +17,8 @@ Open `index.html` in a browser. To put it online, turn on GitHub Pages for this 
 **Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, the desk fan; hold at the generator), hold Q to check your watch, Tab or Space cameras (office only), Esc pause.
 **Phone:** on-screen joystick and buttons (landscape); hold TIME to check your watch.
 
+**Picture:** the first time you start the game it asks how the night should look, previewed live on the band: **Clear** (full resolution), **VHS** (soft, smeared colour, a worn tape), **Camcorder** (sharp, grainy handheld video) or **Retro** (the original chunky 240p pixels). Change it any time with the PICTURE button on the menu or the pause screen. The HUD stays pixel art in every style; Clear is the heaviest on the graphics card.
+
 ## Project layout
 
 The game ships as one self-contained `index.html`, built from the files in `src/`:
@@ -26,9 +28,10 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/shell.html` | Page markup, CSS and menus. The game script is inserted at `/*@@GAME@@*/`. |
 | `src/00_core.js` – `06_lights.js` | Helpers, pixel font, procedural textures, texture atlas, map layout, lights. |
 | `src/07_webgl.js` – `09_geometry-builder.js` | Shaders (lighting, bloom, post-processing, dust), matrix math, mesh builder. |
-| `src/09a_sculpt.js` | Sculpting for the mascots: soft-blended signed distance shapes meshed with surface nets, with fur, feathers, shading and grime baked into the vertices. |
-| `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry, the three mascots (sculpted parts on a jointed skeleton). |
-| `src/15_screen-fbo.js` – `17_hud.js` | Render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
+| `src/09a_sculpt.js` | Sculpting for Ophelia: soft-blended signed distance shapes meshed with surface nets, with feathers, shading and grime baked into the vertices. |
+| `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry, the mascots' jointed skeletons, and Ophelia's sculpted parts. |
+| `src/12b_skinned-models.js` | Gus and Mr. Grin: textured meshes skinned to the same joints the poses drive (CPU skinning, four bones a vertex). |
+| `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
 | `src/17b_desk-instruments.js` | The office wall clock and power panel (live textures), and the child's drawing. |
@@ -38,7 +41,8 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/28_audio.js` – `31_loop.js` | Procedural and recorded audio (positional loops, occlusion), input, DOM menus, main loop. |
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |
 | `assets/tex/` | Tiny raw photo maps used as grime, grain and rust layers on the pixel textures. |
-| `tools/` | Scripts that made `assets/` from the original CC0 files (see Credits). |
+| `assets/models/` | Gus and Mr. Grin: packed meshes (`.mdl`, gzip), textures (`.jpg`), skeletons (`.skel.json`) and `manifest.json`. |
+| `tools/` | Scripts that made `assets/` from the original files (see Credits and Mascot models). |
 
 All modules share one scope (they are concatenated in filename order inside a single function), so a module can use anything declared in another.
 
@@ -58,7 +62,18 @@ To remake the assets from the original downloads (needs [ffmpeg](https://ffmpeg.
 ```sh
 node tools/make-sfx.js <folder with the original sound packs>
 node tools/make-tex.js <folder with the ambientCG materials>
+node tools/make-models.js <folder with gus_rigged.glb and grin_rigged.glb>
 ```
+
+## Mascot models
+
+Gus and Mr. Grin were made from original reference art (drawn for this project) with a local pipeline:
+
+1. **TRELLIS.2** (Microsoft's image-to-3D model, int8 weights) in **ComfyUI** turns a T-pose or A-pose reference into a watertight textured mesh: background removal, sparse structure, shape and texture passes, then remesh, decimate to 24k triangles, UV unwrap and bake colour, normal and AO maps. About a minute per model on an 8 GB laptop GPU.
+2. **Blender** scales the mesh to game units and skins it: a skeleton is placed on joints picked from the mesh and named like the game's joints (`hips`, `torso`, `armL.up`, ...), weights come from Blender's heat solver run on a watertight voxel copy and are transferred back, and the jaw is weighted by a rule (everything under the mouth line). Ambient occlusion is baked into the colour texture and a shininess value into each vertex.
+3. `tools/make-models.js` packs the result for the game: it works out each joint's rest offset and bind matrix from `<id>.skel.json`, quantises the mesh and gzips it.
+
+In the game, only the arms are re-aimed to hang down at rest (the meshes were made with their arms out); the spine, neck and legs keep the sculpt's own posture. Gus's forearms carry two fixed twist joints and a palm flip, because his reference has palms facing forward and the poses expect palms facing back.
 
 ## Credits
 
@@ -94,5 +109,7 @@ Everything below is CC0 (public domain), so no credit is required, but thank you
 | Office clock, music box wind-up | [Clock Wind Sounds](https://opengameart.org/content/clock-wind-sounds) by BMacZero |
 
 Heavy metal impacts, door bangs and the player's footsteps are from [Kenney's Impact Sounds](https://kenney.nl/assets/impact-sounds).
+
+**Mascot models:** Gus and Mr. Grin are generated from this project's own reference art with [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (MIT license) running in [ComfyUI](https://github.com/comfyanonymous/ComfyUI), then rigged in [Blender](https://www.blender.org). Ophelia is sculpted in code. The pipeline's helper models and libraries (Meta's DINOv3 image encoder, BiRefNet background removal, NVIDIA nvdiffrast) have their own licences, some of them non-commercial; this is a free, non-commercial project.
 
 **Texture layers** from [ambientCG](https://ambientcg.com): Wallpaper002C, Plaster007, Metal026, Fabric040, Carpet012, Concrete042B, WoodFloor043, Concrete036 and OfficeCeiling001.

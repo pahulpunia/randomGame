@@ -5,7 +5,7 @@ function toCanvas(cx,cy){const r=glc.getBoundingClientRect();return{x:(cx-r.left
 function exitLock(){if(locked&&document.exitPointerLock){pauseOnUnlock=false;document.exitPointerLock();}}
 function tryLock(){if(TOUCH||noLock||locked||!glc.requestPointerLock)return;try{const r=glc.requestPointerLock();if(r&&r.catch)r.catch(()=>{noLock=true;});}catch(e){noLock=true;}}
 addEventListener('keydown',e=>{if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();const was=keys[e.code];keys[e.code]=true;if(was||e.repeat)return;
- if(STATE==='boot'){bootPress();return;}if(STATE==='intro'){introAdvance();return;}
+ if(STATE==='boot'){bootKey(e.code);return;}if(STATE==='intro'){introAdvance();return;}
  if(STATE==='play'&&!paused){const c=e.code;
   if(c==='KeyF')toggleFlash();else if(c==='KeyE')useAction();else if(c==='Tab'||c==='Space'||c==='KeyC')toggleCams();
   else if(P.cams&&/^Digit[1-9]$/.test(c))selectCam(+c.slice(5)-1);
@@ -23,9 +23,9 @@ addEventListener('mousemove',e=>{if(STATE!=='play'||paused)return;let mx=0,my=0;
  if(P.cams){CUR.x=clamp(CUR.x+mx/SCALE,0,W-1);CUR.y=clamp(CUR.y+my/SCALE,0,H-1);return;}look(mx,my);});
 document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===glc;if(locked)usedLook=true;if(was&&!locked&&STATE==='play'&&!paused&&pauseOnUnlock)setPause(true);pauseOnUnlock=true;});
 document.addEventListener('pointerlockerror',()=>{noLock=true;});
-addEventListener('pointerdown',e=>{if(STATE==='boot'){e.preventDefault();bootPress();}else if(STATE==='intro')introAdvance();});
+addEventListener('pointerdown',e=>{if(STATE==='boot'){e.preventDefault();bootPointer(e);}else if(STATE==='intro')introAdvance();});
 addEventListener('pointerup',()=>{if(STATE==='menu'||STATE==='intro')initAudio();});
-addEventListener('pointermove',e=>{menuMouse.x=e.clientX/(innerWidth||1);menuMouse.y=e.clientY/(innerHeight||1);},{passive:true});
+addEventListener('pointermove',e=>{menuMouse.x=e.clientX/(innerWidth||1);menuMouse.y=e.clientY/(innerHeight||1);bootHover(e);},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&STATE==='play'&&!paused)setPause(true);});
 const TS={stick:null,sx:0,sy:0,look:null,lx:0,ly:0},BTNP={},stickEl=$('stick'),knobEl=$('knob');
 function touchBtn(k,down){if(k==='watch'){tWatch=down;return;}if(k==='use'){tUse=down;if(down)useAction();}else if(!down)return;else if(k==='light')toggleFlash();else if(k==='cam')toggleCams();else if(k==='run'){tRun=!tRun;updateTouchUI();}else if(k==='pause')setPause(true);}

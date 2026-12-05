@@ -1,7 +1,7 @@
 /* ================= MODEL POSES ================= */
 // Every joint has a target rotation (tr) and position (tp). Pose functions write targets each frame and
 // poseApply eases the joints toward them (k = speed; 1e6 snaps). n.kk overrides the speed for one joint.
-function rig(m){const list=[];(function walk(n){for(const k of n.kids){list.push(k);walk(k);}})(m.root);
+function rig(m){const list=[];(function walk(n){for(const k of n.kids){if(!k.fixed)list.push(k);walk(k);}})(m.root);
  for(const n of list){n.p0=n.p.slice();n.tr=[0,0,0];n.tp=n.p.slice();n.kk=0;}m.list=list;return m;}
 function poseReset(m){for(const n of m.list){n.tr[0]=n.tr[1]=n.tr[2]=0;n.tp[0]=n.p0[0];n.tp[1]=n.p0[1];n.tp[2]=n.p0[2];n.kk=0;}}
 function poseApply(m,dt,k){const f=k>=1e5?1:1-Math.exp(-k*dt);

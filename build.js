@@ -2,8 +2,8 @@
 // Builds the single self-contained index.html from src/.
 // Usage: node build.js            -> writes index.html
 //        node build.js --watch    -> rebuilds whenever a file in src/ changes
-// No dependencies. Everything is generated in code except the small CC0 sound and texture files in assets/,
-// which are inlined so index.html stays one self-contained file.
+// No dependencies. Everything is generated in code except the small CC0 sound and texture files and the two packed
+// mascot models in assets/, which are inlined so index.html stays one self-contained file.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -13,6 +13,7 @@ const SRC = path.join(ROOT, 'src');
 const OUT = path.join(ROOT, 'index.html');
 const SFX = path.join(ROOT, 'assets', 'sfx');
 const TEX = path.join(ROOT, 'assets', 'tex');
+const MDL = path.join(ROOT, 'assets', 'models');
 
 // Recorded sounds are inlined as base64 MP3 so index.html keeps working as a single file.
 function sfxModule() {
@@ -31,11 +32,19 @@ function texModule() {
   return 'function TEXPACK(){return ' + JSON.stringify(pack) + ';}';
 }
 
+// Skinned mascot meshes (tools/make-models.js): gzip mesh + JPEG texture per model, base64, plus the node/bind data.
+function modelModule() {
+  if (!fs.existsSync(path.join(MDL, 'manifest.json'))) return 'function MODELPACK(){return {};}';
+  const man = JSON.parse(fs.readFileSync(path.join(MDL, 'manifest.json'), 'utf8')), pack = {};
+  for (const [id, m] of Object.entries(man)) pack[id] = { m, mdl: fs.readFileSync(path.join(MDL, id + '.mdl')).toString('base64'), jpg: fs.readFileSync(path.join(MDL, id + '.jpg')).toString('base64') };
+  return 'function MODELPACK(){return MODELPACK.c||(MODELPACK.c=' + JSON.stringify(pack) + ');}';
+}
+
 function build() {
   const shell = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8');
   const files = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).sort();
   const parts = files.map(f => `/* ---- ${f} ---- */\n` + fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\s+$/, ''));
-  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n})();';
+  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n/* ---- assets/models ---- */\n' + modelModule() + '\n})();';
   try {
     new vm.Script(js, { filename: 'game.js' });
   } catch (e) {
@@ -61,6 +70,6 @@ function build() {
 const ok = build();
 if (process.argv.includes('--watch')) {
   let t = null;
-  for (const dir of [SRC, SFX, TEX]) if (fs.existsSync(dir)) fs.watch(dir, () => { clearTimeout(t); t = setTimeout(build, 120); });
+  for (const dir of [SRC, SFX, TEX, MDL]) if (fs.existsSync(dir)) fs.watch(dir, () => { clearTimeout(t); t = setTimeout(build, 120); });
   console.log('watching src/ ...');
 } else if (!ok) process.exit(1);

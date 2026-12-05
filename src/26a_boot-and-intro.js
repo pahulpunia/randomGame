@@ -35,8 +35,10 @@ function renderBoot(dt){bootT+=dt;const t=bootT;
   const tEnd=L0+BOOT.length*step+0.9,pr=clamp((t-L0)/(tEnd-L0-0.3),0,1),bw=124,bx=Math.round(W/2-bw/2),by=y0+BOOT.length*9+10;
   fillR(bx,by,bw,5,C.dk);fillR(bx+1,by+1,Math.round((bw-2)*pr),3,C.w);drawText(pr<1?'LOADING TAPE...':'READY',bx,by+8,C.g,1);
   vhsOverlay(t,true);
-  if(t>tEnd){const g=t-tEnd;if(g<0.12){noiseScreen(255,false);blitA(FACE.grin,W/2-H*0.4,H*0.1,H*0.8,H*0.8,0.75,0.2);}else{bootPhase=1;bootT=0;}}
+  if(t>tEnd){if(!store.gfx){gfxPickStart();hudFlush();return;}bootPhase=3;bootT=0;}
   hudFlush();return;}
+ if(bootPhase===2){renderGfxPick(dt);return;}
+ if(bootPhase===3){clearGL();noiseScreen(255,false);blitA(FACE.grin,W/2-H*0.4,H*0.1,H*0.8,H*0.8,0.75,0.2);if(bootT>0.12){bootPhase=1;bootT=0;}hudFlush();return;}
  // title: only the mascots' eyes show in the dark behind the logo
  P.x=15;P.y=7.8;P.a=-1.75;stagePositions();for(const a of ANIMS)a.myaw=0;updateModels(dt);updateProps(dt);for(const a of ANIMS)a.mdl.eyes.tint[3]=1.3;
  setCam(15.0,0.9,7.8,-1.75+Math.sin(NOW*0.2)*0.04,0.05,0.95);
@@ -46,8 +48,35 @@ function renderBoot(dt){bootT+=dt;const t=bootT;
  if(bootT>0.8&&Math.floor(bootT*1.6)%2===0)drawC(TOUCH?'TAP TO START':'PRESS ANY KEY',Math.round(H*0.72),C.w,1,C.sh);
  drawC('HEADPHONES RECOMMENDED',H-14,C.g,1);vhsOverlay(bootT+5,false);hudFlush();}
 function bootPress(){if(STATE!=='boot')return;initAudio();
- if(bootPhase===0){bootPhase=1;bootT=0.8;return;}
+ if(bootPhase===0){if(!store.gfx){gfxPickStart();return;}bootPhase=1;bootT=0.8;return;}
+ if(bootPhase===2||bootPhase===3)return;
  sfxTape();sfxBoom(0.8);STATE='menu';menuFade=0;menuShown=false;menuNote={i:0,t:2.4};buildMenu();setLoops();}
+
+// ---- first launch: pick the picture, previewed live on the band behind the list ----
+let gfxSel=0,gfxRows=[];
+function gfxPickStart(){bootPhase=2;bootT=0;gfxSel=Math.max(0,GFX_ORDER.indexOf(GFXK));applyGfx(GFX_ORDER[gfxSel],true);}
+function gfxPreview(i){i=(i+GFX_ORDER.length)%GFX_ORDER.length;if(i===gfxSel)return;gfxSel=i;applyGfx(GFX_ORDER[i],true);sfxServo(15,3);}
+function gfxConfirm(){applyGfx(GFX_ORDER[gfxSel]);buildMenu();sfxTape();bootPhase=3;bootT=0;}
+function gfxRowAt(x,y){for(let i=0;i<gfxRows.length;i++){const r=gfxRows[i];if(x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)return i;}return -1;}
+function bootKey(c){if(STATE!=='boot')return;if(bootPhase!==2){bootPress();return;}initAudio();
+ if(c==='ArrowUp'||c==='KeyW')gfxPreview(gfxSel-1);else if(c==='ArrowDown'||c==='KeyS')gfxPreview(gfxSel+1);
+ else if(/^Digit[1-4]$/.test(c))gfxPreview(+c.slice(5)-1);else if(c==='Enter'||c==='Space'||c==='KeyE'||c==='NumpadEnter')gfxConfirm();}
+// mouse: hovering previews and a click picks; touch: the first tap previews, a second tap on the same row picks
+function bootPointer(e){if(STATE!=='boot')return;if(bootPhase!==2){bootPress();return;}initAudio();const p=toCanvas(e.clientX,e.clientY),i=gfxRowAt(p.x,p.y);
+ if(i<0)return;if(i===gfxSel)gfxConfirm();else gfxPreview(i);}
+function bootHover(e){if(STATE!=='boot'||bootPhase!==2||e.pointerType==='touch')return;const p=toCanvas(e.clientX,e.clientY),i=gfxRowAt(p.x,p.y);if(i>=0)gfxPreview(i);}
+function renderGfxPick(dt){P.x=15;P.y=7.8;P.a=-1.75;stagePositions();for(const a of ANIMS)a.myaw=0;updateModels(dt);updateProps(dt);
+ setCam(15.0,0.9,7.8,-1.75+Math.sin(NOW*0.22)*0.05,0.05,0.95);
+ const spot={x:16,y:1.9,z:8.4,dx:0.03,dy:-0.18,dz:-0.983,col:[1.0,0.85,0.75],ci:Math.cos(0.26),co:Math.cos(0.55),rng:11};
+ drawScene({amb:AMB_V,fog:0.06,spot,dust:true});postPass({cam:0,grain:0.045,bloom:1,bright:Math.min(1,bootT*2)});
+ HB.fill(0);const big=H>=230?2:1,x0=Math.round(W*0.07),rh=big?24:15;let y=Math.round(H*0.12);
+ drawText('PICTURE',x0,y,C.w,big+1,C.sh);y+=big?26:16;drawText('HOW SHOULD THE NIGHT LOOK?',x0,y,C.g,1,C.sh);y+=big?16:11;gfxRows=[];
+ GFX_ORDER.forEach((k,i)=>{const g=GFX[k],on=i===gfxSel,yy=y+i*rh;gfxRows.push({x:x0-4,y:yy-3,w:Math.max(textW(g.desc,1),textW(g.name,big))+24,h:rh});
+  if(on)drawText('>',x0-2,yy,C.r,big,C.sh);drawText((i+1)+' '+g.name,x0+(big?10:6),yy,on?C.w:C.g,big,C.sh);
+  if(big||on)drawText(g.desc,x0+(big?10:6),yy+(big?12:7),on?C.w:C.dk,1,C.sh);});
+ const hint=TOUCH?'TAP TO PREVIEW, TAP AGAIN TO PICK':'UP/DOWN OR HOVER TO PREVIEW, ENTER OR CLICK TO PICK';
+ drawText(hint,x0,y+GFX_ORDER.length*rh+6,C.g,1,C.sh);drawText('YOU CAN CHANGE THIS LATER IN THE MENU',x0,y+GFX_ORDER.length*rh+15,C.dk,1,C.sh);
+ hudFlush();}
 
 // ---- the menu: the band on stage, watching the cursor ----
 function renderMenu(dt){P.x=15;P.y=7.8;P.a=-1.75;stagePositions();menuFade=Math.min(1,menuFade+dt/1.4);
@@ -72,7 +101,7 @@ function photoShot(kind,w,h){const sv=ANIMS.map(a=>[a.x,a.y,a.face,a.state,a.hid
  const st=STATE;STATE='photo';for(let i=0;i<3;i++)updateModels(1/60);for(const a of ANIMS)poseSnap(a.mdl);updateModels(0);STATE=st;
  const c=PHOTO_CAMS[kind];setCam(c[0],c[1],c[2],c[3],c[4],c[5]);
  drawScene({amb:[0.05,0.05,0.06],fog:0.03,lg:2.0,spot:{x:c[0],y:c[1],z:c[2],dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[2.4,2.3,2.2],ci:Math.cos(0.45),co:Math.cos(0.95),rng:14}});
- const px=new Uint8Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);
+ const W=RW,H=RH,px=new Uint8Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);
  ANIMS.forEach((a,i)=>{const s=sv[i];a.x=s[0];a.y=s[1];a.face=s[2];a.state=s[3];a.hidden=s[4];a.vy=s[5];a.variant=s[6];});DOORS.forEach((d,i)=>d.open=dsv[i]);updateProps(0);
  const out=new Float32Array(w*h),sh=Math.min(H,Math.floor(W*h/w)),sw=Math.floor(sh*w/h),ox=Math.floor((W-sw)/2),oy=Math.floor((H-sh)/2);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,n=0;const sx0=ox+Math.floor(x*sw/w),sx1=ox+Math.floor((x+1)*sw/w),sy0=oy+Math.floor(y*sh/h),sy1=oy+Math.floor((y+1)*sh/h);

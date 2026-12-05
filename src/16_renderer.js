@@ -3,10 +3,10 @@ const VP=new Float32Array(16),PJ=new Float32Array(16),VW=new Float32Array(16),RT
 const VIEW={x:0,y:0,z:0,fx:0,fy:0,fz:-1};
 const LPOS=new Float32Array(48),LCOL=new Float32Array(48),LRNG=new Float32Array(16),GLASS=[];
 const DUSTN=420,DUSTB=gl.createBuffer();{const d=new Float32Array(DUSTN*3);for(let i=0;i<d.length;i++)d[i]=Math.random();gl.bindBuffer(gl.ARRAY_BUFFER,DUSTB);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);}
-function setCam(ex,ey,ez,yaw,pitch,fovY,roll){M4.persp(PJ,fovY,W/H,0.04,40);M4.view(VW,ex,ey,ez,yaw,pitch);if(roll){M4.trs(RT4,0,0,0,0,0,roll,1);M4.mul(VW,RT4,VW);}M4.mul(VP,PJ,VW);
+function setCam(ex,ey,ez,yaw,pitch,fovY,roll){M4.persp(PJ,fovY,RW/RH,0.04,40);M4.view(VW,ex,ey,ez,yaw,pitch);if(roll){M4.trs(RT4,0,0,0,0,0,roll,1);M4.mul(VW,RT4,VW);}M4.mul(VP,PJ,VW);
  const cp=Math.cos(pitch);VIEW.x=ex;VIEW.y=ey;VIEW.z=ez;VIEW.fx=cp*Math.cos(yaw);VIEW.fy=Math.sin(pitch);VIEW.fz=cp*Math.sin(yaw);}
 function bindVBO(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,48,12);gl.vertexAttribPointer(2,2,gl.FLOAT,false,48,24);gl.vertexAttribPointer(3,3,gl.FLOAT,false,48,32);gl.vertexAttribPointer(4,1,gl.FLOAT,false,48,44);}
-const FACEPT={gus:[0,0.13,0.17],oph:[0,0.19,0.2],grin:[0,0.21,0.19]};
+const FACEPT={gus:MODELS.gus.face||[0,0.13,0.17],oph:[0,0.19,0.2],grin:MODELS.grin.face||[0,0.21,0.19]};
 function worldOf(n,pm){M4.trs(n.lm,n.p[0],n.p[1],n.p[2],n.r[1],n.r[0],n.r[2],n.s);M4.mul(n.wm,pm,n.lm);for(const k of n.kids)worldOf(k,n.wm);}
 function xform(m,p){return[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];}
 // mascots well behind the camera are skipped (with their shadows)
@@ -14,12 +14,13 @@ function inView(a){const r=a.mdl.root.p;return(r[0]-VIEW.x)*VIEW.fx+(r[2]-VIEW.z
 function drawG(g){if(g.idx)gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_INT,g.ifirst*4);else gl.drawArrays(gl.TRIANGLES,g.first,g.count);}
 function drawTree(n,pm){M4.trs(n.lm,n.p[0],n.p[1],n.p[2],n.r[1],n.r[0],n.r[2],n.s);M4.mul(n.wm,pm,n.lm);if(n.hide)return;
  if(n.g&&n.g.count){if(n.glass)GLASS.push(n);else{gl.uniformMatrix4fv(MP.u.uM,false,n.wm);gl.uniform4fv(MP.u.uTint,n.tint||DEFT);drawG(n.g);}}
- for(const k of n.kids)drawTree(k,n.wm);}
+ for(const k of n.kids)drawTree(k,n.wm);
+ if(n.sk)drawSkin(n);}
 // Planar shadows: each mascot gets a soft contact blob plus its silhouette projected onto the floor from the strongest nearby light.
 function bestLight(a){let best=null,bv=0.03;const i=clamp(Math.floor(a.y),0,MH-1)*MW+clamp(Math.floor(a.x),0,MW-1);
  for(const L of LIGHTS){if(L.h<1.3||L.cur<0.05)continue;const v=L.map[i]*L.cur*(L.c[0]+L.c[1]+L.c[2]);if(v>bv){bv=v;best=L;}}return best?{L:best,v:bv}:null;}
 function shadowMat(o,lx,ly,lz,h){const d=ly-h;o[0]=d;o[1]=0;o[2]=0;o[3]=0;o[4]=-lx;o[5]=-h;o[6]=-lz;o[7]=-1;o[8]=0;o[9]=0;o[10]=d;o[11]=0;o[12]=lx*h;o[13]=ly*h;o[14]=lz*h;o[15]=ly;return o;}
-function drawShadowTree(n){if(n.hide)return;if(n.g&&n.g.count&&!n.glass){M4.mul(TMP,SM,n.wm);gl.uniformMatrix4fv(MP.u.uM,false,TMP);drawG(n.g);}for(const k of n.kids)drawShadowTree(k);}
+function drawShadowTree(n){if(n.hide)return;if(n.g&&n.g.count&&!n.glass){M4.mul(TMP,SM,n.wm);gl.uniformMatrix4fv(MP.u.uM,false,TMP);drawG(n.g);}for(const k of n.kids)drawShadowTree(k);if(n.sk){M4.mul(TMP,SM,n.wm);drawSkin(n,TMP);}}
 function drawShadows(){const u=MP.u;gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthFunc(gl.LESS);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-3);
  for(const a of ANIMS){if(a.hidden||!inView(a))continue;const r=a.mdl.root,fl=a.vy+0.004;
   M4.trs(TMP,r.p[0],fl,r.p[2],0,0,0,a.id==='oph'?0.9:1);gl.uniformMatrix4fv(u.uM,false,TMP);gl.uniform4f(u.uFlat,0,0,0,0.5);gl.drawArrays(gl.TRIANGLES,BLOB.first,BLOB.count);
@@ -30,17 +31,17 @@ function drawDust(s){gl.useProgram(DUP.p);const u=DUP.u,k=0.2;gl.uniformMatrix4f
  gl.bindBuffer(gl.ARRAY_BUFFER,DUSTB);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,DUSTN);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(MP.p);}
 function drawScene(o){const u=MP.u;
- gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,W,H);gl.clearColor(0.004,0.004,0.006,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,RW,RH);gl.clearColor(0.004,0.004,0.006,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(true);
  gl.useProgram(MP.p);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniform3fv(u.uAmb,o.amb);
  for(let k=0;k<16;k++){const L=LIGHTS[k];if(L){LPOS[k*3]=L.x;LPOS[k*3+1]=L.h;LPOS[k*3+2]=L.z;const m=L.cur*(o.lg||1.6);LCOL[k*3]=L.c[0]*m;LCOL[k*3+1]=L.c[1]*m;LCOL[k*3+2]=L.c[2]*m;LRNG[k]=L.r;}else{LCOL[k*3]=LCOL[k*3+1]=LCOL[k*3+2]=0;LRNG[k]=0.001;}}
  gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);
  const s=o.spot;if(s){gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform3fv(u.uSCol,s.col);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);}
  else{gl.uniform3f(u.uSPos,0,-50,0);gl.uniform3f(u.uSDir,0,-1,0);gl.uniform3f(u.uSCol,0,0,0);gl.uniform2f(u.uSCone,0.99,0.98);gl.uniform1f(u.uSRng,0.01);}
- gl.uniform3f(u.uEye,VIEW.x,VIEW.y,VIEW.z);gl.uniform3f(u.uFogC,0.004,0.004,0.006);gl.uniform1f(u.uFogD,o.fog);gl.uniform2f(u.uSnap,W,H);gl.uniform1i(u.uTex,0);gl.uniform1f(u.uAlpha,1);gl.uniform4f(u.uFlat,0,0,0,0);gl.uniform1f(u.uSil,0);
+ gl.uniform3f(u.uEye,VIEW.x,VIEW.y,VIEW.z);gl.uniform3f(u.uFogC,0.004,0.004,0.006);gl.uniform1f(u.uFogD,o.fog);const snapW=GFXC.snap?RW:0,snapH=GFXC.snap?RH:0;gl.uniform2f(u.uSnap,snapW,snapH);gl.uniform1i(u.uTex,0);gl.uniform1f(u.uAlpha,1);gl.uniform4f(u.uFlat,0,0,0,0);gl.uniform1f(u.uSil,0);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);
  bindVBO(WVBO);gl.uniformMatrix4fv(u.uM,false,IDM);gl.uniform4fv(u.uTint,DEFT);gl.drawArrays(gl.TRIANGLES,0,WCOUNT);
- bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);GLASS.length=0;for(const n of PROPN)drawTree(n,IDM);gl.uniform2f(u.uSnap,0,0);for(const a of ANIMS)if(!a.hidden&&inView(a))drawTree(a.mdl.root,IDM);gl.uniform2f(u.uSnap,W,H);
+ bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);GLASS.length=0;for(const n of PROPN)drawTree(n,IDM);gl.uniform2f(u.uSnap,0,0);for(const a of ANIMS)if(!a.hidden&&inView(a))drawTree(a.mdl.root,IDM);gl.uniform2f(u.uSnap,snapW,snapH);
  if(o.shadows!==false)drawShadows();
  if(o.extra)o.extra();
  if(GLASS.length){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(u.uAlpha,0.22);for(const n of GLASS){gl.uniformMatrix4fv(u.uM,false,n.wm);gl.uniform4fv(u.uTint,n.tint||DEFT);drawG(n.g);}gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(u.uAlpha,1);}
@@ -51,15 +52,15 @@ function drawSilhouette(id,x,y,vy,face){const m=MODELS[id],r=m.root,sp=r.p.slice
  r.p[0]=sp[0];r.p[1]=sp[1];r.p[2]=sp[2];r.r[0]=sr[0];r.r[1]=sr[1];r.r[2]=sr[2];}
 function fsTri(){gl.bindBuffer(gl.ARRAY_BUFFER,PBUF);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,3);}
 function bloomPass(){gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);
- gl.bindFramebuffer(gl.FRAMEBUFFER,BLM.a.fb);gl.viewport(0,0,BLM.w,BLM.h);gl.useProgram(BRP.p);gl.bindTexture(gl.TEXTURE_2D,FBO.tex);gl.uniform1i(BRP.u.uS,0);gl.uniform2f(BRP.u.uTx,1/W,1/H);fsTri();
+ gl.bindFramebuffer(gl.FRAMEBUFFER,BLM.a.fb);gl.viewport(0,0,BLM.w,BLM.h);gl.useProgram(BRP.p);gl.bindTexture(gl.TEXTURE_2D,FBO.tex);gl.uniform1i(BRP.u.uS,0);gl.uniform2f(BRP.u.uTx,1/RW,1/RH);fsTri();
  gl.useProgram(BLP.p);gl.uniform1i(BLP.u.uS,0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,BLM.b.fb);gl.bindTexture(gl.TEXTURE_2D,BLM.a.tex);gl.uniform2f(BLP.u.uDir,1/BLM.w,0);fsTri();
  gl.bindFramebuffer(gl.FRAMEBUFFER,BLM.a.fb);gl.bindTexture(gl.TEXTURE_2D,BLM.b.tex);gl.uniform2f(BLP.u.uDir,0,1/BLM.h);fsTri();}
-function postPass(o){bloomPass();const u=PP.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(PP.p);
+function postPass(o){bloomPass();const u=PP.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RW,RH);gl.useProgram(PP.p);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,BLM.a.tex);gl.uniform1i(u.uBloom,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FBO.tex);gl.uniform1i(u.uScene,0);
- gl.uniform2f(u.uRes,W,H);gl.uniform1f(u.uTime,NOW%1000);gl.uniform1f(u.uCam,o.cam?1:0);gl.uniform1f(u.uStatic,o.st||0);gl.uniform1f(u.uRed,o.red||0);gl.uniform1f(u.uGlitch,o.glitch||0);
- gl.uniform1f(u.uGrain,o.grain===undefined?0.035:o.grain);gl.uniform1f(u.uLevels,15);gl.uniform1f(u.uBright,o.bright===undefined?1:o.bright);
- gl.uniform1f(u.uBloomK,o.bloom===undefined?0.85:o.bloom);gl.uniform1f(u.uCA,o.ca===undefined?0.004:o.ca);gl.uniform1f(u.uFear,o.fear||0);gl.uniform1f(u.uPulse,o.pulse||0);
+ gl.uniform2f(u.uRes,RW,RH);gl.uniform1f(u.uPx,RH/H);gl.uniform1f(u.uMode,GFXC.mode);gl.uniform1f(u.uTime,NOW%1000);gl.uniform1f(u.uCam,o.cam?1:0);gl.uniform1f(u.uStatic,o.st||0);gl.uniform1f(u.uRed,o.red||0);gl.uniform1f(u.uGlitch,o.glitch||0);
+ gl.uniform1f(u.uGrain,(o.grain===undefined?0.035:o.grain)*GFXC.grain);gl.uniform1f(u.uLevels,GFXC.levels);gl.uniform1f(u.uBright,o.bright===undefined?1:o.bright);
+ gl.uniform1f(u.uBloomK,o.bloom===undefined?0.85:o.bloom);gl.uniform1f(u.uCA,(o.ca===undefined?0.004:o.ca)*GFXC.ca);gl.uniform1f(u.uFear,o.fear||0);gl.uniform1f(u.uPulse,o.pulse||0);
  fsTri();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);}
-function clearGL(){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);}
+function clearGL(){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RW,RH);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);}
 function onScreen(x,y,z){const m=VP,cx=m[0]*x+m[4]*y+m[8]*z+m[12],cy=m[1]*x+m[5]*y+m[9]*z+m[13],cw=m[3]*x+m[7]*y+m[11]*z+m[15];return cw>0.05&&Math.abs(cx)<cw*1.03&&Math.abs(cy)<cw*1.05;}

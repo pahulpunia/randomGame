@@ -34,6 +34,8 @@ function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv
   const mc={tape:'#9ccfe8',aside:'#a8a49a',other:'#e0503c'}[msgCur.style]||'#f0dc9a';lines.forEach((l,i)=>uText(l,UW/2,y0+i*lh,mc,u,'c',0.95));}
  if(!TOUCH&&!PO&&gameT<14&&!usedLook)uText(noLock?'CLICK AND DRAG TO LOOK AROUND':'CLICK THE SCREEN TO LOOK AROUND',UW/2,Math.round(UH*0.56),UI_W,u,'c',0.75);}
 // Hallucinations stay on the chunky 180p layer, they're meant to look like glitches.
+// Camcorder picture: a small blinking REC in the corner
+function drawRec(){const x=6,y=6;if(Math.floor(NOW*1.2)%2===0)fillR(x,y,5,5,C.r);drawText('REC',x+8,y,C.g,1,C.sh);}
 function drawHall(){if(hall){if(hall.type==='face')blitA(FACE[hall.who],W/2-H*0.45,H*0.05,H*0.9,H*0.9,0.4,0.3);else drawC(hall.text,H/2-10,C.r,3);}}
 
 // ---- camera screen ----

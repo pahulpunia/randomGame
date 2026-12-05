@@ -36,24 +36,34 @@ if(uSil>0.0){float rim=pow(1.0-abs(dot(n,V)),2.5);c=mix(c,alb*em*2.6+vec3(0.2,0.
 float fd=length(vPos-uEye);c=mix(uFogC,c,exp(-uFogD*uFogD*fd*fd));gl_FragColor=vec4(c,uAlpha<0.99?uAlpha:clamp(0.15+(em+uTint.a)*0.8,0.0,1.0));}`;
 const POST_VS=`attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}`;
 const POST_FS=PREC+`uniform sampler2D uScene;uniform sampler2D uBloom;uniform vec2 uRes;uniform float uTime;uniform float uCam;uniform float uStatic;uniform float uRed;uniform float uGlitch;uniform float uGrain;uniform float uLevels;uniform float uBright;
-uniform float uBloomK;uniform float uCA;uniform float uFear;uniform float uPulse;
+uniform float uBloomK;uniform float uCA;uniform float uFear;uniform float uPulse;uniform float uPx;uniform float uMode;
 varying vec2 vUv;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float b2(vec2 a){a=floor(a);return fract(a.x*0.5+a.y*a.y*0.75);}
 float bayer(vec2 a){return b2(0.5*a)*0.25+b2(a);}
-void main(){vec2 uv=vUv;vec2 fc=gl_FragCoord.xy;float row=floor(uv.y*uRes.y);
+void main(){vec2 uv=vUv;vec2 fc=gl_FragCoord.xy;vec2 fq=floor(fc/uPx);float row=floor(uv.y*uRes.y/uPx);
 if(uGlitch>0.0){float r=h(vec2(row,floor(uTime*24.0)));if(r<uGlitch*0.3)uv.x+=(h(vec2(row*1.7,floor(uTime*30.0)))-0.5)*0.2*uGlitch;}
 if(uCam>0.5)uv.x+=sin(uv.y*50.0+uTime*4.0)*0.0012;
-vec2 d=vUv-0.5;vec3 c;
+vec2 d=vUv-0.5;vec3 c;vec2 px=1.0/uRes;
+// VHS: wobbling lines and a slow tracking band
+float trk=0.0;if(uMode>0.5&&uMode<1.5&&uCam<0.5){float ln=floor(uv.y*240.0);uv.x+=(h(vec2(ln,floor(uTime*15.0)))-0.5)*0.0016+sin(uv.y*7.0+uTime*1.7)*0.0007;
+ float by=fract(uTime/34.0)*4.5-0.3;trk=smoothstep(0.035,0.0,abs(uv.y-by));uv.x+=trk*(h(vec2(ln,floor(uTime*40.0)))-0.5)*0.03;}
+// Camcorder: a little lens barrel
+if(uMode>1.5&&uCam<0.5)uv=0.5+d*(0.97+0.09*dot(d,d));
 if(uCA>0.0){vec2 o=d*uCA;c=vec3(texture2D(uScene,uv+o).r,texture2D(uScene,uv).g,texture2D(uScene,uv-o).b);}else c=texture2D(uScene,uv).rgb;
+if(uMode>0.5&&uMode<1.5&&uCam<0.5){vec3 l=texture2D(uScene,uv-vec2(px.x*1.5,0.0)).rgb,r=texture2D(uScene,uv+vec2(px.x*1.5,0.0)).rgb;c=(l+c*2.0+r)*0.25;
+ vec3 cr=texture2D(uScene,uv+vec2(px.x*4.0,0.0)).rgb,cb=texture2D(uScene,uv-vec2(px.x*4.0,0.0)).rgb;c.r=mix(c.r,cr.r,0.55);c.b=mix(c.b,cb.b,0.55);
+ float lm=dot(c,vec3(0.3,0.59,0.11));c=mix(vec3(lm),c,0.82)*vec3(1.04,1.0,0.94)+0.012;c+=trk*(h(fc*0.37+fract(uTime)*17.0)*0.22);}
+if(uMode>1.5&&uCam<0.5){vec3 n4=texture2D(uScene,uv+vec2(px.x,0.0)).rgb+texture2D(uScene,uv-vec2(px.x,0.0)).rgb+texture2D(uScene,uv+vec2(0.0,px.y)).rgb+texture2D(uScene,uv-vec2(0.0,px.y)).rgb;
+ c=max(c+(c-n4*0.25)*0.7,0.0);float lm=dot(c,vec3(0.3,0.59,0.11));c=mix(c,vec3(lm)*vec3(0.92,1.02,1.0),0.25);}
 c+=texture2D(uBloom,uv).rgb*uBloomK;
 if(uCam>0.5){float l=pow(max(dot(c,vec3(0.3,0.59,0.11)),0.0),0.6)*1.05;float band=1.0+0.25*smoothstep(0.06,0.0,abs(fract(uv.y-uTime*0.12)-0.5));
-l*=band*(mod(fc.y,2.0)<1.0?0.78:1.0);l+=(h(fc+fract(uTime)*91.0)-0.5)*(0.1+uStatic*1.3);
-if(h(fc*1.31+fract(uTime*7.0)*13.0)<uStatic*0.45)l=h(fc.yx+fract(uTime));l*=1.0-dot(d,d)*0.9;c=vec3(l*0.82,l,l*0.78);}
-else{float vs=1.7+uFear*1.5+uPulse*0.9;float vig=clamp(1.0-dot(d*vec2(1.1,1.0),d)*vs,0.0,1.0);c*=vig;
+l*=band*(mod(fq.y,2.0)<1.0?0.78:1.0);l+=(h(fq+fract(uTime)*91.0)-0.5)*(0.1+uStatic*1.3);
+if(h(fq*1.31+fract(uTime*7.0)*13.0)<uStatic*0.45)l=h(fq.yx+fract(uTime));l*=1.0-dot(d,d)*0.9;c=vec3(l*0.82,l,l*0.78);}
+else{float vs=1.7+uFear*1.5+uPulse*0.9+(uMode>1.5?0.9:0.0);float vig=clamp(1.0-dot(d*vec2(1.1,1.0),d)*vs,0.0,1.0);c*=vig;
  float lum=dot(c,vec3(0.3,0.59,0.11));c=mix(c,vec3(lum)*vec3(1.02,0.98,0.96),uFear*0.4);
  float e=clamp(length(d)*2.2-0.45,0.0,1.0)*uRed;c=mix(c,vec3(c.r*0.5+0.32,c.g*0.15,c.b*0.15),e);c+=(h(fc+fract(uTime)*57.0)-0.5)*uGrain;}
-c*=uBright;c=floor(c*uLevels+bayer(fc))/uLevels;gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`;
+c*=uBright;c=floor(c*uLevels+bayer(fq))/uLevels;gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`;
 // Bloom: bright-pass + 4x downsample, then a separable blur at quarter resolution.
 const BRIGHT_FS=PREC+`uniform sampler2D uS;uniform vec2 uTx;varying vec2 vUv;
 // alpha holds how much a surface glows (emissive), so lit-but-plain surfaces barely bloom
@@ -73,7 +83,7 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
 try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uSPos','uSDir','uSCol','uSCone','uSRng','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil']);
- PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse']);
+ PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}
 catch(e){console.error(e);fatal("Your graphics driver couldn't compile this game's shaders. Try another browser.");return;}
