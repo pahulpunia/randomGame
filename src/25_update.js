@@ -5,7 +5,7 @@ function updatePlay(dt){
  for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
  updatePlayer(dt);updateInteract();
  if(P.cams&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
- if(!PO){P.crank=!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse)&&power<100);
+ if(!PO){P.crankHold=!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));if(power>=100)P.genFull=true;else if(power<97)P.genFull=false;P.crank=P.crankHold&&!P.genFull;
   if(P.crank){genNoiseT-=dt;if(genNoiseT<=0){genNoiseT=0.5;emitNoise(GEN.x,GEN.y,12);}}
   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+(P.cams?0.12:0)+(P.flash?0.05:0))*dt;if(P.crank)power=Math.min(100,power+4.6*dt);
   if(power<=0){power=0;startPowerOut();}}

@@ -11,6 +11,8 @@
 //   <id>.jpg   the base colour texture (AO already baked in by the Blender step)
 //   manifest.json   per model: counts, bounding box, nodes {name, parent, p, fixed, skin index}, inverse bind matrices,
 //              eye glint positions and the jumpscare face point (both in head space)
+// skel.rigid makes everything inside its zones follow one bone (the head) fully, except what the jaw already holds:
+// Blender's heat weights smear a long snout between head and neck, which tears the face when the head turns.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -97,6 +99,12 @@ function pack(id, glbDir) {
   if (nv > 65535) throw new Error(id + ': too many vertices for 16-bit indices (' + nv + ')');
   // GLB joint index -> our skin index
   const gjn = js.skins[0].joints.map(i => js.nodes[i].name), remap = gjn.map(n => { const k = skin.indexOf(n); if (k < 0) throw new Error(id + ': GLB bone ' + n + ' not in skel'); return k; });
+  const ss = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const rig = skel.rigid, rigB = rig ? skin.indexOf(rig.bone) : -1, jawB = skin.indexOf('jaw');
+  const zoneW = i => { if (!rig) return 0; let h = 0; const v = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], b = rig.band;
+    for (const z of rig.zones) { let w = 1; for (const [ax, op, t] of z) { const c = ax === '|x|' ? Math.abs(v[0]) : v['xyz'.indexOf(ax)]; w *= op === '>' ? ss(t - b, t + b, c) : ss(t + b, t - b, c); } h = Math.max(h, w); }
+    return h; };
+  let nRigid = 0;
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], P[i * 3 + c]); hi[c] = Math.max(hi[c], P[i * 3 + c]); }
   const pos = new Uint16Array(nv * 3), uv = new Uint16Array(nv * 2), idx = new Uint16Array(IDX), nrm = new Int8Array(nv * 3);
@@ -104,7 +112,15 @@ function pack(id, glbDir) {
   for (let i = 0; i < nv; i++) {
     for (let c = 0; c < 3; c++) { pos[i * 3 + c] = Math.round((P[i * 3 + c] - lo[c]) / (hi[c] - lo[c]) * 65535); nrm[i * 3 + c] = Math.round(Math.max(-1, Math.min(1, N[i * 3 + c])) * 127); }
     for (let c = 0; c < 2; c++) uv[i * 2 + c] = Math.round(Math.max(0, Math.min(1, UV[i * 2 + c])) * 65535);
-    const ws = [0, 1, 2, 3].map(k => [WT[i * 4 + k], remap[JN[i * 4 + k]]]).sort((a, b) => b[0] - a[0]);
+    let ws = [0, 1, 2, 3].map(k => [WT[i * 4 + k], remap[JN[i * 4 + k]]]);
+    const h = zoneW(i);
+    if (h > 0) {
+      const m = new Map(); for (const [w, b] of ws) m.set(b, (m.get(b) || 0) + w);
+      const wj = m.get(jawB) || 0;
+      for (const [b, w] of m) if (b !== jawB) m.set(b, w * (1 - h));
+      m.set(rigB, (m.get(rigB) || 0) + h * (1 - wj)); ws = [...m].map(([b, w]) => [w, b]); if (h > 0.5) nRigid++;
+    }
+    ws = ws.sort((a, b) => b[0] - a[0]).slice(0, 4); while (ws.length < 4) ws.push([0, 0]);
     const tot = ws.reduce((s, w) => s + w[0], 0) || 1; let left = 255;
     for (let k = 0; k < 4; k++) { const q = k < 3 ? Math.round(ws[k][0] / tot * 255) : left; wgt[i * 4 + k] = Math.max(0, Math.min(left, q)); left -= wgt[i * 4 + k]; jnt[i * 4 + k] = wgt[i * 4 + k] ? ws[k][1] : 0; }
     if (left > 0) wgt[i * 4] += left;
@@ -116,7 +132,7 @@ function pack(id, glbDir) {
   const tex = g.img(js.materials[0].pbrMetallicRoughness.baseColorTexture.index);
   fs.writeFileSync(path.join(OUT, id + '.mdl'), gz);
   fs.writeFileSync(path.join(OUT, id + '.jpg'), tex);
-  console.log(`${id}: ${nv} verts, ${ni / 3} tris, ${skin.length} bones; mesh ${(raw.length / 1024).toFixed(0)} KB -> ${(gz.length / 1024).toFixed(0)} KB gz, texture ${(tex.length / 1024).toFixed(0)} KB`);
+  console.log(`${id}: ${nv} verts (${nRigid} on the rigid head), ${ni / 3} tris, ${skin.length} bones; mesh ${(raw.length / 1024).toFixed(0)} KB -> ${(gz.length / 1024).toFixed(0)} KB gz, texture ${(tex.length / 1024).toFixed(0)} KB`);
   return { nv, ni, lo: lo.map(r4), hi: hi.map(r4), nodes, skin, ib, eyes: skel.eyes.map(toHead), face: toHead(skel.face), jaw: skel.jaw };
 }
 

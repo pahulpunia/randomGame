@@ -18,10 +18,10 @@ void main(){vec4 wp=uM*vec4(aPos,1.0);vPos=wp.xyz;vNrm=(uM*vec4(aNrm,0.0)).xyz;v
 vec4 cp=uVP*wp;if(uSnap.x>0.0&&cp.w>0.05){vec2 s=uSnap*0.5;cp.xy=floor(cp.xy/cp.w*s+0.5)/s*cp.w;}gl_Position=cp;}`;
 const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];
 uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
-uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;
+uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;uniform float uFade;
 varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
 void main(){if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
-vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*vCol;vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
+vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*(uFade>0.5?vec3(vCol.g):vCol);vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
 vec3 n=normalize(vNrm);vec3 V=normalize(uEye-vPos);vec3 L=uAmb;vec3 S=vec3(0.0);
 for(int i=0;i<16;i++){vec3 d=uLPos[i]-vPos;float dl=length(d)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;float nd=max(dot(n,l),0.0);
  L+=uLCol[i]*a*(nd*0.75+0.25);if(sp>0.0)S+=uLCol[i]*a*nd*pow(max(dot(n,normalize(l+V)),0.0),18.0);}
@@ -33,7 +33,7 @@ L+=uSCol*cone*ck*sa*(snd*0.8+0.2);
 if(sp>0.0)S+=uSCol*cone*sa*snd*pow(max(dot(n,normalize(V-sn)),0.0),30.0)*0.6;
 vec3 c=base*L+base*(em+uTint.a)+S*sp*step(0.0,dot(n,V));
 if(uSil>0.0){float rim=pow(1.0-abs(dot(n,V)),2.5);c=mix(c,alb*em*2.6+vec3(0.2,0.22,0.28)*rim+vec3(0.01,0.01,0.014),uSil);}
-float fd=length(vPos-uEye);c=mix(uFogC,c,exp(-uFogD*uFogD*fd*fd));gl_FragColor=vec4(c,uAlpha<0.99?uAlpha:clamp(0.15+(em+uTint.a)*0.8,0.0,1.0));}`;
+float fd=length(vPos-uEye);c=mix(uFogC,c,exp(-uFogD*uFogD*fd*fd));gl_FragColor=vec4(c,uFade>0.5?vCol.r:(uAlpha<0.99?uAlpha:clamp(0.15+(em+uTint.a)*0.8,0.0,1.0)));}`;
 const POST_VS=`attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}`;
 const POST_FS=PREC+`uniform sampler2D uScene;uniform sampler2D uBloom;uniform vec2 uRes;uniform float uTime;uniform float uCam;uniform float uStatic;uniform float uRed;uniform float uGlitch;uniform float uGrain;uniform float uLevels;uniform float uBright;
 uniform float uBloomK;uniform float uCA;uniform float uFear;uniform float uPulse;uniform float uPx;uniform float uMode;
@@ -82,7 +82,7 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
-try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uSPos','uSDir','uSCol','uSCone','uSRng','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil']);
+try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uSPos','uSDir','uSCol','uSCone','uSRng','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade']);
  PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}
@@ -92,4 +92,4 @@ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,ATL.S,ATL.S,0,gl.RGBA,gl.UNSIGNED_BYTE,ATL
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 let creepyOn=false;
 function swapTex(n,v){const t=ATL.px[n][v],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<t.w*t.h;i++){buf[i*4]=t.d[i*4];buf[i*4+1]=t.d[i*4+1];buf[i*4+2]=t.d[i*4+2];buf[i*4+3]=255;}gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}
-function setCreepy(on){if(on===creepyOn)return;creepyOn=on;gl.bindTexture(gl.TEXTURE_2D,ATEX);for(const n of['posterA','posterB']){const t=ATL.px[n][on?1:0],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<buf.length;i++)buf[i]=(i&3)===3?255:t.d[i];gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}}
+function setCreepy(on){if(on===creepyOn)return;creepyOn=on;gl.bindTexture(gl.TEXTURE_2D,ATEX);for(const n of['posterA','posterB','posterC','posterD']){const t=ATL.px[n][on?1:0],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<buf.length;i++)buf[i]=(i&3)===3?255:t.d[i];gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}}

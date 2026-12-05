@@ -8,7 +8,7 @@ Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while three 
 - **Ophelia** (owl) only moves when nobody is watching, in person or on camera.
 - **Mr. Grin** hides in the dark. Shine your light on his smile until he leaves.
 
-There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk, and on your wristwatch. Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
+There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
 
 ## Play
 
@@ -29,7 +29,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/00_core.js` – `06_lights.js` | Helpers, pixel font, procedural textures, texture atlas, map layout, lights. |
 | `src/07_webgl.js` – `09_geometry-builder.js` | Shaders (lighting, bloom, post-processing, dust), matrix math, mesh builder. |
 | `src/09a_sculpt.js` | Sculpting for Ophelia: soft-blended signed distance shapes meshed with surface nets, with feathers, shading and grime baked into the vertices. |
-| `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry, the mascots' jointed skeletons, and Ophelia's sculpted parts. |
+| `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry (posters placed apart, soft blends where two wall textures meet), the mascots' jointed skeletons, and Ophelia's sculpted parts. |
 | `src/12b_skinned-models.js` | Gus and Mr. Grin: textured meshes skinned to the same joints the poses drive (CPU skinning, four bones a vertex). |
 | `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |

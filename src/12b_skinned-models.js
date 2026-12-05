@@ -3,7 +3,7 @@
 // packs them into MODELPACK(). Each model's node tree uses the same joint names as the sculpted mascots, so every pose
 // drives it unchanged; the mesh follows the nodes by CPU skinning (vertex = node world x inverse bind, 4 bones a vertex).
 // Fixed nodes (forearm twist, palm flip) are part of the tree but skipped by rig(), so poses never touch them.
-function buildSkinned(id,eyeCol){const pk=MODELPACK()[id];if(!pk)throw new Error('missing model '+id);
+function buildSkinned(id,eyeCol,armOut){const pk=MODELPACK()[id];if(!pk)throw new Error('missing model '+id);
  const man=pk.m,root=nd(null,[0,0,0],[0,0,0],1),N={};
  for(const b of man.nodes){const n=nd(null,b.p.slice(),b.f?b.f.slice():[0,0,0]);if(b.f)n.fixed=true;N[b.n]=n;(b.par?N[b.par]:root).kids.push(n);}
  // small glowing glints in the eye sockets: the pose code drives their glow through eyes.tint[3]
@@ -14,6 +14,8 @@ function buildSkinned(id,eyeCol){const pk=MODELPACK()[id];if(!pk)throw new Error
  const leg=s=>({th:N['leg'+s+'.th'],sh:N['leg'+s+'.sh']});
  const m={root,hips:N.hips,torso:N.torso,head:N.head,eyes,jaw:N.jaw,legL:leg('L'),legR:leg('R'),armL:arm('L'),armR:arm('R'),face:man.face};
  for(const k of['neck','neckA','neckB'])if(N[k])m[k]=N[k];
+ // the meshes' wide hips and coats would swallow arms hanging straight down
+ if(armOut){m.armL.up.rb=[0,0,-armOut];m.armR.up.rb=[0,0,armOut];}
  return rig(m);}
 function b64bytes(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
 function loadSkin(sk,pk){

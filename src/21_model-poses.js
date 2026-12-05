@@ -1,12 +1,13 @@
 /* ================= MODEL POSES ================= */
 // Every joint has a target rotation (tr) and position (tp). Pose functions write targets each frame and
 // poseApply eases the joints toward them (k = speed; 1e6 snaps). n.kk overrides the speed for one joint.
+// n.rb is a fixed offset added to every pose (the skinned mascots hold their arms a little away from the body).
 function rig(m){const list=[];(function walk(n){for(const k of n.kids){if(!k.fixed)list.push(k);walk(k);}})(m.root);
  for(const n of list){n.p0=n.p.slice();n.tr=[0,0,0];n.tp=n.p.slice();n.kk=0;}m.list=list;return m;}
 function poseReset(m){for(const n of m.list){n.tr[0]=n.tr[1]=n.tr[2]=0;n.tp[0]=n.p0[0];n.tp[1]=n.p0[1];n.tp[2]=n.p0[2];n.kk=0;}}
 function poseApply(m,dt,k){const f=k>=1e5?1:1-Math.exp(-k*dt);
  for(const n of m.list){const q=n.kk?(n.kk>=1e5?1:1-Math.exp(-n.kk*dt)):f;if(q<=0)continue;const r=n.r,p=n.p,tr=n.tr,tp=n.tp;
-  r[0]+=(tr[0]-r[0])*q;r[1]+=(tr[1]-r[1])*q;r[2]+=(tr[2]-r[2])*q;p[0]+=(tp[0]-p[0])*q;p[1]+=(tp[1]-p[1])*q;p[2]+=(tp[2]-p[2])*q;}}
+  const b=n.rb;if(b){r[0]+=(tr[0]+b[0]-r[0])*q;r[1]+=(tr[1]+b[1]-r[1])*q;r[2]+=(tr[2]+b[2]-r[2])*q;}else{r[0]+=(tr[0]-r[0])*q;r[1]+=(tr[1]-r[1])*q;r[2]+=(tr[2]-r[2])*q;}p[0]+=(tp[0]-p[0])*q;p[1]+=(tp[1]-p[1])*q;p[2]+=(tp[2]-p[2])*q;}}
 function poseSnap(m){poseApply(m,1,1e6);}
 const RT=(n,x,y,z)=>{n.tr[0]=x;n.tr[1]=y;n.tr[2]=z;};
 const PT=(n,x,y,z)=>{n.tp[0]=n.p0[0]+x;n.tp[1]=n.p0[1]+y;n.tp[2]=n.p0[2]+z;};
@@ -37,7 +38,7 @@ function poseGus(a,dt){const m=a.mdl,st=a.state;poseReset(m);let k=10,F=0,Z=0,gl
    RT(m.jaw,0.06+0.09*(0.5+0.5*Math.sin(NOW*2.2))+(kq>0.82?0.42:0.12*kq),0,0);k=4+6*kq;}
   twitch(a,dt,0.5,0.6);glow=0.25+1.0*kq;}
  else if(st==='door'){ // hammering on the shut door; the strike lands on the bang sound
-  F=0.42;const sg=a.bangArm?1:-1,arm=a.bangArm?m.armR:m.armL,oth=a.bangArm?m.armL:m.armR;
+  F=0.26;const sg=a.bangArm?1:-1,arm=a.bangArm?m.armR:m.armL,oth=a.bangArm?m.armL:m.armR;
   if(a.bangT<0.09){RT(arm.up,-1.55,0,sg*0.08);RT(arm.fore,-0.12,0,0);arm.up.kk=arm.fore.kk=50;RT(m.torso,0.42,sg*0.18,0);}
   else if(a.bangPh<0.22){RT(arm.up,-1.35,0,sg*0.15);RT(arm.fore,-0.55,0,0);RT(m.torso,0.32,sg*0.1,0);}
   else{RT(arm.up,-2.55,0,sg*0.32);RT(arm.fore,-1.35,0,0);RT(m.torso,0.2,-sg*0.12,0);}

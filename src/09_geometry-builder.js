@@ -55,7 +55,7 @@ class GB{
    if(k>0&&r0>0.012)this.sph(p0[0],p0[1],p0[2],r0,r0,r0,seg0,3,col,em);}return this;}
 }
 const Q_UV=[[0,0],[1,0],[1,1],[0,1]];
-const WG=new GB(),DG=new GB();
+const WG=new GB(),DG=new GB(),FG=new GB();// FG: soft blends where two wall textures meet
 function nd(g,p,r,s){return{g:g||null,p:p||[0,0,0],r:r||[0,0,0],s:s===undefined?1:s,kids:[],tint:null,hide:false,glass:false,lm:new Float32Array(16),wm:new Float32Array(16)};}
 function D(fn){DG.m=M4.I();DG.st=[];const first=DG.v.length/12,ifirst=DG.ix.length;DG.ixFrom=first;DG.ixOn=false;fn(DG);
  if(!DG.ixOn)return{first,count:DG.v.length/12-first};
