@@ -26,7 +26,7 @@ Up to 4 players, from the **MULTIPLAYER** button on the menu. The host gets a 4-
 - **Co-op:** everyone is a guard. Doors, power, the clock and the mascots are shared. Each mascot goes after the nearest guard, Ophelia freezes if *anyone* is watching her, and Mr. Grin is found by anyone's light or camera. A guard who gets caught watches the cameras for the rest of the night.
 - **Versus:** one player runs the mascots and switches between all three on the fly (1, 2, 3 or Tab). Gus walks, runs and bangs on shut doors; Ophelia can only move while no guard is looking at her; Mr. Grin stays hidden, pulls the strings (E) and changes hiding spot (F). The mascots win if every guard is caught before 6 AM.
 
-How it connects: the host's game is the real one (mascots, doors, power, clock) and sends a snapshot about 15 times a second; each player sends where their guard is and what they can see. Players find each other through the free public [PeerJS](https://peerjs.com/) relay (only the WebRTC handshake goes through it), then talk directly over a WebRTC data channel. That means multiplayer needs a page that is allowed to open network connections: the GitHub Pages copy or the downloaded `index.html` work. A few strict networks (some schools and offices) block direct connections between players. For testing, `?signal=ws://host:port/peerjs` points the game at another PeerJS-compatible server.
+How it connects: the host's game is the real one (mascots, doors, power, clock) and sends a snapshot about 15 times a second; each player sends where their guard is and what they can see. Players find each other through free public WebTorrent trackers (`tracker.openwebtorrent.com` and `tracker.webtorrent.dev`, both used at once): the room code names a swarm, and the trackers pass the WebRTC handshake along. After that the players talk directly over WebRTC data channels. That means multiplayer needs a page that is allowed to open network connections: the GitHub Pages copy or the downloaded `index.html` work. A few strict networks (some schools and offices) block direct connections between players. For testing, `?signal=wss://your-tracker` points the game at another WebTorrent tracker.
 
 ## Project layout
 
@@ -50,7 +50,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
 | `src/26_hud-drawing.js` – `27_render-states.js` | HUD, camera tablet, boot screen, title, menu, newspaper night intros, gameplay, jumpscares, game over and win screens. |
 | `src/28_audio.js` – `31_loop.js` | Procedural and recorded audio (positional loops, occlusion), input, DOM menus, main loop. |
-| `src/30a_net.js` | Multiplayer: room codes over the PeerJS relay, WebRTC data channels, the lobby, host snapshots and player inputs, co-op targeting and kills, the versus mascot controls, other players' torches and name tags. |
+| `src/30a_net.js` | Multiplayer: room codes over WebTorrent trackers, WebRTC data channels, the lobby, host snapshots and player inputs, co-op targeting and kills, the versus mascot controls, other players' torches and name tags. |
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |
 | `assets/tex/` | Tiny raw photo maps used as grime, grain and rust layers on the pixel textures. |
 | `assets/models/` | Gus and Mr. Grin: packed meshes (`.mdl`, gzip), textures (`.jpg`), skeletons (`.skel.json`) and `manifest.json`. |
@@ -126,4 +126,4 @@ Heavy metal impacts, door bangs and the player's footsteps are from [Kenney's Im
 
 **Texture layers** from [ambientCG](https://ambientcg.com): Wallpaper002C, Plaster007, Metal026, Fabric040, Carpet012, Concrete042B, WoodFloor043, Concrete036 and OfficeCeiling001.
 
-**Multiplayer matchmaking** uses the free public [PeerJS](https://peerjs.com/) cloud server (MIT-licensed PeerJS project) to pass the connection handshake between players. The game speaks its protocol directly; no PeerJS code is bundled.
+**Multiplayer matchmaking** goes through the free public WebTorrent trackers run by [OpenWebTorrent](https://openwebtorrent.com) and the [WebTorrent](https://webtorrent.io) project. They only pass the connection handshake between players.

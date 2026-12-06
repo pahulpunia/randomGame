@@ -2,8 +2,8 @@
 // Co-op (2 to 4 guards) and versus (one player runs the mascots, switching between all three).
 // The host's game is the real one: it runs the mascots, the doors, the power and the clock, and sends everyone a
 // snapshot about 15 times a second. Each player moves their own guard and tells the host where they are and what
-// they can see. Room codes: the host registers the name "grinwells-<code>" on the free PeerJS relay, which only
-// passes the WebRTC handshake along. After that the game talks directly between the players' browsers.
+// they can see. Room codes: players find each other through free public WebTorrent trackers, which only pass the
+// WebRTC handshake along. After that the game talks directly between the players' browsers.
 const NET={on:false,host:false,live:false,started:false,mode:'coop',code:'',ws:null,peers:[],slot:-1,players:[],mascot:-1,night:1,
  G:[],tg:null,fwd:false,ctl:'gus',snap:null,snapNew:false,sendT:0,view:'home',status:'',err:'',ended:null,abCD:0,ab2CD:0,ctlCD:0,joinTO:0,bg:null};
 const NET_V=1,NET_MAX=4,NET_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
@@ -15,42 +15,49 @@ const NSWAP=['x','y','a','pitch','fy','flash','cams','cam','noise','crank','cran
 const netClean=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
 const netName=()=>netClean(store.name);
 const netR=v=>Math.round(v*1000)/1000;
-function netSigURL(){try{const q=new URLSearchParams(location.search).get('signal');if(q)return q;}catch(e){}return window.__signal||'wss://0.peerjs.com/peerjs';}
 function netCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=A[Math.floor(Math.random()*A.length)];return s;}
 const netMe=()=>NET.G.find(g=>g.slot===NET.slot);
 const netGuards=()=>NET.G.filter(g=>!g.dead&&g.role==='g');
 const netCtlOn=a=>NET.live&&NET.mode==='vs'&&NET.mascot>=0&&NET.ctl===a.id;
 
-// ---- signalling (PeerJS server protocol) and WebRTC ----
-function netSig(type,dst,payload){const w=NET.ws;if(w&&w.readyState===1)w.send(JSON.stringify({type,dst,payload}));}
-function netWS(id,onOpen){const w=new WebSocket(netSigURL()+'?key=peerjs&id='+id+'&token='+Math.random().toString(36).slice(2,12)+'&version=1.5.4');NET.ws=w;
- w.onmessage=e=>{if(NET.ws!==w)return;let m;try{m=JSON.parse(e.data);}catch(_){return;}netSigMsg(m,onOpen);};
- w.onerror=()=>{};
- w.onclose=()=>{clearInterval(w.hb);if(NET.ws!==w)return;NET.ws=null;
-  if(NET.on&&!NET.peers.some(p=>p.open))netFail(NET.host?'Lost the connection to the room service.':'Could not reach the room service.');
-  else if(NET.on&&NET.host&&!NET.started){NET.status='ROOM SERVICE LOST: NO NEW PLAYERS CAN JOIN';mpRefresh();}};
- w.hb=setInterval(()=>{if(w.readyState===1)w.send('{"type":"HEARTBEAT"}');},5000);}
-function netSigMsg(m,onOpen){const t=m.type,src=m.src;
- if(t==='OPEN'){onOpen();return;}
- if(t==='ID-TAKEN'){if(NET.host&&!NET.started){NET.code=netCode();mpRefresh();netOpenRoom();}else netFail('Could not get a connection ID. Try again.');return;}
- if(t==='ERROR'||t==='INVALID-KEY'){netFail('The room service refused the connection'+(m.payload&&m.payload.msg?': '+m.payload.msg:'.'));return;}
- if(t==='OFFER'&&NET.host){netOffer(src,m.payload);return;}
- const p=NET.peers.find(q=>q.id===src);
- if(t==='ANSWER'&&p&&m.payload)p.pc.setRemoteDescription(m.payload.sdp).then(()=>netCands(p)).catch(()=>netDrop(p));
- else if(t==='CANDIDATE'&&p&&m.payload&&m.payload.candidate){if(p.pc.remoteDescription)p.pc.addIceCandidate(m.payload.candidate).catch(()=>{});else p.cq.push(m.payload.candidate);}
- else if(t==='EXPIRE'&&!NET.host&&NET.slot<0)netFail('No room with that code. Check it and try again.');
- else if(t==='LEAVE'&&p)netDrop(p);}
-function netPC(id){const p={id,pc:new RTCPeerConnection({iceServers:NET_ICE}),ch:null,uc:null,cq:[],open:false,slot:-1,name:'',last:performance.now(),hi:false};
- p.pc.onicecandidate=e=>{if(e.candidate)netSig('CANDIDATE',id,{candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate});};
+// ---- signalling over public WebTorrent trackers, then WebRTC ----
+// A room is a "swarm" named after its code. A joining player posts a WebRTC offer to the swarm; the tracker passes
+// it to someone in the swarm, the host answers through the tracker, and from then on the two browsers talk directly.
+// Both trackers are used at once, so the game still connects if one of them is down.
+function netTrackers(){try{const q=new URLSearchParams(location.search).get('signal');if(q)return[q];}catch(e){}return window.__signal?[window.__signal]:['wss://tracker.openwebtorrent.com','wss://tracker.webtorrent.dev'];}
+const netHash=code=>('grinwells/'+code+'/v1').padEnd(20,'.').slice(0,20);
+function netRid(){const A='abcdefghijklmnopqrstuvwxyz0123456789';let s='';for(let i=0;i<20;i++)s+=A[Math.floor(Math.random()*36)];return s;}
+function netTrkOpen(){NET.pid=netRid();NET.hash=netHash(NET.code);NET.trk=[];NET.seenOff=new Set();
+ for(const url of netTrackers()){let w;try{w=new WebSocket(url);}catch(e){continue;}NET.trk.push(w);
+  w.onopen=()=>{w.ok=true;netAnnounce(w);};
+  w.onmessage=e=>{if(!NET.trk.includes(w))return;let m;try{m=JSON.parse(e.data);}catch(_){return;}if(m.info_hash!==NET.hash)return;try{netTrkMsg(w,m);}catch(err){console.error(err);}};
+  w.onerror=()=>{};w.onclose=()=>{w.ok=false;if(NET.on&&NET.trk.includes(w)&&!NET.trk.some(q=>q.ok||q.readyState===0)&&!NET.peers.some(p=>p.open)&&(NET.host?!NET.started:NET.slot<0))netFail('Could not reach the room service. Check your internet connection.');};}
+ if(!NET.trk.length)throw new Error('blocked');
+ clearInterval(NET.annIv);NET.annIv=setInterval(()=>{for(const w of NET.trk)if(w.ok)netAnnounce(w);},NET.host?40000:3000);}
+function netTrkClose(){clearInterval(NET.annIv);const ws=NET.trk||[];NET.trk=[];for(const w of ws){try{w.close();}catch(e){}}}
+function netAnnounce(w){const m={action:'announce',info_hash:NET.hash,peer_id:NET.pid,numwant:1,uploaded:0,downloaded:0,left:1,event:'started',offers:[]};
+ if(!NET.host){if(!NET.myOffer||NET.slot>=0)return;m.offers=[{offer:NET.myOffer,offer_id:netRid()}];}
+ try{w.send(JSON.stringify(m));}catch(e){}}
+function netTrkMsg(w,m){
+ if(m.complete!==undefined||m.incomplete!==undefined){const n=(m.complete||0)+(m.incomplete||0);NET.swarm=Math.max(NET.swarm||0,n);
+  // the host checks that nobody else is already using this code
+  if(NET.host&&!NET.codeOk){NET.codeOk=true;if(n>1&&NET.players.length<2){netTrkClose();NET.code=netCode();NET.codeOk=false;NET.swarm=0;mpRefresh();netOpenRoom();return;}NET.status='WAITING FOR PLAYERS';mpRefresh();}}
+ if(m.offer&&NET.host&&m.peer_id&&m.peer_id!==NET.pid&&!NET.seenOff.has(m.peer_id)){NET.seenOff.add(m.peer_id);netOffer(w,m.peer_id,m.offer,m.offer_id);}
+ if(m.answer&&!NET.host&&m.peer_id){const p=NET.peers[0];if(p&&!p.pc.remoteDescription&&!p.ans){p.ans=true;p.id=m.peer_id;p.pc.setRemoteDescription(m.answer).catch(()=>{p.ans=false;});}}}
+// wait until the browser has found its network addresses (the trackers pass one message, not a trickle)
+function netGather(pc){return new Promise(res=>{if(pc.iceGatheringState==='complete'){res();return;}const t=setTimeout(res,2500);
+ pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res();}});});}
+function netPC(id){const p={id,pc:new RTCPeerConnection({iceServers:NET_ICE}),ch:null,uc:null,open:false,slot:-1,name:'',last:performance.now(),hi:false};
  p.pc.onconnectionstatechange=()=>{const s=p.pc.connectionState;if(s==='failed'||s==='closed')netDrop(p);};
  p.pc.ondatachannel=e=>netWire(p,e.channel);NET.peers.push(p);return p;}
 function netWire(p,c){if(c.label==='u')p.uc=c;else p.ch=c;
  c.onopen=()=>{if(c.label!=='u'&&!p.open){p.open=true;p.last=performance.now();if(!NET.host)netSend(p,{t:'hi',v:NET_V,name:netName()});}};
  c.onclose=()=>{if(c.label!=='u')netDrop(p);};
  c.onmessage=e=>{p.last=performance.now();let m;try{m=JSON.parse(e.data);}catch(_){return;}try{NET.host?netHostMsg(p,m):netCliMsg(m);}catch(err){console.error(err);}};}
-function netCands(p){for(const c of p.cq.splice(0))p.pc.addIceCandidate(c).catch(()=>{});}
-async function netOffer(src,pl){if(!pl||NET.peers.find(p=>p.id===src))return;const p=netPC(src);
- try{await p.pc.setRemoteDescription(pl.sdp);const a=await p.pc.createAnswer();await p.pc.setLocalDescription(a);netSig('ANSWER',src,{sdp:p.pc.localDescription});netCands(p);}catch(e){netDrop(p);}}
+async function netOffer(w,from,offer,oid){const p=netPC(from);p.last=performance.now()+8000;// a few seconds' grace while connecting
+ try{await p.pc.setRemoteDescription(offer);await p.pc.setLocalDescription(await p.pc.createAnswer());await netGather(p.pc);
+  if(w.readyState===1)w.send(JSON.stringify({action:'announce',info_hash:NET.hash,peer_id:NET.pid,to_peer_id:from,answer:{type:'answer',sdp:p.pc.localDescription.sdp},offer_id:oid}));
+  setTimeout(()=>{if(!p.open){netDrop(p);NET.seenOff.delete(from);}},15000);}catch(e){netDrop(p);NET.seenOff.delete(from);}}
 function netSend(p,o,u){const c=(u&&p.uc&&p.uc.readyState==='open')?p.uc:p.ch;if(!c||c.readyState!=='open')return;if(u&&c.bufferedAmount>65536)return;try{c.send(typeof o==='string'?o:JSON.stringify(o));}catch(e){}}
 function netAll(o,u){const s=JSON.stringify(o);for(const p of NET.peers)if(p.open&&p.slot>=0)netSend(p,s,u);}
 function netToHost(o,u){const p=NET.peers[0];if(p)netSend(p,o,u);}
@@ -60,7 +67,7 @@ function netDrop(p){const i=NET.peers.indexOf(p);if(i<0)return;NET.peers.splice(
  if(NET.live){const g=NET.G.find(q=>q.slot===p.slot);if(g){g.gone=true;g.dead=true;g.st.dead=true;g.peer=null;}netAll({t:'left',s:p.slot});
   toast={t:2.5,s:(pl?pl.name:'A PLAYER')+' DISCONNECTED'};if(NET.mascot===p.slot){NET.mascot=-1;netRelease();}}
  else{if(NET.mascot===p.slot)NET.mascot=-1;netLobby();}}
-function netReset(){clearTimeout(NET.joinTO);const w=NET.ws;NET.ws=null;if(w){clearInterval(w.hb);try{w.close();}catch(e){}}
+function netReset(){clearTimeout(NET.joinTO);clearTimeout(NET.joinTO2);netTrkClose();
  for(const p of NET.peers.splice(0)){try{p.pc.close();}catch(e){}}
  Object.assign(NET,{on:false,host:false,live:false,started:false,slot:-1,players:[],G:[],mascot:-1,snap:null,ended:null,status:'',tg:null,fwd:false});
  NET_AV.length=0;RSC.fill(0);P.dead=false;P.role='g';for(const a of ANIMS)a.noDraw=false;netBG(false);}
@@ -68,14 +75,17 @@ function netFail(msg){const inGame=STATE!=='menu'&&STATE!=='boot';netReset();if(
 function netLeave(){netReset();if(STATE!=='menu')toMenu();showOv('mp',false);showOv('menu',true);}
 
 // ---- lobby ----
-function netHostRoom(){netReset();Object.assign(NET,{on:true,host:true,slot:0,mode:'coop',mascot:-1,night:clamp(store.night||1,1,6),code:netCode(),status:'OPENING THE ROOM...',err:''});
+function netHostRoom(){netReset();Object.assign(NET,{on:true,host:true,slot:0,mode:'coop',mascot:-1,night:clamp(store.night||1,1,6),code:netCode(),status:'OPENING THE ROOM...',err:'',codeOk:false,swarm:0});
  NET.players=[{slot:0,name:netName()||'GUARD 1'}];mpOpen('room');netOpenRoom();}
-function netOpenRoom(){try{netWS('grinwells-'+NET.code.toLowerCase(),()=>{NET.status='WAITING FOR PLAYERS';mpRefresh();});}catch(e){netFail(NET_BLOCKED);}}
+function netOpenRoom(){try{netTrkOpen();}catch(e){netFail(NET_BLOCKED);}}
 function netJoinRoom(code){code=netClean(code);if(code.length!==4){NET.err='Room codes are 4 letters.';mpRefresh();return;}
- netReset();Object.assign(NET,{on:true,host:false,code,status:'CONNECTING...',err:''});mpOpen('room');const hid='grinwells-'+code.toLowerCase();
- try{netWS('grinwells-c-'+Math.random().toString(36).slice(2,12),async()=>{try{const p=netPC(hid);netWire(p,p.pc.createDataChannel('g',{ordered:true}));netWire(p,p.pc.createDataChannel('u',{ordered:false,maxRetransmits:0}));
-   const o=await p.pc.createOffer();await p.pc.setLocalDescription(o);netSig('OFFER',hid,{sdp:p.pc.localDescription});}catch(e){netFail('Could not start a connection.');}});}catch(e){netFail(NET_BLOCKED);return;}
- NET.joinTO=setTimeout(()=>{if(NET.on&&!NET.host&&NET.slot<0)netFail("Couldn't connect to that room. Check the code. Some school or work networks block direct connections between players.");},16000);}
+ netReset();Object.assign(NET,{on:true,host:false,code,status:'CONNECTING...',err:'',swarm:0,myOffer:null});mpOpen('room');
+ try{netTrkOpen();}catch(e){netFail(NET_BLOCKED);return;}
+ (async()=>{try{const p=netPC('host');netWire(p,p.pc.createDataChannel('g',{ordered:true}));netWire(p,p.pc.createDataChannel('u',{ordered:false,maxRetransmits:0}));p.last=performance.now()+20000;
+   await p.pc.setLocalDescription(await p.pc.createOffer());await netGather(p.pc);if(!NET.on)return;NET.myOffer={type:'offer',sdp:p.pc.localDescription.sdp};for(const w of NET.trk)if(w.ok)netAnnounce(w);}
+  catch(e){netFail('Could not start a connection.');}})();
+ NET.joinTO=setTimeout(()=>{if(NET.on&&!NET.host&&NET.slot<0&&(NET.swarm||0)<2)netFail('No room with that code. Check it and try again.');},7000);
+ NET.joinTO2=setTimeout(()=>{if(NET.on&&!NET.host&&NET.slot<0)netFail("Found the room but couldn't connect to it. Some school or work networks block direct connections between players.");},20000);}
 function netLobby(){netAll({t:'lobby',pl:NET.players.map(q=>[q.slot,q.name]),mode:NET.mode,mascot:NET.mascot,night:NET.night});mpRefresh();}
 function netBye(p,why){netSend(p,{t:'bye',why});setTimeout(()=>netDrop(p),400);}
 function netHostMsg(p,m){
@@ -91,7 +101,7 @@ function netHostMsg(p,m){
  else if(m.t==='act'){if(g.role==='m')netAct(m.k,m.v);}
  else if(m.t==='dead'){if(!g.dead){g.dead=true;g.st.dead=true;netAll({t:'down',s:g.slot});netDown(g.slot);}}}
 function netCliMsg(m){switch(m.t){
- case'welcome':NET.slot=m.slot;clearTimeout(NET.joinTO);NET.status='CONNECTED. WAITING FOR THE HOST TO START.';{const w=NET.ws;NET.ws=null;if(w){clearInterval(w.hb);try{w.close();}catch(e){}}}sfxBlip(640);mpRefresh();break;
+ case'welcome':NET.slot=m.slot;clearTimeout(NET.joinTO);clearTimeout(NET.joinTO2);NET.status='CONNECTED. WAITING FOR THE HOST TO START.';netTrkClose();sfxBlip(640);mpRefresh();break;
  case'bye':netFail(m.why);break;
  case'lobby':NET.players=m.pl.map(([slot,name])=>({slot,name}));NET.mode=m.mode;NET.mascot=m.mascot;NET.night=m.night;mpRefresh();break;
  case'start':netBegin(m);break;
@@ -330,7 +340,7 @@ function mpRefresh(){const body=$('mpBody');if(!body)return;body.textContent='';
   const nm=document.createElement('input');nm.className='mpin';nm.id='mpName';nm.maxLength=10;nm.placeholder='YOUR NAME';nm.value=store.name||'';nm.autocomplete='off';nm.spellcheck=false;
   nm.oninput=()=>{const v=netClean(nm.value);if(v!==nm.value)nm.value=v;store.name=v;save();};
   add(txt('YOUR NAME','mpl'),nm,mpBtn('mpHost','HOST A ROOM',()=>{initAudio();netHostRoom();}),mpBtn('mpJoin','JOIN A ROOM',()=>{NET.err='';mpOpen('join');}),mpBtn('mpBack','BACK',()=>{NET.err='';showOv('mp',false);showOv('menu',true);}),
-   txt('Rooms use a free public relay to connect, then players talk directly. Works from the GitHub Pages copy or the downloaded file.','sub mpnote'));}
+   txt('Rooms use free public relays to find each other, then players talk directly. Works from the GitHub Pages copy or the downloaded file.','sub mpnote'));}
  else if(mpView==='join'){sub.textContent='Type the 4-letter code the host sees.';
   const cd=document.createElement('input');cd.className='mpin mpcode';cd.id='mpCode';cd.maxLength=4;cd.placeholder='CODE';cd.autocomplete='off';cd.spellcheck=false;
   cd.oninput=()=>{const v=netClean(cd.value).replace(/[0-9]/g,'');if(v!==cd.value)cd.value=v;};cd.onkeydown=e=>{if(e.key==='Enter')netJoinRoom(cd.value);e.stopPropagation();};
