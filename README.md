@@ -19,6 +19,15 @@ Open `index.html` in a browser. To put it online, turn on GitHub Pages for this 
 
 **Picture:** the first time you start the game it asks how the night should look, previewed live on the band: **Clear** (full resolution), **VHS** (soft, smeared colour, a worn tape), **Camcorder** (sharp, grainy handheld video) or **Retro** (the original chunky 240p pixels). Change it any time with the PICTURE button on the menu or the pause screen. The HUD stays pixel art in every style; Clear is the heaviest on the graphics card.
 
+## Multiplayer
+
+Up to 4 players, from the **MULTIPLAYER** button on the menu. The host gets a 4-letter room code; everyone else picks **JOIN A ROOM** and types it in.
+
+- **Co-op:** everyone is a guard. Doors, power, the clock and the mascots are shared. Each mascot goes after the nearest guard, Ophelia freezes if *anyone* is watching her, and Mr. Grin is found by anyone's light or camera. A guard who gets caught watches the cameras for the rest of the night.
+- **Versus:** one player runs the mascots and switches between all three on the fly (1, 2, 3 or Tab). Gus walks, runs and bangs on shut doors; Ophelia can only move while no guard is looking at her; Mr. Grin stays hidden, pulls the strings (E) and changes hiding spot (F). The mascots win if every guard is caught before 6 AM.
+
+How it connects: the host's game is the real one (mascots, doors, power, clock) and sends a snapshot about 15 times a second; each player sends where their guard is and what they can see. Players find each other through the free public [PeerJS](https://peerjs.com/) relay (only the WebRTC handshake goes through it), then talk directly over a WebRTC data channel. That means multiplayer needs a page that is allowed to open network connections: the GitHub Pages copy or the downloaded `index.html` work. A few strict networks (some schools and offices) block direct connections between players. For testing, `?signal=ws://host:port/peerjs` points the game at another PeerJS-compatible server.
+
 ## Project layout
 
 The game ships as one self-contained `index.html`, built from the files in `src/`:
@@ -31,6 +40,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/09a_sculpt.js` | Sculpting for Ophelia: soft-blended signed distance shapes meshed with surface nets, with feathers, shading and grime baked into the vertices. |
 | `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry (posters placed apart, soft blends where two wall textures meet), the mascots' jointed skeletons, and Ophelia's sculpted parts. |
 | `src/12b_skinned-models.js` | Gus and Mr. Grin: textured meshes skinned to the same joints the poses drive (CPU skinning, four bones a vertex). |
+| `src/12c_guard-model.js` | The night guard model other players see in multiplayer (one colour per player) and its walking and torch poses. |
 | `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
@@ -40,6 +50,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
 | `src/26_hud-drawing.js` – `27_render-states.js` | HUD, camera tablet, boot screen, title, menu, newspaper night intros, gameplay, jumpscares, game over and win screens. |
 | `src/28_audio.js` – `31_loop.js` | Procedural and recorded audio (positional loops, occlusion), input, DOM menus, main loop. |
+| `src/30a_net.js` | Multiplayer: room codes over the PeerJS relay, WebRTC data channels, the lobby, host snapshots and player inputs, co-op targeting and kills, the versus mascot controls, other players' torches and name tags. |
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |
 | `assets/tex/` | Tiny raw photo maps used as grime, grain and rust layers on the pixel textures. |
 | `assets/models/` | Gus and Mr. Grin: packed meshes (`.mdl`, gzip), textures (`.jpg`), skeletons (`.skel.json`) and `manifest.json`. |
@@ -114,3 +125,5 @@ Heavy metal impacts, door bangs and the player's footsteps are from [Kenney's Im
 **Mascot models:** Gus and Mr. Grin are generated from this project's own reference art with [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (MIT license) running in [ComfyUI](https://github.com/comfyanonymous/ComfyUI), then rigged in [Blender](https://www.blender.org). Ophelia is sculpted in code. The pipeline's helper models and libraries (Meta's DINOv3 image encoder, BiRefNet background removal, NVIDIA nvdiffrast) have their own licences, some of them non-commercial; this is a free, non-commercial project.
 
 **Texture layers** from [ambientCG](https://ambientcg.com): Wallpaper002C, Plaster007, Metal026, Fabric040, Carpet012, Concrete042B, WoodFloor043, Concrete036 and OfficeCeiling001.
+
+**Multiplayer matchmaking** uses the free public [PeerJS](https://peerjs.com/) cloud server (MIT-licensed PeerJS project) to pass the connection handshake between players. The game speaks its protocol directly; no PeerJS code is bundled.

@@ -1,19 +1,25 @@
 /* ================= UPDATE ================= */
-function updatePlay(dt){
- gameT+=dt;if(phoneT>0){phoneT-=dt;if(phoneT<=0)sfxPhone();}if(gameT>=HOUR*6){win();return;}
+// In multiplayer, a client doesn't run the mascots, doors, power or clock: those come from the host's snapshots.
+function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
+ if(cli)netApplySnap(dt);else{gameT+=dt;if(gameT>=HOUR*6){if(NET.live)netEnd('win');else win();return;}}
+ if(phoneT>0){phoneT-=dt;if(phoneT<=0&&P.role!=='m')sfxPhone();}
  if(NEV){NEV.t-=dt;if(NEV.t<=0)NEV=null;}if(toast){toast.t-=dt;if(toast.t<=0||(toast.door&&!inDoorway(toast.door)))toast=null;}if(tabletT>0)tabletT-=dt;
- for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
- updatePlayer(dt);updateInteract();
- if(P.cams&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
- if(!PO){P.crankHold=!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));if(power>=100)P.genFull=true;else if(power<97)P.genFull=false;P.crank=P.crankHold&&!P.genFull;
-  if(P.crank){genNoiseT-=dt;if(genNoiseT<=0){genNoiseT=0.5;emitNoise(GEN.x,GEN.y,12);}}
-  const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+(P.cams?0.12:0)+(P.flash?0.05:0))*dt;if(P.crank)power=Math.min(100,power+4.6*dt);
-  if(power<=0){power=0;startPowerOut();}}
- if(!PO){updateGus(GUS,dt);if(STATE==='play')updateOph(OPH,dt);if(STATE==='play')updateGrin(GRIN,dt);}else updatePowerOut(dt);
+ if(!cli){NET.fwd=true;for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}NET.fwd=false;}
+ updatePlayer(dt);if(P.role==='m')netMascotLocal(dt);updateInteract();
+ if(P.cams&&!P.dead&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
+ if(!PO){P.crankHold=me&&!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));if(power>=100)P.genFull=true;else if(power<97)P.genFull=false;P.crank=P.crankHold&&!P.genFull;
+  P.rigHold=me&&!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);
+  if(!cli){const ag=netAgg();
+   if(ag.cr){genNoiseT-=dt;if(genNoiseT<=0){genNoiseT=0.5;emitNoise(GEN.x,GEN.y,12);}}
+   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+ag.cams*0.12+ag.fl*0.05)*dt;if(ag.cr)power=Math.min(100,power+4.6*Math.sqrt(ag.cr)*dt);
+   if(power<=0){power=0;NET.fwd=true;startPowerOut();NET.fwd=false;}}}
+ if(!cli){if(!PO)runAI(dt);else if(me)updatePowerOut(dt);else netPOFade(dt);}
+ else if(PO){if(me&&!PO.ghost)updatePowerOut(dt);else netPOFade(dt);}
  if(STATE!=='play')return;
- updateScares(dt);
- for(const a of ANIMS){if(a.hidden)continue;if(Math.hypot(a.x-P.x,a.y-P.y)<0.5){jumpscare(a.id,a.state==='off'||a.state==='gone'?'touch':a.id);return;}}
- let nd_=99;for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
+ if(P.role!=='m')updateScares(dt);
+ if(NET.live){if(!cli)netTouch();if(STATE!=='play')return;}
+ else for(const a of ANIMS){if(a.hidden)continue;if(Math.hypot(a.x-P.x,a.y-P.y)<0.5){jumpscare(a.id,a.state==='off'||a.state==='gone'?'touch':a.id);return;}}
+ let nd_=99;if(me)for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
  if(nd_<6.5){heartT-=dt;if(heartT<=0){const k=1-nd_/6.5;sfxHeart(0.35+k*0.65);heartT=1.15-k*0.7;redPulse=Math.max(redPulse,0.15+k*0.45);}}
  redPulse=Math.max(0,redPulse-dt*1.2);glitch=Math.max(0,glitch-dt);camStatic=Math.max(0,camStatic-dt*1.6);shake=Math.max(0,shake-dt*2);
  if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}

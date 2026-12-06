@@ -8,9 +8,10 @@ function tick(dt){NOW+=dt;if(uiUsed&&STATE!=='play')uiClear();
   if(STATE==='boot')renderBoot(dt);
   else if(STATE==='menu')renderMenu(dt);
   else if(STATE==='intro')renderIntro(dt);
-  else if(STATE==='play'){if(!paused)updatePlay(dt);if(STATE==='play'){updateCamBtn();renderPlay(paused?0:dt);}}
-  else if(STATE==='jumpscare')renderJump(dt);
+  else if(STATE==='play'){if(!paused||NET.live)updatePlay(dt);if(STATE==='play'){updateCamBtn();renderPlay(paused&&!NET.live?0:dt);}}
+  else if(STATE==='jumpscare'){if(NET.live&&NET.host)netHostBehind(dt);if(STATE==='jumpscare')renderJump(dt);}
   else if(STATE==='dead')renderDead(dt);
   else if(STATE==='win')renderWin(dt);
- }catch(err){console.error(err);}}
+ }catch(err){console.error(err);}
+ try{netTick(dt);}catch(err){console.error(err);}}
 requestAnimationFrame(frame);

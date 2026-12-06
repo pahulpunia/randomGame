@@ -25,7 +25,7 @@ function updateGrin(a,dt){const c=NC.grin;
  if(a.state==='found'){HS.cool-=dt;if(HS.cool<=0)hsStart(a);return;}
  if(a.state==='hide'){HS.t+=dt;const left=1-HS.t/HS.dur;applauseLevel(left>0.25?1:(Math.random()<0.18?0.15:left*4));
   if(a.lit){HS.litT+=dt;a.jit=1;}else{HS.litT=Math.max(0,HS.litT-dt*0.5);a.jit=0;}a.burn=HS.litT*1.8;
-  if(P.cams&&a.obs)HS.seenT+=dt;else HS.seenT=Math.max(0,HS.seenT-dt*0.5);
+  if(a.camObs)HS.seenT+=dt;else HS.seenT=Math.max(0,HS.seenT-dt*0.5);
   if(HS.litT>0.6||HS.seenT>1.1){hsFound(a);return;}
   if(HS.t>=HS.dur){a.state='show';HS.showT=0;a.jit=1;applauseLevel(0);sfxScreech(a.x,a.y);glitch=Math.max(glitch,0.45);}
   return;}
@@ -37,7 +37,7 @@ function updateGrin(a,dt){const c=NC.grin;
 // string tension: builds while he's awake, snaps back to zero at the rig
 function updatePuppets(dt){if(PUP.cool>0)PUP.cool-=dt;else PUP.T=Math.min(1,PUP.T+dt/Math.max(55,100-NIGHT*7));
  if(PUP.T>0.4&&Math.random()<dt*0.3*PUP.T){const a=Math.random()<0.5?GUS:OPH;if(!a.hidden)sfxCreak(a.x,a.y);}
- const hold=!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);P.rigHold=hold;
+ const hold=netRigHold();
  if(hold&&PUP.T>0.05){PUP.cut+=dt;if(Math.random()<dt*6)sfxClank(RIG.x,RIG.y);
   if(PUP.cut>=1.4){PUP.T=0;PUP.cool=28;PUP.cut=0;sfxPop(RIG.x,RIG.y);sfxScreech(GRIN.x,GRIN.y);for(const a of[GUS,OPH])if(!a.hidden)sfxServo(a.x,a.y);}}
  else PUP.cut=Math.max(0,PUP.cut-dt*2);

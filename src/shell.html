@@ -56,6 +56,18 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
 #touch.cams #tbUse,#touch.cams #tbLight,#touch.cams #tbRun,#touch.cams #tbWatch,#touch.cams #stick{display:none!important}
 #stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(230,226,214,.25);display:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(230,226,214,.32)}
+#mp{background:linear-gradient(90deg,rgba(0,0,0,.94) 0%,rgba(0,0,0,.75) 55%,rgba(0,0,0,.3) 100%)}
+#mpTitle{width:min(60vw,330px);height:auto;margin-bottom:.5rem}
+#mpBody{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem}
+#mpErr{color:#e04040;font-size:14px;max-width:32rem;line-height:1.5;display:none;margin:.2rem 0 .6rem}
+.mpin{background:rgba(0,0,0,.6);border:2px solid #3a3a3a;color:#e6e2d6;font:bold 18px "Courier New",monospace;letter-spacing:.2em;padding:.45rem .7rem;width:12rem;text-transform:uppercase;margin:.1rem 0 .5rem 1.5rem;-webkit-user-select:text;user-select:text;touch-action:auto;outline:none;border-radius:0}
+.mpin:focus{border-color:#c8282a}
+.mpcode{width:7rem;font-size:26px;letter-spacing:.35em}
+.mpl{font-size:12px;letter-spacing:.14em;opacity:.55;margin:.4rem 0 0 1.5rem}
+.mpbig{font:bold 30px "Courier New",monospace;letter-spacing:.3em;color:#f0dc9a;margin:.2rem 0 .6rem 1.5rem}
+.mpp{font:bold 15px "Courier New",monospace;letter-spacing:.1em;margin:0 0 0 1.5rem;white-space:pre}
+.mprow{display:flex;flex-wrap:wrap;gap:0 1rem}
+.mpnote{font-size:11px;margin:.8rem 0 0 1.5rem;max-width:28rem}
 #rot{font-size:12px;letter-spacing:.08em;color:#d03030;margin-top:.8rem;display:none}
 </style>
 </head>
@@ -70,10 +82,18 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
   <button class="btn" id="bNew"></button>
   <button class="btn" id="bCont"></button>
   <button class="btn hide7" id="b7"></button>
+  <button class="btn" id="bMP"></button>
   <button class="btn" id="bHelp"></button>
   <button class="btn" id="bGfx"></button>
   <div class="sub" id="tapeLine"></div>
   <div id="rot">Turn your phone sideways to play.</div>
+</div>
+
+<div id="mp" class="ov">
+  <canvas id="mpTitle" class="pc"></canvas>
+  <div class="sub" id="mpSub"></div>
+  <div id="mpErr"></div>
+  <div id="mpBody"></div>
 </div>
 
 <div id="help" class="ov">
@@ -88,6 +108,10 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
     <b>MR. GRIN</b> plays hide and seek. When the APPLAUSE sign lights up he's hiding somewhere in the building: find his smile before it goes out, by holding your flashlight on him or keeping him on a camera. If the sign dies first, he comes for you, and only a shut office keeps him out. While he's awake he also pulls strings on Gus and Ophelia, making them faster; cut the strings at the puppet rig in the passage behind the stage.
     <h3>POWER AND CAMERAS</h3>
     The security cameras only work from the office. Doors, cameras and your flashlight all use power. If it hits 0%, everything goes dark. The generator off the west hall recharges it (hold USE), but it is very loud.
+    <h3>MULTIPLAYER</h3>
+    Up to 4 players. One player hosts a room and shares the 4-letter code; the others pick JOIN A ROOM and type it in.<br>
+    <b>CO-OP</b>: everyone is a guard and you share the doors, the power and the clock. A mascot that catches you takes you out of the night, and you watch the cameras until 6 AM. The night counts as survived if anyone makes it.<br>
+    <b>VERSUS</b>: one player runs the mascots. Switch between them with <b>1 2 3</b> or <b>Tab</b>. Gus walks and runs (<b>E</b> bangs on a shut door). Ophelia can only move while no guard is looking at her. Mr. Grin stays hidden: <b>E</b> pulls the strings, <b>F</b> moves him to another hiding spot. Catch every guard before 6 AM.
   </div>
   <button class="btn" id="bBack"></button>
 </div>
