@@ -1148,6 +1148,11 @@ function mouthCut(man,mo,nv,P,N,W,J,S,idx){
   for(const p of T){const ix=C[0]-p[0],iz=C[2]-p[2],il=Math.hypot(ix,iz)||1,bx=p[0]+ix/il*0.012,bz=p[2]+iz/il*0.012,by=p[1]-dir*0.003,h=0.009+0.006*(((p[0]*97+p[2]*61)%1+1)%1);
    const r=0.0038,q=[[bx-r,by,bz-r],[bx+r,by,bz-r],[bx+r,by,bz+r],[bx-r,by,bz+r]],tip=[bx,by+dir*h,bz];
    for(let k=0;k<4;k++)tri(q[k],q[(k+1)%4],tip,bone,TOOTH,0.5);}}
+ // lining: a dark strip along the seam, its top on the head and its bottom on the jaw, set a little inside the teeth;
+ // flat while the mouth is shut, it stretches into the mouth's side walls as the jaw drops (no seeing through the head)
+ {let cx=0,cz=0;for(const[a,b]of seam){cx+=P[a*3]+P[b*3];cz+=P[a*3+2]+P[b*3+2];}cx/=seam.length*2||1;cz=Math.min(cz/(seam.length*2||1),mo.cut)-0.02;
+  const ins=v=>{const x=P[v*3],z=P[v*3+2],dx=cx-x,dz=cz-z,l=Math.hypot(dx,dz)||1,k=Math.min(0.016,l*0.5);return[x+dx/l*k,P[v*3+1],z+dz/l*k,-dx/l,0,-dz/l];};
+  for(const[a,b]of seam){const A=ins(a),B=ins(b),t0=vert(...A,hb,CAV,0),t1=vert(...B,hb,CAV,0),b0=vert(...A,jb,CAV,0),b1=vert(...B,jb,CAV,0);nI.push(t0,t1,b0,t1,b1,b0);}}
  // throat: a dark ball on the head, hidden inside the snout until the jaw drops
  if(mo.throat){const[tx,ty,tz,rx,ry,rz]=mo.throat,SEG=10,RNG=6;const ring=[];
   for(let i=0;i<=RNG;i++){const th=i/RNG*Math.PI,row=[];for(let j=0;j<=SEG;j++){const ph=j/SEG*Math.PI*2,nx=Math.sin(th)*Math.cos(ph),ny=Math.cos(th),nz=Math.sin(th)*Math.sin(ph);
