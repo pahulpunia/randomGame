@@ -58,7 +58,7 @@ function drawEventsFor(cam){if(sighting&&!cam)drawSilhouette(sighting.id,sightin
 
 // the phone call that gets cut off mid-sentence (messages marked cut in MSGS)
 function updateCut(dt){if(msgCur&&msgCur.cut&&!msgCur.cutDone&&msgCur.t*34>=msgCur.text.length){msgCur.cutDone=true;msgCur.hold=0.35;EV.cut=1;EV.cutT=0.4;sfxPhoneCut();}
- if(EV.cut===1){EV.cutT-=dt;if(EV.cutT<=0){EV.cut=2;msgQ.unshift({k:'now',text:'(THE LINE IS SILENT. THEN, SLOW BREATHING.)',style:'aside'});sfxBreath(0.09,2.2);setTimeout(()=>{if(STATE==='play')sfxBreath(0.1,2.4);},2300);}}}
+ if(EV.cut===1){EV.cutT-=dt;if(EV.cutT<=0){EV.cut=2;msgQ.unshift({k:'now',text:'(THE LINE GOES DEAD.)',style:'aside'});}}}
 
 function placeAudience(on){AUD.forEach((n,i)=>{n.hide=!on;n.p[0]=11.22;n.p[1]=0;n.p[2]=17.6+i*1.05;n.r[1]=Math.PI/2;});}
 
@@ -68,7 +68,8 @@ function updateTapes(dt){for(const t of TAPES){if(t.glint.hide)continue;const ph
 function extraInteract(){for(let i=0;i<TAPES.length;i++){const t=TAPES[i];if(t.node.hide)continue;const dx=t.x-P.x,dy=t.y-P.y,dist=Math.hypot(dx,dy);if(dist>1.3)continue;
   const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.55&&(!INTER||dist<INTER.dist))INTER={type:'tape',i,dist,label:'PICK UP THE TAPE'};}}
 function useExtra(it){if(it.type!=='tape')return;const t=TAPES[it.i];store.tapes=(store.tapes||0)|(1<<it.i);save();t.node.hide=t.glint.hide=true;sfxTape();
- const k=tapeCount();msgQ.unshift(...t.lines.map((s,j)=>({k:'now',text:s,style:'tape'})),{k:'now',text:k>=TAPES.length?'ALL 8 TAPES FOUND. SOMETHING IS WAITING AFTER NIGHT 6.':'TAPES FOUND: '+k+' OF '+TAPES.length,style:'aside'});}
+ const k=tapeCount();const busy=callEnd<0||(msgCur&&msgCur.style!=='tape');if(busy)toast={t:2.2,s:'TAPE SAVED. IT PLAYS WHEN THE CALL ENDS'};
+ msgQ.unshift(...t.lines.map((s,j)=>({k:'tape',text:s,style:'tape'})),{k:'tape',text:k>=TAPES.length?'ALL 8 TAPES FOUND. SOMETHING IS WAITING AFTER NIGHT 6.':'TAPES FOUND: '+k+' OF '+TAPES.length,style:'aside'});}
 // Mr. Grin's messages, scrawled across the camera feeds (night 5 onwards); nothing is there in person
 const CAMMSG=['HE SEES YOU','SMILE','1987','WE KEPT HIS FACE','NO EXIT','STAY FOR CAKE','BEHIND YOU','HE IS STILL HERE','6 AM IS A LIE'];
 function drawCamMsg(){if(!evOn('camMsg')||!P.cams||EV.camMsgT<1.6)return;const s=CAMMSG[P.cam%CAMMSG.length],sc=W>=400?3:2,w=textW(s,sc),x=Math.round(W*0.12+((P.cam*37)%5)*W*0.08),y=Math.round(H*(0.28+((P.cam*17)%4)*0.08)),j=Math.random()<0.15?2:0;

@@ -1229,13 +1229,30 @@ const NIGHTS=[null,
  {gus:{start:0,walk:1.94,chase:3.36,lurk:[1.7,2.6]},oph:{start:0,interval:1.5,fear:1.8,peck:3.6,pc:0.4,swoop:4.6,quiet:0.5},grin:{start:12,speed:1.05},noo:{start:25,dwell:[5,9],speed:1.45,grace:4.2,hold:3.7,aggr:0.8,cool:[13,22],peek:0.5},drain:0.16},
  {gus:{start:0,walk:2.0,chase:3.4,lurk:[1.5,2.4]},oph:{start:0,interval:1.35,fear:1.9,peck:3.4,pc:0.42,swoop:4.8,quiet:0.5},grin:{start:6,speed:1.12},noo:{start:12,dwell:[4,8],speed:1.55,grace:3.8,hold:3.9,aggr:0.85,cool:[11,18],peek:0.55},drain:0.17}];
 const SECRET_END="Harold Grinwell cast Mr. Grin's face from his own. In 1987 he stayed late to fix him, and he never went home. The voice on the phone was his, all along. Grinwell's was torn down on October 19, 1992. The demolition crew never found the mascots' heads. Thanks for playing.";
+// The phone calls. A number is seconds after midnight; a word waits for something to happen (see updatePlay), and those
+// lines play as short check-in calls. style 'other' is the other voice on the line. cut: the line goes dead mid-word.
 const MSGS={
- 1:[[7,"HEY, NEW HIRE. WELCOME TO GRINWELL'S. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],[15,"THE MASCOTS GET... RESTLESS AFTER CLOSING. AND DON'T TOUCH THEM. EVER."],[23,"GUS WANDERS. IF HE SEES YOU, HE CHARGES. KILL YOUR LIGHT AND HIDE, OR SHUT A DOOR."],[32,"THE CAMERAS ONLY WORK FROM THE OFFICE. DOORS AND CAMERAS EAT POWER, SO BE CAREFUL."],[41,"ONE MORE THING. IF YOU EVER HEAR BREATHING ON THIS LINE, HANG UP AND DON'T-",{cut:true}],['oph',"OPHELIA IS AWAKE. SHE ONLY MOVES WHEN NOBODY IS WATCHING. SO... KEEP WATCHING."],['peck',"HEAR TAPPING ON THE DOOR? THAT'S HER. KEEP IT SHUT AND SHE'LL GIVE UP AND FLY OFF. SHE HATES BRIGHT LIGHT, TOO."],['pow',"POWER LOW? THE GENERATOR IS OFF THE WEST HALL. IT'S LOUD THOUGH. REAL LOUD."]],
- 2:[[7,"NIGHT TWO. THEY'RE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],[16,"TIP: OPHELIA FREEZES ON CAMERA TOO. USE THAT."],['grin',"SEE THE APPLAUSE SIGN LIGHT UP? THAT'S MR. GRIN. HE'S HIDING. FIND HIS SMILE WITH YOUR LIGHT, OR ON CAMERA, BEFORE IT GOES OUT."],['pup',"IF THE BAND STARTS MOVING LIKE PUPPETS, HE'S PULLING THE STRINGS. CUT THEM AT THE RIG BEHIND THE STAGE."],['pow',"GENERATOR. WEST HALL. YOU REMEMBER."]],
- 3:[[7,"NIGHT THREE. IF YOU HEAR CLATTERING BEHIND YOU... TURN AROUND. SLOWLY."],[17,"AND DON'T STARE AT THE POSTERS TOO LONG."],['noo',"HEAR SOMETHING SLIDING AROUND IN THE CEILING? THAT'S NOODLES. HE GOT INTO THE VENTS IN '86 AND WE NEVER GOT HIM OUT."],['noopush',"IF THE VENT OVER YOUR HEAD STARTS RATTLING, GRAB THE HANDLE AND HOLD IT SHUT. DON'T LET GO UNTIL HE GIVES UP."],['noopeek',"AND IF HE'S HANGING OUT OF A VENT, DON'T WALK UNDER HIM. A LITTLE LIGHT IN HIS EYES SENDS HIM BACK UP."],['grin',"APPLAUSE SIGN'S ON. YOU KNOW THE DRILL. FIND HIM."]],
+ 1:[[7,"HELLO? HEY, NEW HIRE. WELCOME TO GRINWELL'S. I RUN THE DAY SHIFT. YOUR JOB IS SIMPLE: MAKE IT TO 6 AM."],
+  [16,"THE MASCOTS WANDER AROUND AT NIGHT. IT'S A... SOFTWARE THING. JUST DON'T LET THEM TOUCH YOU."],
+  [25,"GUS IS THE GOAT. IF HE SPOTS YOU, HE CHARGES. KILL YOUR FLASHLIGHT AND STAY IN THE DARK, OR SHUT A DOOR ON HIM."],
+  [35,"DOORS AND CAMERAS EAT POWER, AND THE CAMERAS ONLY WORK FROM THE OFFICE. OKAY. I'LL CALL IF I THINK OF ANYTHING."],
+  ['oph',"ME AGAIN. OPHELIA'S UP. THE OWL. SHE ONLY MOVES WHEN NOBODY'S LOOKING AT HER, SO... KEEP LOOKING."],
+  ['peck',"THAT TAPPING? SHE'S AT YOUR DOOR. KEEP IT SHUT AND SHE'LL GET BORED AND FLY OFF. SHE HATES BRIGHT LIGHT, TOO."],
+  ['pow',"QUICK ONE: IF YOUR POWER GETS LOW, THERE'S A GENERATOR OFF THE WEST HALL. IT'S LOUD, THOUGH. REAL LOUD."]],
+ 2:[[7,"HEY, YOU CAME BACK. GOOD. THEY'RE A LITTLE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],
+  [16,"TIP FOR OPHELIA: SHE FREEZES ON CAMERA TOO. YOU DON'T HAVE TO STAND THERE STARING AT HER ALL NIGHT."],
+  ['grin',"SEE THE APPLAUSE SIGN LIT UP? THAT'S MR. GRIN. HE WANTS TO PLAY HIDE AND SEEK. FIND HIS SMILE WITH YOUR LIGHT OR ON A CAMERA BEFORE THE SIGN GOES OUT."],
+  ['pup',"IF THE BAND STARTS JERKING AROUND LIKE PUPPETS, HE'S PULLING THEIR STRINGS. THERE'S A RIG BEHIND THE STAGE. CUT THEM."],
+  ['pow',"GENERATOR, WEST HALL. YOU REMEMBER."]],
+ 3:[[7,"NIGHT THREE. QUICK ONE TONIGHT, I'VE GOT A LOT ON MY PLATE."],
+  [14,"IF YOU HEAR CLATTERING BEHIND YOU, TURN AROUND. AND DON'T STARE AT THE POSTERS TOO LONG. DON'T ASK WHY."],
+  ['noo',"HEAR SOMETHING SLIDING AROUND IN THE CEILING? THAT'S NOODLES. HE GOT INTO THE VENTS IN '86 AND WE NEVER GOT HIM OUT."],
+  ['noopush',"IF THE VENT OVER YOUR HEAD STARTS RATTLING, GRAB THE HANDLE AND HOLD IT SHUT. DON'T LET GO UNTIL HE GIVES UP."],
+  ['noopeek',"AND IF HE'S HANGING OUT OF A VENT, DON'T WALK UNDER HIM. A LITTLE LIGHT IN HIS EYES SENDS HIM BACK UP."],
+  ['grin',"APPLAUSE SIGN'S ON. YOU KNOW THE DRILL."]],
  4:[[7,"HELLO? HELLO. YOU'RE NOT DALE.",{style:'other'}],[15,"DALE DOESN'T WORK HERE ANYMORE. NOBODY ANSWERS THIS PHONE BUT ME.",{style:'other'}],[25,"KEEP SMILING, NEW HIRE. THE BAND LIKES YOU.",{style:'other'}]],
- 5:[[7,"NIGHT FIVE. LAST ONE THIS WEEK. THEY KNOW YOUR FACE BY NOW."]],
- 6:[[7,"WHY ARE YOU STILL HERE? NOBODY IS SCHEDULED TONIGHT."],[19,"...WHO LET YOU IN?"],[28,"LISTEN TO ME. GET OUT OF THE BUILDING BEFORE HE-",{cut:true}]],
+ 5:[[7,"NIGHT FIVE. LAST ONE THIS WEEK. LISTEN... SOMEBODY'S BEEN CALLING THIS LINE AT NIGHT."],[17,"IF IT ISN'T ME ON THE PHONE, HANG UP. DON'T TALK TO HIM."]],
+ 6:[[7,"WHY ARE YOU STILL HERE? NOBODY IS SCHEDULED TONIGHT."],[17,"...WHO LET YOU IN?"],[26,"LISTEN TO ME. GET OUT OF THE BUILDING BEFORE HE-",{cut:true}]],
  7:[[6,"YOU FOUND ALL OF MY TAPES.",{style:'other'}],[13,"THEN YOU KNOW WHO I AM. AND YOU KNOW WHAT I WANT.",{style:'other'}],[22,"ONE LAST SHOW. THE WHOLE BAND IS AWAKE TONIGHT.",{style:'other'}]]};
 const WAYPOINTS=[[15.5,3.5],[10,6.5],[21,6.5],[15.5,9.5],[15.5,12.5],[3,9.5],[28,9],[26,2],[5,2],[11.5,16],[19.5,16],[5,19],[25,19],[15.5,16],[12.5,21.5],[19.5,21.5]];
 const CAMS=[
@@ -1891,7 +1908,7 @@ function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
  let nd_=99;if(me)for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
  if(nd_<6.5){heartT-=dt;if(heartT<=0){const k=1-nd_/6.5;sfxHeart(0.35+k*0.65);heartT=1.15-k*0.7;redPulse=Math.max(redPulse,0.15+k*0.45);}}
  redPulse=Math.max(0,redPulse-dt*1.2);glitch=Math.max(0,glitch-dt);camStatic=Math.max(0,camStatic-dt*1.6);shake=Math.max(0,shake-dt*2);
- if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:m.k==='peck'?OPH.state==='peck':m.k==='noo'?NOO.state!=='off':m.k==='noopush'?NOO.state==='push':m.k==='noopeek'?NOO.state==='peek':false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
+ if(!msgCur){const tapeOn=msgQ.some(m=>m.k==='tape')&&callEnd>=0;for(let i=0;i<msgQ.length;i++){const m=msgQ[i];if(tapeOn&&m.k!=='tape')continue;const ready=m.k==='now'?true:m.k==='tape'?callEnd>=0:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:m.k==='peck'?OPH.state==='peck':m.k==='noo'?NOO.state!=='off':m.k==='noopush'?NOO.state==='push':m.k==='noopeek'?NOO.state==='peek':false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
  else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+(msgCur.hold===undefined?4.5:msgCur.hold)){msgCur=null;if(callEnd<0&&!msgQ.some(m=>typeof m.k==='number'))callEnd=gameT;}}
  if(posterCreepy>0){posterCreepy-=dt;if(posterCreepy<=0)setCreepy(false);}if(hall){hall.t-=dt;if(hall.t<=0)hall=null;}
  if(gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();
@@ -2003,7 +2020,7 @@ function drawEventsFor(cam){if(sighting&&!cam)drawSilhouette(sighting.id,sightin
 
 // the phone call that gets cut off mid-sentence (messages marked cut in MSGS)
 function updateCut(dt){if(msgCur&&msgCur.cut&&!msgCur.cutDone&&msgCur.t*34>=msgCur.text.length){msgCur.cutDone=true;msgCur.hold=0.35;EV.cut=1;EV.cutT=0.4;sfxPhoneCut();}
- if(EV.cut===1){EV.cutT-=dt;if(EV.cutT<=0){EV.cut=2;msgQ.unshift({k:'now',text:'(THE LINE IS SILENT. THEN, SLOW BREATHING.)',style:'aside'});sfxBreath(0.09,2.2);setTimeout(()=>{if(STATE==='play')sfxBreath(0.1,2.4);},2300);}}}
+ if(EV.cut===1){EV.cutT-=dt;if(EV.cutT<=0){EV.cut=2;msgQ.unshift({k:'now',text:'(THE LINE GOES DEAD.)',style:'aside'});}}}
 
 function placeAudience(on){AUD.forEach((n,i)=>{n.hide=!on;n.p[0]=11.22;n.p[1]=0;n.p[2]=17.6+i*1.05;n.r[1]=Math.PI/2;});}
 
@@ -2013,7 +2030,8 @@ function updateTapes(dt){for(const t of TAPES){if(t.glint.hide)continue;const ph
 function extraInteract(){for(let i=0;i<TAPES.length;i++){const t=TAPES[i];if(t.node.hide)continue;const dx=t.x-P.x,dy=t.y-P.y,dist=Math.hypot(dx,dy);if(dist>1.3)continue;
   const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.55&&(!INTER||dist<INTER.dist))INTER={type:'tape',i,dist,label:'PICK UP THE TAPE'};}}
 function useExtra(it){if(it.type!=='tape')return;const t=TAPES[it.i];store.tapes=(store.tapes||0)|(1<<it.i);save();t.node.hide=t.glint.hide=true;sfxTape();
- const k=tapeCount();msgQ.unshift(...t.lines.map((s,j)=>({k:'now',text:s,style:'tape'})),{k:'now',text:k>=TAPES.length?'ALL 8 TAPES FOUND. SOMETHING IS WAITING AFTER NIGHT 6.':'TAPES FOUND: '+k+' OF '+TAPES.length,style:'aside'});}
+ const k=tapeCount();const busy=callEnd<0||(msgCur&&msgCur.style!=='tape');if(busy)toast={t:2.2,s:'TAPE SAVED. IT PLAYS WHEN THE CALL ENDS'};
+ msgQ.unshift(...t.lines.map((s,j)=>({k:'tape',text:s,style:'tape'})),{k:'tape',text:k>=TAPES.length?'ALL 8 TAPES FOUND. SOMETHING IS WAITING AFTER NIGHT 6.':'TAPES FOUND: '+k+' OF '+TAPES.length,style:'aside'});}
 // Mr. Grin's messages, scrawled across the camera feeds (night 5 onwards); nothing is there in person
 const CAMMSG=['HE SEES YOU','SMILE','1987','WE KEPT HIS FACE','NO EXIT','STAY FOR CAKE','BEHIND YOU','HE IS STILL HERE','6 AM IS A LIE'];
 function drawCamMsg(){if(!evOn('camMsg')||!P.cams||EV.camMsgT<1.6)return;const s=CAMMSG[P.cam%CAMMSG.length],sc=W>=400?3:2,w=textW(s,sc),x=Math.round(W*0.12+((P.cam*37)%5)*W*0.08),y=Math.round(H*(0.28+((P.cam*17)%4)*0.08)),j=Math.random()<0.15?2:0;
