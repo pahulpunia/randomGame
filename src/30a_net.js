@@ -135,6 +135,7 @@ function netEnd(r){if(!NET.live||NET.ended)return;netAll({t:'end',r});netEndLoca
 // r: 'win' (6 AM), 'lose' (every guard is down)
 function netEndLocal(r){if(NET.ended)return;NET.ended=r;NET.live=false;NET.started=false;netBG(false);for(const a of ANIMS)a.noDraw=false;
  const masc=P.role==='m';
+ if(r==='win'&&NET.host&&NET.mode==='coop'&&NET.night<6)NET.night++;
  if(r==='win'){if(STATE==='jumpscare'){NET.after='win';return;}masc?netMascEnd(false):win();}
  else{if(masc){netMascEnd(true);return;}if(STATE==='jumpscare'){NET.after='dead';return;}if(killerA){STATE='dead';deadT=0;overlayShown=false;showTouch(false);exitLock();}else netMascEnd(true);}}
 // the mascot player's ending: a simple title card on the win screen
