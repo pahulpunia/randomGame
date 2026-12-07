@@ -97,9 +97,32 @@ const OPH_POSE=[
  m=>{PT(m.neck,0,0.14,0);RT(m.head,0,0.3,Math.PI);RT(m.wingL.up,0,0,-0.12);RT(m.wingR.up,0,0,0.12);},
  m=>{RT(m.body,0.3,0,0);PT(m.neck,0,0.08,0.05);RT(m.neck,-0.2,0,0);RT(m.head,-0.2,0,0.35);RT(m.beak,0.55,0,0);RT(m.wingL.up,-0.6,0,-1.35);RT(m.wingR.up,-0.6,0,1.35);RT(m.wingL.fo,-0.4,0,-0.4);RT(m.wingR.fo,-0.4,0,0.4);}];
 const OPH_NV=7,OPH_THREAT=7;
-function poseOph(a,dt){const m=a.mdl;poseReset(m);(OPH_POSE[a.variant]||OPH_POSE[0])(m);let k;
- if(STATE==='menu')k=3;else if(a.state==='off')k=a.obs?0:3;else if(a.obs){if(a.settle>0){a.settle-=dt;k=26;}else k=0;}else k=0;
- pupJerk(m,a);poseApply(m,dt,k);m.eyes.tint[3]=a.state==='off'?0.12:0.6;}
+function poseOph(a,dt){const m=a.mdl;poseReset(m);let k;
+ const fly=a.state==='fly'||a.state==='swoop';
+ if(fly){// wings spread and beating, body level, legs tucked back; a swoop sweeps the wings back
+  const sw=a.state==='swoop',w=Math.sin(NOW*(sw?17:11))*(sw?0.35:0.6);
+  RT(m.body,sw?1.0:0.85,0,0);RT(m.neck,-0.55,0,0);RT(m.head,sw?-0.35:-0.25,0,0);RT(m.legL.th,1.1,0,-0.1);RT(m.legR.th,1.1,0,0.1);RT(m.legL.sh,-0.4,0,0);RT(m.legR.sh,-0.4,0,0);
+  RT(m.wingL.up,sw?0.5:0,0,-1.25-w);RT(m.wingR.up,sw?0.5:0,0,1.25+w);RT(m.wingL.fo,0,0,-0.35-w*0.5);RT(m.wingR.fo,0,0,0.35+w*0.5);
+  if(sw)RT(m.beak,0.5,0,0);k=1e6;}
+ else if(a.state==='peck'){// bent to the door, beak first
+  const pk=a.obs?0.3:Math.max(0,Math.sin(NOW*13))*0.5;RT(m.body,0.5+pk*0.3,0,0);PT(m.neck,0,0.02,0.06);RT(m.neck,-0.15,0,0);RT(m.head,-0.25+pk,0,0);RT(m.beak,0.15,0,0);
+  RT(m.wingL.up,0.1,0,-0.35);RT(m.wingR.up,0.1,0,0.35);k=a.obs?0:30;}
+ else{(OPH_POSE[a.variant]||OPH_POSE[0])(m);
+  if(STATE==='menu')k=3;else if(a.state==='off')k=a.obs?0:3;else if(a.obs){if(a.settle>0){a.settle-=dt;k=26;}else k=0;}else k=0;
+  // light in her face: she leans away, wings lifting, beak open (the longer it lasts, the closer she is to fleeing)
+  const fr=clamp((a.fear||0)/Math.max(0.3,NC.oph.fear||1),0,1);
+  if(fr>0.05&&STATE==='play'){m.body.tr[0]-=0.25*fr;m.head.tr[1]+=0.6*fr;m.beak.tr[0]+=0.6*fr;m.wingL.up.tr[2]-=1.0*fr;m.wingR.up.tr[2]+=1.0*fr;k=Math.max(k,14);}}
+ pupJerk(m,a);poseApply(m,dt,k);
+ // her eyes glow brighter (and redder) the closer she is to you
+ const heat=a.state==='off'||STATE!=='play'?0:clamp(1-Math.hypot(P.x-a.x,P.y-a.y)/9,0,1),hot=a.state==='peck'||a.state==='swoop';
+ m.eyes.tint[0]=1;m.eyes.tint[1]=1-0.55*heat;m.eyes.tint[2]=1-0.75*heat;m.eyes.tint[3]=a.state==='off'?0.12:(0.35+1.1*heat+(hot?0.6+0.4*Math.sin(NOW*14):0));}
+// Noodles hangs from a vent: the body sways, the head stays level, watches you and flicks its tongue
+function poseNoo(a,dt){const m=a.mdl;poseReset(m);const t=NOW*1.25+(a.g||0)*1.7;
+ for(let i=0;i<NOO_SEG;i++)RT(m.segs[i],Math.sin(t+i*0.75)*0.09+(i>=NOO_SEG-2?-0.42:0),0,Math.cos(t*0.8+i*0.95)*0.1);
+ let sx=0,sz=0;for(let i=0;i<NOO_SEG;i++){sx+=m.segs[i].tr[0];sz+=m.segs[i].tr[2];}RT(m.head,-sx+0.05*Math.sin(t*0.6),0.25*Math.sin(t*0.37),-sz);
+ const hiss=(a.under||0)>0||(a.fear||0)>0.2;RT(m.jaw,hiss?0.5:0.06,0,0);
+ const fl=(NOW*0.55+(a.g||0)*0.3)%2.2<0.18||hiss;PT(m.tongue,0,0,fl?0:-0.075);
+ poseApply(m,dt,18);m.eyes.tint[3]=a.state==='off'?0:(hiss?1.5:0.95);}
 
 // Mr. Grin moves like stop-motion: his limbs update in steps about nine times a second.
 function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a.stepT>=0.11){a.stepT=0;a.snap=true;if(a.moving&&a.state==='stalk'&&!a.hidden&&STATE==='play'&&Math.random()<0.45)playS('squeak_1',{x:a.x,y:a.y,max:11,vol:0.22,rate:1.7,vary:0.18,rev:0.3});}
@@ -127,6 +150,9 @@ function poseGrin(a,dt){const m=a.mdl;poseReset(m);a.stepT+=dt;a.snap=false;if(a
 
 // Jumpscares: each mascot has its own lunge. Returns where to put the model and how to move the camera.
 function jumpChoreo(a,t,dt){const m=a.mdl;poseReset(m);const J={dist:0.5,side:0,up:0,roll:0,pitch:0,camY:0,shake:0.8};let k=35;
+ if(a.id==='noo'){const q=clamp(t/0.16,0,1),e=1-(1-q)*(1-q);J.dist=lerp(0.75,0.42,e);J.up=lerp(0.55,-0.02,e);J.pitch=lerp(0.35,0.05,e);J.side=0;
+  for(let i=0;i<NOO_SEG;i++)RT(m.segs[i],Math.sin(t*9+i)*0.04,0,Math.cos(t*7+i)*0.05);RT(m.head,-0.25+Math.sin(t*31)*0.06,Math.sin(t*43)*0.1,Math.sin(t*27)*0.08);
+  RT(m.jaw,0.85+0.1*Math.sin(t*36),0,0);PT(m.tongue,0,0,0);J.shake=t<0.2?1:0.7;m.eyes.tint[3]=1.6;poseApply(m,dt,t<0.16?1e6:35);return J;}
  if(a.id==='gus'){const q=clamp((t-0.05)/0.1,0,1),grab=clamp((t-0.55)/0.25,0,1);
   J.dist=t<0.05?1.15:lerp(1.15,0.5,q*q)-0.1*grab;J.side=t<0.05?0.3:lerp(0.3,0,q);J.up=t<0.05?-0.12:-0.02;
   RT(m.torso,0.35,0,0);RT(m.neck,-0.15,0,0);RT(m.head,-0.12+Math.sin(t*23)*0.05,Math.sin(t*47)*0.14,Math.sin(t*31)*0.12);RT(m.jaw,0.75+0.15*Math.sin(t*38),0,0);
@@ -148,9 +174,11 @@ function phantomPose(m,id){if(id==='gus'){RT(m.torso,0.1,0,0);RT(m.head,0.1,0,0.
  else if(id==='oph')RT(m.head,0,0,1.3);else{PT(m.neckB,0,0.12,0);RT(m.head,0.05,0,0.5);RT(m.torso,0.1,0,0);}}
 
 function updateModels(dt){for(const a of ANIMS){const m=a.mdl,fh=FH[clamp(Math.floor(a.y),0,MH-1)*MW+clamp(Math.floor(a.x),0,MW-1)]||0;a.vy+=(fh-a.vy)*Math.min(1,dt*10);
+ if(a.id==='noo'){if(a.hidden&&STATE!=='jumpscare'&&STATE!=='dead')continue;poseNoo(a,dt);const v=VENTS[a.g>=0?a.g:0];// the root slides down out of the vent; what's above the ceiling is hidden by it
+  m.root.p[0]=v.x;m.root.p[1]=v.h+0.4+(1-(a.drop||0))*0.62;m.root.p[2]=v.y;m.root.r[1]=Math.atan2(Math.cos(a.face),Math.sin(a.face));continue;}
  if(a.id==='gus')poseGus(a,dt);else if(a.id==='oph')poseOph(a,dt);else poseGrin(a,dt);
- if(a.id!=='grin'||a.snap||a.state!=='stalk'||a.jit){m.root.p[0]=a.x+a.ox;m.root.p[1]=a.vy;m.root.p[2]=a.y+a.oz;m.root.r[1]=Math.atan2(Math.cos(a.face),Math.sin(a.face));}}}
-function updateProps(dt){const pw=!PO&&power>0;
+ if(a.id!=='grin'||a.snap||a.state!=='stalk'||a.jit){m.root.p[0]=a.x+a.ox;m.root.p[1]=a.vy+(a.fh||0);m.root.p[2]=a.y+a.oz;m.root.r[1]=Math.atan2(Math.cos(a.face),Math.sin(a.face));}}}
+function updateProps(dt){const pw=!PO&&power>0;updateVents(dt);
  for(const d of DOORS){d.node.p[1]=d.open*1.33-(d.jam>0?Math.sin((1-d.jam/0.5)*Math.PI)*0.4:0);d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);d.btn.tint=pw?(d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
  for(const L of LIGHTS)if(L.node)L.node.tint[3]=L.cur*1.6;
  for(const n of POWERED){n.tint[3]=pw?n.pem*(n.isScreen?0.85+0.15*Math.random():1):0;}

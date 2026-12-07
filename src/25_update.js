@@ -8,21 +8,22 @@ function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
  updatePlayer(dt);if(P.role==='m')netMascotLocal(dt);updateInteract();
  if(P.cams&&!P.dead&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
  if(!PO){P.crankHold=me&&!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));if(power>=100)P.genFull=true;else if(power<97)P.genFull=false;P.crank=P.crankHold&&!P.genFull;
-  P.rigHold=me&&!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);
+  P.rigHold=me&&!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);P.ventHold=me&&!!(INTER&&INTER.type==='vent'&&(keys.KeyE||tUse)&&!P.cams);
   if(!cli){const ag=netAgg();
    if(ag.cr){genNoiseT-=dt;if(genNoiseT<=0){genNoiseT=0.5;emitNoise(GEN.x,GEN.y,12);}}
-   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+ag.cams*0.12+ag.fl*0.05)*dt;if(ag.cr)power=Math.min(100,power+4.6*Math.sqrt(ag.cr)*dt);
+   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+(ag.cams?0.12:0))*dt;if(ag.cr)power=Math.min(100,power+4.6*Math.sqrt(ag.cr)*dt);
    if(power<=0){power=0;NET.fwd=true;startPowerOut();NET.fwd=false;}}}
  if(!cli){if(!PO)runAI(dt);else if(me)updatePowerOut(dt);else netPOFade(dt);}
  else if(PO){if(me&&!PO.ghost)updatePowerOut(dt);else netPOFade(dt);}
+ VENT.hold=!!P.ventHold||(NET.live&&NET.G.some(g=>g.slot!==NET.slot&&!g.dead&&g.st.ventHold));
  if(STATE!=='play')return;
  if(P.role!=='m')updateScares(dt);
  if(NET.live){if(!cli)netTouch();if(STATE!=='play')return;}
- else for(const a of ANIMS){if(a.hidden)continue;if(Math.hypot(a.x-P.x,a.y-P.y)<0.5){jumpscare(a.id,a.state==='off'||a.state==='gone'?'touch':a.id);return;}}
+ else for(const a of ANIMS){if(a.hidden||a.id==='noo'||a.state==='fly'||a.state==='swoop')continue;if(Math.hypot(a.x-P.x,a.y-P.y)<0.5){jumpscare(a.id,a.state==='off'||a.state==='gone'?'touch':a.id);return;}}
  let nd_=99;if(me)for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
  if(nd_<6.5){heartT-=dt;if(heartT<=0){const k=1-nd_/6.5;sfxHeart(0.35+k*0.65);heartT=1.15-k*0.7;redPulse=Math.max(redPulse,0.15+k*0.45);}}
  redPulse=Math.max(0,redPulse-dt*1.2);glitch=Math.max(0,glitch-dt);camStatic=Math.max(0,camStatic-dt*1.6);shake=Math.max(0,shake-dt*2);
- if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
+ if(!msgCur){for(let i=0;i<msgQ.length;i++){const m=msgQ[i];const ready=m.k==='now'?true:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:m.k==='peck'?OPH.state==='peck':m.k==='noo'?NOO.state!=='off':m.k==='noopush'?NOO.state==='push':m.k==='noopeek'?NOO.state==='peek':false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
  else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+(msgCur.hold===undefined?4.5:msgCur.hold)){msgCur=null;if(callEnd<0&&!msgQ.some(m=>typeof m.k==='number'))callEnd=gameT;}}
  if(posterCreepy>0){posterCreepy-=dt;if(posterCreepy<=0)setCreepy(false);}if(hall){hall.t-=dt;if(hall.t<=0)hall=null;}
  if(gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();

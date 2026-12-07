@@ -5,7 +5,9 @@ const UI_W='#e6e2d6',UI_G='#969288',UI_R='#d62828',UI_Y='#e2c43c',UI_GR='#5ad264
 const NIGHT_DATE=['','OCT 12 1992','OCT 13 1992','OCT 14 1992','OCT 15 1992','OCT 16 1992','OCT 17 1992','OCT 18 1992'];
 function hourStr(){const h=Math.floor(gameT/HOUR);return h===0?'12':String(h);}
 function clockStr(){const tot=gameT/HOUR*3600,h=Math.floor(tot/3600),m=Math.floor(tot/60)%60,s=Math.floor(tot)%60,hh=h===0?12:h,p=v=>(v<10?'0':'')+v;return p(hh)+':'+p(m)+':'+p(s)+' AM';}
-function usage(){return 1+DOORS.filter(d=>d.target===0).length+(P.cams?1:0)+(P.flash&&!PO?1:0);}
+// power use lights: always-on systems, each shut door, and the cameras if anyone is watching them.
+// The flashlight has its own batteries. In multiplayer every screen shows the host's number.
+function usage(){if(NET.live&&!NET.host&&NET.snap&&NET.snap.u)return NET.snap.u;return 1+DOORS.filter(d=>d.target===0).length+(netAgg().cams?1:0);}
 // Wristwatch: hold Q (or TIME on touch) to raise it; it also comes up by itself while you crank the generator.
 let watchK=0,watchUsed=false,watchHintT=0,leftOffice=false;
 function drawWatch(dt){const want=STATE==='play'&&!P.cams&&(keys.KeyQ||tWatch||P.crankHold);if(want&&!P.crankHold)watchUsed=true;watchK+=((want?1:0)-watchK)*Math.min(1,dt*9);if(watchK<0.01)return;
@@ -33,7 +35,7 @@ function drawWatch(dt){const want=STATE==='play'&&!P.cams&&(keys.KeyQ||tWatch||P
 function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv.height;drawWatch(dt||0.016);
  if(!inOffice(P.x,P.y))leftOffice=true;if(leftOffice&&!watchUsed&&NIGHT<=2&&watchHintT<5)watchHintT+=dt||0.016;
  if(P.stam<STAM_MAX-0.01){const w=36*u,h=Math.max(2,Math.round(u*0.6)),x=Math.round(UW/2-w/2),y=UH-9*u;uBox(x,y,w,h,'#2e2c2a',0.6);uBox(x,y,w*P.stam/STAM_MAX,h,P.exh?UI_R:UI_G,0.7);}
- let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='rig')pr=rigPrompt();else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
+ let pr=null;if(toast)pr=toast.s;else if(INTER){if(INTER.type==='door')pr=(TOUCH?'USE: ':'[E] ')+(INTER.d.target===0?'OPEN DOOR':'CLOSE DOOR');else if(INTER.type==='rig')pr=rigPrompt();else if(INTER.type==='vent')pr=ventPrompt();else if(INTER.type==='fan')pr=(TOUCH?'USE: ':'[E] ')+(fanOn?'TURN FAN OFF':'TURN FAN ON');else if(INTER.label)pr=(TOUCH?'USE: ':'[E] ')+INTER.label;else pr=P.crank?'CRANKING... (LOUD)':(TOUCH?'HOLD USE: CRANK GENERATOR':'HOLD [E]: CRANK GENERATOR');}
  else if(inOffice(P.x,P.y)&&!TOUCH&&!PO&&NIGHT<=2&&gameT<40)pr='[TAB] CAMERAS';
  else if(watchHintT>0&&watchHintT<5&&!watchUsed)pr=TOUCH?'HOLD TIME: CHECK YOUR WATCH':'HOLD [Q]: CHECK YOUR WATCH';
  if(pr){const y=Math.round(UH*0.7),w=(pr.length*4-1)*u+8*u;uBox(UW/2-w/2,y-3*u,w,11*u,'#000',0.4);uText(pr,UW/2,y,UI_W,u,'c',0.92,false);}

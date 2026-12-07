@@ -54,15 +54,59 @@ function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.wal
    if(a.bangT<=0){a.bangT=rand(0.55,1.0);a.bangPh=0;a.bangArm^=1;d.shake=0.3;sfxBang(d.x+.5,d.y+.5);}
    if(a.timer<=0){a.state='roam';a.ignoreUntil=gameT+7;a.lurked=false;if(!setPath(a,15.5,3.5,true))pickRoam(a);}break;}}
  if(dP<0.62&&a.state!=='door')jumpscare('gus');}
+// Ophelia only moves while nobody is watching her, in person or on camera. She hops toward you a tile at a time
+// (clattering), pecks at a shut office door (tap-tap-tap, each peck costs a little power) and then gives up and flies
+// off where you can see and hear her go, hooting once she lands far away. Torchlight held on her face up close scares
+// her off. Her eyes glow brighter the closer she gets. On later nights some hops make no sound, and from a few metres
+// she can swoop at you if you leave her unwatched; catch her in the act and she drops to the floor.
+// States: off, on (hopping), peck (at a shut door), fly (flying away), swoop (flying at you).
+function ophClear(x0,y0,x1,y1){const n=Math.ceil(Math.hypot(x1-x0,y1-y0)/0.15);for(let i=1;i<n;i++)if(solidA(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n))return false;return true;}
+function ophDoorAt(a){const tx=Math.floor(a.x),ty=Math.floor(a.y);for(const d of DOORS)if(tx===d.ox&&ty===d.oy)return d;return null;}
 function updateOph(a,dt){const c=NC.oph;
- if(a.state==='off'){if(gameT>=c.start){a.state='on';a.moveT=c.interval;}return;}
- const dP=Math.hypot(P.x-a.x,P.y-a.y);
+ if(a.state==='off'){if(gameT>=c.start){a.state='on';a.moveT=c.interval;sfxHoot(a.x,a.y,2);}return;}
+ const dP=Math.hypot(P.x-a.x,P.y-a.y);a.swCD=Math.max(0,(a.swCD||0)-dt);
+ if(a.state==='fly'||a.state==='swoop'){ophFly(a,dt,dP);return;}
+ // torchlight held on her face, up close, scares her off
+ if(a.lit&&dP<5.5&&!a.ctlFly){a.fear=(a.fear||0)+dt;if(a.fear>=c.fear){ophFlee(a,true);return;}}else a.fear=Math.max(0,(a.fear||0)-dt*0.6);
+ if(a.state==='peck'){const d=a.pd;
+  if(!d||d.target===1){a.state='on';a.moveT=0.6;a.pd=null;}// the door opened: she carries on in
+  else if(!a.obs){a.peckT-=dt;a.pkT-=dt;a.face=Math.atan2(d.y+.5-a.y,d.x+.5-a.x);
+   if(a.pkT<=0){a.pkT=rand(0.42,0.62);sfxPeck(d.x+.5,d.y+.5);d.shake=Math.max(d.shake,0.12);power=Math.max(0,power-c.pc);}
+   if(a.peckT<=0){ophFlee(a,false);return;}}
+  if(a.state==='peck'){a.unseen=a.obs?0:a.unseen+dt;return;}}
  if(a.obs){if(!a.wasObs){a.wasObs=true;if(a.jumped){let v;if(dP<2.4)v=OPH_THREAT;else do{v=Math.floor(Math.random()*OPH_NV);}while(v===a.variant);a.variant=v;a.settle=0.2;a.jumped=false;sfxServo(a.x,a.y);if(dP<3.2&&!P.cams)sfxStinger(1);}}a.unseen=0;}
- else{a.wasObs=false;a.unseen+=dt;a.moveT-=dt;
-  if(a.moveT<=0){a.moveT=c.interval*(1-0.35*PUP.T)*rand(0.75,1.25);const p=findPath(a.x|0,a.y|0,P.x|0,P.y|0,false);
-   if(p&&p.length){const n=p[0];a.x=n.x+0.5;a.y=n.y+0.5;a.face=Math.atan2(P.y-a.y,P.x-a.x);a.jumped=true;a.blockT=0;sfxClatter(a.x,a.y);}
+ else if(!netCtlOn(a)){a.wasObs=false;a.unseen+=dt;a.moveT-=dt;
+  // a swoop: from a few metres away, if you've left her unwatched for a moment
+  if(c.swoop>0&&a.swCD<=0&&dP>1.4&&dP<c.swoop&&a.unseen>1.1&&ophClear(a.x,a.y,P.x,P.y)){a.state='swoop';a.swCD=9;a.flapT=0;a.fh=0.1;sfxFlap(a.x,a.y,1.3);return;}
+  if(a.moveT<=0){a.moveT=c.interval*(1-0.35*PUP.T)*rand(0.75,1.25);
+   const d0=ophDoorAt(a);
+   if(d0&&d0.target===0&&inOffice(P.x,P.y)){a.state='peck';a.pd=d0;a.peckT=c.peck;a.pkT=0.35;a.face=Math.atan2(d0.y+.5-a.y,d0.x+.5-a.x);sfxScreech(d0.x+.5,d0.y+.5);return;}
+   let p=findPath(Math.floor(a.x),Math.floor(a.y),Math.floor(P.x),Math.floor(P.y),false);
+   // the office is shut: head for the nearer door and peck at it
+   if(!p&&inOffice(P.x,P.y)){const d=DOORS.reduce((b,q)=>Math.hypot(q.ox+.5-a.x,q.oy+.5-a.y)<Math.hypot(b.ox+.5-a.x,b.oy+.5-a.y)?q:b,DOORS[0]);p=findPath(Math.floor(a.x),Math.floor(a.y),d.ox,d.oy,false);if(p&&!p.length)p=null;}
+   if(p&&p.length){const n=p[0];a.x=n.x+0.5;a.y=n.y+0.5;a.face=Math.atan2(P.y-a.y,P.x-a.x);a.jumped=true;a.blockT=0;if(Math.random()>=(c.quiet||0))sfxClatter(a.x,a.y);}
    else if(!p){a.blockT+=c.interval;if(a.blockT>9){a.blockT=0;relocate(a,11);}}}}
  if(dP<1.05&&a.unseen>0.45&&los(a.x,a.y,P.x,P.y))jumpscare('oph');}
+// fly off somewhere far from you and out of sight, preferably back the way she came
+function ophFlee(a,scared){a.fear=0;a.pd=null;a.wasObs=false;
+ const cands=FLOORS.filter(i=>{const x=i%MW+.5,y=Math.floor(i/MW)+.5;return!BLOCK[i]&&!inOffice(x,y)&&Math.hypot(x-P.x,y-P.y)>10&&!los(P.x,P.y,x,y);});
+ let best=-1,bs=-1e9;for(let k=0;k<14&&cands.length;k++){const i=cands[Math.floor(Math.random()*cands.length)],x=i%MW+.5,y=Math.floor(i/MW)+.5,s=Math.hypot(x-P.x,y-P.y)-0.5*Math.hypot(x-a.x,y-a.y);if(s>bs){bs=s;best=i;}}
+ const p=best>=0?findPath(Math.floor(a.x),Math.floor(a.y),best%MW,Math.floor(best/MW),false):null;
+ if(scared)sfxScreech(a.x,a.y);
+ if(!p||!p.length){relocate(a,10);a.state='on';a.moveT=NC.oph.interval*3;return;}
+ a.path=p;a.state='fly';a.fh=Math.max(a.fh||0,0.05);a.flapT=0;a.hidden=false;sfxFlap(a.x,a.y,1.2);}
+function ophFly(a,dt,dP){const sw=a.state==='swoop';a.flapT-=dt;if(a.flapT<=0){a.flapT=sw?0.15:0.24;sfxFlap(a.x,a.y,sw?1:0.8);}
+ if(sw){// straight at you, about chest height; if you catch her in the act she drops and freezes
+  a.fh+=(0.5-a.fh)*Math.min(1,dt*6);a.face=Math.atan2(P.y-a.y,P.x-a.x);
+  if(a.obs||PO){a.state='on';a.fh=0;a.variant=4;a.settle=0.25;a.moveT=NC.oph.interval*1.5;a.unseen=0;a.wasObs=true;a.jumped=false;sfxServo(a.x,a.y);return;}
+  const st=5.2*dt,k=Math.min(st,Math.max(0,dP-0.5))/Math.max(dP,1e-3),nx=a.x+(P.x-a.x)*k,ny=a.y+(P.y-a.y)*k;
+  if(solidA(nx,ny)){a.state='on';a.fh=0;return;}a.x=nx;a.y=ny;
+  if(dP<0.95){a.fh=0;a.state='on';a.unseen=1;jumpscare('oph');}return;}
+ // flying away along her path; she comes down for the last tile and hoots once she's landed
+ if(!a.path.length){a.state='on';a.fh=0;a.moveT=NC.oph.interval*3+rand(2,5);a.unseen=0;a.variant=0;a.ctlFly=false;sfxHoot(a.x,a.y,1);return;}
+ const n=a.path[0],tx=n.x+0.5,ty=n.y+0.5,dx=tx-a.x,dy=ty-a.y,dd=Math.hypot(dx,dy),st=4.4*dt;
+ a.fh+=((a.path.length<=1&&dd<1.2?0:1.05)-a.fh)*Math.min(1,dt*3.5);a.face=Math.atan2(dy,dx);
+ if(dd<=st){a.x=tx;a.y=ty;a.path.shift();}else{a.x+=dx/dd*st;a.y+=dy/dd*st;}}
 // updateGrin: see MR. GRIN (25c_grin.js)
 function startPowerOut(){PO={t:0,phase:0,dur:rand(8,16),t2:0,t3:0,noteT:0,mi:0,steps:0};
  P.flash=false;P.cams=false;P.crank=false;updateTouchUI();DOORS.forEach(d=>d.target=1);sfxPowerDown();

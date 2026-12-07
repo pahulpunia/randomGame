@@ -7,7 +7,7 @@ function updatePlayer(dt){
  mx+=stick.x;my+=stick.y;let len=Math.hypot(mx,my);if(len>1){mx/=len;my/=len;len=1;}
  const M=P.role==='m'?NET.ctl:null,want=(keys.ShiftLeft||keys.ShiftRight||tRun)&&len>0.3&&!P.exh&&M!=='oph';
  if(want){P.stam-=dt;if(P.stam<=0){P.stam=0;P.exh=true;}}else{P.stam=Math.min(STAM_MAX,P.stam+dt*0.55);if(P.exh&&P.stam>1.2)P.exh=false;}
- if(P.crankHold||P.rigHold||(M&&netMascFrozen()))len=0;
+ if(P.crankHold||P.rigHold||P.ventHold||(M&&netMascFrozen()))len=0;
  const sp=(M==='oph'?2.1:M==='gus'?(want?3.0:1.55):(want?3.05:1.75))*len,dX=Math.cos(P.a),dY=Math.sin(P.a),rX=-dY,rY=dX,vx=dX*my+rX*mx,vy=dY*my+rY*mx,vl=Math.hypot(vx,vy)||1;
  if(len>0.05)movePlayer(vx/vl*sp*dt,vy/vl*sp*dt);
  P.mv=len;P.noise=len>0.05?(want?6.5:2.4*Math.min(1,len)):0;
@@ -19,7 +19,7 @@ function updateInteract(){INTER=null;if(P.cams||PO||P.dead||P.role==='m')return;
  {const dx=GEN.x-P.x,dy=GEN.y-P.y,dist=Math.hypot(dx,dy);if(dist<1.6){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/(dist||1);if(f>0.2)INTER={type:'gen',dist};}}
  // the desk fan: look straight at it from close by
  if(!INTER||INTER.dist>1){const dx=16.86-P.x,dy=19.31-P.y,dist=Math.hypot(dx,dy);if(dist<1.5&&dist>0.3){const f=(Math.cos(P.a)*dx+Math.sin(P.a)*dy)/dist;if(f>0.96)INTER={type:'fan',dist};}}
- extraInteract();grinInteract();}
+ extraInteract();grinInteract();ventInteract();}
 function inDoorway(d){return P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1;}
 // a short cooldown after each use, so the door can't be spammed
 function toggleDoor(d){if(PO||d.cool>0)return;if(NET.live&&!NET.host){netToHost({t:'door',i:DOORS.indexOf(d)});return;}

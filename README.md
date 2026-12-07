@@ -2,11 +2,12 @@
 
 An original FNAF-style horror game that runs in the browser. Free-roam 3D, textured and skinned animatronics, a custom WebGL renderer with four picture styles, pixel-art textures layered with real photo grime, and recorded CC0 sound effects mixed with procedural music and audio. No libraries; the whole game is one `index.html`.
 
-Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while three mascots roam the building:
+Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while the mascots roam the building. Gus and Ophelia are awake from night 1, Mr. Grin joins on night 2 and Noodles on night 3:
 
 - **Gus** (goat) hunts you if he sees or hears you. Walk, don't run, when he's near. If he reaches the office he waits in the doorway (only for a moment if he was chasing you): shut the door before he steps inside. Once he's in the doorway the door won't close, and a closed door just gets pounded on.
-- **Ophelia** (owl) only moves when nobody is watching, in person or on camera.
+- **Ophelia** (owl) only moves when nobody is watching, in person or on camera. She pecks at a shut office door (tap-tap-tap, costing a little power) until she gives up and flies off, hooting once she lands far away. Torchlight held on her face scares her off, her eyes glow brighter the closer she is, and on later nights some of her hops are silent and she can swoop at you from a few metres away if you leave her unwatched.
 - **Mr. Grin** plays hide and seek: when the APPLAUSE sign lights up, find his smile (flashlight or camera) before it goes out. He also works Gus and Ophelia like puppets until you cut the strings at the rig behind the stage.
+- **Noodles** (snake) crawls through the ceiling vents. You hear him sliding overhead and see his eyes glint in whichever vent he's in. When the office vent rattles, hold its handle until he gives up; don't walk under a vent he's hanging out of (light in his eyes sends him back up).
 
 There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
 
@@ -14,7 +15,7 @@ There's no HUD to lean on: the time and your power are on a clock and a power pa
 
 Open `index.html` in a browser. To put it online, turn on GitHub Pages for this repo (Settings → Pages → deploy from the `main` branch).
 
-**Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, the desk fan; hold at the generator), hold Q to check your watch, Tab or Space cameras (office only), Esc pause.
+**Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, the desk fan; hold at the generator, the puppet rig and the office vent's handle), hold Q to check your watch, Tab or Space cameras (office only), Esc pause.
 **Phone:** on-screen joystick and buttons (landscape); hold TIME to check your watch.
 
 **Picture:** the first time you start the game it asks how the night should look, previewed live on the band: **Clear** (full resolution), **VHS** (soft, smeared colour, a worn tape), **Camcorder** (sharp, grainy handheld video) or **Retro** (the original chunky 240p pixels). Change it any time with the PICTURE button on the menu or the pause screen. The HUD stays pixel art in every style; Clear is the heaviest on the graphics card.
@@ -24,7 +25,7 @@ Open `index.html` in a browser. To put it online, turn on GitHub Pages for this 
 Up to 4 players, from the **MULTIPLAYER** button on the menu. The host gets a 4-letter room code; everyone else picks **JOIN A ROOM** and types it in.
 
 - **Co-op:** everyone is a guard. Doors, power, the clock and the mascots are shared. Each mascot goes after the nearest guard, Ophelia freezes if *anyone* is watching her, and Mr. Grin is found by anyone's light or camera. A guard who gets caught watches the cameras for the rest of the night.
-- **Versus:** one player runs the mascots and switches between all three on the fly (1, 2, 3 or Tab). Gus walks, runs and bangs on shut doors; Ophelia can only move while no guard is looking at her; Mr. Grin stays hidden, pulls the strings (E) and changes hiding spot (F). The mascots win if every guard is caught before 6 AM.
+- **Versus:** one player runs the mascots and switches between them on the fly (1 to 4 or Tab; the roster follows the night you pick). Gus walks, runs and bangs on shut doors; Ophelia can only move while no guard is looking at her and pecks at shut doors; Mr. Grin stays hidden, pulls the strings (E) and changes hiding spot (F); Noodles crawls from vent to vent (E) and hangs out of them (F). To stop the mascot player draining the guards' power by camping at the doors, a player-run mascot can only stay at an office door for a few seconds (10 for Gus, 8 for Ophelia) before it leaves on its own and must keep away from the doors for 30 seconds, only one can wait at the doors at a time, Gus gets three bangs and Ophelia one pecking session per visit, and Noodles has to rest for 25 seconds after being held off before he can crawl back to the office. The mascots win if every guard is caught before 6 AM.
 
 How it connects: the host's game is the real one (mascots, doors, power, clock) and sends a snapshot about 15 times a second; each player sends where their guard is and what they can see. Players find each other through free public WebTorrent trackers (`tracker.openwebtorrent.com` and `tracker.webtorrent.dev`, both used at once): the room code names a swarm, and the trackers pass the WebRTC handshake along. After that the players talk directly over WebRTC data channels. That means multiplayer needs a page that is allowed to open network connections: the GitHub Pages copy or the downloaded `index.html` work. A few strict networks (some schools and offices) block direct connections between players. For testing, `?signal=wss://your-tracker` points the game at another WebTorrent tracker.
 
@@ -37,15 +38,18 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/shell.html` | Page markup, CSS and menus. The game script is inserted at `/*@@GAME@@*/`. |
 | `src/00_core.js` – `06_lights.js` | Helpers, pixel font, procedural textures, texture atlas, map layout, lights. |
 | `src/07_webgl.js` – `09_geometry-builder.js` | Shaders (lighting, bloom, post-processing, dust), matrix math, mesh builder. |
-| `src/09a_sculpt.js` | Sculpting for Ophelia: soft-blended signed distance shapes meshed with surface nets, with feathers, shading and grime baked into the vertices. |
+| `src/09a_sculpt.js` | Sculpting for Ophelia and Noodles: soft-blended signed distance shapes meshed with surface nets, with feathers, shading and grime baked into the vertices. |
 | `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry (posters placed apart, soft blends where two wall textures meet), the mascots' jointed skeletons, and Ophelia's sculpted parts. |
 | `src/12b_skinned-models.js` | Gus and Mr. Grin: textured meshes skinned to the same joints the poses drive (CPU skinning, four bones a vertex). |
+| `src/11c_vents.js` | The ceiling vents and the ducts between them (Noodles' routes), the office vent's hinged grate and handle, and the eyes that glint in a vent. |
+| `src/12d_noodles-model.js` | Noodles, the snake: a sculpted head with a battered chef's hat on a chain of body segments that hangs out of the vents. |
 | `src/12c_guard-model.js` | The night guard model other players see in multiplayer (one colour per player) and its walking and torch poses. |
 | `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
 | `src/17b_desk-instruments.js` | The office wall clock and power panel (live textures), and the child's drawing. |
 | `src/11b_event-props.js` | Models and data for the collectible tapes and the night 3 "audience". |
+| `src/25d_noodles.js` | Noodles: crawling between vents toward you, hanging out of a vent, pushing on the office vent, the handle you hold to keep it shut. |
 | `src/25c_grin.js` | Mr. Grin: hide and seek (hiding spots, the APPLAUSE signs, finding him by light or camera) and the strings he pulls on Gus and Ophelia, cut at the puppet rig. |
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
 | `src/26_hud-drawing.js` – `27_render-states.js` | HUD, camera tablet, boot screen, title, menu, newspaper night intros, gameplay, jumpscares, game over and win screens. |

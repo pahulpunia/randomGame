@@ -6,7 +6,7 @@ const DUSTN=420,DUSTB=gl.createBuffer();{const d=new Float32Array(DUSTN*3);for(l
 function setCam(ex,ey,ez,yaw,pitch,fovY,roll){M4.persp(PJ,fovY,RW/RH,0.04,40);M4.view(VW,ex,ey,ez,yaw,pitch);if(roll){M4.trs(RT4,0,0,0,0,0,roll,1);M4.mul(VW,RT4,VW);}M4.mul(VP,PJ,VW);
  const cp=Math.cos(pitch);VIEW.x=ex;VIEW.y=ey;VIEW.z=ez;VIEW.fx=cp*Math.cos(yaw);VIEW.fy=Math.sin(pitch);VIEW.fz=cp*Math.sin(yaw);}
 function bindVBO(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,48,12);gl.vertexAttribPointer(2,2,gl.FLOAT,false,48,24);gl.vertexAttribPointer(3,3,gl.FLOAT,false,48,32);gl.vertexAttribPointer(4,1,gl.FLOAT,false,48,44);}
-const FACEPT={gus:MODELS.gus.face||[0,0.13,0.17],oph:[0,0.19,0.2],grin:MODELS.grin.face||[0,0.21,0.19]};
+const FACEPT={gus:MODELS.gus.face||[0,0.13,0.17],oph:[0,0.19,0.2],grin:MODELS.grin.face||[0,0.21,0.19],noo:[0,-0.055,0.14]};
 function worldOf(n,pm){M4.trs(n.lm,n.p[0],n.p[1],n.p[2],n.r[1],n.r[0],n.r[2],n.s);M4.mul(n.wm,pm,n.lm);for(const k of n.kids)worldOf(k,n.wm);}
 function xform(m,p){return[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];}
 // mascots well behind the camera are skipped (with their shadows)

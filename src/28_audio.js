@@ -144,3 +144,30 @@ function sfxPop(x,y){if(!AC)return;const t=tnow(),s=N(),f=F('highpass',2500,0.7)
  for(let i=0;i<5;i++){const tt=t+0.08+Math.random()*0.35,o=O('sine',3000+Math.random()*3000),gg=G(0);o.connect(gg);dest(gg,x,y,10,0.3);env(gg,tt,0.002,0.04,0.08);o.start(tt);o.stop(tt+0.1);}}
 // the phone line being cut: a crunch of static, then dead air
 function sfxPhoneCut(){if(!AC)return;sfxStatic(0.45,0.38);playS('clank',{x:16.9,y:19.3,max:12,vol:0.4,rate:1.3,rev:0.2});}
+// ---- Ophelia: hoots, wing beats and pecking ----
+// an owl's hoot: a soft, breathy tone that dips at the end. n hoots; far ones are duller and wetter.
+function sfxHoot(x,y,n){if(!AC||!near(x,y,34))return;const t0=tnow()+0.02,far=Math.hypot(x-P.x,y-P.y)>12;
+ for(let k=0;k<(n||2);k++){const t=t0+k*0.62,f=k===(n||2)-1?330:372,o=O('sine',f),o2=O('triangle',f*2.01),bp=F('bandpass',f*1.4,2.2),lp=F('lowpass',far?700:1500),g=G(0),g2=G(0.18);
+  o.connect(g);o2.connect(g2);g2.connect(g);g.connect(bp);bp.connect(lp);dest(lp,x,y,34,far?0.9:0.55);
+  o.frequency.setValueAtTime(f*0.94,t);o.frequency.linearRampToValueAtTime(f,t+0.06);o.frequency.exponentialRampToValueAtTime(f*0.82,t+0.42);o2.frequency.setValueAtTime(f*1.88,t);o2.frequency.exponentialRampToValueAtTime(f*1.64,t+0.42);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.5,t+0.07);g.gain.setValueAtTime(0.5,t+0.22);g.gain.exponentialRampToValueAtTime(0.0001,t+0.48);
+  const n2=N(),hp=F('bandpass',1800,0.8),ng=G(0);n2.connect(hp);hp.connect(ng);dest(ng,x,y,34,0.5);env(ng,t,0.03,0.05,0.3);n2.start(t,Math.random());n2.stop(t+0.4);
+  o.start(t);o2.start(t);o.stop(t+0.52);o2.stop(t+0.52);}}
+// one beat of big wings: a soft whump of air
+function sfxFlap(x,y,v){if(!AC||!near(x,y,18))return;v=v||1;const t=tnow(),n=N(),bp=F('bandpass',rand(420,700),0.9),lp=F('lowpass',1600),g=G(0);n.connect(bp);bp.connect(lp);lp.connect(g);dest(g,x,y,18,0.25);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.55*v,t+0.035);g.gain.exponentialRampToValueAtTime(0.12*v,t+0.09);g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);n.start(t,Math.random());n.stop(t+0.22);}
+// a beak striking a metal door
+function sfxPeck(x,y){if(!AC||!near(x,y,20))return;const t=tnow();if(!playS('clank_1',{x,y,max:20,vol:0.28,rate:2.1,vary:0.12,rev:0.3})){}
+ const o=O('sine',rand(1500,1900)),g=G(0);o.connect(g);dest(g,x,y,20,0.35);env(g,t,0.001,0.32,0.07);o.start(t);o.stop(t+0.1);
+ const n=N(),hp=F('highpass',2600),ng=G(0);n.connect(hp);hp.connect(ng);dest(ng,x,y,20,0.3);env(ng,t,0.001,0.45,0.02);n.start(t,Math.random());n.stop(t+0.04);}
+// ---- Noodles: hissing, sliding through the ducts, the vent rattling ----
+function sfxHiss(x,y,v){if(!AC||!near(x,y,16))return;v=v||1;const t=tnow(),n=N(),hp=F('highpass',2800),bp=F('bandpass',5200,0.7),g=G(0);n.connect(hp);hp.connect(bp);bp.connect(g);dest(g,x,y,16,0.4);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.42*v,t+0.12);g.gain.setValueAtTime(0.42*v,t+0.55);g.gain.exponentialRampToValueAtTime(0.0001,t+1.0);n.start(t,Math.random());n.stop(t+1.05);}
+// something long sliding over sheet metal above the ceiling (muffled)
+function sfxSlither(x,y){if(!AC||!near(x,y,15))return;const t=tnow(),n=N(),bp=F('bandpass',rand(650,900),1.1),lp=F('lowpass',1300),g=G(0),am=O('sine',rand(5,8)),ag=G(0.5);
+ n.connect(bp);bp.connect(lp);lp.connect(g);am.connect(ag);ag.connect(g.gain);dest(g,x,y,15,0.45);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.55,t+0.18);g.gain.exponentialRampToValueAtTime(0.0001,t+0.75);n.start(t,Math.random());n.stop(t+0.8);am.start(t);am.stop(t+0.8);
+ if(Math.random()<0.35)playS('creak',{x,y,max:15,vol:0.18,rate:1.6,lp:1200,rev:0.4});}
+// a loose grate shaking in its frame
+function sfxRattle(x,y,v){if(!AC||!near(x,y,18))return;v=v||1;const t=tnow();playS('clank_1',{x,y,max:18,vol:0.4*v,rate:rand(1.6,2.0),vary:0.1,rev:0.3});
+ for(let k=0;k<3;k++){const tt=t+k*rand(0.03,0.06),n=N(),bp=F('bandpass',rand(1800,2800),5),g=G(0);n.connect(bp);bp.connect(g);dest(g,x,y,18,0.3);env(g,tt,0.001,0.5*v,0.05);n.start(tt,Math.random());n.stop(tt+0.08);}}
