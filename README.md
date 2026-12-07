@@ -9,13 +9,15 @@ Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while the ma
 - **Mr. Grin** plays hide and seek: when the APPLAUSE sign lights up, find his smile (flashlight or camera) before it goes out. He also works Gus and Ophelia like puppets until you cut the strings at the rig behind the stage.
 - **Noodles** (snake) crawls through the ceiling vents. You hear him sliding overhead and see his eyes glint in whichever vent he's in. When the office vent rattles, hold its handle until he gives up; don't walk under a vent he's hanging out of (light in his eyes sends him back up).
 
+Power: the generator off the west hall runs on gas cans scattered around the building (carry one at a time, hold E at the generator to pour it in). From night 4 the office AC is broken: keep both doors shut too long and you run out of air (the picture closes in and fades to black); from night 5 the office heats up too, and the desk fan cools it but costs power. There's no meter for either, you read them off the screen.
+
 There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
 
 ## Play
 
 Open `index.html` in a browser. To put it online, turn on GitHub Pages for this repo (Settings → Pages → deploy from the `main` branch).
 
-**Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, the desk fan; hold at the generator, the puppet rig and the office vent's handle), hold Q to check your watch, Tab or Space cameras (office only), Esc pause.
+**Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, gas cans, the desk fan; hold at the generator to pour fuel, at the puppet rig and at the office vent's handle), hold Q to check your watch, Tab or Space cameras (office only), Esc pause.
 **Phone:** on-screen joystick and buttons (landscape); hold TIME to check your watch.
 
 **Picture:** the first time you start the game it asks how the night should look, previewed live on the band: **Clear** (full resolution), **VHS** (soft, smeared colour, a worn tape), **Camcorder** (sharp, grainy handheld video) or **Retro** (the original chunky 240p pixels). Change it any time with the PICTURE button on the menu or the pause screen. The HUD stays pixel art in every style; Clear is the heaviest on the graphics card.
@@ -49,6 +51,8 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
 | `src/17b_desk-instruments.js` | The office wall clock and power panel (live textures), and the child's drawing. |
 | `src/11b_event-props.js` | Models and data for the collectible tapes and the night 3 "audience". |
+| `src/25e_ac.js` | The broken office AC from night 4: air running out behind shut doors, heat and the desk fan from night 5, passing out. |
+| `src/11d_fuel.js` | Gas cans for the generator: where they turn up each night, carrying one, pouring it in. |
 | `src/25d_noodles.js` | Noodles: crawling between vents toward you, hanging out of a vent, pushing on the office vent, the handle you hold to keep it shut. |
 | `src/25c_grin.js` | Mr. Grin: hide and seek (hiding spots, the APPLAUSE signs, finding him by light or camera) and the strings he pulls on Gus and Ophelia, cut at the puppet rig. |
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |

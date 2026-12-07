@@ -13,7 +13,13 @@ function freeCircle(x,y){if(solidAt(x-PR,y-PR)||solidAt(x+PR,y-PR)||solidAt(x-PR
 function movePlayer(dx,dy){const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/0.08)||1;for(let s=0;s<steps;s++){if(freeCircle(P.x+dx/steps,P.y))P.x+=dx/steps;if(freeCircle(P.x,P.y+dy/steps))P.y+=dy/steps;}}
 function solidA(x,y){const i=(y|0)*MW+(x|0),c=MAP[i];if(c===0)return false;if(c===T_DOOR)return DOORMAP[i].open<0.9;return true;}
 function moveToward(a,x,y,st){const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);if(d<1e-3)return;const k=Math.min(st,d)/d,nx=a.x+dx*k,ny=a.y+dy*k;if(!solidA(nx,ny)){a.x=nx;a.y=ny;}a.face=Math.atan2(dy,dx);a.moving=true;a.stepAcc+=st;if(a.stepAcc>0.62){a.stepAcc=0;if(a.id==='gus')sfxGusStep(a.x,a.y,1.1);}}
-function follow(a,dt,sp){if(!a.path||!a.path.length)return'done';const n=a.path[0],i=n.y*MW+n.x;
+// is there a clear, wide-enough straight run from (x0,y0) to (x1,y1)? (walkable tiles only, no doors)
+function clearRun(x0,y0,x1,y1){const dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy);if(d<1e-3)return true;const nx=-dy/d*0.3,ny=dx/d*0.3,n=Math.ceil(d/0.2);
+ for(let k=1;k<=n;k++){const t=k/n,x=x0+dx*t,y=y0+dy*t;for(const o of[-1,0,1]){const tx=Math.floor(x+nx*o),ty=Math.floor(y+ny*o);if(tx<0||ty<0||tx>=MW||ty>=MH)return false;const i=ty*MW+tx;if(MAP[i]!==0||BLOCK[i])return false;}}return true;}
+// The grid path goes tile by tile, which makes a staircase on diagonals. Skip ahead to the furthest node there's a
+// straight run to (never past a door, the lurk and bang logic needs those).
+function smoothPath(a){let k=0;while(a.path.length>=2&&k<4){const n0=a.path[0],n1=a.path[1];if(MAP[n0.y*MW+n0.x]!==0||MAP[n1.y*MW+n1.x]!==0)break;if(!clearRun(a.x,a.y,n1.x+0.5,n1.y+0.5))break;a.path.shift();k++;}}
+function follow(a,dt,sp){if(!a.path||!a.path.length)return'done';smoothPath(a);const n=a.path[0],i=n.y*MW+n.x;
  if(MAP[i]===T_DOOR){const d=DOORMAP[i];if(d.target===0||d.open<0.9){a.bdoor=d;return'blocked';}
   if(a.id==='gus'&&!a.lurked&&inOffice(P.x,P.y)&&a.state!=='charge'){const ch=a.state==='hunt';a.lurked=true;a.state='lurk';a.lurkDoor=d;a.timer=ch?rand(0.45,0.85):rand(NC.gus.lurk[0],NC.gus.lurk[1]);a.lurkDur=a.timer;a.lurkV=ch?0:(Math.random()<0.4?1:0);sfxGrowl(a.x,a.y);return'lurk';}}
  else if(MAP[i]!==0){a.path=[];return'done';}

@@ -177,6 +177,7 @@ function updateModels(dt){for(const a of ANIMS){const m=a.mdl,fh=FH[clamp(Math.f
  if(a.id==='noo'){if(a.hidden&&STATE!=='jumpscare'&&STATE!=='dead')continue;poseNoo(a,dt);const v=VENTS[a.g>=0?a.g:0];// the root slides down out of the vent; what's above the ceiling is hidden by it
   m.root.p[0]=v.x;m.root.p[1]=v.h+0.4+(1-(a.drop||0))*0.62;m.root.p[2]=v.y;m.root.r[1]=Math.atan2(Math.cos(a.face),Math.sin(a.face));continue;}
  if(a.id==='gus')poseGus(a,dt);else if(a.id==='oph')poseOph(a,dt);else poseGrin(a,dt);
+ if(m.eyes&&m.eyes.tint){const t=m.eyes.tint,off=STATE==='play'&&a.state==='off';if(off){t[0]=t[1]=t[2]=0.1;t[3]=0;}else if(a.id!=='oph'){t[0]=t[1]=t[2]=1;}}
  if(a.id!=='grin'||a.snap||a.state!=='stalk'||a.jit){m.root.p[0]=a.x+a.ox;m.root.p[1]=a.vy+(a.fh||0);m.root.p[2]=a.y+a.oz;m.root.r[1]=Math.atan2(Math.cos(a.face),Math.sin(a.face));}}}
 function updateProps(dt){const pw=!PO&&power>0;updateVents(dt);
  for(const d of DOORS){d.node.p[1]=d.open*1.33-(d.jam>0?Math.sin((1-d.jam/0.5)*Math.PI)*0.4:0);d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);d.btn.tint=pw?(d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
@@ -184,4 +185,4 @@ function updateProps(dt){const pw=!PO&&power>0;updateVents(dt);
  for(const n of POWERED){n.tint[3]=pw?n.pem*(n.isScreen?0.85+0.15*Math.random():1):0;}
  for(const n of PROPN)if(n.isFan&&pw&&fanOn)n.r[2]+=dt*18;
  for(const c of CAMS)c.led.tint[3]=pw&&(NOW%1.6)<0.2?1.2:0;
- genLight.tint[3]=(NOW%1)<(P.crank?0.7:0.15)?1.4:0.1;}
+ genLight.tint[3]=(NOW%1)<(FUEL.run>0||P.crankHold?0.7:0.15)?1.4:0.1;fuelProps();}

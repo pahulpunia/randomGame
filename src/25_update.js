@@ -7,17 +7,18 @@ function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
  if(!cli){NET.fwd=true;for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}NET.fwd=false;}
  updatePlayer(dt);if(P.role==='m')netMascotLocal(dt);updateInteract();
  if(P.cams&&!P.dead&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
- if(!PO){P.crankHold=me&&!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));if(power>=100)P.genFull=true;else if(power<97)P.genFull=false;P.crank=P.crankHold&&!P.genFull;
+ if(!PO){P.crankHold=me&&P.can>=0&&!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));P.crank=false;
+  if(P.crankHold){P.pour=(P.pour||0)+dt;P.glugT=(P.glugT||0)-dt;if(P.glugT<=0){P.glugT=0.42;sfxGlug(GEN.x,GEN.y);}if(P.pour>=FUEL_POUR&&!cli){fuelUse(P.can);P.pour=0;}}else P.pour=0;
   P.rigHold=me&&!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);P.ventHold=me&&!!(INTER&&INTER.type==='vent'&&(keys.KeyE||tUse)&&!P.cams);
   if(!cli){const ag=netAgg();
-   if(ag.cr){genNoiseT-=dt;if(genNoiseT<=0){genNoiseT=0.5;emitNoise(GEN.x,GEN.y,12);}}
-   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+(ag.cams?0.12:0))*dt;if(ag.cr)power=Math.min(100,power+4.6*Math.sqrt(ag.cr)*dt);
+   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+(ag.cams?0.12:0)+(acFan()?0.08:0))*dt;if(NET.live)netPour(dt);acUpdate(dt);
    if(power<=0){power=0;NET.fwd=true;startPowerOut();NET.fwd=false;}}}
  if(!cli){if(!PO)runAI(dt);else if(me)updatePowerOut(dt);else netPOFade(dt);}
  else if(PO){if(me&&!PO.ghost)updatePowerOut(dt);else netPOFade(dt);}
  VENT.hold=!!P.ventHold||(NET.live&&NET.G.some(g=>g.slot!==NET.slot&&!g.dead&&g.st.ventHold));
  if(STATE!=='play')return;
  if(P.role!=='m')updateScares(dt);
+ if(FUEL.run>0)FUEL.run-=dt;if(P.can>=0&&!FUEL.cans[P.can])P.can=-1;acLocal(dt);
  if(NET.live){if(!cli)netTouch();if(STATE!=='play')return;}
  else for(const a of ANIMS){if(a.hidden||a.id==='noo'||a.state==='fly'||a.state==='swoop')continue;if(Math.hypot(a.x-P.x,a.y-P.y)<0.5){jumpscare(a.id,a.state==='off'||a.state==='gone'?'touch':a.id);return;}}
  let nd_=99;if(me)for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
@@ -26,7 +27,7 @@ function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
  if(!msgCur){const tapeOn=msgQ.some(m=>m.k==='tape')&&callEnd>=0;for(let i=0;i<msgQ.length;i++){const m=msgQ[i];if(tapeOn&&m.k!=='tape')continue;const ready=m.k==='now'?true:m.k==='tape'?callEnd>=0:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:m.k==='peck'?OPH.state==='peck':m.k==='noo'?NOO.state!=='off':m.k==='noopush'?NOO.state==='push':m.k==='noopeek'?NOO.state==='peek':false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
  else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+(msgCur.hold===undefined?4.5:msgCur.hold)){msgCur=null;if(callEnd<0&&!msgQ.some(m=>typeof m.k==='number'))callEnd=gameT;}}
  if(posterCreepy>0){posterCreepy-=dt;if(posterCreepy<=0)setCreepy(false);}if(hall){hall.t-=dt;if(hall.t<=0)hall=null;}
- if(gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();
+ if(NIGHT>=2&&gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();
   if(r<0.35){hall={type:'face',t:rand(0.06,0.14),who:['gus','oph','grin'][Math.floor(Math.random()*3)]};sfxWhisper();}
   else if(r<0.6)hall={type:'text',t:0.2,text:['STAY','SMILE','BEHIND YOU','JOIN US','NO EXIT'][Math.floor(Math.random()*5)]};
   else{posterCreepy=rand(6,12);setCreepy(true);}}}

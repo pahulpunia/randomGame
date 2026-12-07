@@ -22,7 +22,7 @@ function buildSeams(faces){const at=new Map(),key=(x,z)=>x+','+z,W=0.45,yb=0.42,
   FG.tex(tex);const q=(y0,y1,v0,v1,s0,s1)=>FG.quad([p0[0],y0,p0[1]],[p1[0],y0,p1[1]],[p1[0],y1,p1[1]],[p0[0],y1,p0[1]],null,0,null,n,[[u0,v0],[u1,v0],[u1,v1],[u0,v1]],[[a0,s0,0],[a1,s0,0],[a1,s1,0],[a0,s1,0]]);
   q(0,yb,0,vb,.45,1);q(yb,WALL_H,vb,1,1,.72);if(f.top>WALL_H)q(WALL_H,f.top,0.8,1,.72,.45);};
  for(const list of at.values())for(let a=0;a<list.length;a++)for(let b=0;b<list.length;b++){if(a===b)continue;const A=faces[list[a].i],B=faces[list[b].i];
-  if(A.fam===B.fam||A.dx*B.dx+A.dz*B.dz<-0.5)continue;strip(A,list[a].end,B.fam);}}
+  if(A.fam===B.fam||A.dx*B.dx+A.dz*B.dz<-0.5)continue;if(A.fam==='wall'&&B.fam==='tile')continue;strip(A,list[a].end,B.fam);}}
 function buildLevel(){const g=WG,D4=[[1,0],[-1,0],[0,1],[0,-1]],faces=[];placePosters();
  for(let ty=0;ty<MH;ty++)for(let tx=0;tx<MW;tx++){const i=ty*MW+tx;
   if(isOpen(i)){const h=FH[i];

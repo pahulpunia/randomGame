@@ -65,7 +65,7 @@ function postPass(o){bloomPass();const u=PP.u;gl.bindFramebuffer(gl.FRAMEBUFFER,
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,BLM.a.tex);gl.uniform1i(u.uBloom,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FBO.tex);gl.uniform1i(u.uScene,0);
  gl.uniform2f(u.uRes,RW,RH);gl.uniform1f(u.uPx,RH/H);gl.uniform1f(u.uMode,GFXC.mode);gl.uniform1f(u.uTime,NOW%1000);gl.uniform1f(u.uCam,o.cam?1:0);gl.uniform1f(u.uStatic,o.st||0);gl.uniform1f(u.uRed,o.red||0);gl.uniform1f(u.uGlitch,o.glitch||0);
  gl.uniform1f(u.uGrain,(o.grain===undefined?0.035:o.grain)*GFXC.grain);gl.uniform1f(u.uLevels,GFXC.levels);gl.uniform1f(u.uBright,o.bright===undefined?1:o.bright);
- gl.uniform1f(u.uBloomK,o.bloom===undefined?0.85:o.bloom);gl.uniform1f(u.uCA,(o.ca===undefined?0.004:o.ca)*GFXC.ca);gl.uniform1f(u.uFear,o.fear||0);gl.uniform1f(u.uPulse,o.pulse||0);
+ gl.uniform1f(u.uBloomK,o.bloom===undefined?0.85:o.bloom);gl.uniform1f(u.uCA,(o.ca===undefined?0.004:o.ca)*GFXC.ca);gl.uniform1f(u.uFear,o.fear||0);gl.uniform1f(u.uPulse,o.pulse||0);gl.uniform1f(u.uDark,o.dark||0);gl.uniform1f(u.uHeat,o.heat||0);
  fsTri();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);}
 function clearGL(){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RW,RH);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);}
 function onScreen(x,y,z){const m=VP,cx=m[0]*x+m[4]*y+m[8]*z+m[12],cy=m[1]*x+m[5]*y+m[9]*z+m[13],cw=m[3]*x+m[7]*y+m[11]*z+m[15];return cw>0.05&&Math.abs(cx)<cw*1.03&&Math.abs(cy)<cw*1.05;}

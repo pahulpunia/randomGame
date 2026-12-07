@@ -15,7 +15,7 @@ function buildGuard(k){const C=GUARD_COL[k],shirt=[.2,.25,.36],pants=[.1,.1,.13]
  const head=nd(D(g=>{g.tex('white').cyl(0,-0.03,0,0.035,0.035,0.05,6,skin).sph(0,0.085,0.005,0.075,0.088,0.08,10,8,skin)
   .cyl(0,0.13,0,0.083,0.079,0.06,12,cap).box(0,0.135,0.08,0.15,0.012,0.08,blk).cyl(0,0.13,0,0.085,0.085,0.016,12,C,0.3)
   .box(0,0.16,0.078,0.025,0.025,0.006,[.9,.78,.32],0.25).box(-0.028,0.095,0.073,0.018,0.01,0.006,[.05,.04,.04]).box(0.028,0.095,0.073,0.018,0.01,0.006,[.05,.04,.04]);}),[0,0.34,0]);
- const lens=nd(D(g=>{g.tex('white').cyl(0,0,0,0.021,0.021,0.006,8,[1,.95,.8],0);}),[0,-0.565,0.02]);
+ const lens=nd(D(g=>{g.tex('white').cyl(0,0,0,0.021,0.021,0.006,8,[1,.95,.8],0);}),[0,-0.484,0.02]);
  const legL=leg(-0.07),legR=leg(0.07),armL=arm(-0.19,false),armR=arm(0.19,true);armR.kids.push(lens);
  torso.kids.push(head,armL,armR);hips.kids.push(torso,legL,legR);root.kids.push(hips);
  return{root,hips,torso,head,legL,legR,armL,armR,lens,col:C};}

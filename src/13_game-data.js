@@ -24,20 +24,24 @@ const MSGS={
   [35,"DOORS AND CAMERAS EAT POWER, AND THE CAMERAS ONLY WORK FROM THE OFFICE. OKAY. I'LL CALL IF I THINK OF ANYTHING."],
   ['oph',"ME AGAIN. OPHELIA'S UP. THE OWL. SHE ONLY MOVES WHEN NOBODY'S LOOKING AT HER, SO... KEEP LOOKING."],
   ['peck',"THAT TAPPING? SHE'S AT YOUR DOOR. KEEP IT SHUT AND SHE'LL GET BORED AND FLY OFF. SHE HATES BRIGHT LIGHT, TOO."],
-  ['pow',"QUICK ONE: IF YOUR POWER GETS LOW, THERE'S A GENERATOR OFF THE WEST HALL. IT'S LOUD, THOUGH. REAL LOUD."]],
+  ['pow',"QUICK ONE: IF YOUR POWER GETS LOW, THE GENERATOR OFF THE WEST HALL RUNS ON GAS. THERE ARE CANS LYING AROUND. GRAB ONE AND POUR IT IN."]],
  2:[[7,"HEY, YOU CAME BACK. GOOD. THEY'RE A LITTLE MORE ACTIVE TONIGHT. PROBABLY THE HUMIDITY."],
   [16,"TIP FOR OPHELIA: SHE FREEZES ON CAMERA TOO. YOU DON'T HAVE TO STAND THERE STARING AT HER ALL NIGHT."],
   ['grin',"SEE THE APPLAUSE SIGN LIT UP? THAT'S MR. GRIN. HE WANTS TO PLAY HIDE AND SEEK. FIND HIS SMILE WITH YOUR LIGHT OR ON A CAMERA BEFORE THE SIGN GOES OUT."],
   ['pup',"IF THE BAND STARTS JERKING AROUND LIKE PUPPETS, HE'S PULLING THEIR STRINGS. THERE'S A RIG BEHIND THE STAGE. CUT THEM."],
-  ['pow',"GENERATOR, WEST HALL. YOU REMEMBER."]],
+  ['pow',"GENERATOR, WEST HALL. GAS CANS. YOU REMEMBER."]],
  3:[[7,"NIGHT THREE. QUICK ONE TONIGHT, I'VE GOT A LOT ON MY PLATE."],
   [14,"IF YOU HEAR CLATTERING BEHIND YOU, TURN AROUND. AND DON'T STARE AT THE POSTERS TOO LONG. DON'T ASK WHY."],
   ['noo',"HEAR SOMETHING SLIDING AROUND IN THE CEILING? THAT'S NOODLES. HE GOT INTO THE VENTS IN '86 AND WE NEVER GOT HIM OUT."],
   ['noopush',"IF THE VENT OVER YOUR HEAD STARTS RATTLING, GRAB THE HANDLE AND HOLD IT SHUT. DON'T LET GO UNTIL HE GIVES UP."],
   ['noopeek',"AND IF HE'S HANGING OUT OF A VENT, DON'T WALK UNDER HIM. A LITTLE LIGHT IN HIS EYES SENDS HIM BACK UP."],
   ['grin',"APPLAUSE SIGN'S ON. YOU KNOW THE DRILL."]],
- 4:[[7,"HELLO? HELLO. YOU'RE NOT DALE.",{style:'other'}],[15,"DALE DOESN'T WORK HERE ANYMORE. NOBODY ANSWERS THIS PHONE BUT ME.",{style:'other'}],[25,"KEEP SMILING, NEW HIRE. THE BAND LIKES YOU.",{style:'other'}]],
- 5:[[7,"NIGHT FIVE. LAST ONE THIS WEEK. LISTEN... SOMEBODY'S BEEN CALLING THIS LINE AT NIGHT."],[17,"IF IT ISN'T ME ON THE PHONE, HANG UP. DON'T TALK TO HIM."]],
+ 4:[[7,"HEADS UP BEFORE YOU START: THE AC IN THE OFFICE IS BUSTED. REPAIR GUY CAN'T COME TILL MONDAY."],
+  [16,"SO DON'T KEEP BOTH DOORS SHUT TOO LONG, OR YOU'LL RUN OUT OF AIR IN THERE. IF THINGS START GOING DARK, OPEN ONE UP."],
+  [32,"HELLO? HELLO. YOU'RE NOT DALE.",{style:'other'}],[40,"DALE DOESN'T WORK HERE ANYMORE. NOBODY ANSWERS THIS PHONE BUT ME.",{style:'other'}],[50,"KEEP SMILING, NEW HIRE. THE BAND LIKES YOU.",{style:'other'}]],
+ 5:[[7,"NIGHT FIVE. LAST ONE THIS WEEK. BAD NEWS: THE AC'S GOTTEN WORSE. IT'S LIKE AN OVEN IN THAT OFFICE."],
+  [17,"WHEN IT GETS HOT, RUN THE LITTLE FAN ON THE DESK. IT EATS POWER, THOUGH, SO SHUT IT OFF WHEN YOU CAN."],
+  [28,"AND LISTEN... SOMEBODY'S BEEN CALLING THIS LINE AT NIGHT. IF IT ISN'T ME ON THE PHONE, HANG UP."]],
  6:[[7,"WHY ARE YOU STILL HERE? NOBODY IS SCHEDULED TONIGHT."],[17,"...WHO LET YOU IN?"],[26,"LISTEN TO ME. GET OUT OF THE BUILDING BEFORE HE-",{cut:true}]],
  7:[[6,"YOU FOUND ALL OF MY TAPES.",{style:'other'}],[13,"THEN YOU KNOW WHO I AM. AND YOU KNOW WHAT I WANT.",{style:'other'}],[22,"ONE LAST SHOW. THE WHOLE BAND IS AWAKE TONIGHT.",{style:'other'}]]};
 const WAYPOINTS=[[15.5,3.5],[10,6.5],[21,6.5],[15.5,9.5],[15.5,12.5],[3,9.5],[28,9],[26,2],[5,2],[11.5,16],[19.5,16],[5,19],[25,19],[15.5,16],[12.5,21.5],[19.5,21.5]];
@@ -50,6 +54,8 @@ const TIPS={gus:"Gus spots you easily in light or with your flashlight on. Turn 
  oph:"Ophelia can't move while you watch her, in person or on camera. If you hear clattering or wings behind you, turn around. Tapping on a door means she's right outside it: keep it shut and she flies off. Hold your light on her face to scare her away.",
  noo:"Noodles crawls through the ceiling vents. When the vent in the office rattles, hold its handle until he gives up. Don't walk under a vent he's hanging out of; a bit of light in his eyes sends him back up.",
  grin:"When the APPLAUSE sign lights up, Mr. Grin is hiding somewhere. Find him before it goes out: hold your flashlight on his smile, or keep him on a camera. If you can't, shut both office doors.",
+ air:"The AC is broken. Shutting both office doors uses up the air: when the picture starts closing in, open a door for a few seconds.",
+ heat:"The office heats up from night 5. When the picture starts to shimmer, run the desk fan, then switch it off again to save power.",
  touch:"The mascots are dangerous even when they're standing still. Don't walk into them."};
 const MBOX=[[76,2],[81,1],[83,1],[84,2],[83,1],[81,1],[80,2],[76,2],[77,1],[76,1],[74,1],[72,1],[71,2],[69,3],[0,2]];
 const STAM_MAX=3.5,PR=0.22;

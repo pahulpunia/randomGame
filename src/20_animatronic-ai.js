@@ -5,7 +5,7 @@ function pickRoam(a){a.lurked=false;let w;const r=Math.random();
  else if(r<0.75){const s=WAYPOINTS.slice().sort((p,q)=>Math.hypot(p[0]-P.x,p[1]-P.y)-Math.hypot(q[0]-P.x,q[1]-P.y));w=s[Math.floor(Math.random()*3)];}
  else w=WAYPOINTS[Math.floor(Math.random()*WAYPOINTS.length)];
  if(!setPath(a,w[0],w[1],true))a.path=[];}
-function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=(P.flash&&!P.cams&&!PO)?9.5:(pl>0.12?6.5:2.8);if(P.crank)range=12;if(d>range)return false;
+function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=(P.flash&&!P.cams&&!PO)?9.5:(pl>0.12?6.5:2.8);if(d>range)return false;
  if(a.state!=='hunt'&&a.state!=='charge'&&d>2.2){const f=(Math.cos(a.face)*(P.x-a.x)+Math.sin(a.face)*(P.y-a.y))/d;if(f<0.3)return false;}
  return los(a.x,a.y,P.x,P.y);}
 // Gus hears footsteps: walking carries about 2.4 tiles, running 6.5 (less through walls). Right next to him, he always notices you.
@@ -61,6 +61,8 @@ function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.wal
 // she can swoop at you if you leave her unwatched; catch her in the act and she drops to the floor.
 // States: off, on (hopping), peck (at a shut door), fly (flying away), swoop (flying at you).
 function ophClear(x0,y0,x1,y1){const n=Math.ceil(Math.hypot(x1-x0,y1-y0)/0.15);for(let i=1;i<n;i++)if(solidA(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n))return false;return true;}
+// how high she can fly here without her head going through the ceiling
+function ophCeil(a){const i=clamp(Math.floor(a.y),0,MH-1)*MW+clamp(Math.floor(a.x),0,MW-1);return Math.max(0.05,CH[i]-FH[i]-1.3);}
 function ophDoorAt(a){const tx=Math.floor(a.x),ty=Math.floor(a.y);for(const d of DOORS)if(tx===d.ox&&ty===d.oy)return d;return null;}
 function updateOph(a,dt){const c=NC.oph;
  if(a.state==='off'){if(gameT>=c.start){a.state='on';a.moveT=c.interval;sfxHoot(a.x,a.y,2);}return;}
@@ -97,7 +99,7 @@ function ophFlee(a,scared){a.fear=0;a.pd=null;a.wasObs=false;
  a.path=p;a.state='fly';a.fh=Math.max(a.fh||0,0.05);a.flapT=0;a.hidden=false;sfxFlap(a.x,a.y,1.2);}
 function ophFly(a,dt,dP){const sw=a.state==='swoop';a.flapT-=dt;if(a.flapT<=0){a.flapT=sw?0.15:0.24;sfxFlap(a.x,a.y,sw?1:0.8);}
  if(sw){// straight at you, about chest height; if you catch her in the act she drops and freezes
-  a.fh+=(0.5-a.fh)*Math.min(1,dt*6);a.face=Math.atan2(P.y-a.y,P.x-a.x);
+  a.fh+=(Math.min(0.5,ophCeil(a))-a.fh)*Math.min(1,dt*6);a.face=Math.atan2(P.y-a.y,P.x-a.x);
   if(a.obs||PO){a.state='on';a.fh=0;a.variant=4;a.settle=0.25;a.moveT=NC.oph.interval*1.5;a.unseen=0;a.wasObs=true;a.jumped=false;sfxServo(a.x,a.y);return;}
   const st=5.2*dt,k=Math.min(st,Math.max(0,dP-0.5))/Math.max(dP,1e-3),nx=a.x+(P.x-a.x)*k,ny=a.y+(P.y-a.y)*k;
   if(solidA(nx,ny)){a.state='on';a.fh=0;return;}a.x=nx;a.y=ny;
@@ -105,7 +107,7 @@ function ophFly(a,dt,dP){const sw=a.state==='swoop';a.flapT-=dt;if(a.flapT<=0){a
  // flying away along her path; she comes down for the last tile and hoots once she's landed
  if(!a.path.length){a.state='on';a.fh=0;a.moveT=NC.oph.interval*3+rand(2,5);a.unseen=0;a.variant=0;a.ctlFly=false;sfxHoot(a.x,a.y,1);return;}
  const n=a.path[0],tx=n.x+0.5,ty=n.y+0.5,dx=tx-a.x,dy=ty-a.y,dd=Math.hypot(dx,dy),st=4.4*dt;
- a.fh+=((a.path.length<=1&&dd<1.2?0:1.05)-a.fh)*Math.min(1,dt*3.5);a.face=Math.atan2(dy,dx);
+ a.fh+=((a.path.length<=1&&dd<1.2?0:Math.min(1.05,ophCeil(a)))-a.fh)*Math.min(1,dt*3.5);a.face=Math.atan2(dy,dx);
  if(dd<=st){a.x=tx;a.y=ty;a.path.shift();}else{a.x+=dx/dd*st;a.y+=dy/dd*st;}}
 // updateGrin: see MR. GRIN (25c_grin.js)
 function startPowerOut(){PO={t:0,phase:0,dur:rand(8,16),t2:0,t3:0,noteT:0,mi:0,steps:0};

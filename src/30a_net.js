@@ -6,7 +6,7 @@
 // WebRTC handshake along. After that the game talks directly between the players' browsers.
 const NET={on:false,host:false,live:false,started:false,mode:'coop',code:'',ws:null,peers:[],slot:-1,players:[],mascot:-1,night:1,
  G:[],tg:null,fwd:false,ctl:'gus',snap:null,snapNew:false,sendT:0,view:'home',status:'',err:'',ended:null,abCD:0,ab2CD:0,ctlCD:0,joinTO:0,bg:null};
-const NET_V=2,NET_MAX=4,NET_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+const NET_V=3,NET_MAX=4,NET_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
 const NET_SPAWN=[[16,21.4],[15.1,21.7],[16.9,21.7],[16,20.75]];
 const NET_AV=[],RSP=new Float32Array(9),RSD=new Float32Array(9),RSC=new Float32Array(9),RS0=new Float32Array(9);
 const MASC_NAME={gus:'GUS',oph:'OPHELIA',grin:'MR. GRIN',noo:'NOODLES'},MASC_EYE={gus:1.2,oph:1.26,grin:1.28,noo:0},MASC_IDS=['gus','oph','grin','noo'];
@@ -66,7 +66,7 @@ function netToHost(o,u){const p=NET.peers[0];if(p)netSend(p,o,u);}
 function netDrop(p){const i=NET.peers.indexOf(p);if(i<0)return;NET.peers.splice(i,1);try{p.pc.close();}catch(e){}
  if(!NET.host){if(NET.on)netFail(NET.live||NET.slot>=0?'The host left the game.':'Lost the connection to the host.');return;}
  if(p.slot<0)return;const pl=NET.players.find(q=>q.slot===p.slot);NET.players=NET.players.filter(q=>q.slot!==p.slot);
- if(NET.live){const g=NET.G.find(q=>q.slot===p.slot);if(g){g.gone=true;g.dead=true;g.st.dead=true;g.peer=null;}netAll({t:'left',s:p.slot});
+ if(NET.live){const g=NET.G.find(q=>q.slot===p.slot);if(g){g.gone=true;g.dead=true;g.st.dead=true;g.peer=null;fuelDrop(g.slot,g.st.x,g.st.y);}netAll({t:'left',s:p.slot});
   toast={t:2.5,s:(pl?pl.name:'A PLAYER')+' DISCONNECTED'};if(NET.mascot===p.slot){NET.mascot=-1;netRelease();}}
  else{if(NET.mascot===p.slot)NET.mascot=-1;netLobby();}}
 function netReset(){clearTimeout(NET.joinTO);clearTimeout(NET.joinTO2);netTrkClose();
@@ -101,7 +101,9 @@ function netHostMsg(p,m){
  if(m.t==='i')netGuardIn(g,m);
  else if(m.t==='door'){const d=DOORS[m.i];if(d&&!g.dead&&g.role==='g')netAs(g,()=>{NET.fwd=true;toggleDoor(d);NET.fwd=false;});}
  else if(m.t==='act'){if(g.role==='m')netAct(m.k,m.v);}
- else if(m.t==='dead'){if(!g.dead){g.dead=true;g.st.dead=true;netAll({t:'down',s:g.slot});netDown(g.slot);}}}
+ else if(m.t==='dead'){if(!g.dead){g.dead=true;g.st.dead=true;fuelDrop(g.slot,g.st.x,g.st.y);netAll({t:'down',s:g.slot});netDown(g.slot);}}
+ else if(m.t==='can'){const c=FUEL.cans[m.i];if(c&&c.st===0&&!g.dead&&g.role==='g'&&!FUEL.cans.some(q=>q.st===1&&q.by===g.slot)&&Math.hypot(c.x-g.st.x,c.y-g.st.y)<1.8){c.st=1;c.by=g.slot;}}
+ else if(m.t==='fan'){if(!g.dead&&inOffice(g.st.x,g.st.y))fanOn=!fanOn;}}
 function netCliMsg(m){switch(m.t){
  case'welcome':NET.slot=m.slot;clearTimeout(NET.joinTO);clearTimeout(NET.joinTO2);NET.status='CONNECTED. WAITING FOR THE HOST TO START.';netTrkClose();sfxBlip(640);mpRefresh();break;
  case'bye':netFail(m.why);break;
@@ -157,6 +159,9 @@ function netAs(g,fn){if(!g||g.slot===NET.slot){NET.tg=null;fn();return;}
  try{fn();}finally{NSWAP.forEach((k,i)=>{P[k]=keep[i];});NET.tg=null;if(toast!==tst){const t=toast;toast=tst;if(t&&g.peer)netSend(g.peer,{t:'toast',s:t.s,d:t.t});}}}
 function netAgg(){if(!NET.live)return{cr:P.crank?1:0,cams:P.cams?1:0,fl:P.flash?1:0};const r={cr:0,cams:0,fl:0};
  for(const g of NET.G){if(g.dead||g.role!=='g')continue;const s=g.slot===NET.slot?P:g.st;if(s.crank)r.cr++;if(s.cams)r.cams++;if(s.flash)r.fl++;}return r;}
+// host: remote guards holding USE at the generator with a can pour it in
+function netPour(dt){for(const g of netGuards()){if(g.slot===NET.slot)continue;const i=FUEL.cans.findIndex(c=>c.st===1&&c.by===g.slot);
+ if(i>=0&&g.st.crankHold&&Math.hypot(g.st.x-GEN.x,g.st.y-GEN.y)<2){g.pour=(g.pour||0)+dt;if(g.pour>=FUEL_POUR){fuelUse(i);g.pour=0;}}else g.pour=0;}}
 function netRigHold(){if(!NET.live)return!!P.rigHold;return NET.G.some(g=>!g.dead&&g.role==='g'&&g.st.rigHold);}
 function runAI(dt){
  if(!NET.live){for(const a of ANIMS)a.camObs=P.cams&&a.obs;updateGus(GUS,dt);if(STATE==='play')updateOph(OPH,dt);if(STATE==='play')updateGrin(GRIN,dt);if(STATE==='play')updateNoo(NOO,dt);return;}
@@ -166,10 +171,10 @@ function runAI(dt){
  finally{NET.fwd=false;}}
 function netTouch(){for(const g of netGuards())netAs(g,()=>{for(const a of ANIMS){if(a.hidden||g.dead||a.id==='noo'||a.state==='fly'||a.state==='swoop')continue;if(Math.hypot(a.x-P.x,a.y-P.y)<0.5){jumpscare(a.id,a.state==='off'||a.state==='gone'?'touch':a.id);return;}}});
  if(!NET.G.some(g=>!g.dead&&g.role==='g'))netEnd('lose');}
-function netKill(g,who,cause){if(g.dead)return;g.dead=true;g.st.dead=true;if(g.peer)netSend(g.peer,{t:'kill',w:who,c:cause||who});netAll({t:'down',s:g.slot});netDown(g.slot);
+function netKill(g,who,cause){if(g.dead)return;g.dead=true;g.st.dead=true;fuelDrop(g.slot,g.st.x,g.st.y);if(g.peer)netSend(g.peer,{t:'kill',w:who,c:cause||who});netAll({t:'down',s:g.slot});netDown(g.slot);
  const a=ANIMS.find(q=>q.id===who);if(a&&!PO)netAfterKill(a);}
 // the local player just died (any cause)
-function netLocalDead(who){const me=netMe();if(me){me.dead=true;me.st.dead=true;}
+function netLocalDead(who){const me=netMe();if(me){me.dead=true;me.st.dead=true;}if(NET.host)fuelDrop(NET.slot,P.x,P.y);P.can=-1;
  if(NET.host){netAll({t:'down',s:NET.slot});const a=ANIMS.find(q=>q.id===who);if(a&&!PO)netAfterKill(a);}else netToHost({t:'dead'});}
 function netDown(s){const g=NET.G.find(q=>q.slot===s);if(!g)return;g.dead=true;g.st.dead=true;if(s!==NET.slot&&STATE==='play'){toast={t:2.6,s:g.name+' IS DOWN'};sfxStinger(0.45);}}
 // after a kill the mascot backs off, so the next guard gets a fair chance
@@ -269,7 +274,7 @@ function netMascPrompt(){const a=ANIMS.find(q=>q.id===NET.ctl),cd=v=>v>0?' ('+Ma
 
 // ---- snapshots (host to all) and inputs (player to host) ----
 const netFlags=s=>(s.flash?1:0)|(s.cams?2:0)|(s.crank?4:0)|(s.crankHold?8:0)|(s.rigHold?16:0)|(s.dead?32:0)|(s.ventHold?64:0);
-function netSnapOut(){const r=netR;return{t:'s',g:r(gameT),p:r(power),u:usage(),po:PO?1:0,c:NET.ctl,
+function netSnapOut(){const r=netR;return{t:'s',g:r(gameT),p:r(power),u:usage(),po:PO?1:0,c:NET.ctl,fu:FUEL.cans.map(c=>[r(c.x),r(c.y),c.st,c.by]),fr:r(FUEL.run),ac:[r(OAC.air),r(OAC.heat),fanOn?1:0],
  d:DOORS.map(d=>[r(d.open),d.target,d.shake>0?1:0,d.jam>0?1:0]),
  m:ANIMS.map(a=>[r(a.x),r(a.y),r(a.face),a.state,(a.hidden?1:0)|(a.moving?2:0)|(a.oa?4:0),a.variant|0,r(a.jit||0),r(a.burn||0),r(a.lurkV||0),r(a.lurkDur||0),r(a.timer||0),r(a.bangT||0),r(a.bangPh||0),a.frame|0,r(a.settle||0),r(a.unseen||0),a.bangArm|0,r(a.fh||0),r(a.fear||0),a.g|0,a.ng|0,r(a.prog||0),r(a.push||0),r(a.res||0),r(a.drop||0),r(a.under||0),r(a.forced||0),r(a.doorT||0),r(a.doorCD||0),r(a.ventCD||0),a.bangs|0,a.pecked?1:0]),
  hs:[r(HS.t),r(HS.dur),r(HS.litT),r(HS.seenT),r(HS.showT)],pu:[r(PUP.T),r(PUP.cut)],
@@ -298,6 +303,8 @@ function netApplySnap(dt){const s=NET.snap;gameT+=dt;
   if(GRIN.state==='hide'){const left=1-HS.t/HS.dur;applauseLevel(left>0.25?1:(Math.random()<0.18?0.15:left*4));}else applauseLevel(0);
   for(const e of s.pl){const g=NET.G.find(q=>q.slot===e[0]);if(!g||g.slot===NET.slot)continue;const st=g.st,f=e[6];
    st.x=e[1];st.y=e[2];st.a=e[3];st.pitch=e[4];st.fy=e[5];st.flash=!!(f&1);st.cams=!!(f&2);st.crank=!!(f&4);st.ventHold=!!(f&64);st.dead=!!(f&32);if(st.dead)g.dead=true;st.mv=e[7];st.bob=e[8];}
+  if(s.fu){FUEL.cans=s.fu.map((v,i)=>({x:v[0],y:v[1],st:v[2],by:v[3],r:(FUEL.cans[i]&&FUEL.cans[i].r)||i*1.7}));FUEL.run=s.fr||0;P.can=FUEL.cans.findIndex(c=>c.st===1&&c.by===NET.slot);}
+  if(s.ac){OAC.air=s.ac[0];OAC.heat=s.ac[1];fanOn=!!s.ac[2];}
   if(s.po&&!PO)netPowerOut();}
  for(const d of DOORS){if(d.nopen!==undefined){const k=Math.min(1,dt*12);d.open+=(d.nopen-d.open)*k;}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
  for(const a of ANIMS){if(P.role==='m'&&NET.ctl===a.id&&a!==GRIN&&a!==NOO&&!(a===OPH&&(a.state==='fly'||a.state==='peck'||a.state==='swoop'))&&!(a.forced>0)){a.x=P.x;a.y=P.y;a.face=P.a;continue;}if(a.nx===undefined||(PO&&a===GRIN))continue;
@@ -314,8 +321,11 @@ function netUpdateAvatars(dt){NET_AV.length=0;RSC.fill(0);if(!NET.live)return;le
  for(const g of NET.G){if(g.slot===NET.slot||g.role!=='g'||g.dead||g.gone)continue;const s=g.st;
   if(Math.hypot(s.x-s.vx,s.y-s.vz)>2){s.vx=s.x;s.vz=s.y;s.va=s.a;}else{s.vx+=(s.x-s.vx)*k;s.vz+=(s.y-s.vz)*k;s.va+=wrapA(s.a-s.va)*k;}
   poseGuard(g.mdl,{vx:s.vx,vz:s.vz,fy:s.fy,a:s.va,pitch:s.pitch,mv:s.mv,bob:s.bob,flash:s.flash&&!PO,cams:s.cams},dt);NET_AV.push({g,vx:s.vx,vz:s.vz,fy:s.fy,mdl:g.mdl});
-  if(s.flash&&!s.cams&&!PO&&n<3){const cp=Math.cos(s.pitch),fx=Math.cos(s.va),fz=Math.sin(s.va),rx=-fz,rz=fx;
-   RSP[n*3]=s.vx+fx*0.22+rx*0.17;RSP[n*3+1]=s.fy+0.72;RSP[n*3+2]=s.vz+fz*0.22+rz*0.17;RSD[n*3]=cp*fx;RSD[n*3+1]=Math.sin(s.pitch);RSD[n*3+2]=cp*fz;
+  // their footsteps: quiet, ordinary shoes
+  const sb=Math.sin(s.bob*2);if((g.pb||0)>0&&sb<=0&&s.mv>0.1)playS(inOffice(s.vx,s.vz)?'step_k':'step_c',{x:s.vx,y:s.vz,max:12,vol:0.1+0.12*Math.min(1,s.mv),lp:2200,rev:0.15,vary:0.1});g.pb=sb;
+  if(s.flash&&!s.cams&&!PO&&n<3){const cp=Math.cos(s.pitch),fx=Math.cos(s.va),fz=Math.sin(s.va);
+   // the beam starts at the torch's lens
+   worldOf(g.mdl.root,IDM);const L=xform(g.mdl.lens.wm,[0,0,0]);RSP[n*3]=L[0];RSP[n*3+1]=L[1];RSP[n*3+2]=L[2];RSD[n*3]=cp*fx;RSD[n*3+1]=Math.sin(s.pitch);RSD[n*3+2]=cp*fz;
    RSC[n*3]=1.5;RSC[n*3+1]=1.38;RSC[n*3+2]=1.12;n++;}}}
 function netDrawAvatars(){for(const v of NET_AV)drawTree(v.mdl.root,IDM);}
 

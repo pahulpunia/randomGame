@@ -4,7 +4,7 @@
 let EV={},sighting=null;
 const ARCADE_POS=[3.2,9.0],DRAWING_POS=[16.92,22.98];
 // which events run on which night
-const EVN={stare:[1],window:[1,6,7],arcade:{1:130,6:60,7:40},lights:{1:200,6:150,7:100},drawing:[1,7],finale:[1],surge:{2:120,6:240,7:200},audience:[3,7],camMsg:[5,6,7]};
+const EVN={stare:[1],window:[1,6,7],arcade:{2:150,6:60,7:40},lights:{3:200,6:150,7:100},drawing:[2,7],finale:[1],surge:{4:160,6:240,7:200},audience:[3,7],camMsg:[5,6,7]};
 function resetEvents(playing){if(EV.drawn)swapTex('drawing',0);if(EV.arcadeOn)swapTex('arcadeS',0);
  for(const L of LIGHTS)L.ev=undefined;GUS.stare=null;sighting=null;
  EV={stare:0,stareT:0,windowDone:false,arcadeOn:false,arcadeT:0,lights:0,lightsT:0,lightsI:0,drawn:false,drawSeen:false,drawT:0,finale:false,surge:0,surgeT:0,lampT:0,cut:0,cutT:0,camMsgT:0,camMsgCam:-1};

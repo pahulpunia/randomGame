@@ -28,7 +28,7 @@ function updateScares(dt){updateFear(dt);updatePhantom(dt);
  if(!PO){thunderT-=dt;if(thunderT<=0){thunderT=rand(55,120);sfxThunder();setTimeout(()=>{if(STATE==='play'&&!PO)for(const L of LIGHTS)if(Math.random()<0.6)L.gf=rand(0.05,0.25);},250);}}
  lampFlick=(GUS.state==='lurk'||GUS.state==='door'||(GRIN.state==='show'&&!GRIN.hidden))?1:0;
  const early=gameT<HOUR*(NIGHT>=3?0.8:1.6);
- if(!PO&&!early&&!P.cams&&!phantom){phantomT-=dt;if(phantomT<=0)phantomT=spawnPhantom()?rand(45,90)/(1+NIGHT*0.12):rand(6,12);}
+ if(!PO&&!early&&NIGHT>=2&&!P.cams&&!phantom){phantomT-=dt;if(phantomT<=0)phantomT=spawnPhantom()?rand(45,90)/(1+NIGHT*0.12):rand(6,12);}
  if(!PO&&P.cams&&NIGHT>=2&&!phantom&&gameT>HOUR){camHallT-=dt;if(camHallT<=0){camHallT=rand(35,80);spawnCamPhantom();}}
  // footsteps that copy yours from behind, with one extra step after you stop
  if(!PO&&!early&&!echo&&!inOffice(P.x,P.y)){echoT-=dt;if(echoT<=0&&P.mv>0.3){echoT=rand(70,140);echo={n:3+Math.floor(Math.random()*4)};}}

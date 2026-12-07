@@ -21,7 +21,7 @@ function dest(node,x,y,maxD,rev){if(x===undefined){node.connect(MASTER);if(rev){
  const gn=G(g);node.connect(gn);let last=gn;if(occ){const lp=F('lowpass',700);gn.connect(lp);last=lp;}
  if(AC.createStereoPanner){const pn=AC.createStereoPanner(),rx=-Math.sin(P.a),ry=Math.cos(P.a);pn.pan.value=d>0.05?clamp((dx*rx+dy*ry)/d,-1,1)*0.9:0;last.connect(pn);pn.connect(MASTER);}else last.connect(MASTER);
  const s=G((rev||0.3)+0.5*d/maxD);last.connect(s);s.connect(REV);}
-function sfxStep(v){if(!AC)return;if(playS(inOffice(P.x,P.y)?'step_k':'step_c',{vol:0.3+0.45*v,rev:0.06,vary:0.08}))return;const t=tnow(),n=N(),f=F('lowpass',300+Math.random()*200,0.7),g=G(0);n.connect(f);f.connect(g);dest(g,undefined,undefined,0,0.08);env(g,t,0.006,0.2*v,0.11);n.start(t,Math.random()*1.5);n.stop(t+0.15);}
+function sfxStep(v){if(!AC)return;if(playS(inOffice(P.x,P.y)?'step_k':'step_c',{vol:0.12+0.2*v,lp:2400,rev:0.06,vary:0.08}))return;const t=tnow(),n=N(),f=F('lowpass',300+Math.random()*200,0.7),g=G(0);n.connect(f);f.connect(g);dest(g,undefined,undefined,0,0.08);env(g,t,0.006,0.2*v,0.11);n.start(t,Math.random()*1.5);n.stop(t+0.15);}
 function sfxThud(x,y,v){if(!AC||!near(x,y,18))return;v=v||1;const t=tnow(),o=O('sine',75),g=G(0);o.connect(g);dest(g,x,y,18,0.3);o.frequency.setValueAtTime(75,t);o.frequency.exponentialRampToValueAtTime(32,t+0.18);env(g,t,0.005,0.7*v,0.2);o.start(t);o.stop(t+0.26);
  const n=N(),bp=F('bandpass',380+Math.random()*140,14),g2=G(0);n.connect(bp);bp.connect(g2);dest(g2,x,y,18,0.3);env(g2,t,0.002,0.5*v,0.12);n.start(t,Math.random());n.stop(t+0.16);}
 function sfxClatter(x,y){if(!AC||!near(x,y,20))return;if(playS('clank_1',{x,y,max:20,vol:0.55,rate:1.25,vary:0.1,rev:0.4})){playS('servo',{x,y,max:20,vol:0.45,rate:1.35,delay:0.04});playS('squeak_1',{x,y,max:16,vol:0.35,rate:1.1,delay:0.18});return;}const t=tnow();for(let k=0;k<6;k++){const tt=t+k*0.035+Math.random()*0.03,n=N(),bp=F('bandpass',1800+Math.random()*3000,9),g=G(0);n.connect(bp);bp.connect(g);dest(g,x,y,20,0.35);env(g,tt,0.002,0.6,0.035);n.start(tt,Math.random());n.stop(tt+0.06);}
@@ -69,7 +69,7 @@ function setLoops(){if(!loops)return;const pl=STATE==='play';setL('fan',0);setL(
  if(SL){setG(SL.amb_rain,menu?0.2:pl?0.12:0.1);setG(SL.amb_horror,menu?0.22:0,1.2);setG(SL.amb_drone,pl?0.14:menu?0.09:0.07);setG(SL.amb_vent,pl?0.05:0);if(!pl){for(const k of['static','gen','motor','buzz','tick'])setG(SL[k],0,0.1);}}}
 function updateLoops(){if(!loops)return;ensureSampleLoops();const od=Math.hypot(P.x-16.7,P.y-19.3);setL('fan',(!PO&&power>0&&fanOn)?0.032*Math.max(0,1-od/7):0,0.25);
  const hs=SL&&SL.static,hg=SL&&SL.gen;setL('stat',P.cams&&!hs?0.03+Math.min(1,camStatic)*0.25:0,0.05);if(hs)setG(SL.static,P.cams?0.05+Math.min(1,camStatic)*0.35:0,0.05);
- setL('gen',P.crank&&!hg?0.22:0,0.1);if(hg)setG(SL.gen,P.crank?0.55:0,0.15);
+ setL('gen',FUEL.run>0&&!hg?0.1:0,0.3);if(hg)setG(SL.gen,FUEL.run>0?0.25:0,0.4);
  if(SL){const gm=GUS.state!=='off'&&!GUS.hidden&&!PO?(GUS.moving?(GUS.state==='hunt'||GUS.state==='charge'?0.5:0.32):0.07):0;spatialL(SL.motor,GUS.x,GUS.y,gm,13);
   if(SL.motor)SL.motor.s.playbackRate.setTargetAtTime(GUS.moving?(GUS.state==='charge'?1.25:GUS.state==='hunt'?1.12:0.92):0.7,tnow(),0.2);
   const BL=LIGHTS[5];spatialL(SL.buzz,BL.x,BL.z,0.22*BL.cur,8);spatialL(SL.tick,16.0,19.05,PO?0:0.1,4.5);setG(SL.amb_vent,(!PO&&power>0)?0.05:0.01,0.5);}}
@@ -108,7 +108,7 @@ function loadSfx(){if(sfxLoading||!AC)return;sfxLoading=true;
  for(const k in SFX_DATA){try{const bin=atob(SFX_DATA[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const r=AC.decodeAudioData(u.buffer,b=>{SFXB[k]=b;},()=>{});if(r&&r.catch)r.catch(()=>{});}catch(e){}}}
 // 'bang' picks one of bang_1, bang_2, ... at random.
-function sbuf(name){const b=SFXB[name];if(b)return b;const g=[];for(let i=1;i<9;i++){const v=SFXB[name+'_'+i];if(v)g.push(v);}return g.length?g[(Math.random()*g.length)|0]:null;}
+function sbuf(name){const b=SFXB[name];if(b)return b;const g=[];for(let i=1;i<9;i++){const v=SFXB[name+'_'+i]||SFXB[name+i];if(v)g.push(v);}return g.length?g[(Math.random()*g.length)|0]:null;}
 // o: x,y (world position, omit for UI sounds), max (hearing distance), vol, rate, vary (random pitch), lp/hp (filters), dist (drive), rev (reverb send), delay.
 function playS(name,o){if(!AC)return null;const b=sbuf(name);if(!b)return null;o=o||{};if(o.x!==undefined&&!near(o.x,o.y,o.max||20))return true;
  const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=(o.rate||1)*(1+(o.vary===undefined?0.05:o.vary)*(Math.random()*2-1));
@@ -171,3 +171,7 @@ function sfxSlither(x,y){if(!AC||!near(x,y,15))return;const t=tnow(),n=N(),bp=F(
 // a loose grate shaking in its frame
 function sfxRattle(x,y,v){if(!AC||!near(x,y,18))return;v=v||1;const t=tnow();playS('clank_1',{x,y,max:18,vol:0.4*v,rate:rand(1.6,2.0),vary:0.1,rev:0.3});
  for(let k=0;k<3;k++){const tt=t+k*rand(0.03,0.06),n=N(),bp=F('bandpass',rand(1800,2800),5),g=G(0);n.connect(bp);bp.connect(g);dest(g,x,y,18,0.3);env(g,tt,0.001,0.5*v,0.05);n.start(tt,Math.random());n.stop(tt+0.08);}}
+// gas glugging out of a can into the generator's tank
+function sfxGlug(x,y){if(!AC||!near(x,y,12))return;const t=tnow();for(let k=0;k<2;k++){const tt=t+k*rand(0.12,0.2),f=rand(170,260),o=O('sine',f),bp=F('bandpass',f*2.2,3),g=G(0);o.connect(bp);bp.connect(g);dest(g,x,y,12,0.25);
+ o.frequency.setValueAtTime(f*1.25,tt);o.frequency.exponentialRampToValueAtTime(f*0.75,tt+0.09);env(g,tt,0.006,0.35,0.1);o.start(tt);o.stop(tt+0.14);}
+ const n=N(),lp=F('lowpass',900),ng=G(0);n.connect(lp);lp.connect(ng);dest(ng,x,y,12,0.2);env(ng,t,0.02,0.06,0.3);n.start(t,Math.random());n.stop(t+0.35);}
