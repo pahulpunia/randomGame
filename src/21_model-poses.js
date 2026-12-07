@@ -155,7 +155,7 @@ function jumpChoreo(a,t,dt){const m=a.mdl;poseReset(m);const J={dist:0.5,side:0,
   RT(m.jaw,0.85+0.1*Math.sin(t*36),0,0);PT(m.tongue,0,0,0);J.shake=t<0.2?1:0.7;m.eyes.tint[3]=1.6;poseApply(m,dt,t<0.16?1e6:35);return J;}
  if(a.id==='gus'){const q=clamp((t-0.05)/0.1,0,1),grab=clamp((t-0.55)/0.25,0,1);
   J.dist=t<0.05?1.15:lerp(1.15,0.5,q*q)-0.1*grab;J.side=t<0.05?0.3:lerp(0.3,0,q);J.up=t<0.05?-0.12:-0.02;
-  RT(m.torso,0.35,0,0);RT(m.neck,-0.15,0,0);RT(m.head,-0.12+Math.sin(t*23)*0.05,Math.sin(t*47)*0.14,Math.sin(t*31)*0.12);RT(m.jaw,0.75+0.15*Math.sin(t*38),0,0);
+  RT(m.torso,0.35,0,0);RT(m.neck,-0.15,0,0);RT(m.head,-0.4+Math.sin(t*23)*0.05,Math.sin(t*47)*0.14,Math.sin(t*31)*0.12);RT(m.jaw,0.8+0.12*Math.sin(t*38),0,0);
   RT(m.armL.up,-1.45,0,-0.75+0.45*grab);RT(m.armR.up,-1.45,0,0.75-0.45*grab);RT(m.armL.fore,-0.35,0,0);RT(m.armR.fore,-0.35,0,0);
   curl(m.armL.fingers,-0.2+1.4*grab,0.35);curl(m.armR.fingers,-0.2+1.4*grab,0.35);
   J.shake=t<0.3?1:0.6+0.4*grab;J.roll=grab*0.2*Math.sin(t*3.3);J.pitch=-0.05*grab;J.camY=-0.05*grab;m.eyes.tint[3]=0.7;}
