@@ -131,7 +131,7 @@ function netBegin(m){Object.assign(NET,{live:true,started:true,ended:null,mode:m
 function netSpawn(){const me=netMe();P.dead=false;P.role=me&&me.role==='m'?'m':'g';
  if(NET.mode==='vs'){const b=NIGHTS[NIGHT],on=k=>b[k].start<1e8,w=(k,t)=>on(k)?{...b[k],start:Math.min(b[k].start,t)}:b[k];NC={...b,gus:w('gus',8),oph:w('oph',25),grin:w('grin',45),noo:w('noo',40)};}
  for(const a of ANIMS)a.noDraw=false;
- if(P.role==='m'){msgQ=[];callEnd=0;P.flash=false;netTakeCtl('gus',true);}
+ if(P.role==='m'){msgQ=[];msgCur=null;voiceStop();callEnd=0;P.flash=false;netTakeCtl('gus',true);}
  else{const s=NET_SPAWN[NET.slot]||NET_SPAWN[0];P.x=s[0];P.y=s[1];}}
 function netEnd(r){if(!NET.live||NET.ended)return;netAll({t:'end',r});netEndLocal(r);}
 // r: 'win' (6 AM), 'lose' (every guard is down)

@@ -24,8 +24,13 @@ function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
  let nd_=99;if(me)for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}
  if(nd_<6.5){heartT-=dt;if(heartT<=0){const k=1-nd_/6.5;sfxHeart(0.35+k*0.65);heartT=1.15-k*0.7;redPulse=Math.max(redPulse,0.15+k*0.45);}}
  redPulse=Math.max(0,redPulse-dt*1.2);glitch=Math.max(0,glitch-dt);camStatic=Math.max(0,camStatic-dt*1.6);shake=Math.max(0,shake-dt*2);
- if(!msgCur){const tapeOn=msgQ.some(m=>m.k==='tape')&&callEnd>=0;for(let i=0;i<msgQ.length;i++){const m=msgQ[i];if(tapeOn&&m.k!=='tape')continue;const ready=m.k==='now'?true:m.k==='tape'?callEnd>=0:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:m.k==='peck'?OPH.state==='peck':m.k==='noo'?NOO.state!=='off':m.k==='noopush'?NOO.state==='push':m.k==='noopeek'?NOO.state==='peek':false;if(ready){msgCur={text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold};msgQ.splice(i,1);if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
- else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*34);if(typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}if(msgCur.t>msgCur.text.length/34+(msgCur.hold===undefined?4.5:msgCur.hold)){msgCur=null;if(callEnd<0&&!msgQ.some(m=>typeof m.k==='number'))callEnd=gameT;}}
+ if(!msgCur){const tapeOn=msgQ.some(m=>m.k==='tape')&&callEnd>=0;for(let i=0;i<msgQ.length;i++){const m=msgQ[i];if(tapeOn&&m.k!=='tape')continue;const ready=m.k==='now'?true:m.k==='tape'?callEnd>=0:typeof m.k==='number'?gameT>=m.k:m.k==='oph'?OPH.state!=='off':m.k==='grin'?GRIN.state==='hide':m.k==='pup'?PUP.T>0.35:m.k==='pow'?power<55:m.k==='peck'?OPH.state==='peck':m.k==='noo'?NOO.state!=='off':m.k==='noopush'?NOO.state==='push':m.k==='noopeek'?NOO.state==='peek':false;if(ready){if(voiceWait(m.text))break;msgCur={k:m.k,text:m.text,t:0,last:0,style:m.style,cut:m.cut,hold:m.hold,rate:34};msgQ.splice(i,1);
+   // a recorded line types out as it's spoken (a cut-off one finishes right where the recording stops) and clears soon after
+   const vd=m.style==='aside'?0:voicePlay(msgCur);if(vd){msgCur.vd=vd;msgCur.rate=m.cut?m.text.length/vd:Math.max(14,m.text.length/(vd*0.9));}else if(m.style==='other')playS('voice',{vol:0.35,rate:0.62,lp:1800,rev:0.6});break;}}}
+ else{msgCur.t+=dt;const typed=Math.floor(msgCur.t*msgCur.rate);if(!msgCur.vd&&typed<=msgCur.text.length&&typed>msgCur.last){if(typed%3===0)sfxType();msgCur.last=typed;}
+  const typeT=msgCur.text.length/msgCur.rate,hold=msgCur.hold===undefined?(msgCur.vd?1.3:4.5):msgCur.hold;
+  if(msgCur.t>(msgCur.vd?Math.max(typeT,msgCur.vd):typeT)+hold)endMsg();}
+ voiceTick();
  if(posterCreepy>0){posterCreepy-=dt;if(posterCreepy<=0)setCreepy(false);}if(hall){hall.t-=dt;if(hall.t<=0)hall=null;}
  if(NIGHT>=2&&gameT/HOUR>=(NIGHT>=3?1.5:3)&&!PO){hallT-=dt;if(hallT<=0){hallT=rand(18,40)/(1+NIGHT*0.15);const r=Math.random();
   if(r<0.35){hall={type:'face',t:rand(0.06,0.14),who:['gus','oph','grin'][Math.floor(Math.random()*3)]};sfxWhisper();}

@@ -4,21 +4,21 @@ An original FNAF-style horror game that runs in the browser. Free-roam 3D, textu
 
 Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while the mascots roam the building. Gus and Ophelia are awake from night 1, Mr. Grin joins on night 2 and Noodles on night 3:
 
-- **Gus** (goat) hunts you if he sees or hears you. Walk, don't run, when he's near. If he reaches the office he waits in the doorway (only for a moment if he was chasing you): shut the door before he steps inside. Once he's in the doorway the door won't close, and a closed door just gets pounded on.
+- **Gus** (goat) works his way toward you room by room (he never doubles back to a room he just left) and hunts you if he sees or hears you. Walk, don't run, when he's near. If he reaches the office he waits in the doorway (only for a moment if he was chasing you): shut the door before he steps inside. Once he's in the doorway the door won't close, and a closed door just gets pounded on.
 - **Ophelia** (owl) only moves when nobody is watching, in person or on camera. She pecks at a shut office door (tap-tap-tap, costing a little power) until she gives up and flies off, hooting once she lands far away. Torchlight held on her face scares her off, her eyes glow brighter the closer she is, and on later nights some of her hops are silent and she can swoop at you from a few metres away if you leave her unwatched.
 - **Mr. Grin** plays hide and seek: when the APPLAUSE sign lights up, find his smile (flashlight or camera) before it goes out. He also works Gus and Ophelia like puppets until you cut the strings at the rig behind the stage.
 - **Noodles** (snake) crawls through the ceiling vents. You hear him sliding overhead and see his eyes glint in whichever vent he's in. When the office vent rattles, hold its handle until he gives up; don't walk under a vent he's hanging out of (light in his eyes sends him back up).
 
 Power: the generator off the west hall runs on gas cans scattered around the building (carry one at a time, hold E at the generator to pour it in). From night 4 the office AC is broken: keep both doors shut too long and you run out of air (the picture closes in and fades to black); from night 5 the office heats up too, and the desk fan cools it but costs power. There's no meter for either, you read them off the screen.
 
-There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
+There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. The phone guy calls at the start of each night (all calls and tapes are voiced; M hangs up). Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
 
 ## Play
 
 Open `index.html` in a browser. To put it online, turn on GitHub Pages for this repo (Settings → Pages → deploy from the `main` branch).
 
-**Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, gas cans, the desk fan; hold at the generator to pour fuel, at the puppet rig and at the office vent's handle), hold Q to check your watch, Tab or Space cameras (office only), Esc pause.
-**Phone:** on-screen joystick and buttons (landscape); hold TIME to check your watch.
+**Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, gas cans, the desk fan; hold at the generator to pour fuel, at the puppet rig and at the office vent's handle), hold Q to check your watch, Tab or Space cameras (office only), M hangs up a call or stops a tape, Esc pause.
+**Phone:** on-screen joystick and buttons (landscape); hold TIME to check your watch; HANG UP (top left) ends a call.
 
 **Picture:** the first time you start the game it asks how the night should look, previewed live on the band: **Clear** (full resolution), **VHS** (soft, smeared colour, a worn tape), **Camcorder** (sharp, grainy handheld video) or **Retro** (the original chunky 240p pixels). Change it any time with the PICTURE button on the menu or the pause screen. The HUD stays pixel art in every style; Clear is the heaviest on the graphics card.
 
@@ -61,8 +61,9 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/30a_net.js` | Multiplayer: room codes over WebTorrent trackers, WebRTC data channels, the lobby, host snapshots and player inputs, co-op targeting and kills, the versus mascot controls, other players' torches and name tags. |
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |
 | `assets/tex/` | Tiny raw photo maps used as grime, grain and rust layers on the pixel textures. |
+| `assets/voice/` | The phone calls and tape logs, spoken (small 16 kHz MP3s named by a hash of their subtitle, plus `manifest.json`). |
 | `assets/models/` | Gus and Mr. Grin: packed meshes (`.mdl`, gzip), textures (`.jpg`), skeletons (`.skel.json`) and `manifest.json`. |
-| `tools/` | Scripts that made `assets/` from the original files (see Credits and Mascot models). |
+| `tools/` | Scripts that made `assets/` from the original files (see Credits, Mascot models and Voices). |
 
 All modules share one scope (they are concatenated in filename order inside a single function), so a module can use anything declared in another.
 
@@ -83,7 +84,17 @@ To remake the assets from the original downloads (needs [ffmpeg](https://ffmpeg.
 node tools/make-sfx.js <folder with the original sound packs>
 node tools/make-tex.js <folder with the ambientCG materials>
 node tools/make-models.js <folder with gus_rigged.glb and grin_rigged.glb>
+node tools/voice-lines.js                    # then record the lines (see Voices)
+node tools/voice-pack.js <folder of voice WAVs>
 ```
+
+## Voices
+
+The phone calls and Harold's tapes are spoken. Each line in `MSGS` (`src/13_game-data.js`) and `TAPES` (`src/11b_event-props.js`) is recorded separately and found by a hash of its subtitle text, so editing a line just makes it a silent subtitle again until it's re-recorded (`node build.js` says how many lines are missing). In the game the subtitle types out as the line is spoken; calls come out of the office phone (muffled once you leave the office), and **M** or the HANG UP button skips the rest of a call or tape.
+
+1. `node tools/voice-lines.js` writes `tools/voice/lines.json`: every voiced line with who says it, what kind of line it is and the text to read out (sentence case, numbers spelled out, a few hand-written fixes such as the call on night 6, which is cut off mid-word).
+2. The lines are read by [Kokoro](https://github.com/hexgrad/kokoro) (an 82M-parameter text-to-speech model that runs on a laptop CPU), in the voices listed in `tools/voice/voices.json`, one WAV per line named `<id>_<voice>.wav`.
+3. `node tools/voice-pack.js <folder of WAVs>` (needs ffmpeg) trims each one and runs it through the filter for its kind of line: the office phone (band-limited, compressed, line hiss), Harold on the phone (pitched down and dirtier), or a cassette (wow and flutter, tape hiss). The results go to `assets/voice/`.
 
 ## Mascot models
 
@@ -131,6 +142,8 @@ Everything below is CC0 (public domain), so no credit is required, but thank you
 Heavy metal impacts, door bangs and the player's footsteps are from [Kenney's Impact Sounds](https://kenney.nl/assets/impact-sounds).
 
 **Mascot models:** Gus and Mr. Grin are generated from this project's own reference art with [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (MIT license) running in [ComfyUI](https://github.com/comfyanonymous/ComfyUI), then rigged in [Blender](https://www.blender.org). Ophelia is sculpted in code. The pipeline's helper models and libraries (Meta's DINOv3 image encoder, BiRefNet background removal, NVIDIA nvdiffrast) have their own licences, some of them non-commercial; this is a free, non-commercial project.
+
+**Voices:** spoken by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0 license) by hexgrad: the phone guy is the `bm_lewis` voice and Harold is `am_michael`.
 
 **Texture layers** from [ambientCG](https://ambientcg.com): Wallpaper002C, Plaster007, Metal026, Fabric040, Carpet012, Concrete042B, WoodFloor043, Concrete036 and OfficeCeiling001.
 

@@ -116,6 +116,27 @@ function playS(name,o){if(!AC)return null;const b=sbuf(name);if(!b)return null;o
  if(o.lp){const f=F('lowpass',o.lp,0.7);out.connect(f);out=f;}if(o.hp){const f=F('highpass',o.hp,0.7);out.connect(f);out=f;}
  if(o.dist){const ws=AC.createWaveShaper();ws.curve=DIST;const pre=G(o.dist),post=G(0.45);out.connect(pre);pre.connect(ws);ws.connect(post);out=post;}
  dest(out,o.x,o.y,o.max||20,o.rev===undefined?0.3:o.rev);s.start(tnow()+(o.delay||0));return s;}
+// ---- voice lines: the phone calls and the tapes (assets/voice, listed by tools/voice-lines.js) ----
+// A recording is found by a hash of its subtitle, so a line that's been edited since just shows its subtitle silently
+// until it's recorded again. Only what a night needs is decoded: its calls when it starts, a tape when it's picked up.
+function vid(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(36);}
+const VOXB={},VOXP={},VOXF={};let VOX=null;
+function voicePrep(texts,fresh){if(!AC)return;const want=new Set();for(const t of texts){const id=vid(t);if(VOICE_DATA[id]&&!VOXF[id])want.add(id);}
+ if(fresh)for(const id in VOXB)if(!want.has(id))delete VOXB[id];
+ for(const id of want){if(VOXB[id]||VOXP[id])continue;VOXP[id]=performance.now();const fail=()=>{delete VOXP[id];VOXF[id]=1;};
+  try{const bin=atob(VOICE_DATA[id]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+   const r=AC.decodeAudioData(u.buffer,b=>{VOXB[id]=b;delete VOXP[id];},fail);if(r&&r.catch)r.catch(fail);}catch(e){fail();}}}
+// true while a line's recording is still being decoded (it waits up to 1.5 s, then goes ahead without it)
+function voiceWait(text){if(!AC)return false;const id=vid(text);if(!VOICE_DATA[id]||VOXB[id]||VOXF[id])return false;if(!VOXP[id])voicePrep([text]);
+ return VOXP[id]!==undefined&&performance.now()-VOXP[id]<1500;}
+// Starts a line's recording and returns its length (0 if it has none). Calls come out of the office phone, so they're
+// muffled once you walk out of the office (voiceTick); tapes play in your hand.
+function voicePlay(m){voiceStop();if(!AC)return 0;const b=VOXB[vid(m.text)];if(!b)return 0;
+ const s=AC.createBufferSource(),g=G(0.95),lp=F('lowpass',18000,0.7);s.buffer=b;s.connect(lp);lp.connect(g);dest(g,undefined,undefined,0,m.style==='tape'?0.04:0.1);
+ VOX={s,g,lp,call:m.style!=='tape'};s.onended=()=>{if(VOX&&VOX.s===s)VOX=null;};s.start(tnow());voiceTick(true);return b.duration;}
+function voiceStop(){if(VOX){try{VOX.s.stop();}catch(e){}VOX=null;}}
+function voiceTick(now){if(!VOX||!VOX.call)return;const away=!inOffice(P.x,P.y),t=tnow(),k=now?0.001:0.25;
+ VOX.lp.frequency.setTargetAtTime(away?900:18000,t,k);VOX.g.gain.setTargetAtTime(away?0.45:0.95,t,k);}
 function mkLoop(name,spatial){const b=SFXB[name];if(!b)return null;const s=AC.createBufferSource();s.buffer=b;s.loop=true;const m=SFX_META[name];if(m&&m.loop){s.loopStart=m.loop[0];s.loopEnd=m.loop[1];}
  const g=G(0),lp=F('lowpass',18000,0.7);s.connect(g);g.connect(lp);let pn=null;if(spatial&&AC.createStereoPanner){pn=AC.createStereoPanner();lp.connect(pn);pn.connect(MASTER);}else lp.connect(MASTER);
  const rs=G(0);lp.connect(rs);rs.connect(REV);s.start(tnow(),m&&m.loop?m.loop[0]:0);return{s,g,lp,pn,rs};}

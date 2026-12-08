@@ -53,6 +53,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
 #tbWatch{right:calc(112px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom))}
 #tbCam{right:calc(12px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top))}
 #tbPause{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;font-size:13px}
+#tbSkip{left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));width:auto;height:34px;padding:0 12px;border-radius:17px;font-size:10px}
 #touch.cams #tbUse,#touch.cams #tbLight,#touch.cams #tbRun,#touch.cams #tbWatch,#touch.cams #stick{display:none!important}
 #stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(230,226,214,.25);display:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(230,226,214,.32)}
@@ -143,6 +144,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e2d6;overflow:hidden;ove
   <div class="tb" id="tbWatch" data-k="watch">TIME</div>
   <div class="tb hide" id="tbCam" data-k="cam">CAM</div>
   <div class="tb" id="tbPause" data-k="pause">II</div>
+  <div class="tb hide" id="tbSkip" data-k="skip">HANG UP</div>
 </div>
 
 <script>

@@ -40,9 +40,10 @@ function drawHUD(dt){uiClear();uiUsed=true;const u=UIU,m=5*u,UW=ucv.width,UH=ucv
  else if(inOffice(P.x,P.y)&&!TOUCH&&!PO&&NIGHT<=2&&gameT<40)pr='[TAB] CAMERAS';
  else if(watchHintT>0&&watchHintT<5&&!watchUsed)pr=TOUCH?'HOLD TIME: CHECK YOUR WATCH':'HOLD [Q]: CHECK YOUR WATCH';
  if(pr){const y=Math.round(UH*0.7),w=(pr.length*4-1)*u+8*u;uBox(UW/2-w/2,y-3*u,w,11*u,'#000',0.4);uText(pr,UW/2,y,UI_W,u,'c',0.92,false);}
- if(msgCur){const shown=msgCur.text.slice(0,Math.floor(msgCur.t*34)),n=Math.max(24,Math.floor(UW*0.62/(4*u))),lines=wrap(shown,n),lh=8*u,y0=UH-14*u-lines.length*lh;
+ if(msgCur){const shown=msgCur.text.slice(0,Math.floor(msgCur.t*msgCur.rate)),n=Math.max(24,Math.floor(UW*0.62/(4*u))),lines=wrap(shown,n),lh=8*u,y0=UH-14*u-lines.length*lh;
   const g=uctx.createLinearGradient(0,y0-6*u,0,UH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(0.35,'rgba(0,0,0,0.5)');g.addColorStop(1,'rgba(0,0,0,0.5)');uctx.fillStyle=g;uctx.fillRect(0,y0-6*u,UW,UH-y0+6*u);
-  const mc={tape:'#9ccfe8',aside:'#a8a49a',other:'#e0503c'}[msgCur.style]||'#f0dc9a';lines.forEach((l,i)=>uText(l,UW/2,y0+i*lh,mc,u,'c',0.95));}
+  const mc={tape:'#9ccfe8',aside:'#a8a49a',other:'#e0503c'}[msgCur.style]||'#f0dc9a';lines.forEach((l,i)=>uText(l,UW/2,y0+i*lh,mc,u,'c',0.95));
+  if(canSkip()&&!TOUCH)uText(msgCur.style==='tape'?'[M] STOP TAPE':'[M] HANG UP',UW-6*u,UH-8*u,'#8a8678',u,'r',0.8);}
  if(!TOUCH&&!PO&&gameT<14&&!usedLook)uText(noLock?'CLICK AND DRAG TO LOOK AROUND':'CLICK THE SCREEN TO LOOK AROUND',UW/2,Math.round(UH*0.56),UI_W,u,'c',0.75);}
 // Hallucinations stay on the chunky 180p layer, they're meant to look like glitches.
 // Camcorder picture: a small blinking REC in the corner

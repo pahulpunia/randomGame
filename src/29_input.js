@@ -12,6 +12,7 @@ addEventListener('keydown',e=>{if(['Tab','Space','ArrowUp','ArrowDown','ArrowLef
   else if(P.cams&&/^Digit[1-9]$/.test(c))selectCam(+c.slice(5)-1);
   else if(P.cams&&(c==='KeyA'||c==='ArrowLeft'))selectCam((P.cam+CAMS.length-1)%CAMS.length);
   else if(P.cams&&(c==='KeyD'||c==='ArrowRight'))selectCam((P.cam+1)%CAMS.length);
+  else if(c==='KeyM')skipCall();
   else if(c==='Escape'||c==='KeyP')setPause(true);}
  else if(paused&&(e.code==='Escape'||e.code==='KeyP'))setPause(false);});
 addEventListener('keyup',e=>{keys[e.code]=false;});
@@ -29,7 +30,7 @@ addEventListener('pointerup',()=>{if(STATE==='menu'||STATE==='intro')initAudio()
 addEventListener('pointermove',e=>{menuMouse.x=e.clientX/(innerWidth||1);menuMouse.y=e.clientY/(innerHeight||1);bootHover(e);},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&STATE==='play'&&!paused&&!NET.live)setPause(true);});
 const TS={stick:null,sx:0,sy:0,look:null,lx:0,ly:0},BTNP={},stickEl=$('stick'),knobEl=$('knob');
-function touchBtn(k,down){if(k==='watch'){tWatch=down;return;}if(k==='use'){tUse=down;if(down)useAction();}else if(!down)return;else if(k==='light')toggleFlash();else if(k==='cam')toggleCams();else if(k==='run'){tRun=!tRun;updateTouchUI();}else if(k==='pause')setPause(true);}
+function touchBtn(k,down){if(k==='watch'){tWatch=down;return;}if(k==='use'){tUse=down;if(down)useAction();}else if(!down)return;else if(k==='light')toggleFlash();else if(k==='cam')toggleCams();else if(k==='run'){tRun=!tRun;updateTouchUI();}else if(k==='pause')setPause(true);else if(k==='skip')skipCall();}
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;lastTouch=performance.now();initAudio();if(STATE!=='play'||paused)return;
  const tb=e.target&&e.target.closest?e.target.closest('.tb'):null;if(tb){e.preventDefault();BTNP[e.pointerId]=tb.dataset.k;touchBtn(tb.dataset.k,true);return;}
  if(e.target&&e.target.closest&&e.target.closest('.ov'))return;

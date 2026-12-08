@@ -2,8 +2,8 @@
 // Builds the single self-contained index.html from src/.
 // Usage: node build.js            -> writes index.html
 //        node build.js --watch    -> rebuilds whenever a file in src/ changes
-// No dependencies. Everything is generated in code except the small CC0 sound and texture files and the two packed
-// mascot models in assets/, which are inlined so index.html stays one self-contained file.
+// No dependencies. Everything is generated in code except the small CC0 sound and texture files, the voice lines and
+// the two packed mascot models in assets/, which are inlined so index.html stays one self-contained file.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -14,6 +14,7 @@ const OUT = path.join(ROOT, 'index.html');
 const SFX = path.join(ROOT, 'assets', 'sfx');
 const TEX = path.join(ROOT, 'assets', 'tex');
 const MDL = path.join(ROOT, 'assets', 'models');
+const VOX = path.join(ROOT, 'assets', 'voice');
 
 // Recorded sounds are inlined as base64 MP3 so index.html keeps working as a single file.
 function sfxModule() {
@@ -21,6 +22,14 @@ function sfxModule() {
   const meta = JSON.parse(fs.readFileSync(path.join(SFX, 'manifest.json'), 'utf8')), data = {};
   for (const name of Object.keys(meta)) data[name] = fs.readFileSync(path.join(SFX, name + '.mp3')).toString('base64');
   return 'const SFX_META=' + JSON.stringify(meta) + ';\nconst SFX_DATA=' + JSON.stringify(data) + ';';
+}
+
+// Voice lines for the phone calls and tapes (tools/voice-lines.js, tools/voice-pack.js), keyed by a hash of the subtitle.
+function voiceModule() {
+  if (!fs.existsSync(path.join(VOX, 'manifest.json'))) return 'const VOICE_DATA={},VOICE_META={};';
+  const meta = JSON.parse(fs.readFileSync(path.join(VOX, 'manifest.json'), 'utf8')), data = {};
+  for (const id of Object.keys(meta)) data[id] = fs.readFileSync(path.join(VOX, id + '.mp3')).toString('base64');
+  return 'const VOICE_META=' + JSON.stringify(meta) + ';\nconst VOICE_DATA=' + JSON.stringify(data) + ';';
 }
 
 // Photo texture maps are tiny raw byte arrays. They sit in a function declaration at the end of the script;
@@ -44,7 +53,7 @@ function build() {
   const shell = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8');
   const files = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).sort();
   const parts = files.map(f => `/* ---- ${f} ---- */\n` + fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\s+$/, ''));
-  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n/* ---- assets/models ---- */\n' + modelModule() + '\n})();';
+  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/voice ---- */\n' + voiceModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n/* ---- assets/models ---- */\n' + modelModule() + '\n})();';
   try {
     new vm.Script(js, { filename: 'game.js' });
   } catch (e) {
@@ -64,6 +73,10 @@ function build() {
   const html = shell.replace('/*@@GAME@@*/', () => js);
   fs.writeFileSync(OUT, html);
   console.log(`index.html  ${(html.length / 1024).toFixed(1)} KB  (${files.length} modules)`);
+  try {
+    const gone = require('./tools/voice-lines.js').missing();
+    if (gone.length) console.log(`  ${gone.length} call/tape line(s) have no voice recording and will show as text only (node tools/voice-lines.js lists them)`);
+  } catch (e) { console.log('  voice check skipped: ' + e.message); }
   return true;
 }
 
