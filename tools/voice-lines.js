@@ -2,7 +2,8 @@
 // Lists every line that gets a recorded voice and writes tools/voice/lines.json for the voice generator.
 // Usage: node tools/voice-lines.js        -> writes the list, then prints the lines that have no recording yet
 //
-// Voiced: the phone calls in MSGS (the phone guy; style 'other' is Harold) and the tape logs in TAPES (Harold).
+// Voiced: the phone calls in MSGS (the phone guy; style 'other' is Harold), Harold's night 6 calls (HCALLS, HMISS),
+// SHOWTIME, and the tape logs in TAPES (Harold).
 // Asides and toasts stay text only. Each line is keyed by a hash of its subtitle text (vid() in src/28_audio.js does
 // the same at runtime), so an edited line simply has no recording until it's generated again; the game then shows the
 // subtitle on its own, like before. 'say' is what the voice reads: sentence case, numbers spelled out, and a few
@@ -25,6 +26,7 @@ function literal(file, name) {
   if (at < 0) throw new Error(name + ' not found in ' + file);
   let i = src.indexOf('=', at) + 1, depth = 0, q = null;
   const start = i;
+  if (src[i] === '"' || src[i] === "'") { let j = i + 1; while (src[j] !== src[i]) j += src[j] === '\\' ? 2 : 1; return vm.runInNewContext(src.slice(i, j + 1)); }
   for (; i < src.length; i++) {
     const c = src[i];
     if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
@@ -39,6 +41,9 @@ function literal(file, name) {
 const SAY = {
   "LISTEN TO ME. GET OUT OF THE BUILDING BEFORE HE-": { say: 'Listen to me. Get out of the building before he comes', cut: 'comes' },
   '...WHO LET YOU IN?': { say: 'Who... who let you in?' },
+  // "wound" as in winding (Kokoro reads [word](/phonemes/) as a pronunciation)
+  'MY MUSIC BOX IS ON YOUR DESK. KEEP IT WOUND. THE BAND BEHAVES AS LONG AS THE SONG PLAYS.':
+    { say: 'My music box is on your desk. Keep it [wound](/wˈWnd/). The band behaves as long as the song plays.' },
 };
 // Words that keep a capital (everything else goes to sentence case so the voice doesn't spell out shouted words).
 const PROPER = ["Grinwell's", 'Grinwell', 'Gus', 'Ophelia', 'Noodles', 'Dale', 'Harold', 'Monday', 'March', 'June', 'July', 'August',
@@ -87,6 +92,9 @@ function collect() {
     if (style === 'other') add(text, 'harold', 'other', 0.88);
     else add(text, 'phone', 'phone', +n >= 6 ? 1.1 : 1.0);
   }
+  for (const text of literal('13_game-data.js', 'HCALLS')) add(text, 'harold', 'other', 0.88);
+  add(literal('13_game-data.js', 'HMISS'), 'harold', 'other', 0.88);
+  add(literal('13_game-data.js', 'SHOWTIME'), 'harold', 'other', 0.8);
   const TAPES = literal('11b_event-props.js', 'TAPES');
   TAPES.forEach((t, i) => t.lines.forEach(text => add(text, 'harold', i === TAPES.length - 1 ? 'tape8' : 'tape', 0.95)));
   return lines;

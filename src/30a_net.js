@@ -13,7 +13,7 @@ const MASC_NAME={gus:'GUS',oph:'OPHELIA',grin:'MR. GRIN',noo:'NOODLES'},MASC_EYE
 // the mascots awake on the chosen night (versus uses the same roster as the night)
 const netRoster=()=>MASC_IDS.filter(id=>NC[id]&&NC[id].start<1e8);
 const NET_BLOCKED="This page isn't allowed to open network connections. Multiplayer works from the GitHub Pages copy or the downloaded index.html.";
-const NSWAP=['x','y','a','pitch','fy','flash','cams','cam','noise','crank','crankHold','rigHold','ventHold','mv','dead'];
+const NSWAP=['x','y','a','pitch','fy','flash','cams','cam','noise','crank','crankHold','rigHold','ventHold','windHold','mv','dead'];
 const netClean=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
 const netName=()=>netClean(store.name);
 const netR=v=>Math.round(v*1000)/1000;
@@ -103,7 +103,8 @@ function netHostMsg(p,m){
  else if(m.t==='act'){if(g.role==='m')netAct(m.k,m.v);}
  else if(m.t==='dead'){if(!g.dead){g.dead=true;g.st.dead=true;fuelDrop(g.slot,g.st.x,g.st.y);netAll({t:'down',s:g.slot});netDown(g.slot);}}
  else if(m.t==='can'){const c=FUEL.cans[m.i];if(c&&c.st===0&&!g.dead&&g.role==='g'&&!FUEL.cans.some(q=>q.st===1&&q.by===g.slot)&&Math.hypot(c.x-g.st.x,c.y-g.st.y)<1.8){c.st=1;c.by=g.slot;}}
- else if(m.t==='fan'){if(!g.dead&&inOffice(g.st.x,g.st.y))fanOn=!fanOn;}}
+ else if(m.t==='fan'){if(!g.dead&&inOffice(g.st.x,g.st.y))fanOn=!fanOn;}
+ else if(m.t==='phone'){if(!g.dead&&g.role==='g'&&Math.hypot(g.st.x-PHONE.x,g.st.y-PHONE.y)<2.2)phoneAnswer();}}
 function netCliMsg(m){switch(m.t){
  case'welcome':NET.slot=m.slot;clearTimeout(NET.joinTO);clearTimeout(NET.joinTO2);NET.status='CONNECTED. WAITING FOR THE HOST TO START.';netTrkClose();sfxBlip(640);mpRefresh();break;
  case'bye':netFail(m.why);break;
@@ -280,8 +281,8 @@ function netMascPrompt(){const a=ANIMS.find(q=>q.id===NET.ctl),cd=v=>v>0?' ('+Ma
  return(TOUCH?'USE':'[E]')+': PULL THE STRINGS'+cd(NET.abCD)+'   '+(TOUCH?'LIGHT':'[F]')+': SWITCH HIDING SPOT'+cd(NET.ab2CD);}
 
 // ---- snapshots (host to all) and inputs (player to host) ----
-const netFlags=s=>(s.flash?1:0)|(s.cams?2:0)|(s.crank?4:0)|(s.crankHold?8:0)|(s.rigHold?16:0)|(s.dead?32:0)|(s.ventHold?64:0);
-function netSnapOut(){const r=netR;return{t:'s',g:r(gameT),p:r(power),u:usage(),po:PO?1:0,c:NET.ctl,fu:FUEL.cans.map(c=>[r(c.x),r(c.y),c.st,c.by]),fr:r(FUEL.run),ac:[r(OAC.air),r(OAC.heat),fanOn?1:0],
+const netFlags=s=>(s.flash?1:0)|(s.cams?2:0)|(s.crank?4:0)|(s.crankHold?8:0)|(s.rigHold?16:0)|(s.dead?32:0)|(s.ventHold?64:0)|(s.windHold?128:0);
+function netSnapOut(){const r=netR;return{t:'s',g:r(gameT),p:r(power),u:usage(),po:PO?1:0,c:NET.ctl,fu:FUEL.cans.map(c=>[r(c.x),r(c.y),c.st,c.by]),fr:r(FUEL.run),ac:[r(OAC.air),r(OAC.heat),fanOn?1:0],ph:[PHONE.ring?1:0,PHONE.calls,PHONE.miss],mb:[Math.round(MB.wind*100),MB.show?1:0],
  d:DOORS.map(d=>[r(d.open),d.target,d.shake>0?1:0,d.jam>0?1:0,d.dmg|0,d.broken>0?1:0]),
  m:ANIMS.map(a=>[r(a.x),r(a.y),r(a.face),a.state,(a.hidden?1:0)|(a.moving?2:0)|(a.oa?4:0),a.variant|0,r(a.jit||0),r(a.burn||0),r(a.lurkV||0),r(a.lurkDur||0),r(a.timer||0),r(a.bangT||0),r(a.bangPh||0),a.frame|0,r(a.settle||0),r(a.unseen||0),a.bangArm|0,r(a.fh||0),r(a.fear||0),a.g|0,a.ng|0,r(a.prog||0),r(a.push||0),r(a.res||0),r(a.drop||0),r(a.under||0),r(a.forced||0),r(a.doorT||0),r(a.doorCD||0),r(a.ventCD||0),a.bangs|0,a.pecked?1:0]),
  hs:[r(HS.t),r(HS.dur),r(HS.litT),r(HS.seenT),r(HS.showT)],pu:[r(PUP.T),r(PUP.cut)],
@@ -290,7 +291,7 @@ function netInputOut(){let o=0,c=0,l=0;ANIMS.forEach((a,i)=>{if(a.obs){o|=1<<i;i
  const m={t:'i',s:[r(P.x),r(P.y),r(P.a),r(P.pitch),r(P.fy),netFlags(P),P.cam,r(P.noise),r(P.mv),r(P.bob)],o:al?o:0,c:al?c:0,l:al?l:0};
  if(P.role==='m')m.m=[r(P.x),r(P.y),r(P.a),NET.run?1:0];return m;}
 function netGuardIn(g,m){const s=m.s,st=g.st;if(!s)return;st.x=s[0];st.y=s[1];st.a=s[2];st.pitch=s[3];st.fy=s[4];const f=s[5];
- st.flash=!!(f&1);st.cams=!!(f&2);st.crank=!!(f&4);st.crankHold=!!(f&8);st.rigHold=!!(f&16);st.ventHold=!!(f&64);st.cam=s[6];st.noise=s[7];st.mv=s[8];st.bob=s[9];
+ st.flash=!!(f&1);st.cams=!!(f&2);st.crank=!!(f&4);st.crankHold=!!(f&8);st.rigHold=!!(f&16);st.ventHold=!!(f&64);st.windHold=!!(f&128);st.cam=s[6];st.noise=s[7];st.mv=s[8];st.bob=s[9];
  g.obs=m.o|0;g.cobs=m.c|0;g.lit=m.l|0;if(m.m)g.mc=m.m;}
 // client: take in the latest snapshot (once per snapshot) and smooth the mascots between them (every frame)
 function netApplySnap(dt){const s=NET.snap;gameT+=dt;
@@ -310,9 +311,12 @@ function netApplySnap(dt){const s=NET.snap;gameT+=dt;
   HS.t=s.hs[0];HS.dur=s.hs[1];HS.litT=s.hs[2];HS.seenT=s.hs[3];HS.showT=s.hs[4];PUP.T=s.pu[0];PUP.cut=s.pu[1];rigLights();
   if(GRIN.state==='hide'){const left=1-HS.t/HS.dur;applauseLevel(left>0.25?1:(Math.random()<0.18?0.15:left*4));}else applauseLevel(0);
   for(const e of s.pl){const g=NET.G.find(q=>q.slot===e[0]);if(!g||g.slot===NET.slot)continue;const st=g.st,f=e[6];
-   st.x=e[1];st.y=e[2];st.a=e[3];st.pitch=e[4];st.fy=e[5];st.flash=!!(f&1);st.cams=!!(f&2);st.crank=!!(f&4);st.ventHold=!!(f&64);st.dead=!!(f&32);if(st.dead)g.dead=true;st.mv=e[7];st.bob=e[8];}
+   st.x=e[1];st.y=e[2];st.a=e[3];st.pitch=e[4];st.fy=e[5];st.flash=!!(f&1);st.cams=!!(f&2);st.crank=!!(f&4);st.ventHold=!!(f&64);st.windHold=!!(f&128);st.dead=!!(f&32);if(st.dead)g.dead=true;st.mv=e[7];st.bob=e[8];}
   if(s.fu){FUEL.cans=s.fu.map((v,i)=>({x:v[0],y:v[1],st:v[2],by:v[3],r:(FUEL.cans[i]&&FUEL.cans[i].r)||i*1.7}));FUEL.run=s.fr||0;P.can=FUEL.cans.findIndex(c=>c.st===1&&c.by===NET.slot);}
   if(s.ac){OAC.air=s.ac[0];OAC.heat=s.ac[1];fanOn=!!s.ac[2];}
+  // Harold's lines are queued on each client as the host's phone and music box change
+  if(s.ph&&PHONE.on){if(s.ph[1]>PHONE.calls){gadgetSay(hcall(s.ph[1]-1));PHONE.lift=4;}if(s.ph[2]>PHONE.miss&&s.ph[2]===1)gadgetSay(HMISS);PHONE.ring=!!s.ph[0];PHONE.calls=s.ph[1];PHONE.miss=s.ph[2];}
+  if(s.mb&&MB.on){if(s.mb[1]&&!MB.show)gadgetSay(SHOWTIME);MB.show=!!s.mb[1];MB.wind=s.mb[0]/100;}
   if(s.po&&!PO)netPowerOut();}
  for(const d of DOORS){if(d.nopen!==undefined){const k=Math.min(1,dt*12);d.open+=(d.nopen-d.open)*k;}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}
  for(const a of ANIMS){if(P.role==='m'&&NET.ctl===a.id&&a!==GRIN&&a!==NOO&&!(a===OPH&&(a.state==='fly'||a.state==='peck'||a.state==='swoop'))&&!(a.forced>0)){a.x=P.x;a.y=P.y;a.face=P.a;continue;}if(a.nx===undefined||(PO&&a===GRIN))continue;
@@ -386,7 +390,7 @@ sfxBleat=netWrapFx('sfxBleat',sfxBleat);sfxClatter=netWrapFx('sfxClatter',sfxCla
 sfxSlam=netWrapFx('sfxSlam',sfxSlam);sfxWhir=netWrapFx('sfxWhir',sfxWhir);sfxJam=netWrapFx('sfxJam',sfxJam);sfxThud=netWrapFx('sfxThud',sfxThud);sfxGusStep=netWrapFx('sfxGusStep',sfxGusStep);
 sfxGrowl=netWrapFx('sfxGrowl',sfxGrowl);sfxBang=netWrapFx('sfxBang',sfxBang);sfxHum=netWrapFx('sfxHum',sfxHum);sfxScreech=netWrapFx('sfxScreech',sfxScreech);sfxPop=netWrapFx('sfxPop',sfxPop);
 sfxClank=netWrapFx('sfxClank',sfxClank);sfxCreak=netWrapFx('sfxCreak',sfxCreak);sfxNote=netWrapFx('sfxNote',sfxNote);
-sfxHoot=netWrapFx('sfxHoot',sfxHoot);sfxFlap=netWrapFx('sfxFlap',sfxFlap);sfxPeck=netWrapFx('sfxPeck',sfxPeck);sfxHiss=netWrapFx('sfxHiss',sfxHiss);sfxSlither=netWrapFx('sfxSlither',sfxSlither);sfxRattle=netWrapFx('sfxRattle',sfxRattle);
+sfxRing=netWrapFx('sfxRing',sfxRing);sfxHoot=netWrapFx('sfxHoot',sfxHoot);sfxFlap=netWrapFx('sfxFlap',sfxFlap);sfxPeck=netWrapFx('sfxPeck',sfxPeck);sfxHiss=netWrapFx('sfxHiss',sfxHiss);sfxSlither=netWrapFx('sfxSlither',sfxSlither);sfxRattle=netWrapFx('sfxRattle',sfxRattle);
 function netWrapFx(n,f){return function(...a){if(NET.fwd&&NET.host&&NET.live)netAll({t:'fx',n,a:a.map(v=>typeof v==='number'?netR(v):v)});return f(...a);};}
 // a stinger is personal: it goes only to the guard the mascot is after
 const NET_STING=sfxStinger;

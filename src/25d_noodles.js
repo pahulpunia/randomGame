@@ -16,7 +16,7 @@ function nooWait(a,t){a.state='wait';a.hidden=true;a.timer=t;a.drop=0;}
 function nooMove(a){const c=NC.noo,tv=nooTargetVent(),nb=VADJ[a.g];let next;
  if(tv===a.g){if(!a.peeked&&a.g!==VOFF){nooPeek(a);return;}nooWait(a,rand(2,4));a.peeked=false;return;}
  if(a.scared){a.scared=false;const d=ventBFS(tv).dist;next=nb.reduce((b,i)=>d[i]>d[b]?i:b,nb[0]);}
- else if(Math.random()<c.aggr)next=ventRoute(a.g,tv)[0];
+ else if(Math.random()<(MB.show?1:c.aggr))next=ventRoute(a.g,tv)[0];
  else{const o=nb.filter(i=>i!==a.last&&i!==VOFF);next=o.length?o[Math.floor(Math.random()*o.length)]:nb[0];}
  if(next===undefined){nooWait(a,2);return;}
  a.last=a.g;nooHop(a,next,1);}

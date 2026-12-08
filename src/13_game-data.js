@@ -43,7 +43,15 @@ const MSGS={
   [17,"WHEN IT GETS HOT, RUN THE LITTLE FAN ON THE DESK. IT EATS POWER, THOUGH, SO SHUT IT OFF WHEN YOU CAN."],
   [28,"AND LISTEN... SOMEBODY'S BEEN CALLING THIS LINE AT NIGHT. IF IT ISN'T ME ON THE PHONE, HANG UP."]],
  6:[[7,"WHY ARE YOU STILL HERE? NOBODY IS SCHEDULED TONIGHT."],[17,"...WHO LET YOU IN?"],[26,"LISTEN TO ME. GET OUT OF THE BUILDING BEFORE HE-",{cut:true}]],
- 7:[[6,"YOU FOUND ALL OF MY TAPES.",{style:'other'}],[13,"THEN YOU KNOW WHO I AM. AND YOU KNOW WHAT I WANT.",{style:'other'}],[22,"ONE LAST SHOW. THE WHOLE BAND IS AWAKE TONIGHT.",{style:'other'}]]};
+ 7:[[6,"YOU FOUND ALL OF MY TAPES.",{style:'other'}],[13,"THEN YOU KNOW WHO I AM. AND YOU KNOW WHAT I WANT.",{style:'other'}],[22,"ONE LAST SHOW. THE WHOLE BAND IS AWAKE TONIGHT.",{style:'other'}],
+  [31,"MY MUSIC BOX IS ON YOUR DESK. KEEP IT WOUND. THE BAND BEHAVES AS LONG AS THE SONG PLAYS.",{style:'other'}]]};
+// Night 6: Harold keeps ringing the office (25f_phone-mbox.js). Answer and he says the next of these; let the first
+// call ring out and he says HMISS. Night 7: SHOWTIME is what he says when the music box runs down.
+const HCALLS=["EVERY TIME THIS PHONE RINGS, THE BAND COMES TO SEE WHO'S CALLING. SO PICK UP FASTER.",
+ "THERE YOU ARE. I WAS STARTING TO THINK YOU'D GONE HOME.","DALE USED TO LET IT RING TOO. DALE DOESN'T WORK HERE ANYMORE.",
+ "I SAW YOU ON THE CAMERAS. YOU LOOK TIRED, NEW HIRE.","ALMOST SIX. THE BAND CAN'T WAIT TO MEET YOU.","STILL THERE? GOOD. KEEP SMILING."];
+const HMISS="YOU CAN'T IGNORE ME, NEW HIRE. THEY HEARD IT TOO.";
+const SHOWTIME="SHOWTIME.";
 const WAYPOINTS=[[15.5,3.5],[10,6.5],[21,6.5],[15.5,9.5],[15.5,12.5],[3,9.5],[28,9],[26,2],[5,2],[11.5,16],[19.5,16],[5,19],[25,19],[15.5,16],[12.5,21.5],[19.5,21.5]];
 const CAMS=[
  {n:'SHOW STAGE',x:15.5,y:8.35,h:1.55,p:-0.07,a:-Math.PI/2,sw:0.3},{n:'DINING AREA',x:24.7,y:13.7,h:1.85,p:-0.3,a:-2.5,sw:0.3},{n:'PRIZE ARCADE',x:5.7,y:12.7,h:1.42,p:-0.3,a:-2.3,sw:0.3},
@@ -56,6 +64,8 @@ const TIPS={gus:"Gus spots you easily in light or with your flashlight on. Turn 
  grin:"When the APPLAUSE sign lights up, Mr. Grin is hiding somewhere. Find him before it goes out: hold your flashlight on his smile, or keep him on a camera. If you can't, shut both office doors.",
  air:"The AC is broken. Shutting both office doors uses up the air: when the picture starts closing in, open a door for a few seconds.",
  heat:"The office heats up from night 5. When the picture starts to shimmer, run the desk fan, then switch it off again to save power.",
+ phone:"On night 6 the office phone keeps ringing, and every ring draws the mascots to the office. Answer it at the desk, or let it ring while you're somewhere else and use it as a lure.",
+ mbox:"On night 7 Harold's music box sits on the office desk. Hold USE on it to keep it wound. If the song stops, the whole band comes for you until you wind it past halfway.",
  touch:"The mascots are dangerous even when they're standing still. Don't walk into them."};
 const MBOX=[[76,2],[81,1],[83,1],[84,2],[83,1],[81,1],[80,2],[76,2],[77,1],[76,1],[74,1],[72,1],[71,2],[69,3],[0,2]];
 const STAM_MAX=3.5,PR=0.22;

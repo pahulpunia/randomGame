@@ -10,16 +10,16 @@ function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
  if(P.cams&&!P.dead&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
  if(!PO){P.crankHold=me&&P.can>=0&&!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));P.crank=false;
   if(P.crankHold){P.pour=(P.pour||0)+dt;P.glugT=(P.glugT||0)-dt;if(P.glugT<=0){P.glugT=0.42;sfxGlug(GEN.x,GEN.y);}if(P.pour>=FUEL_POUR&&!cli){fuelUse(P.can);P.pour=0;}}else P.pour=0;
-  P.rigHold=me&&!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);P.ventHold=me&&!!(INTER&&INTER.type==='vent'&&(keys.KeyE||tUse)&&!P.cams);
+  P.rigHold=me&&!!(INTER&&INTER.type==='rig'&&(keys.KeyE||tUse)&&!P.cams);P.ventHold=me&&!!(INTER&&INTER.type==='vent'&&(keys.KeyE||tUse)&&!P.cams);P.windHold=me&&!!(INTER&&INTER.type==='mbox'&&(keys.KeyE||tUse)&&!P.cams);
   if(!cli){const ag=netAgg();
-   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+(ag.cams?0.12:0)+(acFan()?0.08:0))*dt;if(NET.live)netPour(dt);acUpdate(dt);
+   const closed=DOORS.filter(d=>d.target===0).length;power-=(NC.drain+closed*0.2+(ag.cams?0.12:0)+(acFan()?0.08:0))*dt;if(NET.live)netPour(dt);acUpdate(dt);updateGadgets(dt);
    if(power<=0){power=0;NET.fwd=true;startPowerOut();NET.fwd=false;}}}
  if(!cli){if(!PO)runAI(dt);else if(me)updatePowerOut(dt);else netPOFade(dt);}
  else if(PO){if(me&&!PO.ghost)updatePowerOut(dt);else netPOFade(dt);}
  VENT.hold=!!P.ventHold||(NET.live&&NET.G.some(g=>g.slot!==NET.slot&&!g.dead&&g.st.ventHold));
  if(STATE!=='play')return;
  if(P.role!=='m')updateScares(dt);
- if(FUEL.run>0)FUEL.run-=dt;if(P.can>=0&&!FUEL.cans[P.can])P.can=-1;acLocal(dt);
+ if(FUEL.run>0)FUEL.run-=dt;if(P.can>=0&&!FUEL.cans[P.can])P.can=-1;acLocal(dt);gadgetLocal(dt);
  if(NET.live){if(!cli)netTouch();if(STATE!=='play')return;}
  else for(const a of ANIMS){if(a.hidden||a.id==='noo'||a.state==='fly'||a.state==='swoop')continue;if(Math.hypot(a.x-P.x,a.y-P.y)<0.5){jumpscare(a.id,a.state==='off'||a.state==='gone'?'touch':a.id);return;}}
  let nd_=99;if(me)for(const a of ANIMS){if(a.state==='off'||a.state==='gone'||a.hidden)continue;const d=Math.hypot(a.x-P.x,a.y-P.y);if(d<nd_)nd_=d;}

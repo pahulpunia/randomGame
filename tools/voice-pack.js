@@ -28,10 +28,10 @@ const DOWN = 'asetrate=21840,aresample=24000'; // 9% lower and slower
 const LINE = 'highpass=f=300,lowpass=f=3400', HISS = 'highpass=f=1500,lowpass=f=6000';
 // [voice chain, noise source, loudness]
 const FX = {
-  phone: [`${COMP},asoftclip=type=atan:threshold=0.75,${BAND}`, `anoisesrc=color=pink:amplitude=0.004:r=24000,${LINE}`, -17],
-  other: [`${DOWN},${COMP},acrusher=bits=9:mode=log:aa=1:mix=0.35,asoftclip=type=atan:threshold=0.45,${BAND}`, `anoisesrc=color=pink:amplitude=0.009:r=24000,${LINE}`, -17],
-  tape: [TAPE, `anoisesrc=color=white:amplitude=0.005:r=24000,${HISS}`, -18],
-  tape8: [`${DOWN},${TAPE}`, `anoisesrc=color=white:amplitude=0.008:r=24000,${HISS}`, -18],
+  phone: [`${COMP},asoftclip=type=atan:threshold=0.75,${BAND}`, `anoisesrc=color=pink:amplitude=0.004:r=24000:seed=7,${LINE}`, -17],
+  other: [`${DOWN},${COMP},acrusher=bits=9:mode=log:aa=1:mix=0.35,asoftclip=type=atan:threshold=0.45,${BAND}`, `anoisesrc=color=pink:amplitude=0.009:r=24000:seed=7,${LINE}`, -17],
+  tape: [TAPE, `anoisesrc=color=white:amplitude=0.005:r=24000:seed=7,${HISS}`, -18],
+  tape8: [`${DOWN},${TAPE}`, `anoisesrc=color=white:amplitude=0.008:r=24000:seed=7,${HISS}`, -18],
 };
 
 // One WAV -> one clip; returns its length in seconds.

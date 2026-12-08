@@ -153,7 +153,7 @@ function spatialL(L,x,y,vol,maxD){if(!L)return;const dx=x-P.x,dy=y-P.y,d=Math.hy
 function sfxGusStep(x,y,v){if(!AC||!near(x,y,22))return;const ok=playS('gthud',{x,y,max:22,vol:0.95*v,rate:0.5,vary:0.05,lp:900,rev:0.35});
  playS('gstep',{x,y,max:22,vol:0.28*v,rate:0.5,vary:0.05,lp:600,rev:0.3});sfxThud(x,y,ok?0.9*v:1.2*v);if(ok&&Math.random()<0.18)playS('servo',{x,y,max:16,vol:0.2*v,rate:0.8,delay:0.08});}
 function sfxThunder(){if(playS('thunder',{vol:0.55,lp:900,rev:0.15,vary:0.06}))return;sfxBoom(0.5);}
-function sfxPhone(){if(playS('phone',{x:16.9,y:19.3,max:12,vol:0.6,rev:0.35,vary:0}))return;for(let k=0;k<2;k++){setTimeout(()=>{if(STATE==='play')sfxBlip(880);},k*900);}}
+function sfxPhone(){if(playS('phone',{x:PHONE.x,y:PHONE.y,max:12,vol:0.6,rev:0.35,vary:0}))return;for(let k=0;k<2;k++){setTimeout(()=>{if(STATE==='play')sfxBlip(880);},k*900);}}
 // ---- night event sounds ----
 // the arcade's attract tune, a little square-wave jingle played three times
 function sfxArcadeTune(x,y){if(!AC)return;const N=[72,76,79,84,79,76,72,67,69,72,76,72,0,79,78,79];const t0=tnow()+0.05;
@@ -164,7 +164,9 @@ function sfxBreaker(x,y,v){if(!AC)return;v=v||1;if(!playS('clunk',{x,y,max:26,vo
 function sfxPop(x,y){if(!AC)return;const t=tnow(),s=N(),f=F('highpass',2500,0.7),g=G(0);s.connect(f);f.connect(g);dest(g,x,y,14,0.4);env(g,t,0.002,0.5,0.12);s.start(t);s.stop(t+0.2);
  for(let i=0;i<5;i++){const tt=t+0.08+Math.random()*0.35,o=O('sine',3000+Math.random()*3000),gg=G(0);o.connect(gg);dest(gg,x,y,10,0.3);env(gg,tt,0.002,0.04,0.08);o.start(tt);o.stop(tt+0.1);}}
 // the phone line being cut: a crunch of static, then dead air
-function sfxPhoneCut(){if(!AC)return;sfxStatic(0.45,0.38);playS('clank',{x:16.9,y:19.3,max:12,vol:0.4,rate:1.3,rev:0.2});}
+function sfxPhoneCut(){if(!AC)return;sfxStatic(0.45,0.38);playS('clank',{x:PHONE.x,y:PHONE.y,max:12,vol:0.4,rate:1.3,rev:0.2});}
+// night 6: Harold ringing the office, loud enough to carry down the halls
+function sfxRing(x,y){if(playS('phone',{x,y,max:24,vol:0.85,rev:0.45,vary:0}))return;for(let k=0;k<2;k++)setTimeout(()=>{if(STATE==='play')sfxBlip(880);},k*900);}
 // ---- Ophelia: hoots, wing beats and pecking ----
 // an owl's hoot: a soft, breathy tone that dips at the end. n hoots; far ones are duller and wetter.
 function sfxHoot(x,y,n){if(!AC||!near(x,y,34))return;const t0=tnow()+0.02,far=Math.hypot(x-P.x,y-P.y)>12;

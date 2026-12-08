@@ -9,7 +9,7 @@ const GRIN_SPOTS=[{x:19.5,y:1.5,f:Math.PI/2},{x:5.9,y:2.55,f:Math.PI/2},{x:4.5,y
  {x:25.95,y:1.55,f:Math.PI/2},{x:28.3,y:21.85,f:-Math.PI/2},{x:2.75,y:21.55,f:-0.8},{x:23.3,y:12.4,f:-2.6}];
 const HS={t:0,dur:60,last:-1,cool:0,seenT:0,litT:0,showT:0,found:0};
 const PUP={T:0,cool:0,cut:0};
-const hsDur=()=>clamp(80-NIGHT*6,40,72),pupK=()=>1+0.32*PUP.T;
+const hsDur=()=>clamp(80-NIGHT*6,40,72),pupK=()=>(1+0.32*PUP.T)*(MB.show?1.3:1);
 function resetGrinGame(){Object.assign(HS,{t:0,dur:hsDur(),last:-1,cool:0,seenT:0,litT:0,showT:0,found:0});Object.assign(PUP,{T:0,cool:0,cut:0});P.rigHold=false;applauseLevel(0);rigLights();}
 function applauseLevel(v){for(const n of APPLAUSE)n.tint[3]=v*1.7;}
 function rigLights(){RIG.bulbs.forEach((b,i)=>{const on=PUP.T*5>i+0.15;b.tint[0]=b.tint[1]=b.tint[2]=on?3:0.35;b.tint[3]=on?1.4:0;});}

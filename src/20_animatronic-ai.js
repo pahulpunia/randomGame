@@ -32,6 +32,8 @@ function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.wal
  if(calm&&(seen||heard&&clear)){a.state='hunt';a.lost=0;a.repath=0;a.lkx=P.x;a.lky=P.y;if(gameT>a.bleatCD){sfxBleat(a.x,a.y);a.bleatCD=gameT+7;}if(dP<10&&!P.cams)sfxStinger(0.9);}
  else if(heard&&a.state!=='search'){a.state='search';a.lkx=P.x;a.lky=P.y;setPath(a,a.lkx,a.lky,true);}
  else if(calm&&NEV&&gameT>a.ignoreUntil&&a.state!=='search'&&Math.hypot(NEV.x-a.x,NEV.y-a.y)<NEV.r){a.state='search';a.lkx=NEV.x;a.lky=NEV.y;setPath(a,a.lkx,a.lky,true);}
+ // the music box ran down (night 7): he knows where you are
+ else if(calm&&MB.show&&gameT>(a.showRe||0)){a.showRe=gameT+2.5;a.state='search';a.lkx=P.x;a.lky=P.y;setPath(a,a.lkx,a.lky,true);}
  switch(a.state){
   case'idle':a.timer-=dt;if(a.timer<=0){a.state='roam';pickRoam(a);}break;
   case'roam':case'search':{const r=follow(a,dt,c.walk);
@@ -85,7 +87,7 @@ function updateOph(a,dt){const c=NC.oph;
  else if(!netCtlOn(a)){a.wasObs=false;a.unseen+=dt;a.moveT-=dt;
   // a swoop: from a few metres away, if you've left her unwatched for a moment
   if(c.swoop>0&&a.swCD<=0&&dP>1.4&&dP<c.swoop&&a.unseen>1.1&&ophClear(a.x,a.y,P.x,P.y)){a.state='swoop';a.swCD=9;a.flapT=0;a.fh=0.1;sfxFlap(a.x,a.y,1.3);return;}
-  if(a.moveT<=0){a.moveT=c.interval*(1-0.35*PUP.T)*rand(0.75,1.25);
+  if(a.moveT<=0){a.moveT=c.interval*(1-0.35*PUP.T)*(MB.show?0.6:1)*rand(0.75,1.25);
    const d0=ophDoorAt(a);
    if(d0&&d0.target===0&&inOffice(P.x,P.y)){a.state='peck';a.pd=d0;a.peckT=c.peck;a.pkT=0.35;a.face=Math.atan2(d0.y+.5-a.y,d0.x+.5-a.x);sfxScreech(d0.x+.5,d0.y+.5);return;}
    let p=findPath(Math.floor(a.x),Math.floor(a.y),Math.floor(P.x),Math.floor(P.y),false);
