@@ -1358,6 +1358,8 @@ function buildOph(){
    S.ell(0,0.06,-0.2,0.13,0.05,0.11,{c:SH,f:FE,fn:featherFn(0,-0.2,0.03,0.03),fk:0.2,k:0.04,rot:[0,0.55,0]}),
    S.ell(0,0.36,0.2,0.19,0.3,0.12,{op:'paint',c:BR,soft:0.05}),
    S.ell(0,0.45,-0.18,0.3,0.4,0.16,{op:'paint',c:SH,soft:0.09}),
+   // darker bars across the back, like an owl's barred plumage
+   ...[0.24,0.32,0.4,0.48,0.56].map((y,i)=>S.ell(0,y,-0.22,0.27-Math.abs(y-0.4)*0.3,0.02+0.005*(i%2),0.13,{op:'paint',c:[.25,.19,.13],soft:0.012,rot:[0,0,i%2?0.06:-0.05]})),
    // torn chest panel with the endoskeleton behind it
    S.ell(-0.15,0.45,0.235,0.07,0.085,0.075,{op:'cut',k:0.01,cc:BK,ck:0.02,f:0.01}),
    S.box(-0.15,0.41,0.165,0.1,0.012,0.04,0.005,MET),S.box(-0.15,0.45,0.165,0.1,0.012,0.04,0.005,MET),S.box(-0.15,0.49,0.165,0.1,0.012,0.04,0.005,MET),
@@ -1372,6 +1374,8 @@ function buildOph(){
    S.ell(0,0.165,-0.01,0.31,0.205,0.235,{c:CR,f:FE,fn:featherFn(0,-0.01,0.045,0.04),fk:0.16}),
    S.ell(-0.16,0.06,0.02,0.12,0.1,0.15,{c:CR,f:FE,fn:featherFn(0,-0.01,0.04,0.035),fk:0.16,k:0.06}),S.ell(0.16,0.06,0.02,0.12,0.1,0.15,{c:CR,f:FE,fn:featherFn(0,-0.01,0.04,0.035),fk:0.16,k:0.06}),
    S.ell(0,0.22,-0.17,0.28,0.2,0.15,{op:'paint',c:SH,soft:0.09}),
+   // dark flecks over the back of the head
+   ...Array.from({length:14},(_,i)=>{const row=Math.floor(i/5),y=0.1+row*0.075,a=-1.15+(i%5)*0.56+(row&1)*0.28,k=Math.sqrt(Math.max(0,1-((y-0.165)/0.205)**2));return S.ell(Math.sin(a)*0.31*k,y,-0.01-Math.cos(a)*0.235*k,0.032,0.011,0.032,{op:'paint',c:[.27,.2,.14],soft:0.008});}),
    // the facial disc: a smooth plastic face plate, dished in like an owl's, and cracked
    S.ell(0,0.17,0.105,0.225,0.185,0.12,{c:WH,m:0.12,k:0.02,ck:0.012}),
    S.ell(0,0.165,0.27,0.19,0.155,0.09,{op:'cut',k:0.03,cc:WH,ck:0.03}),
@@ -1400,9 +1404,11 @@ function buildOph(){
  const beak=nd(D(g=>{W(g);sculpt(g,[S.tube([[0,0.025,-0.015],[0,0.022,0.03],[0,0.004,0.07],[0,-0.03,0.092],[0,-0.06,0.088]],[0.03,0.024,0.016,0.008,0.002],{c:BE,e:-0.4,m:0.12}),
    S.ell(0,0.01,0.02,0.02,0.04,0.06,{op:'and',k:0.006}),S.box(0,-0.07,0.02,0.1,0.06,0.07,0,{op:'cut',k:0.003,cc:BE2})],{h:0.0047,seed:31});
   g.tex('endo');for(let i=0;i<3;i++)g.box(-0.012+i*0.012,-0.006,0.0,0.006,0.012,0.005,TM,SPM);}),[0,0.105,0.21]);
+ // folded wings sit out from the body a little, darker than it and barred, so they read from behind and the side
+ const WG=[.42,.33,.23],BAR=[.26,.19,.13],bars=(s,ys,rz)=>ys.map(y=>S.ell(s*0.06,y,0,0.09,0.014,0.2,{op:'paint',c:BAR,soft:0.01,rot:[0,0,rz]}));
  const wing=(s,seed)=>{
-  const up=nd(D(g=>{W(g);sculpt(g,[S.ell(s*0.03,-0.13,0,0.055,0.2,0.15,{c:SH,f:FE,fn:featherFn(0,0,0.03,0.035),fk:0.2,rot:[0,-0.15,s*0.1]})],{h:0.0124,seed});}),[s*0.27,0.6,0]);
-  const F=[S.ell(s*0.03,-0.11,-0.03,0.048,0.16,0.125,{c:SH,f:FE,fn:featherFn(0,0,0.03,0.035),fk:0.2,rot:[0,-0.25,s*0.06]}),S.ell(0,-0.2,-0.06,0.05,0.12,0.12,{op:'paint',c:DK,soft:0.05})];
+  const up=nd(D(g=>{W(g);sculpt(g,[S.ell(s*0.035,-0.13,0,0.06,0.21,0.155,{c:WG,f:FE,fn:featherFn(0,0,0.03,0.035),fk:0.2,rot:[0,-0.15,s*0.1]}),...bars(s,[-0.05,-0.14,-0.23],s*0.1)],{h:0.0124,seed});}),[s*0.29,0.6,0]);
+  const F=[S.ell(s*0.035,-0.11,-0.03,0.05,0.165,0.13,{c:WG,f:FE,fn:featherFn(0,0,0.03,0.035),fk:0.2,rot:[0,-0.25,s*0.06]}),...bars(s,[-0.04,-0.12],s*0.06),S.ell(0,-0.2,-0.06,0.05,0.12,0.12,{op:'paint',c:DK,soft:0.05})];
   for(let i=0;i<5;i++)F.push(S.ell(s*0.03,-0.28-i*0.01,-0.12+i*0.04,0.01,0.135,0.022,{c:DK,f:0.002,k:0.01,rot:[0,-0.45+i*0.07,0]}));
   const fo=nd(D(g=>{W(g);sculpt(g,F,{h:0.0096,seed:seed+1});g.tex('white');for(const dz of[-0.03,0,0.03])g.push().t(0,-0.29,dz+0.02).rx(0.25).cyl(0,-0.075,0,0.002,0.011,0.075,4,DK,SPT).pop();}),[0,-0.26,0]);
   up.kids.push(fo);return{up,fo};};
