@@ -66,13 +66,14 @@ function startLoops(){const d1=O('sawtooth',48.5),d2=O('sawtooth',49.2),dlp=F('l
 function setL(n,v,tc){if(!loops)return;loops[n].gain.setTargetAtTime(v,tnow(),tc||0.08);}
 function setLoops(){if(!loops)return;const pl=STATE==='play';setL('fan',0);setL('stat',0);setL('gen',0);setL('drone',pl?0.05:0.035);setL('air',pl?0.06:0.04);
  ensureSampleLoops();const menu=STATE==='menu'||STATE==='boot';
- if(SL){setG(SL.amb_rain,menu?0.2:pl?0.12:0.1);setG(SL.amb_horror,menu?0.22:0,1.2);setG(SL.amb_drone,pl?0.14:menu?0.09:0.07);setG(SL.amb_vent,pl?0.05:0);if(!pl){for(const k of['static','gen','motor','buzz','tick'])setG(SL[k],0,0.1);}}}
+ if(SL){setG(SL.amb_rain,menu?0.2:pl?0.12:0.1);setG(SL.amb_horror,menu?0.22:0,1.2);setG(SL.amb_drone,pl?0.14:menu?0.09:0.07);setG(SL.amb_vent,pl?0.05:0);if(!pl){for(const k of['static','gen','motor','buzz','tick','soda','exitb'])setG(SL[k],0,0.1);}}}
 function updateLoops(){if(!loops)return;ensureSampleLoops();const od=Math.hypot(P.x-16.7,P.y-19.3);setL('fan',(!PO&&power>0&&fanOn)?0.032*Math.max(0,1-od/7):0,0.25);
  const hs=SL&&SL.static,hg=SL&&SL.gen;setL('stat',P.cams&&!hs?0.03+Math.min(1,camStatic)*0.25:0,0.05);if(hs)setG(SL.static,P.cams?0.05+Math.min(1,camStatic)*0.35:0,0.05);
  setL('gen',FUEL.run>0&&!hg?0.1:0,0.3);if(hg)setG(SL.gen,FUEL.run>0?0.25:0,0.4);
  if(SL){const gm=GUS.state!=='off'&&!GUS.hidden&&!PO?(GUS.moving?(GUS.state==='hunt'||GUS.state==='charge'?0.5:0.32):0.07):0;spatialL(SL.motor,GUS.x,GUS.y,gm,13);
   if(SL.motor)SL.motor.s.playbackRate.setTargetAtTime(GUS.moving?(GUS.state==='charge'?1.25:GUS.state==='hunt'?1.12:0.92):0.7,tnow(),0.2);
-  const BL=LIGHTS[5];spatialL(SL.buzz,BL.x,BL.z,0.22*BL.cur,8);spatialL(SL.tick,16.0,19.05,PO?0:0.1,4.5);setG(SL.amb_vent,(!PO&&power>0)?0.05:0.01,0.5);}}
+  const BL=LIGHTS[5];spatialL(SL.buzz,BL.x,BL.z,0.22*BL.cur,8);spatialL(SL.tick,16.0,19.05,PO?0:0.1,4.5);
+  const on=!PO&&power>0,ex=DRESS.exits[1];spatialL(SL.soda,15.7,13.78,on?0.08:0,5.5);spatialL(SL.exitb,20.0,13.96,on&&ex?(ex.tint[3]<ex.pem*0.5?0.16:0.012):0,6);setG(SL.amb_vent,(!PO&&power>0)?0.05:0.01,0.5);}}
 // ---- scares and atmosphere ----
 let lastSting=-99;
 function sfxStinger(v){if(!AC||NOW-lastSting<7)return;lastSting=NOW;v=v||1;if(playS('sting',{vol:0.95*v,rev:0.3,vary:0.04}))v*=0.6;const t=tnow(),g=G(0),ws=AC.createWaveShaper();ws.curve=DIST;const lp=F('lowpass',2800);ws.connect(lp);lp.connect(g);g.connect(MASTER);const rs=G(0.6);g.connect(rs);rs.connect(REV);
@@ -144,7 +145,9 @@ function mkLoop(name,spatial){const b=SFXB[name];if(!b)return null;const s=AC.cr
  const g=G(0),lp=F('lowpass',18000,0.7);s.connect(g);g.connect(lp);let pn=null;if(spatial&&AC.createStereoPanner){pn=AC.createStereoPanner();lp.connect(pn);pn.connect(MASTER);}else lp.connect(MASTER);
  const rs=G(0);lp.connect(rs);rs.connect(REV);s.start(tnow(),m&&m.loop?m.loop[0]:0);return{s,g,lp,pn,rs};}
 function ensureSampleLoops(){if(!AC||(SL&&SL.done))return;SL=SL||{};let all=true;
- for(const[k,sp]of[['amb_rain',0],['amb_vent',0],['amb_drone',0],['amb_horror',0],['static',0],['gen',0],['motor',1],['buzz',1],['tick',1]]){if(SL[k])continue;SL[k]=mkLoop(k,sp);if(!SL[k]){all=false;continue;}
+ // [key, spatial, sample (defaults to the key), playback rate]: the soda fountain's hum is the tube buzz slowed down,
+ // and the dying EXIT sign over the east hall buzzes when it flickers
+ for(const[k,sp,smp,rate]of[['amb_rain',0],['amb_vent',0],['amb_drone',0],['amb_horror',0],['static',0],['gen',0],['motor',1],['buzz',1],['tick',1],['soda',1,'buzz',0.47],['exitb',1,'buzz',1.12]]){if(SL[k])continue;SL[k]=mkLoop(smp||k,sp);if(!SL[k]){all=false;continue;}if(rate)SL[k].s.playbackRate.value=rate;
   if(k==='amb_rain')SL[k].lp.frequency.value=1000;else if(k==='amb_vent')SL[k].lp.frequency.value=2200;}
  SL.done=all;}
 function setG(L,v,tc){if(L)L.g.gain.setTargetAtTime(v,tnow(),tc||0.4);}
