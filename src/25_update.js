@@ -4,7 +4,8 @@ function updatePlay(dt){const cli=NET.live&&!NET.host,me=!P.dead&&P.role!=='m';
  if(cli)netApplySnap(dt);else{gameT+=dt;if(gameT>=HOUR*6){if(NET.live)netEnd('win');else win();return;}}
  if(phoneT>0){phoneT-=dt;if(phoneT<=0&&P.role!=='m')sfxPhone();}
  if(NEV){NEV.t-=dt;if(NEV.t<=0)NEV=null;}if(toast){toast.t-=dt;if(toast.t<=0||(toast.door&&!inDoorway(toast.door)))toast=null;}if(tabletT>0)tabletT-=dt;
- if(!cli){NET.fwd=true;for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+2.2*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}NET.fwd=false;}
+ if(!cli){NET.fwd=true;for(const d of DOORS){if(d.cool>0)d.cool-=dt;if(d.broken>0){d.broken-=dt;d.target=1;}if(d.dmg>0){d.healT=(d.healT||0)+dt;if(d.healT>=VS_HEAL){d.healT=0;d.dmg--;}}
+  if(d.open!==d.target){if(d.target<d.open){d.open=Math.max(d.target,d.open-5.5*dt);if(d.open===0){sfxSlam(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,6);}}else d.open=Math.min(d.target,d.open+(d.broken>0?0.6:2.2)*dt);}if(d.shake>0)d.shake-=dt;if(d.jam>0)d.jam-=dt;}NET.fwd=false;}
  updatePlayer(dt);if(P.role==='m')netMascotLocal(dt);updateInteract();
  if(P.cams&&!P.dead&&!inOffice(P.x,P.y)){P.cams=false;updateTouchUI();}
  if(!PO){P.crankHold=me&&P.can>=0&&!!(INTER&&INTER.type==='gen'&&(keys.KeyE||tUse));P.crank=false;

@@ -180,7 +180,9 @@ function updateModels(dt){for(const a of ANIMS){const m=a.mdl,fh=FH[clamp(Math.f
  if(m.eyes&&m.eyes.tint){const t=m.eyes.tint,off=STATE==='play'&&a.state==='off';if(off){t[0]=t[1]=t[2]=0.1;t[3]=0;}else if(a.id!=='oph'){t[0]=t[1]=t[2]=1;}}
  if(a.id!=='grin'||a.snap||a.state!=='stalk'||a.jit){m.root.p[0]=a.x+a.ox;m.root.p[1]=a.vy+(a.fh||0);m.root.p[2]=a.y+a.oz;m.root.r[1]=Math.atan2(Math.cos(a.face),Math.sin(a.face));}}}
 function updateProps(dt){const pw=!PO&&power>0;updateVents(dt);
- for(const d of DOORS){d.node.p[1]=d.open*1.33-(d.jam>0?Math.sin((1-d.jam/0.5)*Math.PI)*0.4:0);d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);d.btn.tint=pw?(d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
+ for(const d of DOORS){d.node.p[1]=d.open*1.33-(d.jam>0?Math.sin((1-d.jam/0.5)*Math.PI)*0.4:0);d.node.p[0]=d.x+0.5+(d.shake>0?(Math.random()-.5)*0.04:0);// a dented door's button blinks amber (faster the worse it is); a broken one flickers
+  const dm=d.dmg||0,amber=d.target===0&&dm>=2&&(NOW*(1+dm))%1<0.5;
+  d.btn.tint=pw?(d.broken>0?(NOW%0.16<0.08?[1,.55,.05,1.6]:[.25,.1,0,.2]):amber?[1,.6,.05,1.3]:d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
  for(const L of LIGHTS)if(L.node)L.node.tint[3]=L.cur*1.6;
  for(const n of POWERED){n.tint[3]=pw?n.pem*(n.isScreen?0.85+0.15*Math.random():1):0;}
  for(const n of PROPN)if(n.isFan&&pw&&fanOn)n.r[2]+=dt*18;

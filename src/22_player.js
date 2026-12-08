@@ -22,7 +22,7 @@ function updateInteract(){INTER=null;if(P.cams||PO||P.dead||P.role==='m')return;
  extraInteract();grinInteract();ventInteract();fuelInteract();}
 function inDoorway(d){return P.x+PR>d.x&&P.x-PR<d.x+1&&P.y+PR>d.y&&P.y-PR<d.y+1;}
 // a short cooldown after each use, so the door can't be spammed
-function toggleDoor(d){if(PO||d.cool>0)return;if(NET.live&&!NET.host){netToHost({t:'door',i:DOORS.indexOf(d)});return;}
+function toggleDoor(d){if(PO||d.cool>0)return;if(d.broken>0){sfxJam(d.x+.5,d.y+.5);toast={t:1.4,s:'THE DOOR IS BROKEN'};return;}if(NET.live&&!NET.host){netToHost({t:'door',i:DOORS.indexOf(d)});return;}
  if(d.target===1){if(inDoorway(d)){toast={t:1.2,s:'STEP OUT OF THE DOORWAY',door:d};return;}
   for(const a of ANIMS){if(!a.hidden&&Math.abs(a.x-(d.x+0.5))<0.72&&Math.abs(a.y-(d.y+0.5))<0.55){jamDoor(d);return;}}d.target=0;}else d.target=1;
  d.cool=0.8;sfxWhir(d.x+.5,d.y+.5);}

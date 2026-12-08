@@ -191,6 +191,12 @@ function netAway(a,minD){const al=netGuards(),c=FLOORS.filter(i=>{const x=i%MW+.
 // leave on their own and must keep away from the doors for a while; only one of them can be at the doors at a time;
 // Gus gets three bangs and Ophelia one pecking session per visit; Noodles rests after being held off.
 const VS_DOOR={gus:10,oph:8},VS_DOOR_CD=30,VS_NEAR=1.9,VS_KEEP=3.0,VS_VENT_CD=25;
+// Gus's bangs dent the door he hits. VS_BREAK dents break it (one wears off after VS_HEAL s without a bang): a broken door
+// creaks open and can't be shut for VS_BROKEN s, so the guards get a moment to run for the other door. Guards see the
+// damage as the door button blinking amber.
+const VS_BREAK=5,VS_HEAL=15,VS_BROKEN=6;
+function doorBreak(d){d.dmg=0;d.broken=VS_BROKEN;d.target=1;d.cool=0;d.shake=0.9;sfxJam(d.x+.5,d.y+.5);sfxCreak(d.x+.5,d.y+.5);emitNoise(d.x+.5,d.y+.5,10);doorBrokeToast(d);}
+function doorBrokeToast(d){toast={t:2.6,s:P.role==='m'?'THE DOOR GAVE WAY!':'THE '+(d.x<15?'WEST':'EAST')+' DOOR IS BROKEN. GET OUT!'};}
 const netDoorDist=(x,y)=>inOffice(x,y)?99:Math.min(...DOORS.map(d=>Math.hypot(d.x+.5-x,d.y+.5-y)));
 const netDoorBusy=a=>ANIMS.some(q=>q!==a&&!q.hidden&&q.state!=='off'&&q.id!=='noo'&&netDoorDist(q.x,q.y)<VS_NEAR);
 function netForceLeave(a){a.doorT=0;a.doorCD=VS_DOOR_CD;a.bangs=0;a.pecked=false;
@@ -208,7 +214,8 @@ function netAct(k,v){const a=ANIMS.find(q=>q.id===(k==='ctl'?v:NET.ctl));if(!a)r
  if(k==='ctl'){if(v===NET.ctl)return;netRelease();NET.ctl=v;netWake(a);return;}
  NET.fwd=true;
  if(k==='bang'&&a===GUS&&(a.bangs||0)<3&&!(a.forced>0)){let best=null,bd=1.4;for(const d of DOORS){const dd=Math.hypot(d.x+.5-a.x,d.y+.5-a.y);if(dd<bd&&d.target===0){bd=dd;best=d;}}
-  if(best){a.state='door';a.timer=0.7;a.bangT=0.5;a.bangPh=0;a.bangArm^=1;a.bangs=(a.bangs||0)+1;a.face=Math.atan2(best.y+.5-a.y,best.x+.5-a.x);best.shake=0.4;sfxBang(best.x+.5,best.y+.5);power=Math.max(0,power-1.0);emitNoise(best.x+.5,best.y+.5,8);}}
+  if(best){a.state='door';a.timer=0.7;a.bangT=0.5;a.bangPh=0;a.bangArm^=1;a.bangs=(a.bangs||0)+1;a.face=Math.atan2(best.y+.5-a.y,best.x+.5-a.x);best.shake=0.4;sfxBang(best.x+.5,best.y+.5);power=Math.max(0,power-1.0);emitNoise(best.x+.5,best.y+.5,8);
+   best.dmg=(best.dmg||0)+1;best.healT=0;if(best.dmg>=VS_BREAK)doorBreak(best);else if(best.dmg>=3)sfxCreak(best.x+.5,best.y+.5);}}
  else if(k==='yank'&&a===GRIN&&a.state!=='off'){PUP.T=Math.min(1,PUP.T+0.3);PUP.cool=0;sfxCreak(GUS.x,GUS.y);for(const q of[GUS,OPH])if(!q.hidden)sfxServo(q.x,q.y);}
  else if(k==='peck'&&a===OPH&&a.state==='on'&&!a.pecked){const d=ophDoorAt(a);if(d&&d.target===0){a.pecked=true;a.state='peck';a.pd=d;a.peckT=NC.oph.peck;a.pkT=0.3;a.face=Math.atan2(d.y+.5-a.y,d.x+.5-a.x);sfxScreech(d.x+.5,d.y+.5);}}
  else if(k==='go'&&a===NOO&&(a.state==='wait'||a.state==='peek')&&VADJ[a.g].includes(v)&&!(v===VOFF&&a.ventCD>0)){a.last=a.g;nooHop(a,v,1);}
@@ -262,7 +269,7 @@ function netAbility(n){const k=NET.ctl==='gus'?(n===1?'bang':null):NET.ctl==='gr
  if(n===1)NET.abCD=k==='bang'?3:k==='peck'?6:25;else NET.ab2CD=8;
  if(NET.host)netAct(k);else netToHost({t:'act',k});}
 function netMascPrompt(){const a=ANIMS.find(q=>q.id===NET.ctl),cd=v=>v>0?' ('+Math.ceil(v)+')':'';if(!a)return'';
- if((a===GUS||a===OPH)&&a.state!=='fly'){if(a.forced>0)return'TOO LONG AT THE DOOR. WALKING AWAY...';if(netDoorDist(a.x,a.y)<VS_NEAR&&a.doorT>0.3){const left=Math.max(0,Math.ceil(VS_DOOR[a.id]-a.doorT));const base=a===GUS?(DOORS.some(d=>d.target===0&&Math.hypot(d.x+.5-P.x,d.y+.5-P.y)<1.4)&&(a.bangs||0)<3?(TOUCH?'USE':'[E]')+': BANG ('+(3-(a.bangs||0))+' LEFT)'+cd(NET.abCD)+'   ':''):'';return base+'AT THE DOOR: '+left+'S LEFT';}
+ if((a===GUS||a===OPH)&&a.state!=='fly'){if(a.forced>0)return'TOO LONG AT THE DOOR. WALKING AWAY...';if(netDoorDist(a.x,a.y)<VS_NEAR&&a.doorT>0.3){const left=Math.max(0,Math.ceil(VS_DOOR[a.id]-a.doorT));const nd=DOORS.find(d=>d.target===0&&Math.hypot(d.x+.5-P.x,d.y+.5-P.y)<1.4),base=a===GUS&&nd?((a.bangs||0)<3?(TOUCH?'USE':'[E]')+': BANG ('+(3-(a.bangs||0))+' LEFT)'+cd(NET.abCD)+'   ':'')+'DOOR '+(nd.dmg|0)+'/'+VS_BREAK+'   ':'';return base+'AT THE DOOR: '+left+'S LEFT';}
   if(a.doorCD>0&&netDoorDist(a.x,a.y)<VS_KEEP+2)return'KEEP AWAY FROM THE DOORS FOR '+Math.ceil(a.doorCD)+'S';}
  if(a===GUS){const nd=DOORS.some(d=>d.target===0&&Math.hypot(d.x+.5-P.x,d.y+.5-P.y)<1.4);return nd?(TOUCH?'USE':'[E]')+': BANG ON THE DOOR'+cd(NET.abCD):'TOUCH A GUARD TO CATCH THEM';}
  if(a===OPH){if(a.state==='fly')return'FLYING AWAY...';if(a.state==='peck')return'PECKING AT THE DOOR...';if((a.fear||0)>0.1)return'THE LIGHT! GET OUT OF IT';if(a.oa)return'SOMEONE IS WATCHING. YOU CANNOT MOVE';
@@ -275,7 +282,7 @@ function netMascPrompt(){const a=ANIMS.find(q=>q.id===NET.ctl),cd=v=>v>0?' ('+Ma
 // ---- snapshots (host to all) and inputs (player to host) ----
 const netFlags=s=>(s.flash?1:0)|(s.cams?2:0)|(s.crank?4:0)|(s.crankHold?8:0)|(s.rigHold?16:0)|(s.dead?32:0)|(s.ventHold?64:0);
 function netSnapOut(){const r=netR;return{t:'s',g:r(gameT),p:r(power),u:usage(),po:PO?1:0,c:NET.ctl,fu:FUEL.cans.map(c=>[r(c.x),r(c.y),c.st,c.by]),fr:r(FUEL.run),ac:[r(OAC.air),r(OAC.heat),fanOn?1:0],
- d:DOORS.map(d=>[r(d.open),d.target,d.shake>0?1:0,d.jam>0?1:0]),
+ d:DOORS.map(d=>[r(d.open),d.target,d.shake>0?1:0,d.jam>0?1:0,d.dmg|0,d.broken>0?1:0]),
  m:ANIMS.map(a=>[r(a.x),r(a.y),r(a.face),a.state,(a.hidden?1:0)|(a.moving?2:0)|(a.oa?4:0),a.variant|0,r(a.jit||0),r(a.burn||0),r(a.lurkV||0),r(a.lurkDur||0),r(a.timer||0),r(a.bangT||0),r(a.bangPh||0),a.frame|0,r(a.settle||0),r(a.unseen||0),a.bangArm|0,r(a.fh||0),r(a.fear||0),a.g|0,a.ng|0,r(a.prog||0),r(a.push||0),r(a.res||0),r(a.drop||0),r(a.under||0),r(a.forced||0),r(a.doorT||0),r(a.doorCD||0),r(a.ventCD||0),a.bangs|0,a.pecked?1:0]),
  hs:[r(HS.t),r(HS.dur),r(HS.litT),r(HS.seenT),r(HS.showT)],pu:[r(PUP.T),r(PUP.cut)],
  pl:NET.G.map(g=>{const s=g.st;return[g.slot,r(s.x),r(s.y),r(s.a),r(s.pitch),r(s.fy),netFlags(s)|(g.dead?32:0),r(s.mv),r(s.bob)];})};}
@@ -289,7 +296,8 @@ function netGuardIn(g,m){const s=m.s,st=g.st;if(!s)return;st.x=s[0];st.y=s[1];st
 function netApplySnap(dt){const s=NET.snap;gameT+=dt;
  if(s&&NET.snapNew){NET.snapNew=false;
   if(Math.abs(s.g-gameT)>0.5)gameT=s.g;else gameT+=(s.g-gameT)*0.25;power=s.p;
-  s.d.forEach((v,i)=>{const d=DOORS[i];if(!d)return;d.nopen=v[0];d.target=v[1];if(v[2])d.shake=Math.max(d.shake,0.12);if(v[3]&&d.jam<=0)d.jam=0.5;});
+  s.d.forEach((v,i)=>{const d=DOORS[i];if(!d)return;d.nopen=v[0];d.target=v[1];if(v[2])d.shake=Math.max(d.shake,0.12);if(v[3]&&d.jam<=0)d.jam=0.5;
+   d.dmg=v[4]||0;if(v[5]&&!(d.broken>0))doorBrokeToast(d);d.broken=v[5]?1:0;});
   s.m.forEach((v,i)=>{const a=ANIMS[i];if(!a||(PO&&a===GRIN))return;const me=P.role==='m'&&NET.ctl===a.id&&a!==GRIN&&a!==NOO&&!(a===OPH&&(v[3]==='fly'||v[3]==='peck'||v[3]==='swoop'))&&!(v[26]>0);
    a.state=v[3];a.hidden=!!(v[4]&1);a.oa=!!(v[4]&4);a.moving=!!(v[4]&2);
    // Ophelia never moves while you are looking at her: hold her where you last saw her
