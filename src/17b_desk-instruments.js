@@ -31,6 +31,8 @@ function updateInstruments(){
   for(let i=0;i<10;i++){const on=pw>i*10,c=i<2?RED:i<4?AMB:GRN;rect(M.t,2+i*5,18,4,4,on?c:[c[0]*0.14,c[1]*0.14,c[2]*0.14]);}
   for(let i=0;i<5;i++){const on=i<n,c=i<2?GRN:i<3?AMB:RED;rect(M.t,56,3+i*3.2|0,5,2,on?c:[c[0]*0.14,c[1]*0.14,c[2]*0.14]);}}
  uploadFace(C);uploadFace(M);}
+// the wall calendar is redrawn for each night (the nights survived crossed out, tonight circled)
+function calendarNight(n){const f=instFace('calF'),c=texCalendar(n);f.t.d.set(c.d);uploadFace(f);}
 // ---- the child's drawing on the office wall (night 1 changes it while you aren't looking) ----
 function texDrawing(v){srand(77);const t=mk(48,64);fill(t,(x,y,n)=>{const b=224+n*10;return[b,b-6,b-22];});
  const cr=(x0,y0,x1,y1,c)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*2+1;for(let i=0;i<=n;i++){const k=i/n;px(t,Math.round(x0+(x1-x0)*k+(sr()-0.5)*0.8),Math.round(y0+(y1-y0)*k+(sr()-0.5)*0.8),c);}};

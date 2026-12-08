@@ -3,8 +3,8 @@
 // and hanging pans, the restroom's urinals and dryer, the generator room's breaker panel and workbench, storage
 // clutter, the office's filing cabinet and cork board, the halls' extinguishers, payphone and EXIT signs, a jukebox in
 // the dining room and a claw machine in the arcade. dressRooms() runs from BUILD WORLD right after buildProps();
-// dressAnim() animates the few moving bits (jukebox lights, claw machine, the work lamp) from updateProps().
-const DRESS={juke:null,claw:null,lamp:null,exits:[]};
+// dressAnim() animates the few moving bits (jukebox lights, claw machine, EXIT sign, ceiling fan, work lamp) from updateProps().
+const DRESS={juke:null,claw:null,lamp:null,exits:[],fan:null,fanW:0};
 function dressRooms(){const g=WG;srand(4242);
  const STEEL=[.6,.61,.63],DARK=[.16,.16,.18],CHAIR=[[.7,.15,.12],[.15,.35,.7],[.75,.6,.12],[.2,.55,.25]];
  const can=(x,y,z,r,h,col)=>{g.tex('label').cyl(x,y,z,r,r,h,8,col);g.tex('metalp').cyl(x,y+h,z,r*0.9,r*0.9,0.004,8,[.75,.75,.78]);};
@@ -90,6 +90,9 @@ function dressRooms(){const g=WG;srand(4242);
   for(const s of[-1,1])g.box(17.62+s*0.19,0.92,22.9,0.07,0.36,0.07,[.3,.28,.22]);g.tex('white').box(17.66,1.02,22.862,0.08,0.03,0.004,[.85,.75,.3]);}
  {g.tex('white').cyl(17.92,0.55,19.5,0.06,0.06,0.3,8,[.78,.1,.08]).cyl(17.92,0.85,19.5,0.03,0.025,0.05,6,[.2,.2,.2]);g.tex('metalp').tube([[17.92,0.88,19.5],[17.84,0.86,19.5],[17.84,0.6,19.5]],[0.008,0.008,0.008],3,[.12,.12,.12]).box(17.975,0.7,19.5,0.02,0.14,0.08,[.35,.35,.37]);}
  g.tex('white');for(let k=0;k<4;k++)g.box(16.05,0.522+k*0.007,19.3,0.2,0.006,0.27,[.93,.91,.85-k*0.04]);g.box(16.05,0.55,19.3,0.03,0.004,0.18,[.25,.25,.7]);
+ // the wall calendar by the west door (its page is redrawn each night by calendarNight)
+ g.push().t(14.012,1.15,22.62).ry(Math.PI/2).tex('white').box(0,0.168,0.002,0.36,0.026,0.008,[.15,.15,.16]).tex('calF').box(0,0,0.002,0.34,0.316,0.004,[1,1,1]).pop();
+ g.tex('metalp').sph(14.02,1.33,22.62,0.008,0.008,0.008,4,3,[.6,.6,.62]);
 
  // ---- halls: extinguishers, a payphone, EXIT signs over the way back to the dining room, bins
  for(const[x,s]of[[11.02,1],[20.98,-1]]){g.tex('white').cyl(x+s*0.08,0.6,17.3,0.06,0.06,0.32,8,[.78,.1,.08]).cyl(x+s*0.08,0.92,17.3,0.03,0.025,0.05,6,[.2,.2,.2]);
@@ -148,7 +151,8 @@ function dressRooms(){const g=WG;srand(4242);
    g.tex('white');for(let k=0;k<4;k++)g.box(kx-0.33+k*0.05,sy+0.558,kz+0.08,0.02,0.006,0.02,[.5,.5,.52]);g.box(kx+0.25,sy+0.557,kz+0.08,0.12,0.004,0.04,[.15,.4,.3],0.4);
    addBox(kx-0.44,kz-0.17,kx+0.44,kz+0.17,false);}}
 
- // ---- dining: a drinks station and a menu board on the wall between the halls, a birthday cake on one of the tables
+ // ---- dining: a drinks station, a menu board and an employee of the month plaque on the wall between the halls, a
+ // birthday cake on one of the tables
  {const dx=16.0,dz=13.7;g.tex('woodp').box(dx,0.44,dz,1.6,0.88,0.52,[.48,.16,.12]);g.tex('metalp').box(dx,0.895,dz,1.66,0.03,0.58,[.62,.63,.65]).box(dx,0.06,dz-0.255,1.6,0.12,0.02,[.22,.22,.24]);
   g.box(dx-0.3,1.18,13.82,0.72,0.54,0.3,[.5,.52,.56]).box(dx-0.3,0.925,13.6,0.66,0.025,0.16,[.28,.28,.3]);
   for(let k=0;k<4;k++){const x=dx-0.54+k*0.16;g.box(x,1.0,13.65,0.05,0.06,0.05,[.7,.7,.72]).cyl(x,0.955,13.65,0.01,0.01,0.02,4,[.4,.4,.42]).box(x,1.0,13.618,0.03,0.08,0.012,[.2,.2,.22]);}
@@ -159,6 +163,7 @@ function dressRooms(){const g=WG;srand(4242);
   g.box(dx-0.4,0.002,13.25,0.42,0.003,0.26,[.12,.07,.05]);
   g.tex('woodp').box(dx,1.62,13.985,0.96,0.5,0.02,[.2,.14,.1]);g.tex('menu').box(dx,1.62,13.972,0.88,0.43,0.004,[1,1,1]);
   addBox(dx-0.83,13.4,dx+0.83,14.0,true);}
+ g.tex('woodp').box(17.9,1.38,13.988,0.34,0.48,0.02,[.35,.22,.12]);g.tex('eotm').box(17.9,1.38,13.975,0.28,0.4,0.004,[1,1,1]);g.tex('metalp').box(17.9,1.645,13.99,0.05,0.03,0.01,[.7,.6,.3]);
  {const cx=19.5,cz=10.5,y=0.49;g.tex('white').cyl(cx,y,cz,0.16,0.16,0.006,10,[.92,.92,.9]).cyl(cx,y+0.006,cz,0.12,0.12,0.075,12,[.95,.88,.9]).cyl(cx,y+0.068,cz,0.123,0.123,0.014,12,[.9,.45,.6])
    .cyl(cx,y+0.081,cz,0.08,0.08,0.05,12,[.95,.88,.9]).cyl(cx,y+0.125,cz,0.082,0.082,0.01,12,[.9,.45,.6]);
   for(let k=0;k<5;k++){const a=k/5*TAU,x=cx+Math.cos(a)*0.05,z=cz+Math.sin(a)*0.05;g.cyl(x,y+0.135,z,0.005,0.005,0.045,4,HATC[k]).cyl(x,y+0.18,z,0.0015,0.0015,0.008,3,[.05,.05,.05]);}}
@@ -175,6 +180,15 @@ function dressRooms(){const g=WG;srand(4242);
  {const mx=5.86,mz=7.4;g.push().t(mx,0,mz).ry(-Math.PI/2).tex('metalp').box(0,0.62,0,0.42,1.24,0.26,[.32,.34,.4]).box(0,1.245,0,0.43,0.02,0.27,[.6,.6,.62])
    .box(0,0.88,0.132,0.16,0.1,0.006,[.12,.12,.13]).box(0,0.42,0.14,0.18,0.1,0.04,[.08,.08,.09]).box(0.12,0.88,0.134,0.03,0.03,0.006,[.2,.9,.3],0.8).pop();
   powered(nd(D(q=>{q.push().t(mx,0,mz).ry(-Math.PI/2).tex('change').box(0,1.1,0.133,0.36,0.1,0.006,[1,1,1]).pop();})),0.85);addBox(5.72,7.18,6.0,7.62,false);}
+
+ // ---- dining: a ceiling fan over the middle aisle (it turns while the power is on and winds down when it goes),
+ // and confetti left on the floor around the tables from the last party
+ {const fx=15.5,fz=9.6;g.tex('metalp').tube([[fx,2.0,fz],[fx,1.86,fz]],[0.012,0.012],5,[.3,.28,.25]).cyl(fx,1.985,fz,0.05,0.04,0.015,8,[.32,.3,.27]);
+  DRESS.fan=nd(D(q=>{q.tex('metalp').cyl(0,-0.08,0,0.08,0.07,0.08,10,[.34,.31,.27]).sph(0,-0.085,0,0.05,0.03,0.05,6,3,[.3,.28,.25]);
+   for(let k=0;k<4;k++)q.push().ry(k/4*TAU).tex('metalp').box(0.1,-0.06,0,0.08,0.012,0.03,[.3,.28,.25]).tf(0.36,-0.064,0,0,0.12).tex('woodp').box(0,0,0,0.44,0.01,0.11,[.42,.28,.17]).pop();}),[fx,1.86,fz]);
+  DRESS.fan.r[1]=0.4;PROPN.push(DRESS.fan);}
+ g.tex('white');for(let k=0;k<90;k++){const tb=[[11.5,7.5],[19.5,7.5],[11.5,10.5],[19.5,10.5]][k%4],x=tb[0]+(sr()-.5)*4.4,z=tb[1]+(sr()-.5)*2.4,s=0.012+sr()*0.012,a=sr()*TAU,c=Math.cos(a)*s,n=Math.sin(a)*s;
+  g.quad([x-c+n,0.0015,z-n-c],[x+c+n,0.0015,z+n-c],[x+c-n,0.0015,z+n+c],[x-c-n,0.0015,z-n+c],k%6===5?[.92,.92,.9]:HATC[k%5],0,null,[0,1,0]);}
 
  // ---- dining: a jukebox in the corner of the west wall
  {const jx=7.36,jz=13.4;g.push().t(jx,0,jz).ry(Math.PI/2).tex('woodp').box(0,0.42,0,0.62,0.84,0.46,[.42,.16,.1]);
@@ -197,10 +211,11 @@ function dressRooms(){const g=WG;srand(4242);
   addBox(cx-0.35,cz-0.35,cx+0.35,cz+0.35,true);}
 }
 
-// jukebox lights cycle through colours, the claw machine's light pulses, one EXIT sign's tube is dying, the work lamp
-// sways a little. Runs after updateProps() has set the powered emission, so it can modulate it.
+// jukebox lights cycle through colours, the claw machine's light pulses, one EXIT sign's tube is dying, the ceiling fan
+// turns (and winds down in a power cut), the work lamp sways a little. Runs after updateProps() has set the powered emission, so it can modulate it.
 function dressAnim(dt,pw){const t=NOW;
  if(DRESS.juke){const h=t*0.35;DRESS.juke.tint[0]=0.75+0.25*Math.sin(h*TAU);DRESS.juke.tint[1]=0.75+0.25*Math.sin(h*TAU+2.1);DRESS.juke.tint[2]=0.75+0.25*Math.sin(h*TAU+4.2);}
  if(DRESS.claw&&pw)DRESS.claw.tint[3]=DRESS.claw.pem*(0.75+0.25*Math.sin(t*2.3));
  if(pw&&DRESS.exits[1]){const e=DRESS.exits[1],f=Math.sin(t*1.7)+Math.sin(t*4.3+1);e.tint[3]=e.pem*(f>1.55&&Math.random()<0.55?0.12:1);}
+ if(DRESS.fan){DRESS.fanW+=((pw?2.2:0)-DRESS.fanW)*Math.min(1,dt*(pw?0.5:0.22));DRESS.fan.r[1]+=DRESS.fanW*dt;}
  if(DRESS.lamp){DRESS.lamp.r[0]=Math.sin(t*0.9)*0.06;DRESS.lamp.r[2]=Math.sin(t*0.7+1)*0.05;}}

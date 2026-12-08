@@ -160,3 +160,15 @@ function tSoda(){srand(67);const t=mk(32,12);fill(t,(x,y,n)=>[28+n*8,28+n*8,34+n
  for(let k=0;k<4;k++){rect(t,1+k*8,1,7,10,C[k]);rect(t,2+k*8,2,5,2,[255,250,235]);rect(t,3+k*8,6,3,3,[255,255,255,255]);}return t;}
 function tMenu(){srand(68);const t=mk(48,24);fill(t,(x,y,n)=>[24+n*10,34+n*10,28+n*10]);txt(t,'MENU',17,1,[250,210,80]);
  txt(t,'PIZZA  2.50',2,8,[230,230,220]);txt(t,'SODA    .75',2,13,[230,230,220]);txt(t,'CAKE   1.25',2,18,[230,230,220]);blotch(t,6,3,0.85);return t;}
+// the office wall calendar, October 1992: the nights already survived crossed out, tonight circled (night 1 = the 12th)
+function texCalendar(n){srand(69);const t=mk(56,52),RD=[205,32,30];fill(t,(x,y,q)=>y<9?[176+q*10,38+q*8,34+q*8]:[236+q*8,232+q*8,220+q*8]);
+ txt(t,'OCTOBER 1992',4,2,[255,240,220]);const W='SMTWTFS';for(let i=0;i<7;i++)txt(t,W[i],i*8+2,11,i?[90,90,96]:RD);rect(t,0,17,56,1,[200,196,186]);
+ const today=11+n;for(let d=1;d<=31;d++){const k=d+3,c=k%7,x=c*8,y=19+Math.floor(k/7)*6.6|0,s=String(d);txt(t,s,x+(s.length<2?2:0),y,c?[50,50,56]:RD);
+  if(d>=12&&d<today)for(let j=0;j<7;j++){px(t,x+j,y-1+j*0.9,RD);px(t,x+6-j,y-1+j*0.9,RD);}
+  else if(d===today){for(let i=1;i<8;i++){px(t,x-1+i,y-2,RD);px(t,x-1+i,y+6,RD);}for(let j=1;j<8;j++){px(t,x-1,y-2+j,RD);px(t,x+7,y-2+j,RD);}}}
+ blotch(t,5,2,0.9);return t;}
+// the employee of the month plaque in the dining room: Dale, the night guard from Harold's tapes
+function texEotm(){srand(70);const t=mk(32,46),GD=[236,196,90];fill(t,(x,y,q)=>[70+q*12,44+q*8,26+q*6]);
+ txt(t,'EMPLOYEE',1,1,GD);txt(t,'OF THE',5,7,GD);txt(t,'MONTH',6,13,GD);rect(t,8,19,16,15,[200,196,186]);rect(t,9,20,14,13,[120,150,170]);
+ ell(t,16,27,4,5,[222,176,140]);rect(t,11,21,10,3,[96,60,34]);rect(t,12,32,8,1,[40,60,120]);rect(t,10,31,12,2,[50,70,140]);px(t,14,26,[30,24,20]);px(t,18,26,[30,24,20]);rect(t,15,29,3,1,[150,80,70]);
+ txt(t,'DALE',8,35,[250,240,220]);txt(t,'SEP 87',4,41,GD);return t;}
