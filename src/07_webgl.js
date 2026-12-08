@@ -16,7 +16,7 @@ uniform mat4 uVP;uniform mat4 uM;uniform vec2 uSnap;
 varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
 void main(){vec4 wp=uM*vec4(aPos,1.0);vPos=wp.xyz;vNrm=(uM*vec4(aNrm,0.0)).xyz;vUV=aUV;vCol=aCol;vEm=aEm;
 vec4 cp=uVP*wp;if(uSnap.x>0.0&&cp.w>0.05){vec2 s=uSnap*0.5;cp.xy=floor(cp.xy/cp.w*s+0.5)/s*cp.w;}gl_Position=cp;}`;
-const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];
+const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];uniform int uNL;uniform int uNR;
 uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
 uniform vec3 uRPos[3];uniform vec3 uRDir[3];uniform vec3 uRCol[3];
 uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;uniform float uFade;
@@ -24,7 +24,7 @@ varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying f
 void main(){if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
 vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*(uFade>0.5?vec3(vCol.g):vCol);vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
 vec3 n=normalize(vNrm);vec3 V=normalize(uEye-vPos);vec3 L=uAmb;vec3 S=vec3(0.0);
-for(int i=0;i<16;i++){vec3 d=uLPos[i]-vPos;float dl=length(d)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;float nd=max(dot(n,l),0.0);
+for(int i=0;i<16;i++){if(i>=uNL)break;vec3 d=uLPos[i]-vPos;float d2=dot(d,d);if(d2>=uLRng[i]*uLRng[i])continue;float dl=sqrt(d2)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;float nd=max(dot(n,l),0.0);
  L+=uLCol[i]*a*(nd*0.75+0.25);if(sp>0.0)S+=uLCol[i]*a*nd*pow(max(dot(n,normalize(l+V)),0.0),18.0);}
 vec3 sd=vPos-uSPos;float sl=length(sd)+0.0001;vec3 sn=sd/sl;float ca=dot(sn,uSDir);float cone=smoothstep(uSCone.y,uSCone.x,ca);
 float rr=clamp((1.0-ca)/max(1.0-uSCone.y,0.0001),0.0,1.0);
@@ -33,7 +33,7 @@ float sa=clamp(1.0-sl/uSRng,0.0,1.0);sa*=sa;float snd=max(dot(n,-sn),0.0);
 L+=uSCol*cone*ck*sa*(snd*0.8+0.2);
 if(sp>0.0)S+=uSCol*cone*sa*snd*pow(max(dot(n,normalize(V-sn)),0.0),30.0)*0.6;
 // other players' torches (multiplayer); colour is zero when unused
-for(int i=0;i<3;i++){vec3 rd=vPos-uRPos[i];float rl=length(rd)+0.0001;vec3 rn=rd/rl;float rc=smoothstep(0.9,0.976,dot(rn,uRDir[i]));float ra=clamp(1.0-rl/12.0,0.0,1.0);L+=uRCol[i]*rc*ra*ra*(max(dot(n,-rn),0.0)*0.8+0.2);}
+for(int i=0;i<3;i++){if(i>=uNR)break;vec3 rd=vPos-uRPos[i];float rl=length(rd)+0.0001;vec3 rn=rd/rl;float rc=smoothstep(0.9,0.976,dot(rn,uRDir[i]));float ra=clamp(1.0-rl/12.0,0.0,1.0);L+=uRCol[i]*rc*ra*ra*(max(dot(n,-rn),0.0)*0.8+0.2);}
 vec3 c=base*L+base*(em+uTint.a)+S*sp*step(0.0,dot(n,V));
 if(uSil>0.0){float rim=pow(1.0-abs(dot(n,V)),2.5);c=mix(c,alb*em*2.6+vec3(0.2,0.22,0.28)*rim+vec3(0.01,0.01,0.014),uSil);}
 float fd=length(vPos-uEye);c=mix(uFogC,c,exp(-uFogD*uFogD*fd*fd));gl_FragColor=vec4(c,uFade>0.5?vCol.r:(uAlpha<0.99?uAlpha:clamp(0.15+(em+uTint.a)*0.8,0.0,1.0)));}`;
@@ -88,7 +88,7 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
-try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade']);
+try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade']);
  PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode','uDark','uHeat']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}

@@ -31,12 +31,21 @@ function drawDust(s){gl.useProgram(DUP.p);const u=DUP.u,k=0.2;gl.uniformMatrix4f
  gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);gl.uniform1f(u.uPx,H*0.011);gl.uniform3f(u.uCol,s.col[0]*k,s.col[1]*k,s.col[2]*k);
  gl.bindBuffer(gl.ARRAY_BUFFER,DUSTB);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,DUSTN);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(MP.p);}
+const LSTAT={n:0};
 function drawScene(o){const u=MP.u;
  gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,RW,RH);gl.clearColor(0.004,0.004,0.006,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(true);
  gl.useProgram(MP.p);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniform3fv(u.uAmb,o.amb);
- for(let k=0;k<16;k++){const L=LIGHTS[k];if(L){LPOS[k*3]=L.x;LPOS[k*3+1]=L.h;LPOS[k*3+2]=L.z;const m=L.cur*(o.lg||1.6);LCOL[k*3]=L.c[0]*m;LCOL[k*3+1]=L.c[1]*m;LCOL[k*3+2]=L.c[2]*m;LRNG[k]=L.r;}else{LCOL[k*3]=LCOL[k*3+1]=LCOL[k*3+2]=0;LRNG[k]=0.001;}}
- gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);
+ // Only the lights that can reach something visible go to the shader, packed at the front: not switched off, not
+ // fogged out (everything past ~2.15/fog tiles is black) and not entirely behind the camera. Saves most of the
+ // per-pixel lighting, since the building's other rooms are usually out of reach.
+ const fc=2.15/Math.max(o.fog||0.05,0.01);let nl=0;
+ for(let k=0;k<LIGHTS.length&&nl<16;k++){const L=LIGHTS[k],m=L.cur*(o.lg||1.6);if(!(m>0.0005))continue;
+  const dx=L.x-VIEW.x,dy=L.h-VIEW.y,dz=L.z-VIEW.z;if(Math.hypot(dx,dy,dz)-L.r>fc||dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz<-L.r)continue;
+  LPOS[nl*3]=L.x;LPOS[nl*3+1]=L.h;LPOS[nl*3+2]=L.z;LCOL[nl*3]=L.c[0]*m;LCOL[nl*3+1]=L.c[1]*m;LCOL[nl*3+2]=L.c[2]*m;LRNG[nl]=L.r;nl++;}
+ for(let k=nl;k<16;k++){LCOL[k*3]=LCOL[k*3+1]=LCOL[k*3+2]=0;LRNG[k]=0.001;}LSTAT.n=nl;
+ gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);gl.uniform1i(u.uNL,nl);
+ {let nr=0;if(o.rs!==false)while(nr<3&&RSC[nr*3]>0)nr++;gl.uniform1i(u.uNR,nr);}
  const s=o.spot;if(s){gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform3fv(u.uSCol,s.col);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);}
  else{gl.uniform3f(u.uSPos,0,-50,0);gl.uniform3f(u.uSDir,0,-1,0);gl.uniform3f(u.uSCol,0,0,0);gl.uniform2f(u.uSCone,0.99,0.98);gl.uniform1f(u.uSRng,0.01);}
  gl.uniform3fv(u['uRPos[0]'],RSP);gl.uniform3fv(u['uRDir[0]'],RSD);gl.uniform3fv(u['uRCol[0]'],o.rs===false?RS0:RSC);

@@ -1,8 +1,8 @@
 /* ================= LOOP ================= */
 resize();addEventListener('resize',resize);buildMenu();
 let last=performance.now();
-function frame(now){requestAnimationFrame(frame);let dt=(now-last)/1000;last=now;if(!(dt>0))dt=0.016;if(dt>0.05)dt=0.05;tick(dt);}
-function tick(dt){NOW+=dt;if(uiUsed&&STATE!=='play')uiClear();
+function frame(now){requestAnimationFrame(frame);let dt=(now-last)/1000;last=now;if(STATE==='play'&&!paused&&!document.hidden)perfTick(dt);if(!(dt>0))dt=0.016;if(dt>0.05)dt=0.05;tick(dt);}
+function tick(dt){NOW+=dt;SKF++;if(uiUsed&&STATE!=='play')uiClear();
  updateLights(dt);
  try{
   if(STATE==='boot')renderBoot(dt);

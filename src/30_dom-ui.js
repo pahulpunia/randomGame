@@ -20,7 +20,7 @@ $('bCont').onclick=()=>{initAudio();startNight(clamp(store.night,1,6));};
 $('bHelp').onclick=()=>{showOv('help',true);};
 $('bMP').onclick=()=>{initAudio();NET.err='';mpOpen(NET.on?'room':'home');};
 // PICTURE cycles CLEAR > VHS > CAMCORDER > RETRO (the same choice as the first-launch picker)
-function gfxLabels(){label($('bGfx'),'PICTURE: '+GFXC.name,4);label($('bGfx2'),'PICTURE: '+GFXC.name,4);}
+function gfxLabels(){const s='PICTURE: '+GFXC.name+(RES_K<1?' ('+Math.round(RES_K*100)+'%)':'');label($('bGfx'),s,4);label($('bGfx2'),s,4);}
 function gfxCycle(){applyGfx(GFX_ORDER[(GFX_ORDER.indexOf(GFXK)+1)%GFX_ORDER.length]);gfxLabels();}
 $('bGfx').onclick=gfxCycle;$('bGfx2').onclick=gfxCycle;
 $('b7').onclick=()=>{initAudio();startNight(7);};

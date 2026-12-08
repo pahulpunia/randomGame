@@ -120,8 +120,11 @@ function skinUpdate(sk,rw){const a=rw,M=sk.M,ib=sk.ib;
   out[o+3]=m0*nx+m3*ny+m6*nz;out[o+4]=m1*nx+m4*ny+m7*nz;out[o+5]=m2*nx+m5*ny+m8*nz;}
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.bufferSubData(gl.ARRAY_BUFFER,0,out);}
 // Draws a skinned root (after drawTree has placed its nodes). shadowM: draw flat with that matrix, reusing this frame's skin.
+// More than 8 tiles from the camera a mascot's pose is re-skinned every other frame (it still moves every frame: the
+// skin is relative to its root); about 23k vertices each, so this matters on phones.
+let SKF=0;
 function drawSkin(n,shadowM){const sk=n.sk;if(!sk.ready)return;const u=MP.u;
- if(!shadowM)skinUpdate(sk,n.wm);
+ if(!shadowM&&(SKF-(sk.lastF??-9)>=2||Math.hypot(n.wm[12]-VIEW.x,n.wm[14]-VIEW.z)<8)){skinUpdate(sk,n.wm);sk.lastF=SKF;}
  gl.uniformMatrix4fv(u.uM,false,shadowM||n.wm);if(!shadowM)gl.uniform4fv(u.uTint,n.tint||DEFT);
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbS);gl.vertexAttribPointer(2,2,gl.FLOAT,false,24,0);gl.vertexAttribPointer(3,3,gl.FLOAT,false,24,8);gl.vertexAttribPointer(4,1,gl.FLOAT,false,24,20);

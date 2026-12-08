@@ -438,7 +438,7 @@ uniform mat4 uVP;uniform mat4 uM;uniform vec2 uSnap;
 varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
 void main(){vec4 wp=uM*vec4(aPos,1.0);vPos=wp.xyz;vNrm=(uM*vec4(aNrm,0.0)).xyz;vUV=aUV;vCol=aCol;vEm=aEm;
 vec4 cp=uVP*wp;if(uSnap.x>0.0&&cp.w>0.05){vec2 s=uSnap*0.5;cp.xy=floor(cp.xy/cp.w*s+0.5)/s*cp.w;}gl_Position=cp;}`;
-const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];
+const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];uniform int uNL;uniform int uNR;
 uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
 uniform vec3 uRPos[3];uniform vec3 uRDir[3];uniform vec3 uRCol[3];
 uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;uniform float uFade;
@@ -446,7 +446,7 @@ varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying f
 void main(){if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
 vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*(uFade>0.5?vec3(vCol.g):vCol);vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
 vec3 n=normalize(vNrm);vec3 V=normalize(uEye-vPos);vec3 L=uAmb;vec3 S=vec3(0.0);
-for(int i=0;i<16;i++){vec3 d=uLPos[i]-vPos;float dl=length(d)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;float nd=max(dot(n,l),0.0);
+for(int i=0;i<16;i++){if(i>=uNL)break;vec3 d=uLPos[i]-vPos;float d2=dot(d,d);if(d2>=uLRng[i]*uLRng[i])continue;float dl=sqrt(d2)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;float nd=max(dot(n,l),0.0);
  L+=uLCol[i]*a*(nd*0.75+0.25);if(sp>0.0)S+=uLCol[i]*a*nd*pow(max(dot(n,normalize(l+V)),0.0),18.0);}
 vec3 sd=vPos-uSPos;float sl=length(sd)+0.0001;vec3 sn=sd/sl;float ca=dot(sn,uSDir);float cone=smoothstep(uSCone.y,uSCone.x,ca);
 float rr=clamp((1.0-ca)/max(1.0-uSCone.y,0.0001),0.0,1.0);
@@ -455,7 +455,7 @@ float sa=clamp(1.0-sl/uSRng,0.0,1.0);sa*=sa;float snd=max(dot(n,-sn),0.0);
 L+=uSCol*cone*ck*sa*(snd*0.8+0.2);
 if(sp>0.0)S+=uSCol*cone*sa*snd*pow(max(dot(n,normalize(V-sn)),0.0),30.0)*0.6;
 // other players' torches (multiplayer); colour is zero when unused
-for(int i=0;i<3;i++){vec3 rd=vPos-uRPos[i];float rl=length(rd)+0.0001;vec3 rn=rd/rl;float rc=smoothstep(0.9,0.976,dot(rn,uRDir[i]));float ra=clamp(1.0-rl/12.0,0.0,1.0);L+=uRCol[i]*rc*ra*ra*(max(dot(n,-rn),0.0)*0.8+0.2);}
+for(int i=0;i<3;i++){if(i>=uNR)break;vec3 rd=vPos-uRPos[i];float rl=length(rd)+0.0001;vec3 rn=rd/rl;float rc=smoothstep(0.9,0.976,dot(rn,uRDir[i]));float ra=clamp(1.0-rl/12.0,0.0,1.0);L+=uRCol[i]*rc*ra*ra*(max(dot(n,-rn),0.0)*0.8+0.2);}
 vec3 c=base*L+base*(em+uTint.a)+S*sp*step(0.0,dot(n,V));
 if(uSil>0.0){float rim=pow(1.0-abs(dot(n,V)),2.5);c=mix(c,alb*em*2.6+vec3(0.2,0.22,0.28)*rim+vec3(0.01,0.01,0.014),uSil);}
 float fd=length(vPos-uEye);c=mix(uFogC,c,exp(-uFogD*uFogD*fd*fd));gl_FragColor=vec4(c,uFade>0.5?vCol.r:(uAlpha<0.99?uAlpha:clamp(0.15+(em+uTint.a)*0.8,0.0,1.0)));}`;
@@ -510,7 +510,7 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
-try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade']);
+try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade']);
  PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode','uDark','uHeat']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}
@@ -1277,8 +1277,11 @@ function skinUpdate(sk,rw){const a=rw,M=sk.M,ib=sk.ib;
   out[o+3]=m0*nx+m3*ny+m6*nz;out[o+4]=m1*nx+m4*ny+m7*nz;out[o+5]=m2*nx+m5*ny+m8*nz;}
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.bufferSubData(gl.ARRAY_BUFFER,0,out);}
 // Draws a skinned root (after drawTree has placed its nodes). shadowM: draw flat with that matrix, reusing this frame's skin.
+// More than 8 tiles from the camera a mascot's pose is re-skinned every other frame (it still moves every frame: the
+// skin is relative to its root); about 23k vertices each, so this matters on phones.
+let SKF=0;
 function drawSkin(n,shadowM){const sk=n.sk;if(!sk.ready)return;const u=MP.u;
- if(!shadowM)skinUpdate(sk,n.wm);
+ if(!shadowM&&(SKF-(sk.lastF??-9)>=2||Math.hypot(n.wm[12]-VIEW.x,n.wm[14]-VIEW.z)<8)){skinUpdate(sk,n.wm);sk.lastF=SKF;}
  gl.uniformMatrix4fv(u.uM,false,shadowM||n.wm);if(!shadowM)gl.uniform4fv(u.uTint,n.tint||DEFT);
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbS);gl.vertexAttribPointer(2,2,gl.FLOAT,false,24,0);gl.vertexAttribPointer(3,3,gl.FLOAT,false,24,8);gl.vertexAttribPointer(4,1,gl.FLOAT,false,24,20);
@@ -1461,7 +1464,18 @@ const GFX={
  retro:{name:'RETRO',desc:'CHUNKY 240P PIXELS (THE ORIGINAL)',res:0,snap:true,levels:15,grain:1,ca:1,mode:0}};
 const GFX_ORDER=['clear','vhs','cam','retro'];
 let GFXK=GFX[store.gfx]?store.gfx:'clear',GFXC=GFX[GFXK];
-function applyGfx(k,keep){if(!GFX[k])return;GFXK=k;GFXC=GFX[k];if(!keep){store.gfx=k;save();}resize();}
+function applyGfx(k,keep){if(!GFX[k])return;GFXK=k;GFXC=GFX[k];if(!keep){store.gfx=k;save();}RES_K=1;resLock=false;resize();}
+// Automatic resolution: if the game runs under ~48 fps for three seconds in a row, the 3D view renders at fewer lines
+// (85%, 70%, 55%, 45%, then 35%, never below the HUD's own resolution). After a long smooth spell it tries a step back up, and
+// if that's slow again it steps down and stays there. Picking a picture style starts over at 100%.
+let RES_K=1,resLock=false;const RES_STEPS=[1,0.85,0.7,0.55,0.45,0.35],PERF={acc:0,n:0,slow:0,fast:0,probe:0,skip:2};
+function perfTick(raw){if(!(raw>0)||raw>0.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<1)return;const fps=PERF.n/PERF.acc;PERF.acc=0;PERF.n=0;
+ if(PERF.skip>0){PERF.skip--;return;}
+ if(PERF.probe>0){PERF.probe--;if(fps<48){resStep(1);resLock=true;PERF.probe=0;PERF.slow=0;return;}}
+ if(fps<48){PERF.fast=0;if(++PERF.slow>=3){PERF.slow=0;resStep(1);}}
+ else if(fps>58.5){PERF.slow=0;if(RES_K<1&&!resLock&&++PERF.fast>=12){PERF.fast=0;if(resStep(-1))PERF.probe=4;}}
+ else PERF.slow=PERF.fast=0;}
+function resStep(dir){const i=RES_STEPS.indexOf(RES_K),j=clamp(i+dir,0,RES_STEPS.length-1);if(j===i||!GFXC.res)return false;RES_K=RES_STEPS[j];resize();gfxLabels();return true;}
 const CUR={x:160,y:90};
 function mkTarget(w,h,depth){const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -1474,7 +1488,7 @@ function makeFBO(){freeTarget(FBO);if(BLM){freeTarget(BLM.a);freeTarget(BLM.b);}
 // The 3D view renders at roughly 240 lines and is scaled up by a whole number, so every game pixel is the same size on screen.
 const TARGET_H=240;
 function resize(){const iw=innerWidth||640,ih=innerHeight||360,k=Math.max(1,Math.round(ih/TARGET_H));H=clamp(Math.floor(ih/k),150,320);W=Math.floor(clamp(iw/k,H*1.2,H*2.3)/2)*2;
- const dpr=window.devicePixelRatio||1,cap=GFXC.res?Math.min(GFXC.res,Math.round(ih*dpr)):0;
+ const dpr=window.devicePixelRatio||1,cap=GFXC.res?Math.round(Math.min(GFXC.res,Math.round(ih*dpr))*RES_K):0;PERF.skip=2;
  if(cap>H){RH=cap;RW=Math.round(RH*W/H/2)*2;}else{RW=W;RH=H;}
  glc.width=RW;glc.height=RH;glc.style.imageRendering=GFXC.res?'auto':'';hcv.width=W;hcv.height=H;HIMG=hctx.createImageData(W,H);HB=new Uint32Array(HIMG.data.buffer);makeFBO();
  SCALE=Math.min(k,iw/W,ih/H);const st=$('stack');st.style.width=Math.floor(W*SCALE)+'px';st.style.height=Math.floor(H*SCALE)+'px';uiResize(Math.floor(W*SCALE),Math.floor(H*SCALE));
@@ -1513,12 +1527,21 @@ function drawDust(s){gl.useProgram(DUP.p);const u=DUP.u,k=0.2;gl.uniformMatrix4f
  gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);gl.uniform1f(u.uPx,H*0.011);gl.uniform3f(u.uCol,s.col[0]*k,s.col[1]*k,s.col[2]*k);
  gl.bindBuffer(gl.ARRAY_BUFFER,DUSTB);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,DUSTN);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(MP.p);}
+const LSTAT={n:0};
 function drawScene(o){const u=MP.u;
  gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,RW,RH);gl.clearColor(0.004,0.004,0.006,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(true);
  gl.useProgram(MP.p);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniform3fv(u.uAmb,o.amb);
- for(let k=0;k<16;k++){const L=LIGHTS[k];if(L){LPOS[k*3]=L.x;LPOS[k*3+1]=L.h;LPOS[k*3+2]=L.z;const m=L.cur*(o.lg||1.6);LCOL[k*3]=L.c[0]*m;LCOL[k*3+1]=L.c[1]*m;LCOL[k*3+2]=L.c[2]*m;LRNG[k]=L.r;}else{LCOL[k*3]=LCOL[k*3+1]=LCOL[k*3+2]=0;LRNG[k]=0.001;}}
- gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);
+ // Only the lights that can reach something visible go to the shader, packed at the front: not switched off, not
+ // fogged out (everything past ~2.15/fog tiles is black) and not entirely behind the camera. Saves most of the
+ // per-pixel lighting, since the building's other rooms are usually out of reach.
+ const fc=2.15/Math.max(o.fog||0.05,0.01);let nl=0;
+ for(let k=0;k<LIGHTS.length&&nl<16;k++){const L=LIGHTS[k],m=L.cur*(o.lg||1.6);if(!(m>0.0005))continue;
+  const dx=L.x-VIEW.x,dy=L.h-VIEW.y,dz=L.z-VIEW.z;if(Math.hypot(dx,dy,dz)-L.r>fc||dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz<-L.r)continue;
+  LPOS[nl*3]=L.x;LPOS[nl*3+1]=L.h;LPOS[nl*3+2]=L.z;LCOL[nl*3]=L.c[0]*m;LCOL[nl*3+1]=L.c[1]*m;LCOL[nl*3+2]=L.c[2]*m;LRNG[nl]=L.r;nl++;}
+ for(let k=nl;k<16;k++){LCOL[k*3]=LCOL[k*3+1]=LCOL[k*3+2]=0;LRNG[k]=0.001;}LSTAT.n=nl;
+ gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);gl.uniform1i(u.uNL,nl);
+ {let nr=0;if(o.rs!==false)while(nr<3&&RSC[nr*3]>0)nr++;gl.uniform1i(u.uNR,nr);}
  const s=o.spot;if(s){gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform3fv(u.uSCol,s.col);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);}
  else{gl.uniform3f(u.uSPos,0,-50,0);gl.uniform3f(u.uSDir,0,-1,0);gl.uniform3f(u.uSCol,0,0,0);gl.uniform2f(u.uSCone,0.99,0.98);gl.uniform1f(u.uSRng,0.01);}
  gl.uniform3fv(u['uRPos[0]'],RSP);gl.uniform3fv(u['uRDir[0]'],RSD);gl.uniform3fv(u['uRCol[0]'],o.rs===false?RS0:RSC);
@@ -2931,7 +2954,7 @@ $('bCont').onclick=()=>{initAudio();startNight(clamp(store.night,1,6));};
 $('bHelp').onclick=()=>{showOv('help',true);};
 $('bMP').onclick=()=>{initAudio();NET.err='';mpOpen(NET.on?'room':'home');};
 // PICTURE cycles CLEAR > VHS > CAMCORDER > RETRO (the same choice as the first-launch picker)
-function gfxLabels(){label($('bGfx'),'PICTURE: '+GFXC.name,4);label($('bGfx2'),'PICTURE: '+GFXC.name,4);}
+function gfxLabels(){const s='PICTURE: '+GFXC.name+(RES_K<1?' ('+Math.round(RES_K*100)+'%)':'');label($('bGfx'),s,4);label($('bGfx2'),s,4);}
 function gfxCycle(){applyGfx(GFX_ORDER[(GFX_ORDER.indexOf(GFXK)+1)%GFX_ORDER.length]);gfxLabels();}
 $('bGfx').onclick=gfxCycle;$('bGfx2').onclick=gfxCycle;
 $('b7').onclick=()=>{initAudio();startNight(7);};
@@ -3377,8 +3400,8 @@ function renderMascWin(dt){winT+=dt;clearGL();HB.fill(0xFF000000);const w=NET.ma
 /* ================= LOOP ================= */
 resize();addEventListener('resize',resize);buildMenu();
 let last=performance.now();
-function frame(now){requestAnimationFrame(frame);let dt=(now-last)/1000;last=now;if(!(dt>0))dt=0.016;if(dt>0.05)dt=0.05;tick(dt);}
-function tick(dt){NOW+=dt;if(uiUsed&&STATE!=='play')uiClear();
+function frame(now){requestAnimationFrame(frame);let dt=(now-last)/1000;last=now;if(STATE==='play'&&!paused&&!document.hidden)perfTick(dt);if(!(dt>0))dt=0.016;if(dt>0.05)dt=0.05;tick(dt);}
+function tick(dt){NOW+=dt;SKF++;if(uiUsed&&STATE!=='play')uiClear();
  updateLights(dt);
  try{
   if(STATE==='boot')renderBoot(dt);

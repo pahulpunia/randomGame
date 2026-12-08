@@ -20,7 +20,7 @@ Open `index.html` in a browser. To put it online, turn on GitHub Pages for this 
 **Desktop:** WASD move, mouse look, Shift run, F flashlight, E use (doors, tapes, gas cans, the desk fan; hold at the generator to pour fuel, at the puppet rig and at the office vent's handle), hold Q to check your watch, Tab or Space cameras (office only), M hangs up a call or stops a tape, Esc pause.
 **Phone:** on-screen joystick and buttons (landscape); hold TIME to check your watch; HANG UP (top left) ends a call.
 
-**Picture:** the first time you start the game it asks how the night should look, previewed live on the band: **Clear** (full resolution), **VHS** (soft, smeared colour, a worn tape), **Camcorder** (sharp, grainy handheld video) or **Retro** (the original chunky 240p pixels). Change it any time with the PICTURE button on the menu or the pause screen. The HUD stays pixel art in every style; Clear is the heaviest on the graphics card.
+**Picture:** the first time you start the game it asks how the night should look, previewed live on the band: **Clear** (full resolution), **VHS** (soft, smeared colour, a worn tape), **Camcorder** (sharp, grainy handheld video) or **Retro** (the original chunky 240p pixels). Change it any time with the PICTURE button on the menu or the pause screen. The HUD stays pixel art in every style; Clear is the heaviest on the graphics card. If the game can't keep up (under about 48 fps for a few seconds), it lowers the 3D resolution on its own, step by step down to 35%, and shows it on the PICTURE button, for example CLEAR (70%); picking a style again starts over at full resolution.
 
 ## Multiplayer
 
