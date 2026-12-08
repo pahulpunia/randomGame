@@ -49,11 +49,20 @@ function modelModule() {
   return 'function MODELPACK(){return MODELPACK.c||(MODELPACK.c=' + JSON.stringify(pack) + ');}';
 }
 
+// Photo-scanned props (tools/make-props.js): gzip mesh + small JPEG per prop, base64, plus the manifest entry.
+function propModule() {
+  const dir = path.join(ROOT, 'assets', 'props'), mf = path.join(dir, 'manifest.json');
+  if (!fs.existsSync(mf)) return 'function PROPPACK(){return {};}';
+  const man = JSON.parse(fs.readFileSync(mf, 'utf8')), pack = {};
+  for (const [id, m] of Object.entries(man)) pack[id] = { m, prp: fs.readFileSync(path.join(dir, id + '.prp')).toString('base64'), jpg: fs.readFileSync(path.join(dir, id + '.jpg')).toString('base64') };
+  return 'function PROPPACK(){return PROPPACK.c||(PROPPACK.c=' + JSON.stringify(pack) + ');}';
+}
+
 function build() {
   const shell = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8');
   const files = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).sort();
   const parts = files.map(f => `/* ---- ${f} ---- */\n` + fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\s+$/, ''));
-  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/voice ---- */\n' + voiceModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n/* ---- assets/models ---- */\n' + modelModule() + '\n})();';
+  const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/voice ---- */\n' + voiceModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n/* ---- assets/models ---- */\n' + modelModule() + '\n/* ---- assets/props ---- */\n' + propModule() + '\n})();';
   try {
     new vm.Script(js, { filename: 'game.js' });
   } catch (e) {

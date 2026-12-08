@@ -15,7 +15,7 @@ function drawG(g){if(g.idx)gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_INT,
 function drawTree(n,pm){M4.trs(n.lm,n.p[0],n.p[1],n.p[2],n.r[1],n.r[0],n.r[2],n.s);M4.mul(n.wm,pm,n.lm);if(n.hide)return;
  if(n.g&&n.g.count){if(n.glass)GLASS.push(n);else{gl.uniformMatrix4fv(MP.u.uM,false,n.wm);gl.uniform4fv(MP.u.uTint,n.tint||DEFT);drawG(n.g);}}
  for(const k of n.kids)drawTree(k,n.wm);
- if(n.sk)drawSkin(n);}
+ if(n.sk)drawSkin(n);else if(n.rp)drawRP(n);}
 // Planar shadows: each mascot gets a soft contact blob plus its silhouette projected onto the floor from the strongest nearby light.
 function bestLight(a){let best=null,bv=0.03;const i=clamp(Math.floor(a.y),0,MH-1)*MW+clamp(Math.floor(a.x),0,MW-1);
  for(const L of LIGHTS){if(L.h<1.3||L.cur<0.05)continue;const v=L.map[i]*L.cur*(L.c[0]+L.c[1]+L.c[2]);if(v>bv){bv=v;best=L;}}return best?{L:best,v:bv}:null;}

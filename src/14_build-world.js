@@ -1,5 +1,5 @@
 /* ================= BUILD WORLD ================= */
-buildLevel();const genLight=buildProps();dressRooms();
+buildLevel();const genLight=buildProps();dressRooms();realProps();
 DG.detail=1.7;const SC_T0=performance.now(),MODELS={gus:buildSkinned('gus',[1,.66,.2],0.24),oph:buildOph(),grin:buildSkinned('grin',[1,1,1],0.14),noo:buildNoodles()};SCULPT_STATS.ms=Math.round(performance.now()-SC_T0);DG.detail=1;
 const GUARDM=buildGuards();
 const BLOB=D(g=>{g.tex('white');for(let i=0;i<14;i++){const a0=i/14*TAU,a1=(i+1)/14*TAU;g.tri([0,0,0],[Math.cos(a1)*0.3,0,Math.sin(a1)*0.3],[Math.cos(a0)*0.3,0,Math.sin(a0)*0.3],[.5,.5],[.5,.5],[.5,.5],[1,1,1],0,null,[0,1,0]);}});

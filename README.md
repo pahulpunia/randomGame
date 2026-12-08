@@ -57,6 +57,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/11d_fuel.js` | Gas cans for the generator: where they turn up each night, carrying one, pouring it in. |
 | `src/11e_desk-gadgets.js` | The office phone and Harold's music box: the ringing phone on night 6 (each ring draws Gus to the office; answer it for one of Harold's lines) and the music box on night 7 (wind it or the show starts). |
 | `src/11f_set-dressing.js` | Hand-built detail for every room, in the same pixel style: the kitchen's pizza oven, wire shelves and hanging pans, the restroom's urinals and dryer, the generator room's breaker panel and workbench, storage clutter, the office's filing cabinet, cork board, coat and wall calendar (tonight circled, the nights you've survived crossed out), the halls' extinguishers, payphone and EXIT signs, a backstage dressing table with a ring of mirror bulbs and spare limbs on hooks, a guitar and keyboard on the stage, a drinks station, menu board, employee of the month plaque, birthday cake, confetti, jukebox and a ceiling fan (it winds down in a power cut) in the dining room, and the arcade's claw machine, prize wall and change machine. |
+| `src/11g_real-props.js` | Photo-scanned props (CC0 Poly Haven models baked to one small texture each): decoded at load like the mascots, placed from the `RPROPS` list, drawn with the other props and given collision boxes. |
 | `src/25d_noodles.js` | Noodles: crawling between vents toward you, hanging out of a vent, pushing on the office vent, the handle you hold to keep it shut. |
 | `src/25c_grin.js` | Mr. Grin: hide and seek (hiding spots, the APPLAUSE signs, finding him by light or camera) and the strings he pulls on Gus and Ophelia, cut at the puppet rig. |
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
@@ -66,6 +67,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |
 | `assets/tex/` | Tiny raw photo maps used as grime, grain and rust layers on the pixel textures. |
 | `assets/voice/` | The phone calls and tape logs, spoken (small 16 kHz MP3s named by a hash of their subtitle, plus `manifest.json`). |
+| `assets/props/` | The photo-scanned props: packed meshes (`.prp`, gzip), small textures (`.jpg`) and `manifest.json` (made by `tools/make-props.js`; empty until the props are baked). |
 | `assets/models/` | Gus and Mr. Grin: packed meshes (`.mdl`, gzip), textures (`.jpg`), skeletons (`.skel.json`) and `manifest.json`. |
 | `tools/` | Scripts that made `assets/` from the original files (see Credits, Mascot models and Voices). |
 
@@ -109,6 +111,10 @@ Gus and Mr. Grin were made from original reference art (drawn for this project) 
 3. `tools/make-models.js` packs the result for the game: it works out each joint's rest offset and bind matrix from `<id>.skel.json`, quantises the mesh and gzips it.
 
 In the game, only the arms are re-aimed to hang down at rest (the meshes were made with their arms out); the spine, neck and legs keep the sculpt's own posture. Gus's forearms carry two fixed twist joints and a palm flip, because his reference has palms facing forward and the poses expect palms facing back. The meshes come out watertight, so at load time Gus's mouth is cut open along the jaw line (`MOUTH` in `src/12b_skinned-models.js`): the skin splits there instead of stretching, and a dark palate, mouth floor, side lining, throat and two rows of teeth fill the gap.
+
+## Photo-scanned props
+
+The realistic props come from Poly Haven's CC0 model library (listed in `tools/props.json` with a triangle budget, texture size and shininess for each). On the laptop, Blender joins each model into one mesh, decimates a copy to the budget, unwraps it and bakes the original's colour onto it; then `node tools/make-props.js <folder of GLBs>` packs them into `assets/props/` (16-bit positions and UVs, 8-bit normals, gzip, and the texture shrunk with ffmpeg to 64-256 px so it sits with the pixel art). Where each one stands is the `RPROPS` list in `src/11g_real-props.js`; they're scaled from real metres to the building's two-thirds scale.
 
 ## Credits
 
