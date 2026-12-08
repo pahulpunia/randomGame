@@ -9,6 +9,7 @@
 //   other  Harold on the phone: the same, pitched down, dirtier and noisier
 //   tape   Harold's cassette logs: warm and muffled, wow and flutter, tape hiss
 //   tape8  the last tape: the cassette sound with Harold's voice from the phone
+//   robot  Gus's broken voice box: warbling, bit-crushed, out of a tiny speaker
 // Lines that aren't in lines.json any more are removed; lines without a WAV keep whatever clip they had.
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +33,8 @@ const FX = {
   other: [`${DOWN},${COMP},acrusher=bits=9:mode=log:aa=1:mix=0.35,asoftclip=type=atan:threshold=0.45,${BAND}`, `anoisesrc=color=pink:amplitude=0.009:r=24000:seed=7,${LINE}`, -17],
   tape: [TAPE, `anoisesrc=color=white:amplitude=0.005:r=24000:seed=7,${HISS}`, -18],
   tape8: [`${DOWN},${TAPE}`, `anoisesrc=color=white:amplitude=0.008:r=24000:seed=7,${HISS}`, -18],
+  robot: ['vibrato=f=6:d=0.35,tremolo=f=11:d=0.25,acrusher=bits=5:mode=log:aa=0.3:mix=0.5,asoftclip=type=atan:threshold=0.4,' +
+    'highpass=f=400,highpass=f=400,lowpass=f=3200,equalizer=f=1200:t=q:w=1:g=6', 'anoisesrc=color=brown:amplitude=0.012:r=24000:seed=7,highpass=f=400,lowpass=f=3000', -16],
 };
 
 // One WAV -> one clip; returns its length in seconds.

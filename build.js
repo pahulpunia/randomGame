@@ -75,7 +75,7 @@ function build() {
   console.log(`index.html  ${(html.length / 1024).toFixed(1)} KB  (${files.length} modules)`);
   try {
     const gone = require('./tools/voice-lines.js').missing();
-    if (gone.length) console.log(`  ${gone.length} call/tape line(s) have no voice recording and will show as text only (node tools/voice-lines.js lists them)`);
+    if (gone.length) console.log(`  ${gone.length} voice line(s) have no recording yet: calls and tapes show as text only (node tools/voice-lines.js lists them)`);
   } catch (e) { console.log('  voice check skipped: ' + e.message); }
   return true;
 }

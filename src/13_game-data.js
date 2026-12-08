@@ -52,6 +52,8 @@ const HCALLS=["EVERY TIME THIS PHONE RINGS, THE BAND COMES TO SEE WHO'S CALLING.
  "I SAW YOU ON THE CAMERAS. YOU LOOK TIRED, NEW HIRE.","ALMOST SIX. THE BAND CAN'T WAIT TO MEET YOU.","STILL THERE? GOOD. KEEP SMILING."];
 const HMISS="YOU CAN'T IGNORE ME, NEW HIRE. THEY HEARD IT TOO.";
 const SHOWTIME="SHOWTIME.";
+// Gus's broken voice box: now and then, while he roams near you, one of these crackles out of the dark (25_update.js)
+const GUSBOX=["HAPPY BIRTHDAY!","WHO'S THE BIRTHDAY KID?","LET'S PARTY!","SMILE FOR THE CAMERA!","IT'S TIME FOR CAKE!"];
 const WAYPOINTS=[[15.5,3.5],[10,6.5],[21,6.5],[15.5,9.5],[15.5,12.5],[3,9.5],[28,9],[26,2],[5,2],[11.5,16],[19.5,16],[5,19],[25,19],[15.5,16],[12.5,21.5],[19.5,21.5]];
 const CAMS=[
  {n:'SHOW STAGE',x:15.5,y:8.35,h:1.55,p:-0.07,a:-Math.PI/2,sw:0.3},{n:'DINING AREA',x:24.7,y:13.7,h:1.85,p:-0.3,a:-2.5,sw:0.3},{n:'PRIZE ARCADE',x:5.7,y:12.7,h:1.42,p:-0.3,a:-2.3,sw:0.3},

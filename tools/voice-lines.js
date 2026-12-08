@@ -95,6 +95,7 @@ function collect() {
   for (const text of literal('13_game-data.js', 'HCALLS')) add(text, 'harold', 'other', 0.88);
   add(literal('13_game-data.js', 'HMISS'), 'harold', 'other', 0.88);
   add(literal('13_game-data.js', 'SHOWTIME'), 'harold', 'other', 0.8);
+  for (const text of literal('13_game-data.js', 'GUSBOX')) add(text, 'gus', 'robot', 1.05);
   const TAPES = literal('11b_event-props.js', 'TAPES');
   TAPES.forEach((t, i) => t.lines.forEach(text => add(text, 'harold', i === TAPES.length - 1 ? 'tape8' : 'tape', 0.95)));
   return lines;

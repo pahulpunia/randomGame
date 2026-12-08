@@ -34,6 +34,8 @@ function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.wal
  else if(calm&&NEV&&gameT>a.ignoreUntil&&a.state!=='search'&&Math.hypot(NEV.x-a.x,NEV.y-a.y)<NEV.r){a.state='search';a.lkx=NEV.x;a.lky=NEV.y;setPath(a,a.lkx,a.lky,true);}
  // the music box ran down (night 7): he knows where you are
  else if(calm&&MB.show&&gameT>(a.showRe||0)){a.showRe=gameT+2.5;a.state='search';a.lkx=P.x;a.lky=P.y;setPath(a,a.lkx,a.lky,true);}
+ // his broken voice box: every minute or so while he's roaming within earshot (not while he's after you)
+ if(calm&&!a.hidden){if(a.boxT===undefined)a.boxT=gameT+rand(20,45);else if(gameT>a.boxT){a.boxT=gameT+rand(45,90);if(dP>3.5&&dP<15&&Math.random()<0.6)sfxGusBox(Math.floor(Math.random()*GUSBOX.length),a.x,a.y);}}
  switch(a.state){
   case'idle':a.timer-=dt;if(a.timer<=0){a.state='roam';pickRoam(a);}break;
   case'roam':case'search':{const r=follow(a,dt,c.walk);

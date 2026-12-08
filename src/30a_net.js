@@ -390,7 +390,7 @@ sfxBleat=netWrapFx('sfxBleat',sfxBleat);sfxClatter=netWrapFx('sfxClatter',sfxCla
 sfxSlam=netWrapFx('sfxSlam',sfxSlam);sfxWhir=netWrapFx('sfxWhir',sfxWhir);sfxJam=netWrapFx('sfxJam',sfxJam);sfxThud=netWrapFx('sfxThud',sfxThud);sfxGusStep=netWrapFx('sfxGusStep',sfxGusStep);
 sfxGrowl=netWrapFx('sfxGrowl',sfxGrowl);sfxBang=netWrapFx('sfxBang',sfxBang);sfxHum=netWrapFx('sfxHum',sfxHum);sfxScreech=netWrapFx('sfxScreech',sfxScreech);sfxPop=netWrapFx('sfxPop',sfxPop);
 sfxClank=netWrapFx('sfxClank',sfxClank);sfxCreak=netWrapFx('sfxCreak',sfxCreak);sfxNote=netWrapFx('sfxNote',sfxNote);
-sfxRing=netWrapFx('sfxRing',sfxRing);sfxHoot=netWrapFx('sfxHoot',sfxHoot);sfxFlap=netWrapFx('sfxFlap',sfxFlap);sfxPeck=netWrapFx('sfxPeck',sfxPeck);sfxHiss=netWrapFx('sfxHiss',sfxHiss);sfxSlither=netWrapFx('sfxSlither',sfxSlither);sfxRattle=netWrapFx('sfxRattle',sfxRattle);
+sfxRing=netWrapFx('sfxRing',sfxRing);sfxGusBox=netWrapFx('sfxGusBox',sfxGusBox);sfxHoot=netWrapFx('sfxHoot',sfxHoot);sfxFlap=netWrapFx('sfxFlap',sfxFlap);sfxPeck=netWrapFx('sfxPeck',sfxPeck);sfxHiss=netWrapFx('sfxHiss',sfxHiss);sfxSlither=netWrapFx('sfxSlither',sfxSlither);sfxRattle=netWrapFx('sfxRattle',sfxRattle);
 function netWrapFx(n,f){return function(...a){if(NET.fwd&&NET.host&&NET.live)netAll({t:'fx',n,a:a.map(v=>typeof v==='number'?netR(v):v)});return f(...a);};}
 // a stinger is personal: it goes only to the guard the mascot is after
 const NET_STING=sfxStinger;

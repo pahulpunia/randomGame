@@ -135,6 +135,9 @@ function voicePlay(m){voiceStop();if(!AC)return 0;const b=VOXB[vid(m.text)];if(!
  const s=AC.createBufferSource(),g=G(0.95),lp=F('lowpass',18000,0.7);s.buffer=b;s.connect(lp);lp.connect(g);dest(g,undefined,undefined,0,m.style==='tape'?0.04:0.1);
  VOX={s,g,lp,call:m.style!=='tape'};s.onended=()=>{if(VOX&&VOX.s===s)VOX=null;};s.start(tnow());voiceTick(true);return b.duration;}
 function voiceStop(){if(VOX){try{VOX.s.stop();}catch(e){}VOX=null;}}
+// a recording played out in the building (Gus's voice box), not as a call
+function voiceAt(text,x,y,maxD,vol){if(!AC||!near(x,y,maxD))return;const b=VOXB[vid(text)];if(!b)return;const s=AC.createBufferSource(),g=G(vol);s.buffer=b;s.connect(g);dest(g,x,y,maxD,0.45);s.start(tnow());}
+function sfxGusBox(i,x,y){voiceAt(GUSBOX[i%GUSBOX.length],x,y,16,1);}
 function voiceTick(now){if(!VOX||!VOX.call)return;const away=!inOffice(P.x,P.y),t=tnow(),k=now?0.001:0.25;
  VOX.lp.frequency.setTargetAtTime(away?900:18000,t,k);VOX.g.gain.setTargetAtTime(away?0.45:0.95,t,k);}
 function mkLoop(name,spatial){const b=SFXB[name];if(!b)return null;const s=AC.createBufferSource();s.buffer=b;s.loop=true;const m=SFX_META[name];if(m&&m.loop){s.loopStart=m.loop[0];s.loopEnd=m.loop[1];}

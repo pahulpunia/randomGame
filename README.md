@@ -91,11 +91,11 @@ node tools/voice-pack.js <folder of voice WAVs>
 
 ## Voices
 
-The phone calls and Harold's tapes are spoken. Each line in `MSGS` (`src/13_game-data.js`) and `TAPES` (`src/11b_event-props.js`) is recorded separately and found by a hash of its subtitle text, so editing a line just makes it a silent subtitle again until it's re-recorded (`node build.js` says how many lines are missing). In the game the subtitle types out as the line is spoken; calls come out of the office phone (muffled once you leave the office), and **M** or the HANG UP button skips the rest of a call or tape.
+The phone calls and Harold's tapes are spoken, and Gus's broken voice box now and then crackles out a party line from wherever he is in the dark. Each line in `MSGS` (`src/13_game-data.js`) and `TAPES` (`src/11b_event-props.js`) is recorded separately and found by a hash of its subtitle text, so editing a line just makes it a silent subtitle again until it's re-recorded (`node build.js` says how many lines are missing). In the game the subtitle types out as the line is spoken; calls come out of the office phone (muffled once you leave the office), and **M** or the HANG UP button skips the rest of a call or tape.
 
 1. `node tools/voice-lines.js` writes `tools/voice/lines.json`: every voiced line with who says it, what kind of line it is and the text to read out (sentence case, numbers spelled out, a few hand-written fixes such as the call on night 6, which is cut off mid-word).
 2. The lines are read by [Kokoro](https://github.com/hexgrad/kokoro) (an 82M-parameter text-to-speech model that runs on a laptop CPU), in the voices listed in `tools/voice/voices.json`, one WAV per line named `<id>_<voice>.wav`.
-3. `node tools/voice-pack.js <folder of WAVs>` (needs ffmpeg) trims each one and runs it through the filter for its kind of line: the office phone (band-limited, compressed, line hiss), Harold on the phone (pitched down and dirtier), or a cassette (wow and flutter, tape hiss). The results go to `assets/voice/`.
+3. `node tools/voice-pack.js <folder of WAVs>` (needs ffmpeg) trims each one and runs it through the filter for its kind of line: the office phone (band-limited, compressed, line hiss), Harold on the phone (pitched down and dirtier), a cassette (wow and flutter, tape hiss), or Gus's voice box (warbling, bit-crushed, a tiny speaker). The results go to `assets/voice/`.
 
 ## Mascot models
 
@@ -144,7 +144,7 @@ Heavy metal impacts, door bangs and the player's footsteps are from [Kenney's Im
 
 **Mascot models:** Gus and Mr. Grin are generated from this project's own reference art with [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (MIT license) running in [ComfyUI](https://github.com/comfyanonymous/ComfyUI), then rigged in [Blender](https://www.blender.org). Ophelia is sculpted in code. The pipeline's helper models and libraries (Meta's DINOv3 image encoder, BiRefNet background removal, NVIDIA nvdiffrast) have their own licences, some of them non-commercial; this is a free, non-commercial project.
 
-**Voices:** spoken by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0 license) by hexgrad: the phone guy is the `bm_lewis` voice and Harold is `am_michael`.
+**Voices:** spoken by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0 license) by hexgrad: the phone guy is the `bm_lewis` voice, Harold is `am_michael` and Gus's broken voice box is `am_puck`.
 
 **Texture layers** from [ambientCG](https://ambientcg.com): Wallpaper002C, Plaster007, Metal026, Fabric040, Carpet012, Concrete042B, WoodFloor043, Concrete036 and OfficeCeiling001.
 
