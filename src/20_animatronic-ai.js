@@ -1,15 +1,25 @@
 /* ================= ANIMATRONIC AI ================= */
-// Gus works his way toward you a room at a time: each stop is mostly one that's closer to you and a short walk from
-// him (now and then a detour), and never one of the last three he stopped at, so he doesn't pace between two rooms.
+// While you're in the office, Gus works his way toward it a room at a time: each stop is mostly one that's closer to
+// the office and a short walk from him (now and then a detour), and never one of the last three he stopped at, so he
+// doesn't pace between two rooms. He doesn't know where you are once you leave the office (unless he sees or hears
+// you, or something makes a noise near him): then he just wanders from room to room, stopping a few seconds in each.
 // Early in the night (calmUntil) he keeps to the far side of the building: he edges closer but no nearer than 9 tiles,
 // and once there he waits rather than wandering back.
-function pickRoam(a){a.lurked=false;const recent=a.recent||(a.recent=[]),calm=gameT<(a.calmUntil||0),here=Math.hypot(a.x-P.x,a.y-P.y);let best=-1,bs=1e9;
- for(let i=0;i<WAYPOINTS.length;i++){const w=WAYPOINTS[i],dp=Math.hypot(w[0]-P.x,w[1]-P.y),dg=Math.hypot(w[0]-a.x,w[1]-a.y);
-  if(dg<2||recent.includes(i)||calm&&(dp<9||dp>here-0.5))continue;
-  const s=dp+0.6*dg+rand(0,Math.random()<0.2?14:4);if(s<bs){bs=s;best=i;}}
+const OFFICE_AT=[16,21];
+function pickRoam(a){a.lurked=false;const recent=a.recent||(a.recent=[]),calm=gameT<(a.calmUntil||0),seek=inOffice(P.x,P.y),[ox,oz]=OFFICE_AT,here=Math.hypot(a.x-ox,a.y-oz);let best=-1,bs=1e9;
+ for(let i=0;i<WAYPOINTS.length;i++){const w=WAYPOINTS[i],dp=Math.hypot(w[0]-ox,w[1]-oz),dg=Math.hypot(w[0]-a.x,w[1]-a.y);
+  if(dg<2||recent.includes(i)||calm&&(dp<9||seek&&dp>here-0.5))continue;
+  const s=seek?dp+0.6*dg+rand(0,Math.random()<0.2?14:4):0.5*dg+rand(0,12);if(s<bs){bs=s;best=i;}}
  if(best<0){if(calm){a.path=[];return;}best=Math.floor(Math.random()*WAYPOINTS.length);}
  recent.push(best);if(recent.length>3)recent.shift();
  const w=WAYPOINTS[best];if(!setPath(a,w[0],w[1],true))a.path=[];}
+// He gives up on a shut door: off to a room well away from the office (a different one each time, not always back to
+// the stage), where he stands a while (NC.gus.rest seconds) before he starts working his way back. That's the time
+// to go and fetch fuel; the cameras show where he went.
+function gusLeave(a){const recent=a.recent||(a.recent=[]),[ox,oz]=OFFICE_AT,far=[];
+ for(let i=0;i<WAYPOINTS.length;i++){const w=WAYPOINTS[i];if(!recent.includes(i)&&Math.hypot(w[0]-ox,w[1]-oz)>=10)far.push(i);}
+ if(!far.length){pickRoam(a);return;}const i=far[Math.floor(Math.random()*far.length)],w=WAYPOINTS[i];recent.push(i);if(recent.length>3)recent.shift();
+ const r=NC.gus.rest||[15,25];a.restT=rand(r[0],r[1]);if(!setPath(a,w[0],w[1],true)){a.path=[];a.restT=0;}}
 function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=(P.flash&&!P.cams&&!PO)?9.5:(pl>0.12?6.5:2.8);if(d>range)return false;
  if(a.state!=='hunt'&&a.state!=='charge'&&d>2.2){const f=(Math.cos(a.face)*(P.x-a.x)+Math.sin(a.face)*(P.y-a.y))/d;if(f<0.3)return false;}
  return los(a.x,a.y,P.x,P.y);}
@@ -36,10 +46,11 @@ function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.wal
  else if(calm&&MB.show&&gameT>(a.showRe||0)){a.showRe=gameT+2.5;a.state='search';a.lkx=P.x;a.lky=P.y;setPath(a,a.lkx,a.lky,true);}
  // his broken voice box: every minute or so while he's roaming within earshot (not while he's after you)
  if(calm&&!a.hidden){if(a.boxT===undefined)a.boxT=gameT+rand(20,45);else if(gameT>a.boxT){a.boxT=gameT+rand(45,90);if(dP>3.5&&dP<15&&Math.random()<0.6)sfxGusBox(Math.floor(Math.random()*GUSBOX.length),a.x,a.y);}}
+ if(a.restT&&a.state!=='roam')a.restT=0;
  switch(a.state){
   case'idle':a.timer-=dt;if(a.timer<=0){a.state='roam';pickRoam(a);}break;
   case'roam':case'search':{const r=follow(a,dt,c.walk);
-   if(r==='done'){if(!atOfficeDoor(a,false)){a.state='pause';a.timer=rand(0.8,2.2);}}
+   if(r==='done'){if(!atOfficeDoor(a,false)){a.state='pause';a.timer=a.restT||(inOffice(P.x,P.y)?rand(0.8,2.2):rand(2.5,6));a.restT=0;}}
    else if(r==='blocked'){if(inOffice(P.x,P.y)){a.state='door';a.timer=rand(3.5,6.5);a.bangT=0;}else{a.state='pause';a.timer=1;}}
    break;}
   case'pause':if(atOfficeDoor(a,false))break;a.timer-=dt;a.face+=Math.sin(NOW*1.3)*dt*2;if(a.timer<=0){a.state='roam';pickRoam(a);}break;
@@ -61,7 +72,7 @@ function updateGus(a,dt){const c0=NC.gus,pk=pupK(),c=pk>1.001?{...c0,walk:c0.wal
    if(d.target===1&&d.open>0.9&&inOffice(P.x,P.y)){a.state='charge';a.repath=0;break;}
    if(!inOffice(P.x,P.y)&&(gusHears(a,dP)||gusSees(a,dP))){a.state='hunt';a.lost=0;a.repath=0;a.lkx=P.x;a.lky=P.y;if(gameT>a.bleatCD){sfxBleat(a.x,a.y);a.bleatCD=gameT+5;}break;}
    if(a.bangT<=0){a.bangT=rand(0.55,1.0);a.bangPh=0;a.bangArm^=1;d.shake=0.3;sfxBang(d.x+.5,d.y+.5);}
-   if(a.timer<=0){a.state='roam';a.ignoreUntil=gameT+7;a.lurked=false;if(!setPath(a,15.5,3.5,true))pickRoam(a);}break;}}
+   if(a.timer<=0){a.state='roam';a.ignoreUntil=gameT+7;a.lurked=false;gusLeave(a);}break;}}
  if(dP<0.62&&a.state!=='door')jumpscare('gus');}
 // Ophelia only moves while nobody is watching her, in person or on camera. She hops toward you a tile at a time
 // (clattering), pecks at a shut office door (tap-tap-tap, each peck costs a little power) and then gives up and flies
