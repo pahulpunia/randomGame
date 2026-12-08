@@ -139,3 +139,24 @@ function tPorcelain(){srand(56);const t=mk(32,32);fill(t,(x,y,n)=>{const v=228+n
 function tFurD(){srand(57);const t=mk(32,32);fill(t,(x,y,n)=>{const v=140+n*80;return[v,v,v];});
  for(let k=0;k<64;k++){const x=sr()*32,y=sr()*32;for(let j=0;j<5;j++)dark(t,x+(sr()-.5)*1.5,y+j,0.68);}
  pDetail(t,'carpet',0.5,{ox:0.5});blotch(t,8,5,0.5);for(let k=0;k<3;k++)ell(t,sr()*32,sr()*32,1.5+sr()*2.5,1.5+sr()*2,[74,40,32]);return t;}
+// ---- set dressing (11f_set-dressing.js) ----
+function tPizzaBox(){srand(61);const t=mk(32,32);fill(t,(x,y,n)=>[214+n*12,196+n*12,152+n*10]);rect(t,0,0,32,3,[176,30,28]);rect(t,0,29,32,3,[176,30,28]);
+ txt(t,'PIZZA',6,8,[170,26,24]);txt(t,'HOT',10,16,[60,40,30]);for(let x=2;x<30;x+=3)px(t,x,24,[176,30,28]);blotch(t,3,3,0.85);return t;}
+function tLabel(){srand(62);const t=mk(32,16);fill(t,(x,y,n)=>y<3||y>12?[120+n*20,120+n*20,124+n*20]:y<5||y>10?[200,60,50]:[236+n*10,228+n*10,210]);
+ for(let x=3;x<32;x+=8){rect(t,x,6,3,4,[200,60,50]);px(t,x+1,7,[255,230,120]);}return t;}
+function tExit(){const t=mk(32,12);fill(t,()=>[34,6,6]);txt(t,'EXIT',8,3,[255,70,56]);return t;}
+function tCork(){srand(63);const t=mk(32,32);fill(t,(x,y,n)=>{const s=sr()<0.18?0.75:1;return[(150+n*30)*s,(104+n*22)*s,(62+n*16)*s];});return t;}
+function tJuke(){srand(64);const t=mk(32,32);fill(t,(x,y,n)=>[30+n*8,20+n*6,26+n*6]);
+ const C=[[255,70,60],[255,170,40],[250,240,90],[90,230,120],[70,170,255],[200,90,255]];
+ for(let y=2;y<20;y++)for(let x=3;x<29;x++){const dx=(x-15.5)/12.5,dy=(y-15)/13;if(dx*dx+dy*dy<1&&y<18)px(t,x,y,C[Math.floor((x-3)/4.4)%6]);}
+ rect(t,7,7,18,9,[24,18,30]);for(let k=0;k<5;k++)rect(t,9+k*3,9,2,5,[220,210,190]);
+ for(let y=21;y<31;y+=2)rect(t,4,y,24,1,[150,150,160]);return t;}
+function tPeg(){srand(65);const t=mk(32,16);fill(t,(x,y,n)=>x%3===1&&y%3===1?[70+n*10,52+n*8,34+n*6]:[176+n*14,142+n*12,98+n*10]);return t;}
+function tSignTxt(s,bg,fg,w){const t=mk(w||32,8);fill(t,()=>bg);txt(t,s,Math.round(((w||32)-s.length*4+1)/2),2,fg);return t;}
+function tSched(){srand(66);const t=mk(32,26);fill(t,(x,y,n)=>[232+n*10,232+n*10,226+n*10]);txt(t,'SHOWS',6,1,[200,40,36]);rect(t,5,7,22,1,[200,40,36]);
+ txt(t,'12:00',6,9,[40,50,120]);txt(t,'3:00',8,15,[40,50,120]);txt(t,'6:00',8,21,[40,50,120]);rect(t,6,23,17,1,[200,40,36]);blotch(t,4,2,0.9);return t;}
+function tKeys(){const t=mk(32,8);fill(t,(x)=>x%3===2?[90,90,96]:[236,236,230]);for(let x=0;x<32;x+=21)for(const o of[2,5,11,14,17])rect(t,x+o,0,2,5,[20,20,24]);return t;}
+function tSoda(){srand(67);const t=mk(32,12);fill(t,(x,y,n)=>[28+n*8,28+n*8,34+n*8]);const C=[[200,30,30],[240,140,30],[60,190,70],[150,60,200]];
+ for(let k=0;k<4;k++){rect(t,1+k*8,1,7,10,C[k]);rect(t,2+k*8,2,5,2,[255,250,235]);rect(t,3+k*8,6,3,3,[255,255,255,255]);}return t;}
+function tMenu(){srand(68);const t=mk(48,24);fill(t,(x,y,n)=>[24+n*10,34+n*10,28+n*10]);txt(t,'MENU',17,1,[250,210,80]);
+ txt(t,'PIZZA  2.50',2,8,[230,230,220]);txt(t,'SODA    .75',2,13,[230,230,220]);txt(t,'CAKE   1.25',2,18,[230,230,220]);blotch(t,6,3,0.85);return t;}

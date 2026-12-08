@@ -11,6 +11,8 @@ Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while the ma
 
 Power: the generator off the west hall runs on gas cans scattered around the building (carry one at a time, hold E at the generator to pour it in). From night 4 the office AC is broken: keep both doors shut too long and you run out of air (the picture closes in and fades to black); from night 5 the office heats up too, and the desk fan cools it but costs power. There's no meter for either, you read them off the screen. On night 6 the office phone keeps ringing, and every ring draws Gus to the office: answer it at the desk, or let it ring while you're elsewhere as a lure. On night 7 Harold's music box sits on the desk: hold E to keep it wound, because when the song stops the whole band comes for you until it's wound past halfway.
 
+Every room is dressed: a pizza oven and stocked shelves in the kitchen, a dressing table ringed with bulbs backstage, a jukebox and a drinks station in the dining room, a claw machine and a prize wall in the arcade, and plenty more to find with your flashlight.
+
 There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. The phone guy calls at the start of each night (all calls and tapes are voiced; M hangs up). Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
 
 ## Play
@@ -54,6 +56,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/25e_ac.js` | The broken office AC from night 4: air running out behind shut doors, heat and the desk fan from night 5, passing out. |
 | `src/11d_fuel.js` | Gas cans for the generator: where they turn up each night, carrying one, pouring it in. |
 | `src/11e_desk-gadgets.js` | The office phone and Harold's music box: the ringing phone on night 6 (each ring draws Gus to the office; answer it for one of Harold's lines) and the music box on night 7 (wind it or the show starts). |
+| `src/11f_set-dressing.js` | Hand-built detail for every room, in the same pixel style: the kitchen's pizza oven, wire shelves and hanging pans, the restroom's urinals and dryer, the generator room's breaker panel and workbench, storage clutter, the office's filing cabinet, cork board and coat, the halls' extinguishers, payphone and EXIT signs, a backstage dressing table with a ring of mirror bulbs and spare limbs on hooks, a guitar and keyboard on the stage, a drinks station, menu board, birthday cake and jukebox in the dining room, and the arcade's claw machine, prize wall and change machine. |
 | `src/25d_noodles.js` | Noodles: crawling between vents toward you, hanging out of a vent, pushing on the office vent, the handle you hold to keep it shut. |
 | `src/25c_grin.js` | Mr. Grin: hide and seek (hiding spots, the APPLAUSE signs, finding him by light or camera) and the strings he pulls on Gus and Ophelia, cut at the puppet rig. |
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |

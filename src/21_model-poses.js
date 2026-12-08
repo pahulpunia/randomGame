@@ -185,6 +185,7 @@ function updateProps(dt){const pw=!PO&&power>0;updateVents(dt);
   d.btn.tint=pw?(d.broken>0?(NOW%0.16<0.08?[1,.55,.05,1.6]:[.25,.1,0,.2]):amber?[1,.6,.05,1.3]:d.target===0?[1,.15,.1,1.2]:[.2,1,.3,0.8]):[.3,.3,.3,0];}
  for(const L of LIGHTS)if(L.node)L.node.tint[3]=L.cur*1.6;
  for(const n of POWERED){n.tint[3]=pw?n.pem*(n.isScreen?0.85+0.15*Math.random():1):0;}
+ dressAnim(dt,pw);
  for(const n of PROPN)if(n.isFan&&pw&&fanOn)n.r[2]+=dt*18;
  for(const c of CAMS)c.led.tint[3]=pw&&(NOW%1.6)<0.2?1.2:0;
  genLight.tint[3]=(NOW%1)<(FUEL.run>0||P.crankHold?0.7:0.15)?1.4:0.1;fuelProps();}
