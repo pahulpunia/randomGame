@@ -5,7 +5,26 @@
 const RP_SCALE=0.65;// real metres to game units: the building is built at about two thirds of life size
 // {id, x, z, ry: yaw (0 = the model's front faces +z), s: extra scale, y: lift off the floor, blk: also block the
 //  mascots' path grid, coll: false for no collision box}
-const RPROPS=[];
+const RPROPS=[
+ // storage: steel shelving, a green metal cart with an old TV, a hand truck, drums, crates
+ {id:'steel_frame_shelves_01',x:24.4,z:16.2,s:0.1},{id:'cardboard_box_01',x:24.25,z:16.2,y:0.07,ry:0.1,coll:false},{id:'plastic_container',x:24.42,z:16.2,y:0.405,s:0.7,coll:false},{id:'Television_01',x:24.42,z:16.19,y:0.735,coll:false},
+ {id:'industrial_storage_cart',x:27.1,z:16.4},{id:'cardboard_box_01',x:28.05,z:16.3,ry:0.2},
+ {id:'hand_truck',x:29.7,z:18.4,ry:-1.5708},{id:'Barrel_01',x:29.75,z:19.55,ry:0.4},{id:'Barrel_01',x:29.72,z:20.05,ry:2.1},
+ {id:'wooden_crate_02',x:22.32,z:20.7},{id:'plastic_crate_01',x:22.3,z:16.32},{id:'plastic_crate_01',x:22.3,z:16.32,y:0.17,ry:0.1,coll:false},
+ {id:'metal_tool_chest',x:27.4,z:22.78,ry:Math.PI},
+ // generator room
+ {id:'propane_tank',x:7.25,z:16.3},{id:'power_box_01',x:6.5,z:16.18,y:0.55,coll:false},{id:'metal_toolbox',x:5.2,z:22.55,y:0.505,ry:0.15,coll:false},{id:'Barrel_01',x:9.15,z:22.55,ry:1.0},
+ // kitchen
+ {id:'pot_enamel_01',x:27.0,z:6.3,y:0.93,coll:false},{id:'long_life_food',x:29.0,z:6.32,y:0.9,coll:false},{id:'russian_food_cans_01',x:29.7,z:6.3,y:0.9,coll:false},{id:'CheeseBox_01',x:28.3,z:6.35,y:0.9,coll:false},
+ {id:'trashbag',x:26.32,z:10.55,ry:0.5},{id:'trashbag',x:26.38,z:11.05,ry:2.0,s:0.9},{id:'korean_fire_extinguisher_01',x:28.18,z:12.8},{id:'WetFloorSign_01',x:29.2,z:10.8,ry:0.7},
+ // arcade: the register on the prize counter, a display shelf of prizes
+ {id:'CashRegister_01',x:4.55,z:6.3,y:0.92,coll:false},{id:'wooden_display_shelves_01',x:3.2,z:12.86,ry:-Math.PI/2},{id:'football',x:3.2,z:12.86,y:0.255,s:0.55,coll:false},{id:'rubber_duck_toy',x:2.97,z:12.86,y:0.51,coll:false},
+ {id:'rubber_duck_toy',x:3.43,z:12.86,y:0.03,s:0.8,ry:0.5,coll:false},{id:'baseball_01',x:3.43,z:12.86,y:0.755,s:1.4,coll:false},{id:'Ukulele_01',x:3.72,z:12.93,coll:false},
+ // halls: fire alarm pull stations
+ {id:'fire_alarm',x:12.985,z:18.6,y:0.95,ry:-Math.PI/2,coll:false},{id:'fire_alarm',x:19.015,z:18.6,y:0.95,ry:Math.PI/2,coll:false},
+ // backstage: crates by the stage door
+ {id:'plastic_crate_01',x:8.5,z:1.25},{id:'plastic_crate_01',x:8.5,z:1.25,y:0.17,ry:-0.1,coll:false},{id:'cardboard_box_01',x:8.45,z:1.25,y:0.34,s:0.8,coll:false},
+];
 const RPK={};
 function realProps(){const pack=PROPPACK();
  for(const p of RPROPS){const pk=pack[p.id];if(!pk)continue;const m=pk.m,s=(p.s||1)*RP_SCALE,ry=p.ry||0,c=Math.abs(Math.cos(ry)),sn=Math.abs(Math.sin(ry));

@@ -11,7 +11,7 @@ Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while the ma
 
 Power: the generator off the west hall runs on gas cans scattered around the building (carry one at a time, hold E at the generator to pour it in). From night 4 the office AC is broken: keep both doors shut too long and you run out of air (the picture closes in and fades to black); from night 5 the office heats up too, and the desk fan cools it but costs power. There's no meter for either, you read them off the screen. On night 6 the office phone keeps ringing, and every ring draws Gus to the office: answer it at the desk, or let it ring while you're elsewhere as a lure. On night 7 Harold's music box sits on the desk: hold E to keep it wound, because when the song stops the whole band comes for you until it's wound past halfway.
 
-Every room is dressed: a pizza oven and stocked shelves in the kitchen, a dressing table ringed with bulbs backstage, a jukebox and a drinks station in the dining room, a claw machine and a prize wall in the arcade, and plenty more to find with your flashlight.
+Every room is dressed (with photo-scanned props in the storage room, generator room, kitchen and arcade): a pizza oven and stocked shelves in the kitchen, a dressing table ringed with bulbs backstage, a jukebox and a drinks station in the dining room, a claw machine and a prize wall in the arcade, and plenty more to find with your flashlight.
 
 There's no HUD to lean on: the time and your power are on a clock and a power panel on the wall above the office desk. Your wristwatch only shows the hour and how much power is left. The phone guy calls at the start of each night (all calls and tapes are voiced; M hangs up). Every night has its own scripted surprises, and cassette tapes hidden around the building tell what really happened at Grinwell's. Find all of them for something extra after night 6.
 
@@ -67,7 +67,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |
 | `assets/tex/` | Tiny raw photo maps used as grime, grain and rust layers on the pixel textures. |
 | `assets/voice/` | The phone calls and tape logs, spoken (small 16 kHz MP3s named by a hash of their subtitle, plus `manifest.json`). |
-| `assets/props/` | The photo-scanned props: packed meshes (`.prp`, gzip), small textures (`.jpg`) and `manifest.json` (made by `tools/make-props.js`; empty until the props are baked). |
+| `assets/props/` | The photo-scanned props: packed meshes (`.prp`, gzip), small textures (`.jpg`) and `manifest.json` (made by `tools/make-props.js`). |
 | `assets/models/` | Gus and Mr. Grin: packed meshes (`.mdl`, gzip), textures (`.jpg`), skeletons (`.skel.json`) and `manifest.json`. |
 | `tools/` | Scripts that made `assets/` from the original files (see Credits, Mascot models and Voices). |
 
@@ -119,6 +119,8 @@ The realistic props come from Poly Haven's CC0 model library (listed in `tools/p
 ## Credits
 
 Everything below is CC0 (public domain), so no credit is required, but thank you to the people who made it.
+
+**Props** from [Poly Haven](https://polyhaven.com/models) (CC0), shrunk and re-baked for the game: steel shelving, an old TV, a storage cart, a hand truck, oil drums, crates, a tool chest, a propane tank, a fuse box, a toolbox, an enamel pot, tinned food, trash bags, a fire extinguisher, a wet floor sign, a cash register, a display shelf, a rubber duck, a football, a baseball, a ukulele and fire alarm pull stations.
 
 **Sound effects** from [OpenGameArt](https://opengameart.org), via the [zuujis-cc0](https://github.com/zuujis-cc0) mirror:
 
