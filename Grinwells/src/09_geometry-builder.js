@@ -58,6 +58,10 @@ const Q_UV=[[0,0],[1,0],[1,1],[0,1]];
 const WG=new GB(),DG=new GB(),FG=new GB();// FG: soft blends where two wall textures meet
 function nd(g,p,r,s){return{g:g||null,p:p||[0,0,0],r:r||[0,0,0],s:s===undefined?1:s,kids:[],tint:null,hide:false,glass:false,lm:new Float32Array(16),wm:new Float32Array(16)};}
 function D(fn){DG.m=M4.I();DG.st=[];const first=DG.v.length/12,ifirst=DG.ix.length;DG.ixFrom=first;DG.ixOn=false;fn(DG);
- if(!DG.ixOn)return{first,count:DG.v.length/12-first};
- DG.ixFlush();const part={first,vcount:DG.v.length/12-first,ifirst,count:DG.ix.length-ifirst,idx:true};DG.parts.push(part);return part;}
+ if(!DG.ixOn)return gBounds({first,count:DG.v.length/12-first},first,DG.v.length/12);
+ DG.ixFlush();const part={first,vcount:DG.v.length/12-first,ifirst,count:DG.ix.length-ifirst,idx:true};DG.parts.push(part);return gBounds(part,first,DG.v.length/12);}
+// a bounding sphere in the node's own space (bc centre, br radius), so the shadow pass can skip parts out of a light's reach
+function gBounds(part,a,b){const v=DG.v;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
+ for(let i=a;i<b;i++){const o=i*12,x=v[o],y=v[o+1],z=v[o+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
+ if(b>a){part.bc=[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2];part.br=Math.hypot(x1-x0,y1-y0,z1-z0)/2;}return part;}
 const PROPN=[],POWERED=[];

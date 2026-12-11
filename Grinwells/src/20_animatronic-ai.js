@@ -20,7 +20,7 @@ function gusLeave(a){const recent=a.recent||(a.recent=[]),[ox,oz]=OFFICE_AT,far=
  for(let i=0;i<WAYPOINTS.length;i++){const w=WAYPOINTS[i];if(!recent.includes(i)&&Math.hypot(w[0]-ox,w[1]-oz)>=10)far.push(i);}
  if(!far.length){pickRoam(a);return;}const i=far[Math.floor(Math.random()*far.length)],w=WAYPOINTS[i];recent.push(i);if(recent.length>3)recent.shift();
  const r=NC.gus.rest||[15,25];a.restT=rand(r[0],r[1]);if(!setPath(a,w[0],w[1],true)){a.path=[];a.restT=0;}}
-function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=(P.flash&&!P.cams&&!PO)?9.5:(pl>0.12?6.5:2.8);if(d>range)return false;
+function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=Math.max((P.flash&&!P.cams&&!PO)?9.5:0,pl>0.45?10.5:pl>0.12?6.5:2.8);if(d>range)return false;
  if(a.state!=='hunt'&&a.state!=='charge'&&d>2.2){const f=(Math.cos(a.face)*(P.x-a.x)+Math.sin(a.face)*(P.y-a.y))/d;if(f<0.3)return false;}
  return los(a.x,a.y,P.x,P.y);}
 // Gus hears footsteps: walking carries about 2.4 tiles, running 6.5 (less through walls). Right next to him, he always notices you.

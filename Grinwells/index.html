@@ -4661,10 +4661,14 @@ const LIGHTS=[
  {x:15.24,z:19.47,h:0.8,c:[0.72,0.6,0.4],r:3.6,f:'lamp',fx:'lamp'},{x:16.0,z:19.75,h:0.72,c:[0.1,0.24,0.2],r:2.0,f:'screen',fx:'none'},
  {x:5.0,z:18.4,h:1.45,c:[0.5,0.28,0.07],r:4.6,f:'flicker',fx:'bulb'},{x:5.0,z:2.0,h:1.45,c:[0.38,0.3,0.16],r:3.6,f:'dying',fx:'bulb'},
  {x:28.6,z:7.6,h:0.9,c:[0.07,0.14,0.18],r:2.6,f:'steady',fx:'none'},{x:25.5,z:19.0,h:1.48,c:[0.08,0.09,0.13],r:3.4,f:'dying',fx:'bulb'},
- {x:15.5,z:12.4,h:1.85,c:[0.3,0.26,0.2],r:4.2,f:'flicker',fx:'bulb'},{x:16.0,z:16.2,h:1.45,c:[0.2,0.17,0.1],r:2.6,f:'dying',fx:'bulb'}];
+ {x:15.5,z:12.4,h:1.85,c:[0.3,0.26,0.2],r:4.2,f:'flicker',fx:'bulb'},{x:16.0,z:16.2,h:1.45,c:[0.2,0.17,0.1],r:2.6,f:'dying',fx:'bulb'},
+ // the office's own ceiling light: bright and steady, so the office is the one well-lit room. It lights you up for
+ // anything looking in through the windows (gusSees), it stutters when Gus is close by, and it dies with the power.
+ // box: it only reaches inside the office (fading out across the doorways), so none of it spills into the halls.
+ {x:16.0,z:21.0,h:1.54,c:[2.0,1.95,1.8],r:5.4,f:'office',fx:'tube',box:[13.9,18.9,18.1,23.1]}];
 function losW(x0,y0,x1,y1){const dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy),n=Math.ceil(d/0.15);for(let i=1;i<n;i++){const x=x0+dx*i/n,y=y0+dy*i/n;if(!isOpen(Math.floor(y)*MW+Math.floor(x)))return false;}return true;}
 for(const L of LIGHTS){L.ph=Math.random()*10;L.off=0;L.cur=1;L.map=new Float32Array(NT);
- for(let ty=0;ty<MH;ty++)for(let tx=0;tx<MW;tx++){const i=ty*MW+tx;if(!isOpen(i))continue;const d=Math.hypot(tx+.5-L.x,ty+.5-L.z);if(d>=L.r||!losW(L.x,L.z,tx+.5,ty+.5))continue;L.map[i]=Math.pow(1-d/L.r,1.5);}
+ for(let ty=0;ty<MH;ty++)for(let tx=0;tx<MW;tx++){const i=ty*MW+tx;if(!isOpen(i))continue;const d=Math.hypot(tx+.5-L.x,ty+.5-L.z);if(d>=L.r||!losW(L.x,L.z,tx+.5,ty+.5))continue;if(L.box&&(tx+.5<L.box[0]||tx+.5>L.box[2]||ty+.5<L.box[1]||ty+.5>L.box[3]))continue;L.map[i]=Math.pow(1-d/L.r,1.5);}
  const tmp=L.map.slice();for(let ty=0;ty<MH;ty++)for(let tx=0;tx<MW;tx++){const i=ty*MW+tx;if(isOpen(i))continue;let s=0,n=0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=tx+dx,ny=ty+dy;if(nx<0||ny<0||nx>=MW||ny>=MH)continue;const j=ny*MW+nx;if(isOpen(j)){s+=tmp[j];n++;}}if(n)L.map[i]=s/n;}}
 const LR=new Float32Array(NT),LG=new Float32Array(NT),LB=new Float32Array(NT);
 let globalLight=1,PO=null,power=100,NOW=0;
@@ -4675,6 +4679,7 @@ function lightMul(L,t,dt){switch(L.f){
  case'dying':if(L.off>0){L.off-=dt;return 0.12;}if(Math.random()<0.6*dt)L.off=rand(0.1,0.6);return 0.6+0.15*Math.sin(t*31+L.ph)+0.1*Math.random();
  case'screen':return 0.85+0.15*Math.random();
  case'arcade':return 0.8+0.2*Math.sin(t*5+L.ph);
+ case'office':if(L.off>0){L.off-=dt;return 0.6;}if(Math.random()<0.05*dt)L.off=rand(0.03,0.08);return 1;
  default:return 1;}}
 let lampFlick=0;
 // Lights near an active Gus stutter as he passes, and the desk lamp flickers when something is at the office.
@@ -4684,6 +4689,11 @@ function updateLights(dt){LR.fill(AMB[0]);LG.fill(AMB[1]);LB.fill(AMB[2]);
   if(L.gf>0){L.gf-=dt;m0*=0.08;}else if(gx&&L.h>1.3){const d=Math.hypot(L.x-gx.x,L.z-gx.y);if(d<3.4&&Math.random()<dt*4*(1-d/3.4))L.gf=rand(0.04,0.2);}
   if(L.f==='lamp'&&lampFlick>0&&!(L.gf>0)&&Math.random()<dt*7)L.gf=rand(0.03,0.14);
   L.cur=m0;const m=L.cur;if(m<=0.002)continue;const cr=L.c[0]*m,cg=L.c[1]*m,cb=L.c[2]*m,mp=L.map;for(let i=0;i<NT;i++){const v=mp[i];if(v>0){LR[i]+=v*cr;LG[i]+=v*cg;LB[i]+=v*cb;}}}}
+// Your eyes adjust to the light where you stand: in the bright office the picture is darkened a little, so the halls
+// outside look black; step out and they take a couple of seconds to adjust back (bright adjusts quickly, dark slowly).
+let EYE_AD=1;
+function eyeAdapt(dt){sampleL(P.x,P.y);const pl=(SR+SG+SB)/3,k=clamp((pl-0.25)/0.6,0,1),tgt=1-0.22*k*k*(3-2*k);
+ EYE_AD+=(tgt-EYE_AD)*Math.min(1,dt*(tgt<EYE_AD?3:0.55));return EYE_AD;}
 let SR=0,SG=0,SB=0;
 function sampleL(x,y){let fx=x-0.5,fy=y-0.5;if(fx<0)fx=0;else if(fx>MW-1.001)fx=MW-1.001;if(fy<0)fy=0;else if(fy>MH-1.001)fy=MH-1.001;
  const ix=fx|0,iy=fy|0,ax=fx-ix,ay=fy-iy,i=iy*MW+ix,w00=(1-ax)*(1-ay),w10=ax*(1-ay),w01=(1-ax)*ay,w11=ax*ay;
@@ -4714,18 +4724,27 @@ const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[
 uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
 uniform vec3 uRPos[3];uniform vec3 uRDir[3];uniform vec3 uRCol[3];
 uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;uniform float uFade;
+uniform sampler2D uSM;uniform mat4 uSMat;uniform float uSOn;uniform samplerCube uPC0;uniform samplerCube uPC1;uniform samplerCube uPC2;
+uniform vec4 uLBox;uniform int uLBI;uniform int uPCI0;uniform int uPCI1;uniform int uPCI2;uniform vec2 uPNF0;uniform vec2 uPNF1;uniform vec2 uPNF2;
 varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
+// shadows (15b_shadows.js): 1 = lit, 0 = in shadow. Cube maps hold each face's depth; four taps soften the edge
+float cubeSh(samplerCube t,vec3 d,vec2 nf){float z=max(abs(d.x),max(abs(d.y),abs(d.z)));float dz=((nf.y+nf.x)/(nf.y-nf.x)-2.0*nf.y*nf.x/((nf.y-nf.x)*z))*0.5+0.5;
+ vec3 a=normalize(cross(d,abs(d.y)<0.9*length(d)?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)))*z*0.006;vec3 b=normalize(cross(d,a))*z*0.006;
+ return (step(dz,textureCube(t,d+a+b).r)+step(dz,textureCube(t,d+a-b).r)+step(dz,textureCube(t,d-a+b).r)+step(dz,textureCube(t,d-a-b).r))*0.25;}
+float spotSh(vec3 p){vec4 q=uSMat*vec4(p,1.0);if(q.w<=0.0)return 1.0;vec3 m=q.xyz/q.w*0.5+0.5;if(m.x<0.0||m.x>1.0||m.y<0.0||m.y>1.0||m.z>1.0)return 1.0;float o=0.7/1024.0;
+ return (step(m.z,texture2D(uSM,m.xy+vec2(-o,-o)).r)+step(m.z,texture2D(uSM,m.xy+vec2(o,-o)).r)+step(m.z,texture2D(uSM,m.xy+vec2(-o,o)).r)+step(m.z,texture2D(uSM,m.xy+vec2(o,o)).r))*0.25;}
 void main(){if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
 vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*(uFade>0.5?vec3(vCol.g):vCol);vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
 vec3 n=normalize(vNrm);vec3 V=normalize(uEye-vPos);vec3 L=uAmb;vec3 S=vec3(0.0);
-for(int i=0;i<16;i++){if(i>=uNL)break;vec3 d=uLPos[i]-vPos;float d2=dot(d,d);if(d2>=uLRng[i]*uLRng[i])continue;float dl=sqrt(d2)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;float nd=max(dot(n,l),0.0);
- L+=uLCol[i]*a*(nd*0.75+0.25);if(sp>0.0)S+=uLCol[i]*a*nd*pow(max(dot(n,normalize(l+V)),0.0),18.0);}
+for(int i=0;i<16;i++){if(i>=uNL)break;vec3 d=uLPos[i]-vPos;float d2=dot(d,d);if(d2>=uLRng[i]*uLRng[i])continue;float dl=sqrt(d2)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;if(i==uLBI){vec2 o2=max(uLBox.xy-vPos.xz,vPos.xz-uLBox.zw);a*=clamp(1.0-max(o2.x,o2.y)/0.6,0.0,1.0);if(a<=0.0)continue;}float nd=max(dot(n,l),0.0);
+ float sh=1.0;vec3 sp3=vPos+n*0.03-uLPos[i];if(i==uPCI0)sh=cubeSh(uPC0,sp3,uPNF0);else if(i==uPCI1)sh=cubeSh(uPC1,sp3,uPNF1);else if(i==uPCI2)sh=cubeSh(uPC2,sp3,uPNF2);
+ L+=uLCol[i]*a*(nd*0.75*sh+0.25*(0.35+0.65*sh));if(sp>0.0)S+=uLCol[i]*a*nd*sh*pow(max(dot(n,normalize(l+V)),0.0),18.0);}
 vec3 sd=vPos-uSPos;float sl=length(sd)+0.0001;vec3 sn=sd/sl;float ca=dot(sn,uSDir);float cone=smoothstep(uSCone.y,uSCone.x,ca);
 float rr=clamp((1.0-ca)/max(1.0-uSCone.y,0.0001),0.0,1.0);
 float ck=0.82+0.3*exp(-rr*rr*16.0)-0.16*smoothstep(0.38,0.46,rr)*(1.0-smoothstep(0.46,0.6,rr));
-float sa=clamp(1.0-sl/uSRng,0.0,1.0);sa*=sa;float snd=max(dot(n,-sn),0.0);
-L+=uSCol*cone*ck*sa*(snd*0.8+0.2);
-if(sp>0.0)S+=uSCol*cone*sa*snd*pow(max(dot(n,normalize(V-sn)),0.0),30.0)*0.6;
+float sa=clamp(1.0-sl/uSRng,0.0,1.0);sa*=sa;float snd=max(dot(n,-sn),0.0);float ssh=(uSOn>0.5&&cone>0.0)?spotSh(vPos+n*0.02):1.0;
+L+=uSCol*cone*ck*sa*(snd*0.8*ssh+0.2*(0.35+0.65*ssh));
+if(sp>0.0)S+=uSCol*cone*sa*snd*ssh*pow(max(dot(n,normalize(V-sn)),0.0),30.0)*0.6;
 // other players' torches (multiplayer); colour is zero when unused
 for(int i=0;i<3;i++){if(i>=uNR)break;vec3 rd=vPos-uRPos[i];float rl=length(rd)+0.0001;vec3 rn=rd/rl;float rc=smoothstep(0.9,0.976,dot(rn,uRDir[i]));float ra=clamp(1.0-rl/12.0,0.0,1.0);L+=uRCol[i]*rc*ra*ra*(max(dot(n,-rn),0.0)*0.8+0.2);}
 vec3 c=base*L+base*(em+uTint.a)+S*sp*step(0.0,dot(n,V));
@@ -4782,7 +4801,7 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
-try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade']);
+try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade','uLBox','uLBI','uSM','uSMat','uSOn','uPC0','uPC1','uPC2','uPCI0','uPCI1','uPCI2','uPNF0','uPNF1','uPNF2']);
  PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode','uDark','uHeat']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}
@@ -4851,7 +4870,7 @@ function t3Draw(o,nl){if(!T3.on||!T3.scene.children.length)return;const c=T3.cam
  r.resetState();r.setRenderTarget(T3.rt);r.render(T3.scene,c);r.resetState();
  // and back to the game's state
  gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,RW,RH);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);
- gl.useProgram(MP.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}
+ gl.useProgram(MP.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);shadowBind();}
 /* ---- 08_math.js ---- */
 /* ================= MATH ================= */
 const M4={I(){const m=new Float32Array(16);m[0]=m[5]=m[10]=m[15]=1;return m;},T:new Float32Array(16),
@@ -4925,8 +4944,12 @@ const Q_UV=[[0,0],[1,0],[1,1],[0,1]];
 const WG=new GB(),DG=new GB(),FG=new GB();// FG: soft blends where two wall textures meet
 function nd(g,p,r,s){return{g:g||null,p:p||[0,0,0],r:r||[0,0,0],s:s===undefined?1:s,kids:[],tint:null,hide:false,glass:false,lm:new Float32Array(16),wm:new Float32Array(16)};}
 function D(fn){DG.m=M4.I();DG.st=[];const first=DG.v.length/12,ifirst=DG.ix.length;DG.ixFrom=first;DG.ixOn=false;fn(DG);
- if(!DG.ixOn)return{first,count:DG.v.length/12-first};
- DG.ixFlush();const part={first,vcount:DG.v.length/12-first,ifirst,count:DG.ix.length-ifirst,idx:true};DG.parts.push(part);return part;}
+ if(!DG.ixOn)return gBounds({first,count:DG.v.length/12-first},first,DG.v.length/12);
+ DG.ixFlush();const part={first,vcount:DG.v.length/12-first,ifirst,count:DG.ix.length-ifirst,idx:true};DG.parts.push(part);return gBounds(part,first,DG.v.length/12);}
+// a bounding sphere in the node's own space (bc centre, br radius), so the shadow pass can skip parts out of a light's reach
+function gBounds(part,a,b){const v=DG.v;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
+ for(let i=a;i<b;i++){const o=i*12,x=v[o],y=v[o+1],z=v[o+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
+ if(b>a){part.bc=[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2];part.br=Math.hypot(x1-x0,y1-y0,z1-z0)/2;}return part;}
 const PROPN=[],POWERED=[];
 /* ---- 09a_sculpt.js ---- */
 /* ================= SCULPTED PARTS ================= */
@@ -5244,7 +5267,7 @@ function buildProps(){const g=WG;srand(777);
   else if(L.fx==='spot'){g.push().t(L.x,2.0,3.6).rx(-0.6).tex('metalp').cyl(0,-0.1,0,0.06,0.05,0.12,8,[.12,.12,.13]).pop();q=D(b=>{b.push().rx(-0.6).tex('white').cyl(0,-0.11,0,0.052,0.052,0.01,8,fc,0).pop();});L.fxp=[L.x,2.0,3.6];}
   else if(L.fx==='red'){g.tex('metalp').box(L.x,1.58,L.z,0.14,0.04,0.14,[.25,.25,.25]);q=D(b=>{b.tex('white').sph(0,0,0,0.07,0.06,0.07,6,4,fc,0);});L.h=1.52;}
   else if(L.fx==='lamp'){q=D(b=>{b.tex('white').sph(0,0,0,0.026,0.026,0.026,5,3,fc,0);});}
-  if(q){L.node=nd(q,L.fxp||[L.x,L.h,L.z]);L.node.tint=[1,1,1,0];PROPN.push(L.node);}}
+  if(q){L.node=nd(q,L.fxp||[L.x,L.h,L.z]);L.node.tint=[1,1,1,0];L.node.noSh=1;PROPN.push(L.node);}}
  return genLight;}
 /* ---- 11b_event-props.js ---- */
 /* ================= EVENT PROPS ================= */
@@ -5676,7 +5699,7 @@ const RPROPS=[
  // backstage: crates by the stage door
  {id:'plastic_crate_01',x:8.5,z:1.25},{id:'plastic_crate_01',x:8.5,z:1.25,y:0.17,ry:-0.1,coll:false},{id:'cardboard_box_01',x:8.45,z:1.25,y:0.34,s:0.8,coll:false},
 ];
-const RPK={};
+const RPK={};let RP_VER=0;// RP_VER: bumped as each kind finishes loading (the shadow caches redraw)
 function realProps(){const pack=PROPPACK();
  for(const p of RPROPS){const pk=pack[p.id];if(!pk)continue;const m=pk.m,s=(p.s||1)*RP_SCALE,ry=p.ry||0,c=Math.abs(Math.cos(ry)),sn=Math.abs(Math.sin(ry));
   const hx=Math.max(-m.lo[0],m.hi[0])*s,hz=Math.max(-m.lo[2],m.hi[2])*s,ex=c*hx+sn*hz,ez=sn*hx+c*hz;
@@ -5686,8 +5709,8 @@ function realProps(){const pack=PROPPACK();
   if(T3.on){k.inst.push([p.x,fy,p.z,ry,s]);if(k.ready)rpMeshes(k);continue;}// three.js draws them (07b_three.js)
   const n=nd(null,[p.x,fy,p.z],[0,ry,0],s);n.rp=k;PROPN.push(n);}}
 // three.js: one mesh per placement, sharing the kind's geometry and material, added once the mesh has decoded
-function rpMeshes(k){for(const[x,y,z,ry,s]of k.inst){const m=new THREE.Mesh(k.geo,k.mat);m.position.set(x,y,z);m.rotation.y=ry;m.scale.setScalar(s);m.matrixAutoUpdate=false;m.updateMatrix();T3.scene.add(m);}k.inst.length=0;}
-function rpKind(id,pk){if(RPK[id])return RPK[id];const k=RPK[id]={id,m:pk.m,ready:false,inst:[]};
+function rpMeshes(k){for(const[x,y,z,ry,s]of k.inst){const m=new THREE.Mesh(k.geo,k.mat);m.position.set(x,y,z);m.rotation.y=ry;m.scale.setScalar(s);m.matrixAutoUpdate=false;m.updateMatrix();T3.scene.add(m);k.mats.push(new Float32Array(m.matrix.elements));RP_VER++;}k.inst.length=0;}
+function rpKind(id,pk){if(RPK[id])return RPK[id];const k=RPK[id]={id,m:pk.m,ready:false,inst:[],mats:[]};
  if(T3.on){const img=new Image(),t=new THREE.Texture(img);t.flipY=false;img.onload=()=>{t.needsUpdate=true;};img.src='data:image/jpeg;base64,'+pk.jpg;
   k.mat=new THREE.MeshLambertMaterial({map:t});}
  else{
@@ -5706,6 +5729,9 @@ function rpBuffers(k,buf){const m=k.m,nv=m.nv,ni=m.ni;let o=0;
  if(T3.on){const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2);
   for(let i=0;i<nv;i++){for(let c=0;c<3;c++)P[i*3+c]=m.lo[c]+pos[i*3+c]/65535*(m.hi[c]-m.lo[c]);const nx=nrm[i*3],ny=nrm[i*3+1],nz=nrm[i*3+2],l=Math.hypot(nx,ny,nz)||1;N[i*3]=nx/l;N[i*3+1]=ny/l;N[i*3+2]=nz/l;U[i*2]=uv[i*2]/65535;U[i*2+1]=uv[i*2+1]/65535;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(idx.slice(),1));g.computeBoundingSphere();
+  // the same mesh as plain GL buffers too, for drawing into the shadow maps (15b_shadows.js)
+  k.shV=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,k.shV);gl.bufferData(gl.ARRAY_BUFFER,P,gl.STATIC_DRAW);k.shI=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,k.shI);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx.slice(),gl.STATIC_DRAW);
+  if(typeof DIBO!=='undefined')gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);
   k.geo=g;k.ready=true;rpMeshes(k);return;}
  for(let i=0;i<nv;i++){for(let c=0;c<3;c++)D[i*6+c]=m.lo[c]+pos[i*3+c]/65535*(m.hi[c]-m.lo[c]);
   const nx=nrm[i*3],ny=nrm[i*3+1],nz=nrm[i*3+2],l=Math.hypot(nx,ny,nz)||1;D[i*6+3]=nx/l;D[i*6+4]=ny/l;D[i*6+5]=nz/l;
@@ -6145,6 +6171,99 @@ function resize(){const iw=innerWidth||640,ih=innerHeight||360,k=Math.max(1,Math
  glc.width=RW;glc.height=RH;glc.style.imageRendering=GFXC.res?'auto':'';hcv.width=W;hcv.height=H;HIMG=hctx.createImageData(W,H);HB=new Uint32Array(HIMG.data.buffer);makeFBO();
  SCALE=Math.min(k,iw/W,ih/H);const st=$('stack');st.style.width=Math.floor(W*SCALE)+'px';st.style.height=Math.floor(H*SCALE)+'px';uiResize(Math.floor(W*SCALE),Math.floor(H*SCALE));
  CUR.x=W/2;CUR.y=H/2;const rot=$('rot');if(rot)rot.style.display=(TOUCH&&ih>iw)?'block':'none';}
+/* ---- 15b_shadows.js ---- */
+/* ================= SHADOWS ================= */
+// Real shadows on the CLEAR picture style (needs WebGL2): a depth map seen from the flashlight, and depth cube maps
+// for the three room lights that matter most to what you're looking at (bright, near the camera, a real fixture).
+// Everything solid casts them: the building, the props and doors, the mascots and the photo-scanned props. The main
+// shader looks each lit point up in them (MAIN_FS); a point in shadow keeps a little of the light, so the sides of
+// things facing away don't go pitch black. Only the player's own view gets them (not the camera feeds).
+// Keeping it cheap: the building and the scanned props never move, so each light draws them into its own cached cube
+// once; every frame that cache is copied in and only the things that can move (props, doors, mascots) are drawn on
+// top, and only those within the light's reach and inside the face being drawn (each part has a bounding sphere,
+// gBounds). They step down with the automatic resolution: below 85% only the flashlight casts shadows, below 55% none.
+const SHD={ok:false,lv:0,S:1024,C:256,sm:null,smFb:null,spot:false,cubes:[],lights:[null,null,null],
+ smat:new Float32Array(16),P4:new Float32Array(16),V4:new Float32Array(16),VP4:new Float32Array(16),prog:null,
+ cx:0,cy:0,cz:0,cr:0,cm:0,cf:0,sdx:0,sdy:0,sdz:0,sca:0,ssa:0};
+const SH_VS=`attribute vec3 aPos;uniform mat4 uVP;uniform mat4 uM;void main(){gl_Position=uVP*(uM*vec4(aPos,1.0));}`;
+const SH_FS=`precision mediump float;void main(){gl_FragColor=vec4(1.0);}`;
+// the six faces of a cube map, as GL samples them: view direction, then up
+const CUBE_FACES=[[1,0,0,0,-1,0],[-1,0,0,0,-1,0],[0,1,0,0,0,1],[0,-1,0,0,0,-1],[0,0,1,0,-1,0],[0,0,-1,0,-1,0]];
+function lookAtM(o,ex,ey,ez,cx,cy,cz,ux,uy,uz){let fx=cx-ex,fy=cy-ey,fz=cz-ez,l=Math.hypot(fx,fy,fz);fx/=l;fy/=l;fz/=l;
+ let sx=fy*uz-fz*uy,sy=fz*ux-fx*uz,sz=fx*uy-fy*ux;l=Math.hypot(sx,sy,sz);sx/=l;sy/=l;sz/=l;const vx=sy*fz-sz*fy,vy=sz*fx-sx*fz,vz=sx*fy-sy*fx;
+ o[0]=sx;o[4]=sy;o[8]=sz;o[1]=vx;o[5]=vy;o[9]=vz;o[2]=-fx;o[6]=-fy;o[10]=-fz;o[3]=o[7]=o[11]=0;
+ o[12]=-(sx*ex+sy*ey+sz*ez);o[13]=-(vx*ex+vy*ey+vz*ez);o[14]=fx*ex+fy*ey+fz*ez;o[15]=1;return o;}
+const shParams=tgt=>{gl.texParameteri(tgt,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(tgt,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(tgt,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(tgt,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);};
+function shDepthFb(face,tex){const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,face,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('shadow framebuffer incomplete');return fb;}
+function shCube(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,t);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.DEPTH_COMPONENT24,SHD.C,SHD.C,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+ shParams(gl.TEXTURE_CUBE_MAP);const fbs=[];for(let f=0;f<6;f++)fbs.push(shDepthFb(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,t));gl.bindTexture(gl.TEXTURE_CUBE_MAP,null);return{t,fbs,n:0.1,f:1,ver:-1};}
+if(GL2){try{
+ SHD.prog=mkProg(SH_VS,SH_FS,['aPos'],['uVP','uM']);
+ SHD.sm=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,SHD.sm);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SHD.S,SHD.S,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);shParams(gl.TEXTURE_2D);SHD.smFb=shDepthFb(gl.TEXTURE_2D,SHD.sm);
+ for(let k=0;k<3;k++)SHD.cubes.push(shCube());
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);SHD.ok=true;
+}catch(e){console.warn('shadows are off:',e);SHD.ok=false;}}
+// the main shader's shadow samplers live on units 3 (flashlight) and 4-6 (cubes); set once, so they never share a
+// unit with the 2D texture on unit 0 even when shadows are off
+gl.useProgram(MP.p);gl.uniform1i(MP.u.uSM,3);gl.uniform1i(MP.u.uPC0,4);gl.uniform1i(MP.u.uPC1,5);gl.uniform1i(MP.u.uPC2,6);
+for(const k of['uPCI0','uPCI1','uPCI2'])gl.uniform1i(MP.u[k],-1);gl.uniform1f(MP.u.uSOn,0);gl.uniform1i(MP.u.uLBI,-1);
+const SH_FX={bulb:1,tube:1,red:1,spot:1,lamp:1};
+function shBegin(){gl.useProgram(SHD.prog.p);gl.enableVertexAttribArray(0);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3.0);}
+function shFace(L,f){const F=CUBE_FACES[f];lookAtM(SHD.V4,L.x,L.h,L.z,L.x+F[0],L.h+F[1],L.z+F[2],F[3],F[4],F[5]);M4.mul(SHD.VP4,SHD.P4,SHD.V4);}
+// Before anything goes into the scene buffer: decides what casts shadows this frame and renders the depth maps.
+function shadowPass(o){SHD.lv=(SHD.ok&&o.realShadows&&GFXK==='clear')?(RES_K>=0.85?2:RES_K>=0.55?1:0):0;SHD.spot=false;SHD.lights.fill(null);if(!SHD.lv)return;
+ for(let u=3;u<7;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(u===3?gl.TEXTURE_2D:gl.TEXTURE_CUBE_MAP,null);}gl.activeTexture(gl.TEXTURE0);
+ for(const n of PROPN)worldOf(n,IDM);for(const a of ANIMS)if(!a.hidden&&!a.noDraw)worldOf(a.mdl.root,IDM);
+ shBegin();const s=o.spot;
+ if(s&&Math.max(s.col[0],s.col[1],s.col[2])>0.05){const up=Math.abs(s.dy)>0.95?[1,0,0]:[0,1,0],half=Math.acos(clamp(s.co,-1,1))+0.08,th=Math.atan(Math.tan(half)*1.415);
+  M4.persp(SHD.P4,2*half,1,0.05,s.rng);lookAtM(SHD.V4,s.x,s.y,s.z,s.x+s.dx,s.y+s.dy,s.z+s.dz,up[0],up[1],up[2]);M4.mul(SHD.smat,SHD.P4,SHD.V4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,SHD.smFb);gl.viewport(0,0,SHD.S,SHD.S);gl.clear(gl.DEPTH_BUFFER_BIT);
+  SHD.cx=s.x;SHD.cy=s.y;SHD.cz=s.z;SHD.cr=s.rng;SHD.cm=1;SHD.sdx=s.dx;SHD.sdy=s.dy;SHD.sdz=s.dz;SHD.sca=Math.cos(th);SHD.ssa=Math.sin(th);
+  shStatic(SHD.smat);shDynamic(SHD.smat);SHD.spot=true;}
+ if(SHD.lv>=2){
+  // the three lights that matter most here: bright, close to the camera, in front of it rather than behind
+  const cand=[];for(const L of LIGHTS){if(!SH_FX[L.fx]||!(L.cur>0.05))continue;const dx=L.x-VIEW.x,dy=L.h-VIEW.y,dz=L.z-VIEW.z,d=Math.hypot(dx,dy,dz);if(d>L.r+6)continue;
+   if(L.box){const B=L.box;if(Math.hypot(Math.max(B[0]-VIEW.x,0,VIEW.x-B[2]),Math.max(B[1]-VIEW.z,0,VIEW.z-B[3]))>3)continue;}// a light kept to one room only matters near that room
+  
+   const ahead=(dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz)/(d+0.001);cand.push([L.cur*(L.c[0]+L.c[1]+L.c[2])*(1-d/(L.r+6))*(1.1+0.4*ahead),L]);}
+  cand.sort((a,b)=>b[0]-a[0]);
+  for(let k=0;k<3&&k<cand.length;k++){const L=cand[k][1],cb=SHD.cubes[k];cb.n=0.1;cb.f=L.r;SHD.lights[k]=L;M4.persp(SHD.P4,Math.PI/2,1,cb.n,cb.f);gl.viewport(0,0,SHD.C,SHD.C);
+   SHD.cx=L.x;SHD.cy=L.h;SHD.cz=L.z;SHD.cr=L.r;
+   // this light's still things (building, scanned props), drawn once into its own cache; redrawn when more props load
+   const sc=L.shc||(L.shc=shCube());
+   if(sc.ver!==RP_VER){sc.ver=RP_VER;SHD.cm=0;for(let f=0;f<6;f++){shFace(L,f);gl.bindFramebuffer(gl.FRAMEBUFFER,sc.fbs[f]);gl.clear(gl.DEPTH_BUFFER_BIT);shStatic(SHD.VP4);}}
+   SHD.cm=2;for(let f=0;f<6;f++){shFace(L,f);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,sc.fbs[f]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,cb.fbs[f]);gl.blitFramebuffer(0,0,SHD.C,SHD.C,0,0,SHD.C,SHD.C,gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,cb.fbs[f]);SHD.cf=f;shDynamic(SHD.VP4);}}}
+ gl.disable(gl.POLYGON_OFFSET_FILL);gl.useProgram(MP.p);}
+// is a sphere (world centre, radius) inside what is being drawn: the light's reach, then the flashlight's cone or the
+// cube face (a 90-degree pyramid along one axis)
+function shIn(x,y,z,r){const dx=x-SHD.cx,dy=y-SHD.cy,dz=z-SHD.cz,d=Math.hypot(dx,dy,dz);if(d-r>SHD.cr)return false;if(d<=r)return true;
+ if(SHD.cm===1){const ax=dx*SHD.sdx+dy*SHD.sdy+dz*SHD.sdz,px=Math.sqrt(Math.max(0,d*d-ax*ax));return px*SHD.sca-ax*SHD.ssa<=r;}
+ if(SHD.cm===2){const a=SHD.cf>>1,sg=SHD.cf&1?-1:1,v=[dx,dy,dz],m=sg*v[a],q=r*1.4143;return m-Math.abs(v[(a+1)%3])>-q&&m-Math.abs(v[(a+2)%3])>-q;}
+ return true;}
+function shStatic(vp){const u=SHD.prog.u;gl.uniformMatrix4fv(u.uVP,false,vp);
+ gl.bindBuffer(gl.ARRAY_BUFFER,WVBO);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.uniformMatrix4fv(u.uM,false,IDM);gl.drawArrays(gl.TRIANGLES,0,WCOUNT);
+ for(const id in RPK){const k=RPK[id];if(!k.shV)continue;gl.bindBuffer(gl.ARRAY_BUFFER,k.shV);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,k.shI);
+  for(const m of k.mats){if(!shIn(m[12],m[13]+0.5,m[14],1.6))continue;gl.uniformMatrix4fv(u.uM,false,m);gl.drawElements(gl.TRIANGLES,k.m.ni,gl.UNSIGNED_SHORT,0);}}}
+function shDynamic(vp){const u=SHD.prog.u;gl.uniformMatrix4fv(u.uVP,false,vp);
+ gl.bindBuffer(gl.ARRAY_BUFFER,DVBO);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);
+ for(const n of PROPN)shadowTree(n);for(const a of ANIMS)if(!a.hidden&&!a.noDraw)shadowTree(a.mdl.root);}
+function shadowTree(n){if(n.hide||n.noSh)return;const u=SHD.prog.u,g=n.g;
+ if(g&&g.count&&!n.glass){let keep=true;if(g.br!==undefined){const w=n.wm,c=g.bc;
+   keep=shIn(w[0]*c[0]+w[4]*c[1]+w[8]*c[2]+w[12],w[1]*c[0]+w[5]*c[1]+w[9]*c[2]+w[13],w[2]*c[0]+w[6]*c[1]+w[10]*c[2]+w[14],g.br*Math.hypot(w[0],w[1],w[2])+0.05);}
+  if(keep){gl.uniformMatrix4fv(u.uM,false,n.wm);drawG(g);}}
+ for(const k of n.kids)shadowTree(k);
+ if(n.sk&&n.sk.ready){const sk=n.sk;gl.uniformMatrix4fv(u.uM,false,n.wm);gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sk.ibo);
+  gl.drawElements(gl.TRIANGLES,sk.ni,gl.UNSIGNED_SHORT,0);gl.bindBuffer(gl.ARRAY_BUFFER,DVBO);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}}
+// After the lights are packed for the main shader: which packed light each cube belongs to, and the maps bound.
+function shadowUniforms(nl,LPK){const u=MP.u;gl.uniform1f(u.uSOn,SHD.spot?1:0);if(SHD.spot)gl.uniformMatrix4fv(u.uSMat,false,SHD.smat);
+ for(let k=0;k<3;k++){const L=SHD.lights[k];let idx=-1;if(L)for(let i=0;i<nl;i++)if(LPK[i]===L){idx=i;break;}gl.uniform1i(u['uPCI'+k],idx);
+  if(idx>=0)gl.uniform2f(u['uPNF'+k],SHD.cubes[k].n,SHD.cubes[k].f);}
+ shadowBind();}
+function shadowBind(){if(!SHD.lv)return;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.sm);for(let k=0;k<3;k++){gl.activeTexture(gl.TEXTURE4+k);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SHD.cubes[k].t);}gl.activeTexture(gl.TEXTURE0);}
 /* ---- 16_renderer.js ---- */
 /* ================= RENDERER ================= */
 const VP=new Float32Array(16),PJ=new Float32Array(16),VW=new Float32Array(16),RT4=new Float32Array(16),TMP=new Float32Array(16),SM=new Float32Array(16),IDM=M4.I(),DEFT=new Float32Array([1,1,1,0]);
@@ -6173,14 +6292,15 @@ function drawShadows(){const u=MP.u;gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPH
  for(const g of NET_AV){M4.trs(TMP,g.vx,g.fy+0.004,g.vz,0,0,0,0.6);gl.uniformMatrix4fv(u.uM,false,TMP);gl.uniform4f(u.uFlat,0,0,0,0.45);gl.drawArrays(gl.TRIANGLES,BLOB.first,BLOB.count);}
  for(const a of ANIMS){if(a.hidden||a.noDraw||!inView(a))continue;const r=a.mdl.root,fl=a.vy+0.004;
   M4.trs(TMP,r.p[0],fl,r.p[2],0,0,0,a.id==='oph'?0.9:1);gl.uniformMatrix4fv(u.uM,false,TMP);gl.uniform4f(u.uFlat,0,0,0,0.5);gl.drawArrays(gl.TRIANGLES,BLOB.first,BLOB.count);
-  const b=bestLight(a);if(b){const L=b.L;shadowMat(SM,L.x,Math.max(L.h,fl+1.95),L.z,fl);gl.uniform4f(u.uFlat,0,0,0,clamp(b.v*0.9,0.12,0.5));drawShadowTree(r);}}
+  const b=SHD.lv>=2?null:bestLight(a);if(b){const L=b.L;shadowMat(SM,L.x,Math.max(L.h,fl+1.95),L.z,fl);gl.uniform4f(u.uFlat,0,0,0,clamp(b.v*0.9,0.12,0.5));drawShadowTree(r);}}
  gl.uniform4f(u.uFlat,0,0,0,0);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);}
 function drawDust(s){gl.useProgram(DUP.p);const u=DUP.u,k=0.2;gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniform3f(u.uCen,VIEW.x,VIEW.y,VIEW.z);gl.uniform1f(u.uT,NOW%600);
  gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);gl.uniform1f(u.uPx,H*0.011);gl.uniform3f(u.uCol,s.col[0]*k,s.col[1]*k,s.col[2]*k);
  gl.bindBuffer(gl.ARRAY_BUFFER,DUSTB);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,DUSTN);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(MP.p);}
-const LSTAT={n:0};
+const LSTAT={n:0},LPK=[],LCAND=[];
 function drawScene(o){const u=MP.u;
+ shadowPass(o);
  gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,RW,RH);gl.clearColor(0.004,0.004,0.006,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(true);
  gl.useProgram(MP.p);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniform3fv(u.uAmb,o.amb);
@@ -6188,11 +6308,16 @@ function drawScene(o){const u=MP.u;
  // fogged out (everything past ~2.15/fog tiles is black) and not entirely behind the camera. Saves most of the
  // per-pixel lighting, since the building's other rooms are usually out of reach.
  const fc=2.15/Math.max(o.fog||0.05,0.01);let nl=0;
- for(let k=0;k<LIGHTS.length&&nl<16;k++){const L=LIGHTS[k],m=L.cur*(o.lg||1.6);if(!(m>0.0005))continue;
-  const dx=L.x-VIEW.x,dy=L.h-VIEW.y,dz=L.z-VIEW.z;if(Math.hypot(dx,dy,dz)-L.r>fc||dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz<-L.r)continue;
-  LPOS[nl*3]=L.x;LPOS[nl*3+1]=L.h;LPOS[nl*3+2]=L.z;LCOL[nl*3]=L.c[0]*m;LCOL[nl*3+1]=L.c[1]*m;LCOL[nl*3+2]=L.c[2]*m;LRNG[nl]=L.r;nl++;}
+ LCAND.length=0;
+ for(let k=0;k<LIGHTS.length;k++){const L=LIGHTS[k],m=L.cur*(o.lg||1.6);if(!(m>0.0005))continue;
+  const dx=L.x-VIEW.x,dy=L.h-VIEW.y,dz=L.z-VIEW.z,e=Math.hypot(dx,dy,dz)-L.r;if(e>fc||dx*VIEW.fx+dy*VIEW.fy+dz*VIEW.fz<-L.r)continue;L.ed=e;LCAND.push(L);}
+ // the shader takes 16: if more are in reach, the ones whose light reaches closest to the camera win
+ if(LCAND.length>16)LCAND.sort((p,q)=>p.ed-q.ed);
+ for(let k=0;k<LCAND.length&&nl<16;k++){const L=LCAND[k],m=L.cur*(o.lg||1.6);
+  LPK[nl]=L;LPOS[nl*3]=L.x;LPOS[nl*3+1]=L.h;LPOS[nl*3+2]=L.z;LCOL[nl*3]=L.c[0]*m;LCOL[nl*3+1]=L.c[1]*m;LCOL[nl*3+2]=L.c[2]*m;LRNG[nl]=L.r;nl++;}
  for(let k=nl;k<16;k++){LCOL[k*3]=LCOL[k*3+1]=LCOL[k*3+2]=0;LRNG[k]=0.001;}LSTAT.n=nl;
- gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);gl.uniform1i(u.uNL,nl);
+ {let bi=-1;for(let i=0;i<nl;i++)if(LPK[i].box){bi=i;const b=LPK[i].box;gl.uniform4f(u.uLBox,b[0],b[1],b[2],b[3]);break;}gl.uniform1i(u.uLBI,bi);}
+ shadowUniforms(nl,LPK);gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);gl.uniform1i(u.uNL,nl);
  {let nr=0;if(o.rs!==false)while(nr<3&&RSC[nr*3]>0)nr++;gl.uniform1i(u.uNR,nr);}
  const s=o.spot;if(s){gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform3fv(u.uSCol,s.col);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);}
  else{gl.uniform3f(u.uSPos,0,-50,0);gl.uniform3f(u.uSDir,0,-1,0);gl.uniform3f(u.uSCol,0,0,0);gl.uniform2f(u.uSCone,0.99,0.98);gl.uniform1f(u.uSRng,0.01);}
@@ -6384,7 +6509,7 @@ function gusLeave(a){const recent=a.recent||(a.recent=[]),[ox,oz]=OFFICE_AT,far=
  for(let i=0;i<WAYPOINTS.length;i++){const w=WAYPOINTS[i];if(!recent.includes(i)&&Math.hypot(w[0]-ox,w[1]-oz)>=10)far.push(i);}
  if(!far.length){pickRoam(a);return;}const i=far[Math.floor(Math.random()*far.length)],w=WAYPOINTS[i];recent.push(i);if(recent.length>3)recent.shift();
  const r=NC.gus.rest||[15,25];a.restT=rand(r[0],r[1]);if(!setPath(a,w[0],w[1],true)){a.path=[];a.restT=0;}}
-function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=(P.flash&&!P.cams&&!PO)?9.5:(pl>0.12?6.5:2.8);if(d>range)return false;
+function gusSees(a,d){if(d>12)return false;sampleL(P.x,P.y);const pl=(SR+SG+SB)/3;let range=Math.max((P.flash&&!P.cams&&!PO)?9.5:0,pl>0.45?10.5:pl>0.12?6.5:2.8);if(d>range)return false;
  if(a.state!=='hunt'&&a.state!=='charge'&&d>2.2){const f=(Math.cos(a.face)*(P.x-a.x)+Math.sin(a.face)*(P.y-a.y))/d;if(f<0.3)return false;}
  return los(a.x,a.y,P.x,P.y);}
 // Gus hears footsteps: walking carries about 2.4 tiles, running 6.5 (less through walls). Right next to him, he always notices you.
@@ -7328,9 +7453,9 @@ function renderPlay(dt){updateModels(dt);updateProps(dt);HB.fill(0);if(NET.live)
   if(fl){let rate=power<15?3:0;if(GRIN.state==='show'&&!GRIN.hidden)rate+=2.5;if(phantom&&phantom.cam===undefined)rate+=4;
    if(flkT>0){flkT-=dt;fl=0.12;}else if(Math.random()<dt*rate)flkT=rand(0.04,0.16);}
   curFlash=fl;const rx=-Math.sin(P.a),rz=Math.cos(P.a);
-  drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});
+  drawScene({amb:AMB_V,fog:0.085,dust:true,realShadows:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});
   for(const a of ANIMS){a.obs=!a.hidden&&checkSeen(a,false);a.lit=a.id==='grin'?grinLit(a):a.id==='oph'?ophLit(a):a.id==='noo'?nooLit(a):false;}
-  postPass({cam:0,red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012,dark:acDark(),heat:acHeat()});drawHUD(dt);drawHall();if(GFXK==='cam'&&!P.cams)drawRec();}
+  postPass({cam:0,bright:P.cams?1:eyeAdapt(dt),red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012,dark:acDark(),heat:acHeat()});drawHUD(dt);drawHall();if(GFXK==='cam'&&!P.cams)drawRec();}
  if(NET.live)netHUD();if(tabletT>0)noiseScreen(200,true);hudFlush();}
 function renderJump(dt){jsT+=dt;const a=killerA,m=a.mdl,ey=P.fy+EYE,fx=Math.cos(P.a),fz=Math.sin(P.a),rx=-fz,rz=fx;
  updateProps(dt);const J=jumpChoreo(a,jsT,dt);

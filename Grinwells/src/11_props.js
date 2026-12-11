@@ -123,5 +123,5 @@ function buildProps(){const g=WG;srand(777);
   else if(L.fx==='spot'){g.push().t(L.x,2.0,3.6).rx(-0.6).tex('metalp').cyl(0,-0.1,0,0.06,0.05,0.12,8,[.12,.12,.13]).pop();q=D(b=>{b.push().rx(-0.6).tex('white').cyl(0,-0.11,0,0.052,0.052,0.01,8,fc,0).pop();});L.fxp=[L.x,2.0,3.6];}
   else if(L.fx==='red'){g.tex('metalp').box(L.x,1.58,L.z,0.14,0.04,0.14,[.25,.25,.25]);q=D(b=>{b.tex('white').sph(0,0,0,0.07,0.06,0.07,6,4,fc,0);});L.h=1.52;}
   else if(L.fx==='lamp'){q=D(b=>{b.tex('white').sph(0,0,0,0.026,0.026,0.026,5,3,fc,0);});}
-  if(q){L.node=nd(q,L.fxp||[L.x,L.h,L.z]);L.node.tint=[1,1,1,0];PROPN.push(L.node);}}
+  if(q){L.node=nd(q,L.fxp||[L.x,L.h,L.z]);L.node.tint=[1,1,1,0];L.node.noSh=1;PROPN.push(L.node);}}
  return genLight;}

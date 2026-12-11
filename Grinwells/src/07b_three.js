@@ -55,4 +55,4 @@ function t3Draw(o,nl){if(!T3.on||!T3.scene.children.length)return;const c=T3.cam
  r.resetState();r.setRenderTarget(T3.rt);r.render(T3.scene,c);r.resetState();
  // and back to the game's state
  gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,RW,RH);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);
- gl.useProgram(MP.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}
+ gl.useProgram(MP.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);shadowBind();}

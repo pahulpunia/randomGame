@@ -13,9 +13,9 @@ function renderPlay(dt){updateModels(dt);updateProps(dt);HB.fill(0);if(NET.live)
   if(fl){let rate=power<15?3:0;if(GRIN.state==='show'&&!GRIN.hidden)rate+=2.5;if(phantom&&phantom.cam===undefined)rate+=4;
    if(flkT>0){flkT-=dt;fl=0.12;}else if(Math.random()<dt*rate)flkT=rand(0.04,0.16);}
   curFlash=fl;const rx=-Math.sin(P.a),rz=Math.cos(P.a);
-  drawScene({amb:AMB_V,fog:0.085,dust:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});
+  drawScene({amb:AMB_V,fog:0.085,dust:true,realShadows:true,spot:curFlash?{x:P.x+rx*0.14,y:ey-0.12,z:P.y+rz*0.14,dx:VIEW.fx,dy:VIEW.fy,dz:VIEW.fz,col:[1.9*curFlash,1.75*curFlash,1.45*curFlash],ci:Math.cos(0.22),co:Math.cos(0.46),rng:13}:null,extra:()=>{drawPhantomFor(false);drawEventsFor(false);}});
   for(const a of ANIMS){a.obs=!a.hidden&&checkSeen(a,false);a.lit=a.id==='grin'?grinLit(a):a.id==='oph'?ophLit(a):a.id==='noo'?nooLit(a):false;}
-  postPass({cam:0,red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012,dark:acDark(),heat:acHeat()});drawHUD(dt);drawHall();if(GFXK==='cam'&&!P.cams)drawRec();}
+  postPass({cam:0,bright:P.cams?1:eyeAdapt(dt),red:redPulse,glitch:glitch+(PO&&PO.phase>=1?0.05:0),grain:0.035+fear*0.03,fear,pulse:redPulse,ca:0.004+fear*0.012,dark:acDark(),heat:acHeat()});drawHUD(dt);drawHall();if(GFXK==='cam'&&!P.cams)drawRec();}
  if(NET.live)netHUD();if(tabletT>0)noiseScreen(200,true);hudFlush();}
 function renderJump(dt){jsT+=dt;const a=killerA,m=a.mdl,ey=P.fy+EYE,fx=Math.cos(P.a),fz=Math.sin(P.a),rx=-fz,rz=fx;
  updateProps(dt);const J=jumpChoreo(a,jsT,dt);

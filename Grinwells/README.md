@@ -5,6 +5,7 @@ An original FNAF-style horror game that runs in the browser. Free-roam 3D, textu
 Survive your shift at Grinwell's Family Pizzeria from 12 AM to 6 AM while the mascots roam the building. Gus and Ophelia are awake from night 1, Mr. Grin joins on night 2 and Noodles on night 3:
 
 - **Gus** (goat) works his way toward the office room by room while you're in it (he never doubles back to a room he just left) and hunts you if he sees or hears you. Out of the office you're on your own: he doesn't know where you are, so he wanders, but walk, don't run, when he's near. If he reaches the office he waits in the doorway (only for a moment if he was chasing you): shut the door before he steps inside. Once he's in the doorway the door won't close, and a closed door just gets pounded on until he gives up and goes off to some far room for a while (check the cameras): that's your chance to fetch gas.
+  The office is the one brightly lit room, so don't count on hiding in it: anything looking in through its windows can see you from much further away than in the dark halls (its ceiling light stutters when Gus is close).
 - **Ophelia** (owl) only moves when nobody is watching, in person or on camera. She pecks at a shut office door (tap-tap-tap, costing a little power) until she gives up and flies off, hooting once she lands far away. Torchlight held on her face scares her off, her eyes glow brighter the closer she is, and on later nights some of her hops are silent and she can swoop at you from a few metres away if you leave her unwatched.
 - **Mr. Grin** plays hide and seek: when the APPLAUSE sign lights up, find his smile (flashlight or camera) before it goes out. He also works Gus and Ophelia like puppets until you cut the strings at the rig behind the stage.
 - **Noodles** (snake) crawls through the ceiling vents. You hear him sliding overhead and see his eyes glint in whichever vent he's in. When the office vent rattles, hold its handle until he gives up; don't walk under a vent he's hanging out of (light in his eyes sends him back up).
@@ -50,6 +51,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/12d_noodles-model.js` | Noodles, the snake: a sculpted head with a battered chef's hat on a chain of body segments that hangs out of the vents. |
 | `src/12c_guard-model.js` | The night guard model other players see in multiplayer (one colour per player) and its walking and torch poses. |
 | `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
+| `src/15b_shadows.js` | Real shadows on the Clear picture style (see [Lighting and shadows](#lighting-and-shadows)). |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
 | `src/17b_desk-instruments.js` | The office wall clock and power panel (live textures), and the child's drawing. |
@@ -102,6 +104,12 @@ The phone calls and Harold's tapes are spoken, and Gus's broken voice box now an
 1. `node tools/voice-lines.js` writes `tools/voice/lines.json`: every voiced line with who says it, what kind of line it is and the text to read out (sentence case, numbers spelled out, a few hand-written fixes such as the call on night 6, which is cut off mid-word).
 2. The lines are read by [Kokoro](https://github.com/hexgrad/kokoro) (an 82M-parameter text-to-speech model that runs on a laptop CPU), in the voices listed in `tools/voice/voices.json`, one WAV per line named `<id>_<voice>.wav`.
 3. `node tools/voice-pack.js <folder of WAVs>` (needs ffmpeg) trims each one and runs it through the filter for its kind of line: the office phone (band-limited, compressed, line hiss), Harold on the phone (pitched down and dirtier), a cassette (wow and flutter, tape hiss), or Gus's voice box (warbling, bit-crushed, a tiny speaker). The results go to `assets/voice/`.
+
+## Lighting and shadows
+
+Every light in `LIGHTS` (`src/06_lights.js`) is a point light the shader adds up per pixel (up to 16 at a time, the ones reaching closest to the camera), plus your flashlight. A light can carry a `box` (x0, z0, x1, z1) that it never reaches past: the office's ceiling light has one, so the office is bright while the halls just outside stay dark. Your eyes adjust too (`eyeAdapt`): standing in a bright spot darkens the picture a little, so the dark outside looks darker still, and stepping out of the light takes a couple of seconds to adjust back.
+
+On the **Clear** picture style (WebGL2), lights cast real shadows (`src/15b_shadows.js`): one depth map from your flashlight, and depth cube maps for the three room lights that matter most to the view (bright, close, in front of you). Everything solid casts them: the building, props and doors, the mascots and the scanned props. The building and scanned props never move, so each light draws them once into its own cached cube; every frame that is copied in and only the things that can move are drawn on top, and only the parts within the light's reach (each mesh part has a bounding sphere). The other picture styles keep the old flat shadows under the mascots, and so does Clear when the automatic resolution drops: below 85% only the flashlight casts shadows, below 55% none do.
 
 ## three.js
 

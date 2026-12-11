@@ -26,7 +26,7 @@ const RPROPS=[
  // backstage: crates by the stage door
  {id:'plastic_crate_01',x:8.5,z:1.25},{id:'plastic_crate_01',x:8.5,z:1.25,y:0.17,ry:-0.1,coll:false},{id:'cardboard_box_01',x:8.45,z:1.25,y:0.34,s:0.8,coll:false},
 ];
-const RPK={};
+const RPK={};let RP_VER=0;// RP_VER: bumped as each kind finishes loading (the shadow caches redraw)
 function realProps(){const pack=PROPPACK();
  for(const p of RPROPS){const pk=pack[p.id];if(!pk)continue;const m=pk.m,s=(p.s||1)*RP_SCALE,ry=p.ry||0,c=Math.abs(Math.cos(ry)),sn=Math.abs(Math.sin(ry));
   const hx=Math.max(-m.lo[0],m.hi[0])*s,hz=Math.max(-m.lo[2],m.hi[2])*s,ex=c*hx+sn*hz,ez=sn*hx+c*hz;
@@ -36,8 +36,8 @@ function realProps(){const pack=PROPPACK();
   if(T3.on){k.inst.push([p.x,fy,p.z,ry,s]);if(k.ready)rpMeshes(k);continue;}// three.js draws them (07b_three.js)
   const n=nd(null,[p.x,fy,p.z],[0,ry,0],s);n.rp=k;PROPN.push(n);}}
 // three.js: one mesh per placement, sharing the kind's geometry and material, added once the mesh has decoded
-function rpMeshes(k){for(const[x,y,z,ry,s]of k.inst){const m=new THREE.Mesh(k.geo,k.mat);m.position.set(x,y,z);m.rotation.y=ry;m.scale.setScalar(s);m.matrixAutoUpdate=false;m.updateMatrix();T3.scene.add(m);}k.inst.length=0;}
-function rpKind(id,pk){if(RPK[id])return RPK[id];const k=RPK[id]={id,m:pk.m,ready:false,inst:[]};
+function rpMeshes(k){for(const[x,y,z,ry,s]of k.inst){const m=new THREE.Mesh(k.geo,k.mat);m.position.set(x,y,z);m.rotation.y=ry;m.scale.setScalar(s);m.matrixAutoUpdate=false;m.updateMatrix();T3.scene.add(m);k.mats.push(new Float32Array(m.matrix.elements));RP_VER++;}k.inst.length=0;}
+function rpKind(id,pk){if(RPK[id])return RPK[id];const k=RPK[id]={id,m:pk.m,ready:false,inst:[],mats:[]};
  if(T3.on){const img=new Image(),t=new THREE.Texture(img);t.flipY=false;img.onload=()=>{t.needsUpdate=true;};img.src='data:image/jpeg;base64,'+pk.jpg;
   k.mat=new THREE.MeshLambertMaterial({map:t});}
  else{
@@ -56,6 +56,9 @@ function rpBuffers(k,buf){const m=k.m,nv=m.nv,ni=m.ni;let o=0;
  if(T3.on){const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2);
   for(let i=0;i<nv;i++){for(let c=0;c<3;c++)P[i*3+c]=m.lo[c]+pos[i*3+c]/65535*(m.hi[c]-m.lo[c]);const nx=nrm[i*3],ny=nrm[i*3+1],nz=nrm[i*3+2],l=Math.hypot(nx,ny,nz)||1;N[i*3]=nx/l;N[i*3+1]=ny/l;N[i*3+2]=nz/l;U[i*2]=uv[i*2]/65535;U[i*2+1]=uv[i*2+1]/65535;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(idx.slice(),1));g.computeBoundingSphere();
+  // the same mesh as plain GL buffers too, for drawing into the shadow maps (15b_shadows.js)
+  k.shV=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,k.shV);gl.bufferData(gl.ARRAY_BUFFER,P,gl.STATIC_DRAW);k.shI=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,k.shI);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx.slice(),gl.STATIC_DRAW);
+  if(typeof DIBO!=='undefined')gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);
   k.geo=g;k.ready=true;rpMeshes(k);return;}
  for(let i=0;i<nv;i++){for(let c=0;c<3;c++)D[i*6+c]=m.lo[c]+pos[i*3+c]/65535*(m.hi[c]-m.lo[c]);
   const nx=nrm[i*3],ny=nrm[i*3+1],nz=nrm[i*3+2],l=Math.hypot(nx,ny,nz)||1;D[i*6+3]=nx/l;D[i*6+4]=ny/l;D[i*6+5]=nz/l;
