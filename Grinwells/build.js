@@ -62,6 +62,9 @@ function build() {
   const shell = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8');
   const files = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).sort();
   const parts = files.map(f => `/* ---- ${f} ---- */\n` + fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\s+$/, ''));
+  // three.js (../libs/three, see its README) goes first, as the global THREE the game's code can use
+  const three = path.join(ROOT, '..', 'libs', 'three', 'three.global.min.js');
+  const lib = fs.existsSync(three) ? '/* ---- libs/three/three.global.min.js ---- */\n' + fs.readFileSync(three, 'utf8').replace(/\s+$/, '') + '\n' : '';
   const js = "(function(){\n'use strict';\n" + parts.join('\n') + '\n/* ---- assets/sfx ---- */\n' + sfxModule() + '\n/* ---- assets/voice ---- */\n' + voiceModule() + '\n/* ---- assets/tex ---- */\n' + texModule() + '\n/* ---- assets/models ---- */\n' + modelModule() + '\n/* ---- assets/props ---- */\n' + propModule() + '\n})();';
   try {
     new vm.Script(js, { filename: 'game.js' });
@@ -79,7 +82,7 @@ function build() {
     return false;
   }
   if (!shell.includes('/*@@GAME@@*/')) throw new Error('src/shell.html is missing the /*@@GAME@@*/ marker');
-  const html = shell.replace('/*@@GAME@@*/', () => js);
+  const html = shell.replace('/*@@GAME@@*/', () => lib + js);
   fs.writeFileSync(OUT, html);
   console.log(`index.html  ${(html.length / 1024).toFixed(1)} KB  (${files.length} modules)`);
   try {

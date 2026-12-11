@@ -1,7 +1,10 @@
 /* ================= WEBGL ================= */
 const glc=$('gl'),hcv=$('hud'),hctx=hcv.getContext('2d');
 let gl=null;
-try{gl=glc.getContext('webgl',{antialias:false,alpha:false,depth:true,stencil:false,premultipliedAlpha:false,powerPreference:'high-performance'})||glc.getContext('experimental-webgl');}catch(e){gl=null;}
+// WebGL2 when the browser has it (three.js needs it, see 07b_three.js); the game's own shaders are WebGL1-style and run on either
+{const A={antialias:false,alpha:false,depth:true,stencil:false,premultipliedAlpha:false,powerPreference:'high-performance'};
+ try{gl=glc.getContext('webgl2',A)||glc.getContext('webgl',A)||glc.getContext('experimental-webgl');}catch(e){gl=null;}}
+const GL2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;
 function fatal(msg){const e=$('err');e.textContent=msg;e.style.display='block';showOv('menu',true);['bNew','bCont','bHelp'].forEach(id=>{const b=$(id);if(b)b.disabled=true;});}
 if(!gl){fatal("Your browser couldn't start WebGL, which this game needs for its 3D graphics. Try another browser, or turn on hardware acceleration.");return;}
 const PREC=`#ifdef GL_FRAGMENT_PRECISION_HIGH

@@ -42,6 +42,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/shell.html` | Page markup, CSS and menus. The game script is inserted at `/*@@GAME@@*/`. |
 | `src/00_core.js` – `06_lights.js` | Helpers, pixel font, procedural textures, texture atlas, map layout, lights. |
 | `src/07_webgl.js` – `09_geometry-builder.js` | Shaders (lighting, bloom, post-processing, dust), matrix math, mesh builder. |
+| `src/07b_three.js` | The three.js bridge: three.js shares the game's WebGL context, frame, camera, fog and lights, so anything in `T3.scene` is drawn in the building and lit like it (see [three.js](#threejs)). |
 | `src/09a_sculpt.js` | Sculpting for Ophelia and Noodles: soft-blended signed distance shapes meshed with surface nets, with feathers, shading and grime baked into the vertices. |
 | `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry (posters placed apart, soft blends where two wall textures meet), the mascots' jointed skeletons, and Ophelia's sculpted parts. |
 | `src/12b_skinned-models.js` | Gus and Mr. Grin: textured meshes skinned to the same joints the poses drive (CPU skinning, four bones a vertex). |
@@ -57,7 +58,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/11d_fuel.js` | Gas cans for the generator: where they turn up each night, carrying one, pouring it in. |
 | `src/11e_desk-gadgets.js` | The office phone and Harold's music box: the ringing phone on night 6 (each ring draws Gus to the office; answer it for one of Harold's lines) and the music box on night 7 (wind it or the show starts). |
 | `src/11f_set-dressing.js` | Hand-built detail for every room, in the same pixel style: the kitchen's pizza oven, wire shelves and hanging pans, the restroom's urinals and dryer, the generator room's breaker panel and workbench, storage clutter, the office's filing cabinet, cork board, coat and wall calendar (tonight circled, the nights you've survived crossed out), the supply closet's shelf of cleaning supplies, broom and old vacuum, the halls' extinguishers, payphone and EXIT signs, a backstage dressing table with a ring of mirror bulbs and spare limbs on hooks, a guitar and keyboard on the stage, a drinks station, menu board, employee of the month plaque, birthday cake, confetti, jukebox and a ceiling fan (it winds down in a power cut) in the dining room, and the arcade's claw machine, prize wall and change machine. |
-| `src/11g_real-props.js` | Photo-scanned props (CC0 Poly Haven models baked to one small texture each): decoded at load like the mascots, placed from the `RPROPS` list, drawn with the other props and given collision boxes. |
+| `src/11g_real-props.js` | Photo-scanned props (CC0 Poly Haven models baked to one small texture each): decoded at load like the mascots, placed from the `RPROPS` list, drawn by three.js (or by the game's own renderer on a browser without WebGL2) and given collision boxes. |
 | `src/25d_noodles.js` | Noodles: crawling between vents toward you, hanging out of a vent, pushing on the office vent, the handle you hold to keep it shut. |
 | `src/25c_grin.js` | Mr. Grin: hide and seek (hiding spots, the APPLAUSE signs, finding him by light or camera) and the strings he pulls on Gus and Ophelia, cut at the puppet rig. |
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
@@ -82,7 +83,7 @@ node build.js          # writes index.html
 node build.js --watch  # rebuilds whenever something in src/ changes
 ```
 
-The build also checks the combined script for syntax errors and reports which source file they're in, and inlines everything in `assets/` so `index.html` stays a single file.
+The build also checks the combined script for syntax errors and reports which source file they're in, and inlines everything in `assets/` and three.js (`../libs/three/three.global.min.js`, from the repo root) so `index.html` stays a single file.
 
 To remake the assets from the original downloads (needs [ffmpeg](https://ffmpeg.org)):
 
@@ -101,6 +102,22 @@ The phone calls and Harold's tapes are spoken, and Gus's broken voice box now an
 1. `node tools/voice-lines.js` writes `tools/voice/lines.json`: every voiced line with who says it, what kind of line it is and the text to read out (sentence case, numbers spelled out, a few hand-written fixes such as the call on night 6, which is cut off mid-word).
 2. The lines are read by [Kokoro](https://github.com/hexgrad/kokoro) (an 82M-parameter text-to-speech model that runs on a laptop CPU), in the voices listed in `tools/voice/voices.json`, one WAV per line named `<id>_<voice>.wav`.
 3. `node tools/voice-pack.js <folder of WAVs>` (needs ffmpeg) trims each one and runs it through the filter for its kind of line: the office phone (band-limited, compressed, line hiss), Harold on the phone (pitched down and dirtier), a cassette (wow and flutter, tape hiss), or Gus's voice box (warbling, bit-crushed, a tiny speaker). The results go to `assets/voice/`.
+
+## three.js
+
+The game can use [three.js](https://threejs.org) (r187, in `libs/three/` at the repo root, shared with the other projects). It doesn't run a separate scene: three.js draws into the same frames as the game's own renderer, sharing its WebGL context, its scene framebuffer (so things sort by depth against the walls), its camera and fog, and its lights: the same up to 16 room lights the game's shader uses, the flashlight as a spotlight, and the ambient. A few of three.js's shader chunks are patched so its lights fall off like the game's (a light with `decay < 0`), light the sides facing away a little, and leave the bloom mask alone. So an object added to the scene is lit like everything around it and goes dark in a power cut.
+
+From any file in `src/` (or from the browser console, where `T3` and `THREE` are globals):
+
+```js
+const box = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshLambertMaterial({ color: 0xff3322 }));
+box.position.set(16, 0.15, 13);         // map coordinates: x and z are tiles, y is height (ceiling 1.6, eyes 1.0)
+T3.scene.add(box);                      // a red box in the dining room
+
+T3.loadGLB('model.glb', { x: 25, z: 19, ry: 1.2, s: 0.65 });   // a glTF model, s = game units per metre
+```
+
+`MeshLambertMaterial` matches the building best; `MeshStandardMaterial` (what glTF models use) works too. So far the photo-scanned props are drawn by three.js; the building, the mascots and the effects are still the game's own engine. three.js needs WebGL2: without it (very old browsers) `T3.on` is false and the game draws everything itself.
 
 ## Mascot models
 
