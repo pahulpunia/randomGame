@@ -344,11 +344,13 @@ button:disabled{cursor:default}
 .dm-area{width:100%;display:flex;flex-direction:column;align-items:center}
 .dm-boardwrap{padding:6px 14px 18px}
 .dm-board{position:relative}
-.dm-cell{position:absolute;width:var(--cs);height:var(--cs);background:var(--rc);border:2px dashed color-mix(in srgb,var(--fg) 45%,transparent);border-radius:4px}
-.dm-cell.plain{background:var(--card2);border:2px solid var(--bg)}
-.dm-label{position:absolute;z-index:5;width:26px;height:26px;transform:rotate(45deg);border-radius:5px;display:grid;place-items:center;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none}
-.dm-label span{transform:rotate(-45deg);font-weight:800;font-size:12.5px}
-.dm-label.bad{outline:3px solid #d33}
+.dm-cell{position:absolute;width:var(--cs);height:var(--cs);background:color-mix(in srgb,var(--rc) 28%,var(--bg));border:1px solid color-mix(in srgb,var(--rc) 35%,transparent);border-radius:3px}
+.dm-outline{position:absolute;width:var(--cs);height:var(--cs);border:3px none var(--rc);pointer-events:none;z-index:5;box-sizing:border-box}
+.dm-cell.plain{background:repeating-linear-gradient(45deg,var(--card2) 0 6px,var(--bg) 6px 9px);border:1px solid color-mix(in srgb,var(--fg) 25%,transparent)}
+.dm-label{position:absolute;z-index:6;width:30px;height:30px;border:2px solid var(--bg);transform:rotate(45deg);border-radius:5px;display:grid;place-items:center;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none}
+.dm-label span{transform:rotate(-45deg);font-weight:800;font-size:14px}
+.dm-label.ok{box-shadow:0 0 0 3px #2f9e62}
+.dm-label.bad{box-shadow:0 0 0 3px #e03131}
 .dm-dom{display:flex;background:#fff;border:2px solid #2b2f36;border-radius:8px;width:calc(var(--cs) * 2 - 6px);height:calc(var(--cs) - 6px);touch-action:none;user-select:none;cursor:grab;color:#2b2f36;box-shadow:0 2px 0 #2b2f36}
 .dm-dom.v{flex-direction:column;width:calc(var(--cs) - 6px);height:calc(var(--cs) * 2 - 6px)}
 .dm-half{flex:1;padding:12%}
@@ -3627,9 +3629,9 @@ const OUTLIER_DATA = "H4sIAAAAAAAC/6y9WXbbyLY2OBWt+3KfNIF6s+Qu01ZaR9JJ/+eu8wKSEA
 /* ===== Domino Logic: place dominoes to satisfy every region ===== */
 (() => {
   const LEVELS = [['easy', 'Easy', 4, 4, 5], ['medium', 'Medium', 5, 5, 7], ['hard', 'Hard', 6, 6, 10]];
-  const REGION_COLORS = ['#ffd1dc', '#c9f2d0', '#cfe3ff', '#ffe5b4', '#e3d4ff', '#c7f0ef', '#ffd8c2', '#e8f3b8'];
+  const REGION_COLORS = ['#e2557f', '#2f9e62', '#3478f6', '#ef8f1c', '#8b5cf6', '#0fa3a3', '#d9480f', '#6a9a12'];
   const PIPS = { 0: [], 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] };
-  const pipSvg = (n) => '<svg viewBox="0 0 100 100">' + PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9.5"/>`).join('') + '</svg>';
+  const pipSvg = (n) => '<svg viewBox="0 0 100 100">' + PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11"/>`).join('') + '</svg>';
   function generate(seed, W, H, k, level) {
     const r = rng(seed);
     for (let attempt = 0; attempt < 400; attempt++) {
@@ -3749,6 +3751,38 @@ const OUTLIER_DATA = "H4sIAAAAAAAC/6y9WXbbyLY2OBWt+3KfNIF6s+Qu01ZaR9JJ/+eu8wKSEA
     let sel = -1;
     const cellSet = new Set(G.cells);
     const regionOf = new Map(); G.regions.forEach((rg, i) => rg.cells.forEach(c => regionOf.set(c, i)));
+    // give touching regions different colours
+    const colorOf = [];
+    G.regions.forEach((rg, i) => {
+      const near = new Set();
+      rg.cells.forEach(c => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        const x = c % G.W + dx, y = Math.floor(c / G.W) + dy, n = y * G.W + x;
+        if (x >= 0 && y >= 0 && x < G.W && y < G.H && regionOf.has(n) && regionOf.get(n) !== i && colorOf[regionOf.get(n)] != null) near.add(colorOf[regionOf.get(n)]);
+      }));
+      let k = i % REGION_COLORS.length; while (near.has(k)) k = (k + 1) % REGION_COLORS.length;
+      colorOf[i] = k;
+    });
+    const colorFor = (ri) => REGION_COLORS[colorOf[ri]];
+    // each rule badge goes on a corner of its own region that no other region touches, if there is one
+    const corners = []; const usedCorner = new Set();
+    G.regions.forEach((rg, ri) => {
+      if (rg.rule.t === 'none') return;
+      let best = null;
+      rg.cells.forEach(c => {
+        const x = c % G.W, y = Math.floor(c / G.W);
+        [[1, 1], [0, 1], [1, 0], [0, 0]].forEach(([qx, qy], pref) => {
+          const px = x + qx, py = y + qy, key = px + ',' + py;
+          let foreign = 0;
+          [[px - 1, py - 1], [px, py - 1], [px - 1, py], [px, py]].forEach(([ax, ay]) => {
+            const n = ay * G.W + ax;
+            if (ax >= 0 && ay >= 0 && ax < G.W && ay < G.H && cellSet.has(n) && regionOf.get(n) !== ri) foreign++;
+          });
+          const score = foreign * 10 + (usedCorner.has(key) ? 100 : 0) + pref - y * 0.1 - x * 0.01;
+          if (!best || score < best.score) best = { score, px, py, key, cx: x + 0.5, cy: y + 0.5 };
+        });
+      });
+      usedCorner.add(best.key); corners[ri] = best;
+    });
     const boardEl = h('div', { class: 'dm-board' });
     const tray = h('div', { class: 'dm-tray' });
     const after = h('div', { class: 'dm-after' });
@@ -3811,19 +3845,26 @@ const OUTLIER_DATA = "H4sIAAAAAAAC/6y9WXbbyLY2OBWt+3KfNIF6s+Qu01ZaR9JJ/+eu8wKSEA
         const ri = regionOf.get(c), rg = G.regions[ri];
         const same = (dx, dy) => { const xx = x + dx, yy = y + dy; const n = yy * G.W + xx; return xx >= 0 && yy >= 0 && xx < G.W && yy < G.H && cellSet.has(n) && regionOf.get(n) === ri; };
         const none = rg.rule.t === 'none';
-        const el = h('div', { class: 'dm-cell' + (none ? ' plain' : ''), 'data-c': c, style: { left: x * cs + 'px', top: y * cs + 'px', '--rc': none ? 'transparent' : REGION_COLORS[ri % REGION_COLORS.length] } });
-        if (!none) {
-          el.style.borderTopColor = same(0, -1) ? 'transparent' : ''; el.style.borderBottomColor = same(0, 1) ? 'transparent' : '';
-          el.style.borderLeftColor = same(-1, 0) ? 'transparent' : ''; el.style.borderRightColor = same(1, 0) ? 'transparent' : '';
-        }
+        const el = h('div', { class: 'dm-cell' + (none ? ' plain' : ''), 'data-c': c, style: { left: x * cs + 'px', top: y * cs + 'px', '--rc': none ? 'transparent' : colorFor(ri) } });
         el.addEventListener('click', () => { if (sel >= 0 && !st.done) { if (tryPlace(sel, c)) { sel = -1; save(); draw(); checkDone(); } else toast("That domino doesn't fit there"); } });
         boardEl.appendChild(el);
+        // region outline drawn above the dominoes so you can always see which squares belong together
+        if (!none) {
+          const ol = h('div', { class: 'dm-outline', style: { left: x * cs + 'px', top: y * cs + 'px', '--rc': colorFor(ri) } });
+          ol.style.borderTopStyle = same(0, -1) ? 'none' : 'solid'; ol.style.borderBottomStyle = same(0, 1) ? 'none' : 'solid';
+          ol.style.borderLeftStyle = same(-1, 0) ? 'none' : 'solid'; ol.style.borderRightStyle = same(1, 0) ? 'none' : 'solid';
+          boardEl.appendChild(ol);
+        }
       }
+      const vals = placedValues();
       G.regions.forEach((rg, ri) => {
         if (rg.rule.t === 'none') return;
-        const anchor = rg.cells.reduce((a, b) => (Math.floor(b / G.W) > Math.floor(a / G.W) || (Math.floor(b / G.W) === Math.floor(a / G.W) && b % G.W > a % G.W)) ? b : a);
-        const x = anchor % G.W, y = Math.floor(anchor / G.W);
-        boardEl.appendChild(h('div', { class: 'dm-label' + (rg.bad ? ' bad' : ''), style: { left: (x + 1) * cs - 12 + 'px', top: (y + 1) * cs - 12 + 'px', background: shade(REGION_COLORS[ri % REGION_COLORS.length]) } }, h('span', {}, ruleText(rg.rule))));
+        const k = corners[ri];
+        const full = rg.cells.every(c => vals.has(c));
+        const state = full ? (ruleOk(rg.rule, rg.cells.map(c => vals.get(c))) ? ' ok' : ' bad') : '';
+        // nudge the badge a little toward its own square so it reads as belonging to it
+        const lx = k.px * cs + (k.cx - k.px) * 10, ly = k.py * cs + (k.cy - k.py) * 10;
+        boardEl.appendChild(h('div', { class: 'dm-label' + state, style: { left: lx - 15 + 'px', top: ly - 15 + 'px', background: colorFor(ri) } }, h('span', {}, ruleText(rg.rule))));
       });
       st.place.forEach((p, i) => {
         if (p == null) return;
@@ -3835,6 +3876,11 @@ const OUTLIER_DATA = "H4sIAAAAAAAC/6y9WXbbyLY2OBWt+3KfNIF6s+Qu01ZaR9JJ/+eu8wKSEA
       tray.innerHTML = '';
       G.doms.forEach((_, i) => { if (st.place[i] == null) tray.appendChild(h('div', { class: 'dm-slot' }, domEl(i, false))); });
       if (!tray.children.length && !st.done) tray.appendChild(h('div', { class: 'dm-empty' }, 'All dominoes placed'));
+    }
+    function placedValues() {
+      const val = new Map();
+      st.place.forEach((p, i) => { if (p == null) return; const cc = cellsFor(i, p, st.rot[i]); const [a, b] = G.doms[i]; const f = st.rot[i] < 2 ? [a, b] : [b, a]; val.set(cc[0], f[0]); val.set(cc[1], f[1]); });
+      return val;
     }
     function shade(hex) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.round(v * 0.62)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
     function checkDone() {
