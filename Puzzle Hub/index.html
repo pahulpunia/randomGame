@@ -364,7 +364,7 @@ button:disabled{cursor:default}
 .dm-tray{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:10px;background:var(--card);border-radius:14px;min-height:70px;width:min(100%,560px)}
 .dm-slot{display:grid;place-items:center}
 .dm-empty{color:var(--muted);font-size:14px;align-self:center}
-.dm-btns{margin-top:12px}
+.dm-btns{margin-top:12px;display:flex;gap:10px;justify-content:center}
 .dm-after{text-align:center;margin-top:8px}
 .dm-final{font-weight:700;font-size:17px}
 @media(max-width:420px){.game-main{padding:10px 6px 14px}.kb-key{height:52px}.gh-title{font-size:17px}}
@@ -3723,7 +3723,9 @@ const OUTLIER_DATA = "H4sIAAAAAAAC/6y9WXbbyLY2OBWt+3KfNIF6s+Qu01ZaR9JJ/+eu8wKSEA
       <li><b>=</b>: every pip count in the region is the same.</li>
       <li><b>≠</b>: every pip count in the region is different.</li>
       <li><b>&lt;N</b> or <b>&gt;N</b>: the region's total is less than or greater than N.</li>
-      <li>Regions with no label can hold anything.</li></ul>
+      <li>Striped squares have no rule but still need to be covered.</li></ul>
+      <p><b>Important:</b> a region doesn't have to be covered by one domino. A 2-square region marked 6 can be the 4-half of one domino next to the 2-half of another.</p>
+      <p>Stuck? <b>Hint</b> places one domino correctly for you.</p>
       <p><b>Controls:</b> tap a domino to select it, tap it again to rotate it, then tap a square on the board to place it. You can also drag dominoes. Tap a placed domino to pick it back up.</p>`,
     render(root, idx) {
       let level = store.get('dm:level', 'easy');
@@ -3786,8 +3788,20 @@ const OUTLIER_DATA = "H4sIAAAAAAAC/6y9WXbbyLY2OBWt+3KfNIF6s+Qu01ZaR9JJ/+eu8wKSEA
     const boardEl = h('div', { class: 'dm-board' });
     const tray = h('div', { class: 'dm-tray' });
     const after = h('div', { class: 'dm-after' });
-    area.append(h('div', { class: 'dm-boardwrap' }, boardEl), h('p', { class: 'dm-tip' }, 'Tap a domino to select it, tap again to rotate, then tap the board.'), tray,
-      h('div', { class: 'dm-btns' }, h('button', { class: 'btn', onclick: () => { st = fresh(); sel = -1; save(); draw(); after.innerHTML = ''; } }, 'Reset')), after);
+    area.append(h('div', { class: 'dm-boardwrap' }, boardEl), h('p', { class: 'dm-tip' }, 'Tap a domino to select it, tap again to rotate, then tap the board. A region can be covered by halves of different dominoes.'), tray,
+      h('div', { class: 'dm-btns' }, h('button', { class: 'btn', onclick: () => { st = fresh(); sel = -1; save(); draw(); after.innerHTML = ''; } }, 'Reset'), h('button', { class: 'btn', onclick: hint }, 'Hint')), after);
+    // a hint puts one domino where the answer has it, moving anything that is in the way back to the tray
+    function hint() {
+      if (st.done) return;
+      const want = G.solution.map(([c0, c1]) => c1 === c0 + 1 ? [c0, 0] : c1 === c0 + G.W ? [c0, 1] : c1 === c0 - 1 ? [c1, 2] : [c1, 3]);
+      const right = (i) => st.place[i] === want[i][0] && st.rot[i] === want[i][1];
+      const i = G.doms.findIndex((_, k) => !right(k));
+      if (i < 0) return;
+      const cells = new Set(G.solution[i]);
+      st.place.forEach((p, k) => { if (p != null && k !== i && cellsFor(k, p, st.rot[k]).some(c => cells.has(c))) st.place[k] = null; });
+      st.place[i] = want[i][0]; st.rot[i] = want[i][1]; st.hints = (st.hints || 0) + 1;
+      sel = -1; save(); draw(); checkDone();
+    }
     let cs = 52;
     function size() {
       const avail = Math.min(area.clientWidth || 340, 420) - 16;
