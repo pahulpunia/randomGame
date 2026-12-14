@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Random Games</title>
+<meta name="description" content="A shelf of small browser games. Pick one and play.">
+<meta name="theme-color" content="#101114">
+<style>
+/*
+  Home screen for the randomGame repo.
+  Every top-level folder that has an index.html is a game and shows up here on its own.
+  Optional: put a game.json in a game's folder to give it a nicer card:
+    {
+      "title": "My Game",
+      "tagline": "One line about it",
+      "color": "#4f8ef7",        // card colour
+      "ink": "#ffffff",          // text colour on the card (optional)
+      "cover": "cover.png",      // image inside the game's folder (optional)
+      "tags": ["puzzle", "multiplayer"],
+      "order": 1,                // lower comes first (optional)
+      "hidden": false            // true keeps it off the home screen
+    }
+*/
+:root{
+  --bg:#101114;
+  --panel:#17191e;
+  --line:#2a2d35;
+  --fg:#eef0f3;
+  --muted:#8b919c;
+  --accent:#ffd34d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:1100px;margin:0 auto;padding:56px 24px 40px}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:36px}
+.brand{display:flex;align-items:center;gap:16px}
+.logo{width:52px;height:52px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;transform:rotate(-6deg)}
+.logo i{border-radius:3px;background:var(--line)}
+.logo i:nth-child(1),.logo i:nth-child(5),.logo i:nth-child(9){background:var(--accent)}
+.logo i:nth-child(3){background:#e5484d}
+.logo i:nth-child(7){background:#4f8ef7}
+h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1;letter-spacing:-.03em;font-weight:800}
+.sub{margin:6px 0 0;color:var(--muted);font-size:15px}
+.count{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+
+.search{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-width:220px}
+.search input{all:unset;flex:1;font-size:15px;color:var(--fg)}
+.search input::placeholder{color:var(--muted)}
+.search svg{flex:none;opacity:.6}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+
+.card{position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--panel);border:1px solid var(--line);color:inherit;text-decoration:none;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;outline:none}
+.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--c) 60%,transparent)}
+.card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+.cover{position:relative;aspect-ratio:16/9;background:var(--c);color:var(--ink);overflow:hidden;display:flex;align-items:flex-end;padding:18px}
+.cover::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(120% 90% at 100% 0%,rgba(255,255,255,.22),transparent 55%),
+  radial-gradient(90% 80% at 0% 100%,rgba(0,0,0,.35),transparent 60%);pointer-events:none}
+.cover .pat{position:absolute;inset:-20%;opacity:.16;background-image:var(--pat);background-size:28px 28px;transform:rotate(-12deg)}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover img + .shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.7),transparent 55%)}
+.cover .big{position:relative;font-size:clamp(28px,3.4vw,38px);font-weight:900;letter-spacing:-.03em;line-height:.95;text-wrap:balance;max-width:90%}
+.cover .play{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.35);display:grid;place-items:center;backdrop-filter:blur(4px);opacity:0;transform:scale(.8);transition:.18s}
+.card:hover .play,.card:focus-visible .play{opacity:1;transform:none}
+
+.meta{padding:14px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tagline{margin:0;color:#c4c8d0;font-size:14.5px;line-height:1.45}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.new{position:absolute;top:14px;left:14px;z-index:1;font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--accent);color:#111;border-radius:6px;padding:3px 7px}
+
+.skel .cover{background:linear-gradient(90deg,#1c1f25 0%,#252830 50%,#1c1f25 100%);background-size:200% 100%;animation:sh 1.2s linear infinite}
+.skel .meta div{height:12px;border-radius:6px;background:#1f2228;margin:4px 0}
+@keyframes sh{to{background-position:-200% 0}}
+
+.empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:48px 0}
+footer{margin-top:48px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div>
+        <h1>Random Games</h1>
+        <p class="sub">Pick one and play. <span class="count" id="count"></span></p>
+      </div>
+    </div>
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" placeholder="Find a game" autocomplete="off" aria-label="Find a game">
+    </label>
+  </header>
+
+  <main class="grid" id="grid" aria-live="polite">
+    <div class="card skel"><div class="cover"></div><div class="meta"><div style="width:80%"></div><div style="width:55%"></div></div></div>
+    <div class="card skel"><div class="cover"></div><div class="meta"><div style="width:70%"></div><div style="width:45%"></div></div></div>
+  </main>
+
+  <footer>
+    <span id="status"></span>
+    <a id="src" href="#" target="_blank" rel="noopener">Source on GitHub</a>
+  </footer>
+</div>
+
+<script>
+(() => {
+  // ---- Which repo are we? Worked out from the address, so forks and renames keep working.
+  //      pahulpunia.github.io/randomGame/  ->  owner "pahulpunia", repo "randomGame"
+  let OWNER = 'pahulpunia', REPO = 'randomGame';
+  const host = location.hostname;
+  if (host.endsWith('.github.io')) {
+    OWNER = host.split('.')[0];
+    const first = location.pathname.split('/').filter(Boolean)[0];
+    REPO = first || host; // user site (owner.github.io) has the repo name = host
+  }
+  const BRANCH_HINT = 'main';
+
+  // Folders that are never games
+  const SKIP = new Set(['libs','lib','assets','shared','common','node_modules','docs','tools','scripts','src']);
+
+  // Used only if GitHub can't be reached and nothing is cached yet
+  const FALLBACK = ['Puzzle Hub', 'Grinwells'];
+
+  // Palette for games without a game.json colour (picked from the folder name, so it stays the same)
+  const PALETTE = ['#4f8ef7','#e5484d','#30a46c','#f5a524','#8e4ec6','#12a594','#e54666','#3e63dd','#d6409f','#f76b15'];
+
+  const CACHE_KEY = 'rg-home-v1:' + OWNER + '/' + REPO;
+  const SEEN_KEY  = 'rg-home-seen:' + OWNER + '/' + REPO;
+
+  const $grid = document.getElementById('grid');
+  const $status = document.getElementById('status');
+  const $count = document.getElementById('count');
+  const $q = document.getElementById('q');
+  document.getElementById('src').href = `https://github.com/${OWNER}/${REPO}`;
+
+  const store = {
+    get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
+  const pretty = name => name.replace(/[-_]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\s+/g,' ').trim()
+                              .replace(/\b\w/g, c => c.toUpperCase());
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const folderUrl = name => './' + encodeURIComponent(name) + '/';
+
+  // Readable text colour on top of a background colour
+  function inkFor(hex){
+    const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex || ''); if (!m) return '#fff';
+    let h = m[1]; if (h.length === 3) h = [...h].map(c => c + c).join('');
+    const [r,g,b] = [0,2,4].map(i => parseInt(h.slice(i,i+2),16) / 255).map(v => v <= .03928 ? v/12.92 : ((v+.055)/1.055) ** 2.4);
+    return (0.2126*r + 0.7152*g + 0.0722*b) > 0.42 ? '#111' : '#fff';
+  }
+
+  // Four simple background patterns so the covers don't all look the same
+  const PATTERNS = [
+    'radial-gradient(currentColor 2px, transparent 2.5px)',
+    'linear-gradient(45deg, currentColor 25%, transparent 25%, transparent 75%, currentColor 75%)',
+    'repeating-linear-gradient(0deg, currentColor 0 2px, transparent 2px 14px)',
+    'linear-gradient(currentColor 2px, transparent 2px), linear-gradient(90deg, currentColor 2px, transparent 2px)'
+  ];
+
+  // ---- 1. Ask GitHub which folders exist at the top of the repo
+  async function listFolders(){
+    const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/?ref=${BRANCH_HINT}`;
+    let res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+    if (res.status === 404) res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/`); // default branch
+    if (!res.ok) throw new Error('GitHub said ' + res.status);
+    const items = await res.json();
+    return items.filter(i => i.type === 'dir' && !/^[._]/.test(i.name) && !SKIP.has(i.name.toLowerCase()))
+                .map(i => i.name);
+  }
+
+  // ---- 2. For each folder, read game.json if there is one, and the <title> of its index.html.
+  //         Only the top of index.html is read (the download is stopped right after </title>),
+  //         so big single-file games don't get downloaded just to show the home screen.
+  async function readTitle(name){
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(folderUrl(name) + 'index.html', { signal: ctrl.signal, headers: { Range: 'bytes=0-8191' } });
+      if (!res.ok) return { exists: false };
+      let text = '';
+      if (res.body && res.body.getReader) {
+        const reader = res.body.getReader(), dec = new TextDecoder();
+        while (text.length < 65536) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          text += dec.decode(value, { stream: true });
+          if (/<\/title>/i.test(text)) break;
+        }
+        ctrl.abort(); // stop downloading the rest
+      } else {
+        text = (await res.text()).slice(0, 65536);
+      }
+      const title = (/<title[^>]*>([^<]*)<\/title>/i.exec(text) || [])[1];
+      const desc  = (/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i.exec(text) || [])[1];
+      const div = document.createElement('div');
+      const decode = s => { if (!s) return ''; div.innerHTML = s; return div.textContent.trim(); };
+      return { exists: true, title: decode(title), tagline: decode(desc) };
+    } catch (e) {
+      // An aborted read after the title is a success; a real failure means we can't tell, so keep the game
+      return { exists: true };
+    } finally { clearTimeout(t); }
+  }
+
+  async function readGameJson(name){
+    try {
+      const res = await fetch(folderUrl(name) + 'game.json', { cache: 'no-cache' });
+      if (!res.ok) return {};
+      return await res.json();
+    } catch { return {}; }
+  }
+
+  async function describe(name){
+    const [info, meta] = await Promise.all([readTitle(name), readGameJson(name)]);
+    if (!info.exists || meta.hidden) return null;
+    const color = meta.color || PALETTE[hash(name) % PALETTE.length];
+    return {
+      folder: name,
+      title: meta.title || info.title || pretty(name),
+      tagline: meta.tagline || meta.description || info.tagline || '',
+      color,
+      ink: meta.ink || inkFor(color),
+      cover: meta.cover ? folderUrl(name) + meta.cover.replace(/^\.?\//,'') : '',
+      tags: Array.isArray(meta.tags) ? meta.tags.slice(0,4) : [],
+      order: typeof meta.order === 'number' ? meta.order : 1000
+    };
+  }
+
+  // ---- 3. Draw the cards
+  let games = [];
+  function render(){
+    const q = $q.value.trim().toLowerCase();
+    const seen = new Set(store.get(SEEN_KEY) || []);
+    const firstVisit = seen.size === 0;
+    const list = games.filter(g => !q || [g.title, g.tagline, g.folder, ...g.tags].join(' ').toLowerCase().includes(q));
+    $count.textContent = games.length ? `· ${games.length} game${games.length === 1 ? '' : 's'}` : '';
+    if (!list.length) {
+      $grid.innerHTML = `<p class="empty">${games.length ? 'No game matches that.' : 'No games found yet.'}</p>`;
+      return;
+    }
+    $grid.innerHTML = list.map(g => {
+      const pat = PATTERNS[hash(g.folder) % PATTERNS.length];
+      const isNew = !firstVisit && !seen.has(g.folder);
+      return `
+      <a class="card" href="${folderUrl(g.folder)}" style="--c:${esc(g.color)};--ink:${esc(g.ink)}">
+        ${isNew ? '<span class="new">NEW</span>' : ''}
+        <div class="cover">
+          ${g.cover
+            ? `<img src="${esc(g.cover)}" alt="" loading="lazy" onerror="this.remove()"><div class="shade"></div>`
+            : `<div class="pat" style="--pat:${pat};color:${esc(g.ink)}"></div>`}
+          <div class="big" ${g.cover ? 'style="color:#fff"' : ''}>${esc(g.title)}</div>
+          <div class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>
+        </div>
+        <div class="meta">
+          ${g.tagline ? `<p class="tagline">${esc(g.tagline)}</p>` : ''}
+          ${g.tags.length ? `<div class="tags">${g.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+        </div>
+      </a>`;
+    }).join('');
+  }
+  $q.addEventListener('input', render);
+
+  function sortGames(list){
+    return list.filter(Boolean).sort((a,b) => a.order - b.order || a.title.localeCompare(b.title));
+  }
+
+  async function load(){
+    // Show the last known list straight away (fast, and works if GitHub is rate-limiting us)
+    const cached = store.get(CACHE_KEY);
+    if (cached && Array.isArray(cached.games) && cached.games.length) { games = cached.games; render(); }
+
+    let folders, fromGitHub = true;
+    try {
+      folders = await listFolders();
+    } catch (e) {
+      fromGitHub = false;
+      folders = cached && cached.folders ? cached.folders : FALLBACK;
+    }
+
+    games = sortGames(await Promise.all(folders.map(describe)));
+    render();
+
+    // Remember what the visitor has seen, so new games get a NEW badge next time
+    const seen = new Set(store.get(SEEN_KEY) || []);
+    games.forEach(g => seen.add(g.folder));
+    store.set(SEEN_KEY, [...seen]);
+
+    if (fromGitHub) {
+      store.set(CACHE_KEY, { folders, games, at: Date.now() });
+      $status.textContent = '';
+    } else {
+      $status.textContent = cached ? 'Showing the saved list (couldn’t reach GitHub just now).' : 'Couldn’t reach GitHub, showing the built-in list.';
+    }
+  }
+  load();
+})();
+</script>
+</body>
+</html>
