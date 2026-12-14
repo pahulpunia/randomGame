@@ -1,0 +1,7 @@
+{
+  "name": "netroom-test",
+  "private": true,
+  "description": "Local stand-ins for NetRoom's public relays (MQTT over WebSocket + PeerJS server), for testing. Run npm install here once.",
+  "type": "module",
+  "dependencies": { "aedes": "^1.0.0", "peer": "^1.0.2", "ws": "^8.18.0" }
+}
