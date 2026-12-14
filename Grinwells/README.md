@@ -40,7 +40,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 
 | File | What's in it |
 | --- | --- |
-| `src/shell.html` | Page markup, CSS and menus. The game script is inserted at `/*@@GAME@@*/`. |
+| `src/shell.html` | Page markup, CSS, menus and the tab icon. The game script is inserted at `/*@@GAME@@*/`. |
 | `src/00_core.js` – `06_lights.js` | Helpers, pixel font, procedural textures, texture atlas, map layout, lights. |
 | `src/07_webgl.js` – `09_geometry-builder.js` | Shaders (lighting, bloom, post-processing, dust), matrix math, mesh builder. |
 | `src/07b_three.js` | The three.js bridge: three.js shares the game's WebGL context, frame, camera, fog and lights, so anything in `T3.scene` is drawn in the building and lit like it (see [three.js](#threejs)). |
