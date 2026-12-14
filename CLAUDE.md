@@ -1,6 +1,6 @@
 # randomGame
 
-Browser games by Harshan, each in its own folder, published with GitHub Pages
+Browser games, each in its own folder, published with GitHub Pages
 (https://pahulpunia.github.io/randomGame/). Claude writes the code; the owner plays and reports bugs (often
 with screenshots, which are the ground truth, even when they contradict what you expect).
 
