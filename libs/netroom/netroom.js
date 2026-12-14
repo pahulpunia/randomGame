@@ -253,6 +253,7 @@
        init(players, rand, prev) -> state       // players = [{ id, name }]; rand() = seeded random; prev = last game (for rematches)
        reduce(state, action, playerId) -> new state, or null to ignore the action   (must not mutate state)
        turnPid(state) -> playerId    // only for NetRoom.local: whose move the next action is
+       join(state, player) -> state  // optional: someone not seated sent act({ join: true }) during play; seat them (or null)
      }
      onChange(why) is called with 'state' | 'peers' | 'links' | 'tick'.
      state.phase is 'lobby' before the start, 'play' while playing; set phase: 'over' in reduce when the game ends.
@@ -263,6 +264,7 @@
     const joined = Date.now();
     let state = null, v = 0, lastAid = 0, closed = false;
     let pending = [];
+    let clockOff = 0, clockFrom = null, clockSamples = [];   // estimated (host clock - my clock), see now()
     const net = open({ app: opts.app || def.app || 'randomgame', game: def.id, code, onMsg, onLinks: () => onChange('links') });
     const me = net.id;
     peers.set(me, { n: myName, j: joined, last: Infinity });
@@ -272,7 +274,7 @@
     const hostId = () => alive()[0][0];
     const isHost = () => hostId() === me;
     const hello = () => net.send('hi', { n: peers.get(me).n, j: joined, v });
-    const pushState = () => { if (state) net.send('st', { v, s: state }); };
+    const pushState = () => { if (state) net.send('st', { v, s: state, t: Date.now() }); };
     const seed = () => (Math.random() * 2 ** 31) | 0;
 
     function onMsg(m) {
@@ -290,6 +292,11 @@
       if (m.k === 'st') {
         const d = m.d;
         if (!d || !d.s) return;
+        if (typeof d.t === 'number' && m.f === hostId()) {
+          if (m.f !== clockFrom) { clockFrom = m.f; clockSamples = []; }
+          clockSamples.push(d.t - Date.now()); if (clockSamples.length > 12) clockSamples.shift();
+          clockOff = Math.max(...clockSamples);       // the fastest delivery is the best estimate
+        }
         if (d.v > v || (d.v === v && m.f === hostId() && !isHost())) {
           state = d.s; v = d.v;
           const done = (state.acks && state.acks[me]) || 0;
@@ -323,6 +330,11 @@
         return Object.assign(def.init(players, rng(seed()), s), { phase: 'play', players });
       }
       if (a.lobby && pid === hostId()) return { phase: 'lobby' };
+      if (a.join && s.phase === 'play' && !seated && def.join) {      // optional: let latecomers take a seat
+        if ((s.players || []).length >= (def.max || 99)) return null;
+        const p = peers.get(pid);
+        return def.join(s, { id: pid, name: p ? p.n : 'Player' });
+      }
       if (s.phase !== 'play' || !seated) return null;
       return def.reduce(s, a, pid);
     }
@@ -354,6 +366,8 @@
       get version() { return v; },
       get pending() { return pending.length; },
       isHost, hostId, act,
+      // the host's clock, estimated (use it for deadlines kept in the state, which the host sets with Date.now())
+      now: () => (isHost() || clockFrom !== hostId()) ? Date.now() : Date.now() + clockOff,
       // fire-and-forget messages that aren't part of the state (cursor positions, emotes); arrive in opts.onEvent(data, fromId)
       emit(d) { net.send('x', d); },
       people: () => alive().map(([id, p]) => ({ id, name: p.n, host: id === alive()[0][0], me: id === me })),
@@ -382,6 +396,7 @@
       emit() {},
       people: () => players.map(p => ({ id: p.id, name: p.name })),
       present: () => true,
+      now: () => Date.now(),
       close() {}
     };
   }

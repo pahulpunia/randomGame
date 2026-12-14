@@ -43,7 +43,8 @@ room.act({ move: 5 });       // anyone: sent to the host, which runs reduce() an
 
 - `room.state` is the same on every screen: `{ phase: 'lobby' | 'play' | 'over', players: [{ id, name }], ...yours }`.
 - `room.me` is your id; `room.isHost()`, `room.people()` (`[{ id, name, host, me }]`), `room.present(id)`.
-- Built-in actions: `{ start: true }` (host, lobby), `{ rematch: true }` (after `phase: 'over'`; `init` gets the old state as `prev`), `{ lobby: true }` (host).
+- Built-in actions: `{ start: true }` (host, lobby), `{ rematch: true }` (after `phase: 'over'`; `init` gets the old state as `prev`), `{ lobby: true }` (host), `{ join: true }` (someone not seated, during play: calls the optional `def.join(state, { id, name })`, which returns the state with them seated, or null).
+- `room.now()` is the host's clock as estimated from the state messages. Deadlines your `reduce` sets with `Date.now()` (it runs on the host) should be counted down with `room.now()`, so timers agree on every screen.
 - The host is whoever joined earliest and is still here. If they leave or lose connection for 11 s, the next player becomes host and carries on from their copy. Reloading the page keeps your id (sessionStorage), so you keep your seat.
 - `room.emit(data)` + `opts.onEvent(data, fromId)` (5th argument of `session`) send quick messages that aren't part of the state, like cursors or emotes.
 - `room.net.links` lists the four connections (`{ name, up }`) and `room.net.upCount()` how many are connected, for a status indicator.
