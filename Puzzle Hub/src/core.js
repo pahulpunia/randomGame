@@ -155,12 +155,12 @@ function makeKeyboard(onKey, opts = {}) {
 }
 
 /* ===== App shell ===== */
-const NEW_GAMES = ['fourrow', 'dotsboxes', 'wordduel', 'ultimate', 'mancala', 'fillin', 'wordsearch', 'capitals', 'moreless', 'periodic'];
+const NEW_GAMES = ['rabbithole', 'fourrow', 'dotsboxes', 'wordduel', 'ultimate', 'mancala', 'fillin', 'wordsearch', 'capitals', 'moreless', 'periodic'];
 const SECTIONS = [
   ['Word games', ['guesswork', 'fourfold', 'linkup', 'wordweave', 'honeycomb', 'foursides', 'swapgrid', 'rungs', 'sixteen']],
   ['Crosswords', ['pocket', 'midsize', 'dailycross', 'fillin', 'wordsearch']],
   ['Logic & numbers', ['crowns', 'halves', 'trail', 'pipeline', 'pixellogic', 'sudoku', 'domino', 'mosaic']],
-  ['Trivia', ['outlier', 'linkupsports', 'capitals', 'moreless', 'periodic']],
+  ['Trivia', ['outlier', 'rabbithole', 'moreless', 'capitals', 'periodic', 'linkupsports']],
   ['Play with friends', ['wordduel', 'fourrow', 'dotsboxes', 'ultimate', 'mancala']]
 ];
 const TAB_NAMES = { 'Crosswords': 'Crossword', 'Word games': 'Words', 'Logic & numbers': 'Logic', 'Play with friends': 'Friends' };

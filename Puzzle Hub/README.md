@@ -15,7 +15,8 @@ node libs/tools/pagetest.mjs "Puzzle Hub" --view both
 | `src/core.js` | App shell: home screen with tabs (`SECTIONS`), routing (`#/game` or `#/game/YYYY-MM-DD`), calendar, settings, stats, shared helpers (`h()`, `store`, `rng`, `toast`, `modal`, `celebrate`, `makeKeyboard`...). |
 | `src/icons.js` | Every SVG icon (`ICONS.<id>`), including the site logo `ICONS.hub`. |
 | `src/<game>.js` | One daily game each, registered with `App.register(id, {...})`. `pool: null` = generated per day; `pool: N` = cycles through N stored puzzles. |
-| `src/games_extra.js` | Word Search, Fill-In, and the quiz engine (`makeQuiz`) behind Capital Quiz, More or Less and Element Quiz. |
+| `src/games_extra.js` | Word Search and Fill-In. |
+| `src/quizzes.js` | The quiz engine (`makeQuiz`: streaks, head-to-head cards whose bars pop up after you answer, maps, periodic tables) and the four quizzes built on it: Capital Quiz, More or Less, Element Quiz and Rabbit Hole. |
 | `src/outlier.js` | Outlier (the trivia dive game). Its answer lists are in `data/outlier2.b64` (gzip + base64, unpacked in the browser). |
 | `src/net.js` | Multiplayer networking: three public MQTT brokers + PeerJS at once, duplicates dropped. |
 | `src/mp.js` | Multiplayer rooms (host-authoritative shared state, host hand-off), the lobby UI, `registerLive(def)`. |
@@ -24,7 +25,9 @@ node libs/tools/pagetest.mjs "Puzzle Hub" --view both
 | `build.py` (+ `pack.py`, `xw_number.py`, `linkup_data.py`, `xw_data.py`) | Bundles `data/` + `src/` into `index.html`. Hand-written Linkup groups and crossword clues live in the two `*_data.py` files. |
 | `data/` | Generated puzzle data the build reads (word lists, Honeycomb/Four Sides/Strands puzzles, Outlier lists, quiz data, favicons). |
 | `peerjs.min.js` | Local copy of PeerJS (loaded first, CDNs are the fallback). |
-| `tools/` | The scripts that generated `data/`. Not needed to build. `outlier-gen/` needs `wordfreq` + `geonamescache` (pip) and `wordnet-db` (npm). |
+| `data/geo.json`, `data/elements.json` | Quiz data made by `tools/quiz-gen/`: a world map outline, country positions and neighbours, capital coordinates; element masses, densities, melting points, discovery years and families. |
+| `data/lookups.json` | Rabbit Hole's topics with their real English Wikipedia page views for one month, copied from WikiProject "Popular pages" reports (each theme says which month and which report). Add a theme by pasting another report's rows in the same shape. |
+| `tools/` | The scripts that generated `data/`. Not needed to build. `outlier-gen/` needs `wordfreq` + `geonamescache` (pip) and `wordnet-db` (npm). `quiz-gen/geo.mjs` needs `world-countries`, `world-atlas`, `topojson-client` (npm); `quiz-gen/capitals.py` needs `geonamescache` and `quiz-gen/elements.py` needs `mendeleev` (pip). |
 
 ## Adding a game
 

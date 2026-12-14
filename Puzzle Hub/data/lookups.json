@@ -1,0 +1,70 @@
+{
+  "note": "Real English Wikipedia page views for one month, copied from each WikiProject's 'Popular pages' report (made monthly by the Wikimedia Community Tech bot). Names are shortened for display; the number is the article's views for that month.",
+  "themes": [
+    {
+      "id": "space", "name": "Space", "emoji": "🪐", "period": "November 2024",
+      "source": "Wikipedia:WikiProject Solar System/Popular pages",
+      "items": [
+        ["Earth", 405063], ["The Sun", 225496], ["The Moon", 170753], ["Jupiter", 166205], ["SpaceX Starship", 152508],
+        ["Venus", 144138], ["Mars", 142375], ["Apollo 11", 136153], ["Saturn", 126810], ["Pluto", 125354],
+        ["Voyager 1", 118609], ["Neptune", 114011], ["Mercury (the planet)", 113081], ["Uranus", 108873],
+        ["Auroras (northern lights)", 98976], ["Ceres", 91871], ["Apollo 13", 89989], ["Phases of the Moon", 86412],
+        ["Apophis (asteroid)", 85732], ["Halley's Comet", 67931], ["Alien life", 66892], ["Artemis program", 65186],
+        ["Titan (Saturn's moon)", 64738], ["Olympus Mons", 58948], ["Europa (Jupiter's moon)", 57358], ["Moon landing", 54622],
+        ["Supernova", 53425], ["Planet Nine", 52869], ["Constellations", 44670], ["Ganymede", 44334], ["Voyager 2", 43613],
+        ["Solar eclipse", 43348], ["Eris (dwarf planet)", 42207], ["Dwarf planet", 39591], ["Supermoon", 39406],
+        ["Io (Jupiter's moon)", 39309], ["Oort cloud", 38106], ["Sedna (dwarf planet)", 38090], ["Rings of Saturn", 37250],
+        ["Comet", 36751], ["Curiosity rover", 34363], ["New Horizons", 32974], ["Kuiper belt", 32528], ["ʻOumuamua", 32276],
+        ["Full moon", 31637], ["Asteroid belt", 28612], ["Haumea", 28458], ["Perseverance rover", 27183], ["Asteroid", 27049],
+        ["Great Red Spot", 26555], ["Tides", 26322], ["Triton (Neptune's moon)", 25444], ["Lunar eclipse", 24054],
+        ["Phobos (Mars's moon)", 23921], ["Meteoroid", 23880], ["Enceladus", 23690], ["Comet Hale–Bopp", 23470],
+        ["Parker Solar Probe", 22705], ["Kennedy Space Center", 21600], ["Charon (Pluto's moon)", 20778],
+        ["Chelyabinsk meteor", 20589], ["Opportunity rover", 19874], ["Makemake", 19821], ["Callisto", 19397],
+        ["Far side of the Moon", 17510], ["Gas giant", 17047], ["Life on Mars", 16951], ["Vesta (asteroid)", 16835],
+        ["Earthrise (photo)", 16786], ["Solar wind", 16059], ["Ingenuity helicopter", 15465], ["Solar flare", 15320],
+        ["Blue moon", 14486], ["Deimos (Mars's moon)", 14239], ["Saturn's hexagon", 13841], ["New moon", 13184],
+        ["Coronal mass ejection", 13063], ["Mimas", 10686], ["Bennu (asteroid)", 10385]
+      ]
+    },
+    {
+      "id": "prehistoric", "name": "Prehistoric life", "emoji": "🦖", "period": "December 2024",
+      "source": "Wikipedia:WikiProject Palaeontology/Popular pages",
+      "items": [
+        ["Achelousaurus", 274364], ["Neanderthals", 137831], ["Dinosaurs", 134792], ["Chicxulub crater", 133218],
+        ["Dodo", 103007], ["Tyrannosaurus (T. rex)", 102084], ["Megalodon", 94007], ["Homo erectus", 61947],
+        ["Mastodon", 57211], ["Denisovans", 57124], ["Smilodon (saber-toothed cat)", 54128], ["Titanoboa", 49229],
+        ["Woolly mammoth", 48641], ["Cretaceous period", 46963], ["Aurochs", 45756], ["Coelacanth", 45683],
+        ["Velociraptor", 40548], ["Dire wolf", 40380], ["Jurassic period", 39611], ["Pterosaurs", 39402],
+        ["Spinosaurus", 38790], ["La Brea Tar Pits", 37834], ["Amber", 37352], ["Cambrian period", 36737],
+        ["Stegosaurus", 36606], ["Allosaurus", 35977], ["Moa", 35447], ["Triassic period", 35023],
+        ["Quetzalcoatlus", 34845], ["Archaeopteryx", 34835], ["Triceratops", 33323], ["Gigantopithecus", 33279],
+        ["Giganotosaurus", 29856], ["Fossils", 29217], ["Trilobites", 29021], ["Ammonites", 28959], ["Mosasaurus", 28791],
+        ["Australopithecus", 28083], ["Irish elk", 25624], ["Therizinosaurus", 24141], ["Megatherium (giant sloth)", 23937],
+        ["Cave lion", 23931], ["American lion", 23612], ["Dilophosaurus", 23063], ["Deinonychus", 22743],
+        ["Elephant bird", 22646], ["Brachiosaurus", 22571], ["Brontosaurus", 22196], ["Short-faced bear", 20837],
+        ["Livyatan (giant whale)", 20582], ["Anomalocaris", 20569], ["Cambrian explosion", 20169], ["Deinosuchus", 19980],
+        ["Utahraptor", 18604], ["Dunkleosteus", 18487], ["Carnotaurus", 18463], ["Plesiosaurs", 18414], ["Diplodocus", 18356],
+        ["Dimetrodon", 18123], ["Terror birds", 18102], ["Pterodactylus", 17880], ["Parasaurolophus", 17755],
+        ["Paraceratherium", 17303], ["Pachycephalosaurus", 17067], ["Lungfish", 16537], ["Argentinosaurus", 16349],
+        ["Ichthyosaurs", 15666], ["Homotherium", 15507], ["Pteranodon", 15070], ["Apatosaurus", 13985]
+      ]
+    },
+    {
+      "id": "animals", "name": "Animal kingdom", "emoji": "🪼", "period": "one month in late 2024",
+      "source": "Wikipedia:WikiProject Animals/Popular pages",
+      "items": [
+        ["Mammals", 132073], ["Tardigrades (water bears)", 123181], ["Birds", 115479], ["Snakes", 90044],
+        ["Arthropods", 87394], ["Jellyfish", 69332], ["Portuguese man o' war", 63150], ["Mollusks", 58056],
+        ["Vertebrates", 51759], ["Lizards", 43001], ["Sea sponges", 42654], ["The 'immortal' jellyfish", 41519],
+        ["Hydra", 40552], ["Sea urchins", 40248], ["Mice", 39171], ["Coral", 38644], ["Invertebrates", 38418],
+        ["Bioluminescence", 37768], ["Starfish", 34499], ["Earthworms", 33902], ["Leeches", 32846], ["Sea cucumbers", 29652],
+        ["Box jellyfish", 27326], ["Taxidermy", 26436], ["Sea anemones", 24883], ["Pets", 24683], ["Omnivores", 22646],
+        ["Hibernation", 21610], ["Carnivores", 20613], ["Flatworms", 20419], ["Bearded dragons", 20288], ["Worms", 20220],
+        ["Cryptozoology", 20156], ["Herbivores", 17654], ["Animals in space", 17251], ["Sand dollars", 17050],
+        ["Living fossils", 16376], ["Lion's mane jellyfish", 15977], ["Irukandji jellyfish", 15875], ["Venom", 15654],
+        ["The mirror test", 15566], ["Fat Bear Week", 15280], ["Rotifers", 15422], ["Zoos", 13868], ["Planarians", 13294],
+        ["Chitons", 12347], ["Moon jellyfish", 11170], ["Salps", 10598], ["Nocturnal animals", 10214]
+      ]
+    }
+  ]
+}

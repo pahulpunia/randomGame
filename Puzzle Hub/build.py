@@ -29,6 +29,9 @@ for p in json.load(open(D + 'strands.json')):
     data['strands'].append({'clue': p['clue'], 'span': p['span'], 'grid': grid, 'place': p['place']})
 data['dict'] = json.load(open(D + 'dict.json'))['dict']
 data['extra'] = json.load(open(D + 'extra.json'))
+data['geo'] = json.load(open(D + 'geo.json'))            # world map + capital positions (tools/quiz-gen)
+data['elements'] = json.load(open(D + 'elements.json'))  # element facts (tools/quiz-gen)
+data['lookups'] = {'themes': json.load(open(D + 'lookups.json'))['themes']}  # Rabbit Hole page views
 data['bee'] = [{'center': p['center'], 'outer': p['outer']} for p in json.load(open(D + 'bee365.json'))]
 data['lbox'] = [{'sides': p['sides'], 'solution': p['solution'], 'n': p['n']} for p in json.load(open(D + 'lbox365.json'))]
 ng = json.load(open(D + 'newgames.json'))
@@ -52,7 +55,7 @@ parts = []
 for f in ['icons.js', 'core.js']:
     parts.append(open(os.path.join(SRC, f)).read())
 parts.append(js_data)
-for f in ['guesswork.js', 'fourfold.js', 'linkup.js', 'outlier.js', 'wordweave.js', 'honeycomb.js', 'crossword.js', 'foursides.js', 'swapgrid.js', 'rungs.js', 'sixteen.js', 'mosaic.js', 'sudoku.js', 'domino.js', 'crowns.js', 'halves.js', 'trail.js', 'pipeline.js', 'pixellogic.js', 'games_extra.js', 'net.js', 'mp.js', 'mp_games.js']:
+for f in ['guesswork.js', 'fourfold.js', 'linkup.js', 'outlier.js', 'wordweave.js', 'honeycomb.js', 'crossword.js', 'foursides.js', 'swapgrid.js', 'rungs.js', 'sixteen.js', 'mosaic.js', 'sudoku.js', 'domino.js', 'crowns.js', 'halves.js', 'trail.js', 'pipeline.js', 'pixellogic.js', 'games_extra.js', 'quizzes.js', 'net.js', 'mp.js', 'mp_games.js']:
     parts.append(open(os.path.join(SRC, f)).read())
 parts.append("initTheme();\napplySettings();\nApp.start();\n")
 css = open(os.path.join(SRC, 'style.css')).read()
