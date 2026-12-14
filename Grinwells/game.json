@@ -4,5 +4,7 @@
   "color": "#7a1414",
   "ink": "#e6e2d6",
   "tags": ["horror", "3D", "co-op & versus"],
+  "cover": "cover.jpg",
+  "preview": ["preview-1.mp4", "preview-2.mp4"],
   "order": 2
 }
