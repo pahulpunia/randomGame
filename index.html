@@ -280,21 +280,52 @@ footer a{color:inherit}
   }
   $q.addEventListener('input', render);
 
-  // Preview clips: only load and play while the card is on screen.
-  // Skipped for people who asked for reduced motion or data saving (they keep the still cover).
-  const noVideo = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
+  // Preview clips: load and play while the card is on screen.
+  // If the browser won't start them on its own (autoplay blocked, or the visitor asked for reduced motion),
+  // they play while the card is hovered or focused instead, and start properly after the first click/key.
+  // Data-saver visitors keep the still cover.
+  const saveData = navigator.connection && navigator.connection.saveData;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let autoplayOK = !reduced;
+  function loadVideo(v){
+    if (v.src) return;
+    v.muted = true; v.defaultMuted = true; v.playsInline = true;
+    v.src = v.dataset.src;
+    v.addEventListener('playing', () => v.classList.add('on'), { once: true });
+    v.addEventListener('error', () => v.remove(), { once: true });
+  }
+  function tryPlay(v){
+    loadVideo(v);
+    const p = v.play();
+    if (p && p.catch) p.catch(() => { autoplayOK = false; });
+  }
+  const onScreen = new Set();
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const e of entries) {
       const v = e.target;
-      if (e.isIntersecting) {
-        if (!v.src) { v.src = v.dataset.src; v.addEventListener('playing', () => v.classList.add('on'), { once: true }); v.addEventListener('error', () => v.remove(), { once: true }); }
-        v.play().catch(() => {});
-      } else v.pause();
+      if (e.isIntersecting) { onScreen.add(v); loadVideo(v); if (autoplayOK) tryPlay(v); }
+      else { onScreen.delete(v); v.pause(); }
     }
   }, { threshold: 0.25 }) : null;
   function watchVideos(){
-    $grid.querySelectorAll('video[data-src]').forEach(v => { if (noVideo || !io) v.remove(); else io.observe(v); });
+    onScreen.clear();
+    $grid.querySelectorAll('video[data-src]').forEach(v => {
+      if (saveData) { v.remove(); return; }
+      const card = v.closest('.card');
+      card.addEventListener('pointerenter', () => tryPlay(v));
+      card.addEventListener('focus', () => tryPlay(v));
+      card.addEventListener('pointerleave', () => { if (!autoplayOK) v.pause(); });
+      card.addEventListener('blur', () => { if (!autoplayOK) v.pause(); });
+      if (io) io.observe(v); else loadVideo(v);
+    });
   }
+  // After the first interaction most browsers allow playback: start everything that's on screen
+  const unlock = () => {
+    if (reduced) return;
+    autoplayOK = true; onScreen.forEach(tryPlay);
+    removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock);
+  };
+  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 
   function sortGames(list){
     return list.filter(Boolean).sort((a,b) => a.order - b.order || a.title.localeCompare(b.title));
