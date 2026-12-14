@@ -141,7 +141,7 @@ footer a{color:inherit}
   // Palette for games without a game.json colour (picked from the folder name, so it stays the same)
   const PALETTE = ['#4f8ef7','#e5484d','#30a46c','#f5a524','#8e4ec6','#12a594','#e54666','#3e63dd','#d6409f','#f76b15'];
 
-  const CACHE_KEY = 'rg-home-v1:' + OWNER + '/' + REPO;
+  const CACHE_KEY = 'rg-home-v2:' + OWNER + '/' + REPO;
   const SEEN_KEY  = 'rg-home-seen:' + OWNER + '/' + REPO;
 
   const $grid = document.getElementById('grid');
@@ -356,6 +356,14 @@ footer a{color:inherit}
   };
   addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 
+  // Fill in anything missing so render() can't trip over an old or odd entry
+  function fixGame(g){
+    if (!g || typeof g.folder !== 'string') return null;
+    const previews = Array.isArray(g.previews) ? g.previews : (typeof g.preview === 'string' && g.preview ? [g.preview] : []);
+    return { title: g.folder, tagline: '', color: PALETTE[hash(g.folder) % PALETTE.length], ink: '#fff', cover: '', tags: [], order: 1000, ...g,
+             previews, tags: Array.isArray(g.tags) ? g.tags : [] };
+  }
+
   function sortGames(list){
     return list.filter(Boolean).sort((a,b) => a.order - b.order || a.title.localeCompare(b.title));
   }
@@ -363,7 +371,10 @@ footer a{color:inherit}
   async function load(){
     // Show the last known list straight away (fast, and works if GitHub is rate-limiting us)
     const cached = store.get(CACHE_KEY);
-    if (cached && Array.isArray(cached.games) && cached.games.length) { games = cached.games; render(); }
+    // (a saved list from an older version of this page could be shaped differently: never let it stop the real load)
+    if (cached && Array.isArray(cached.games) && cached.games.length) {
+      try { games = cached.games.map(fixGame).filter(Boolean); render(); } catch (e) { games = []; }
+    }
 
     let folders, fromGitHub = true;
     try {
