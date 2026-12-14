@@ -20,7 +20,9 @@
       "color": "#4f8ef7",        // card colour
       "ink": "#ffffff",          // text colour on the card (optional)
       "cover": "cover.jpg",      // still image inside the game's folder (optional)
-      "preview": "preview.mp4",  // short silent looping clip (optional; plays on the card, cover is shown until it loads)
+      "preview": ["preview-1.mp4", "preview-2.mp4"],  // short silent clips (optional). One file, or a list: the card
+                                 // starts on a random one and moves to another each time one ends.
+                                 // The cover is shown until the first clip loads.
       "tags": ["puzzle", "multiplayer"],
       "order": 1,                // lower comes first (optional)
       "hidden": false            // true keeps it off the home screen
@@ -238,7 +240,8 @@ footer a{color:inherit}
       color,
       ink: meta.ink || inkFor(color),
       cover: meta.cover ? folderUrl(name) + meta.cover.replace(/^\.?\//,'') : '',
-      preview: meta.preview ? folderUrl(name) + meta.preview.replace(/^\.?\//,'') : '',
+      previews: (Array.isArray(meta.preview) ? meta.preview : meta.preview ? [meta.preview] : [])
+                  .filter(x => typeof x === 'string' && x).map(x => folderUrl(name) + x.replace(/^\.?\//,'')),
       tags: Array.isArray(meta.tags) ? meta.tags.slice(0,4) : [],
       order: typeof meta.order === 'number' ? meta.order : 1000
     };
@@ -263,11 +266,11 @@ footer a{color:inherit}
       <a class="card" href="${folderUrl(g.folder)}" style="--c:${esc(g.color)};--ink:${esc(g.ink)}">
         ${isNew ? '<span class="new">NEW</span>' : ''}
         <div class="cover">
-          ${g.cover || g.preview ? '' : `<div class="pat" style="--pat:${pat};color:${esc(g.ink)}"></div>`}
+          ${g.cover || g.previews.length ? '' : `<div class="pat" style="--pat:${pat};color:${esc(g.ink)}"></div>`}
           ${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-          ${g.preview ? `<video data-src="${esc(g.preview)}" muted loop playsinline preload="none" aria-hidden="true"></video>` : ''}
-          ${g.cover || g.preview ? '<div class="shade"></div>' : ''}
-          <div class="big" ${g.cover || g.preview ? 'style="color:#fff"' : ''}>${esc(g.title)}</div>
+          ${g.previews.length ? `<video data-clips="${esc(JSON.stringify(g.previews))}" muted ${g.previews.length === 1 ? 'loop' : ''} playsinline preload="none" aria-hidden="true"></video>` : ''}
+          ${g.cover || g.previews.length ? '<div class="shade"></div>' : ''}
+          <div class="big" ${g.cover || g.previews.length ? 'style="color:#fff"' : ''}>${esc(g.title)}</div>
           <div class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>
         </div>
         <div class="meta">
@@ -287,12 +290,28 @@ footer a{color:inherit}
   const saveData = navigator.connection && navigator.connection.saveData;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let autoplayOK = !reduced;
+  // Clips play in a shuffled order that never repeats the same clip twice in a row
+  function nextClip(v){
+    if (!v._queue || !v._queue.length) {
+      const q = [...v._clips];
+      for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+      if (q.length > 1 && q[0] === v._last) q.push(q.shift());
+      v._queue = q;
+    }
+    return (v._last = v._queue.shift());
+  }
   function loadVideo(v){
-    if (v.src) return;
+    if (v._clips) return;
+    v._clips = JSON.parse(v.dataset.clips);
     v.muted = true; v.defaultMuted = true; v.playsInline = true;
-    v.src = v.dataset.src;
     v.addEventListener('playing', () => v.classList.add('on'), { once: true });
-    v.addEventListener('error', () => v.remove(), { once: true });
+    v.addEventListener('error', () => {
+      // drop a broken clip; give up on the video only if none are left
+      v._clips = v._clips.filter(c => c !== v._last); v._queue = (v._queue || []).filter(c => c !== v._last);
+      if (!v._clips.length) v.remove(); else { v.src = nextClip(v); if (!v.paused || autoplayOK) v.play().catch(() => {}); }
+    });
+    if (v._clips.length > 1) v.addEventListener('ended', () => { v.src = nextClip(v); v.play().catch(() => {}); });
+    v.src = nextClip(v);
   }
   function tryPlay(v){
     loadVideo(v);
@@ -309,7 +328,7 @@ footer a{color:inherit}
   }, { threshold: 0.25 }) : null;
   function watchVideos(){
     onScreen.clear();
-    $grid.querySelectorAll('video[data-src]').forEach(v => {
+    $grid.querySelectorAll('video[data-clips]').forEach(v => {
       if (saveData) { v.remove(); return; }
       const card = v.closest('.card');
       card.addEventListener('pointerenter', () => tryPlay(v));
