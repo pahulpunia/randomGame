@@ -25,7 +25,12 @@
                                  // The cover is shown until the first clip loads.
       "tags": ["puzzle", "multiplayer"],
       "order": 1,                // lower comes first (optional)
-      "hidden": false            // true keeps it off the home screen
+      "hidden": false,           // true keeps it off the home screen
+      "download": ["index.html", "peerjs.min.js"]  // files the Download button gives out (optional).
+                                 // Default: just index.html, saved as one .html file. With more than one file
+                                 // they are zipped, keeping their folders ("../libs/x.js" goes in libs/ next to
+                                 // the game folder), so the game still finds them when opened from the zip.
+                                 // false hides the button.
     }
 */
 :root{
@@ -59,8 +64,10 @@ h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1;letter-spacing:-.03em;f
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
 
-.card{position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--panel);border:1px solid var(--line);color:inherit;text-decoration:none;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;outline:none}
-.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--c) 60%,transparent)}
+.slot{position:relative;display:flex;transition:transform .18s ease}
+.slot:hover,.slot:focus-within{transform:translateY(-4px)}
+.card{position:relative;flex:1;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--panel);border:1px solid var(--line);color:inherit;text-decoration:none;transition:border-color .18s ease,box-shadow .18s ease;outline:none}
+.slot:hover .card,.card:focus-visible{border-color:color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--c) 60%,transparent)}
 .card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 
 .cover{position:relative;aspect-ratio:16/9;background:var(--c);color:var(--ink);overflow:hidden;display:flex;align-items:flex-end;padding:18px}
@@ -80,6 +87,12 @@ h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1;letter-spacing:-.03em;f
 .tagline{margin:0;color:#c4c8d0;font-size:14.5px;line-height:1.45}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.slot.has-dl .meta{padding-bottom:62px}
+.dl{position:absolute;right:14px;bottom:14px;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13.5px;font-weight:600;color:var(--fg);background:#22252c;border:1px solid var(--line);border-radius:999px;padding:7px 13px 7px 11px;cursor:pointer;transition:background .15s,border-color .15s}
+.dl:hover{background:#2b2f37;border-color:#3a3e48}
+.dl:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dl[disabled]{cursor:progress;opacity:.8}
+.dl.err{border-color:#e5484d;color:#ffb3b5}
 .new{position:absolute;top:14px;left:14px;z-index:1;font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--accent);color:#111;border-radius:6px;padding:3px 7px}
 
 .skel .cover{background:linear-gradient(90deg,#1c1f25 0%,#252830 50%,#1c1f25 100%);background-size:200% 100%;animation:sh 1.2s linear infinite}
@@ -253,6 +266,8 @@ footer a{color:inherit}
       previews: (Array.isArray(meta.preview) ? meta.preview : meta.preview ? [meta.preview] : [])
                   .filter(x => typeof x === 'string' && x).map(x => folderUrl(name) + x.replace(/^\.?\//,'')),
       tags: Array.isArray(meta.tags) ? meta.tags.slice(0,4) : [],
+      download: meta.download === false ? [] : (Array.isArray(meta.download) ? meta.download : typeof meta.download === 'string' ? [meta.download] : ['index.html'])
+                  .filter(x => typeof x === 'string' && x),
       order: typeof meta.order === 'number' ? meta.order : 1000
     };
   }
@@ -273,6 +288,7 @@ footer a{color:inherit}
       const pat = PATTERNS[hash(g.folder) % PATTERNS.length];
       const isNew = !firstVisit && !seen.has(g.folder);
       return `
+      <div class="slot${g.download.length ? ' has-dl' : ''}">
       <a class="card" href="${folderUrl(g.folder)}" style="--c:${esc(g.color)};--ink:${esc(g.ink)}">
         ${isNew ? '<span class="new">NEW</span>' : ''}
         <div class="cover">
@@ -287,7 +303,11 @@ footer a{color:inherit}
           ${g.tagline ? `<p class="tagline">${esc(g.tagline)}</p>` : ''}
           ${g.tags.length ? `<div class="tags">${g.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
         </div>
-      </a>`;
+      </a>
+      ${g.download.length ? `<button class="dl" type="button" data-folder="${esc(g.folder)}" title="${g.download.length > 1 ? 'Download a .zip to play offline' : 'Download one .html file to play offline'}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+        <span>Download</span></button>` : ''}
+      </div>`;
     }).join('');
     watchVideos();
   }
@@ -361,8 +381,87 @@ footer a{color:inherit}
     if (!g || typeof g.folder !== 'string') return null;
     const previews = Array.isArray(g.previews) ? g.previews : (typeof g.preview === 'string' && g.preview ? [g.preview] : []);
     return { title: g.folder, tagline: '', color: PALETTE[hash(g.folder) % PALETTE.length], ink: '#fff', cover: '', tags: [], order: 1000, ...g,
-             previews, tags: Array.isArray(g.tags) ? g.tags : [] };
+             previews, tags: Array.isArray(g.tags) ? g.tags : [], download: Array.isArray(g.download) ? g.download : ['index.html'] };
   }
+
+  // ---- Download: one file is saved as "<Title>.html"; several are zipped (stored, no compression)
+  const safeName = s => (s.replace(/[\\/:*?"<>|'’]+/g, '').replace(/\s+/g, ' ').trim() || 'game');
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function makeZip(files){ // files: [{ name, data: Uint8Array }]
+    const enc = new TextEncoder(), parts = [], central = [];
+    const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
+          date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true);
+      h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(h, name, f.data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(c, name);
+      offset += 30 + name.length + size;
+    }
+    const cdSize = central.reduce((n, p) => n + p.byteLength, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, e], { type: 'application/zip' });
+  }
+  // "peerjs.min.js" -> "Puzzle Hub/peerjs.min.js"; "../libs/a.js" -> "libs/a.js" (paths as they sit in the repo)
+  function repoPath(folder, rel){
+    const out = [];
+    for (const seg of (folder + '/' + rel.replace(/^\.\//, '')).split('/')) {
+      if (!seg || seg === '.') continue;
+      if (seg === '..') { if (!out.length) return null; out.pop(); } else out.push(seg);
+    }
+    return out.length ? out.join('/') : null;
+  }
+  function save(blob, name){
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  async function download(g, btn){
+    const label = btn.querySelector('span'), was = label.textContent;
+    btn.disabled = true; btn.classList.remove('err');
+    try {
+      const paths = [...new Set(g.download.map(r => repoPath(g.folder, r)).filter(Boolean))];
+      if (!paths.length) throw new Error('nothing to download');
+      const files = [];
+      for (let i = 0; i < paths.length; i++) {
+        label.textContent = paths.length > 1 ? `Getting ${i + 1}/${paths.length}…` : 'Getting…';
+        const res = await fetch('./' + paths[i].split('/').map(encodeURIComponent).join('/'));
+        if (!res.ok) throw new Error(paths[i] + ': ' + res.status);
+        files.push({ name: paths[i], data: new Uint8Array(await res.arrayBuffer()) });
+      }
+      const title = safeName(g.title);
+      if (files.length === 1 && /\.html?$/i.test(files[0].name)) save(new Blob([files[0].data], { type: 'text/html' }), title + '.html');
+      else {
+        // put the game's own files in a folder named after the game, so the zip opens to something readable
+        const folderTitle = title;
+        files.forEach(f => { if (f.name.startsWith(g.folder + '/')) f.name = folderTitle + f.name.slice(g.folder.length); });
+        // ../libs etc. still need to sit next to it: only true if the game folder keeps its name
+        if (files.some(f => !f.name.startsWith(folderTitle + '/'))) files.forEach(f => { if (f.name.startsWith(folderTitle + '/')) f.name = g.folder + f.name.slice(folderTitle.length); });
+        save(makeZip(files), title + '.zip');
+      }
+      label.textContent = 'Downloaded';
+      setTimeout(() => { label.textContent = was; }, 2500);
+    } catch (e) {
+      console.error('Download failed:', e);
+      btn.classList.add('err'); label.textContent = 'Failed, try again';
+      setTimeout(() => { btn.classList.remove('err'); label.textContent = was; }, 4000);
+    } finally { btn.disabled = false; }
+  }
+  $grid.addEventListener('click', e => {
+    const btn = e.target.closest('.dl'); if (!btn) return;
+    const g = games.find(x => x.folder === btn.dataset.folder); if (g) download(g, btn);
+  });
 
   function sortGames(list){
     return list.filter(Boolean).sort((a,b) => a.order - b.order || a.title.localeCompare(b.title));
