@@ -178,6 +178,16 @@ footer a{color:inherit}
   ];
 
   // ---- 1. Ask GitHub which folders exist at the top of the repo
+  // games.json is written by the GitHub Action in .github/workflows/games-list.yml on every push.
+  // It lives on this site, so reading it never counts against GitHub's API limit.
+  async function listFromFile(){
+    const res = await fetch('./games.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('no games.json');
+    const data = await res.json();
+    if (!data || !Array.isArray(data.games)) throw new Error('bad games.json');
+    return data.games.filter(n => typeof n === 'string' && n);
+  }
+
   async function listFolders(){
     const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/?ref=${BRANCH_HINT}`;
     let res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
@@ -357,7 +367,8 @@ footer a{color:inherit}
 
     let folders, fromGitHub = true;
     try {
-      folders = await listFolders();
+      try { folders = await listFromFile(); }
+      catch { folders = await listFolders(); } // no games.json yet (e.g. opened from a fork without the Action)
     } catch (e) {
       fromGitHub = false;
       folders = cached && cached.folders ? cached.folders : FALLBACK;

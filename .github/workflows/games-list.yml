@@ -1,0 +1,41 @@
+# Keeps games.json (the list of game folders the home screen shows) up to date.
+# Runs on every push to main: any top-level folder with an index.html is a game, except
+# folders starting with . or _ and the shared folders in SKIP (keep SKIP in step with index.html).
+# The home screen reads games.json instead of asking GitHub's API, so visitors never hit a rate limit.
+name: Update games list
+on:
+  push:
+    branches: [main]
+    paths-ignore: [games.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: games-list
+  cancel-in-progress: false
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write games.json
+        run: |
+          node -e '
+            const fs = require("fs");
+            const SKIP = new Set(["libs","lib","assets","shared","common","node_modules","docs","tools","scripts","src"]);
+            const games = fs.readdirSync(".", { withFileTypes: true })
+              .filter(d => d.isDirectory() && !/^[._]/.test(d.name) && !SKIP.has(d.name.toLowerCase()))
+              .filter(d => fs.existsSync(d.name + "/index.html"))
+              .map(d => d.name).sort();
+            fs.writeFileSync("games.json", JSON.stringify({ games }, null, 2) + "\n");
+            console.log(games);
+          '
+      - name: Commit if it changed
+        run: |
+          git add games.json
+          if git diff --cached --quiet; then echo "games.json unchanged"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update games.json"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1
