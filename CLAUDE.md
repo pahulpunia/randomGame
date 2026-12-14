@@ -8,6 +8,7 @@ with screenshots, which are the ground truth, even when they contradict what you
 | --- | --- |
 | `Grinwells/` | Grinwell's: Night Shift, a FNAF-style 3D horror game. Built from `src/` into one `index.html` (`node Grinwells/build.js`). Its README explains every file. |
 | `Puzzle Hub/` | NYT-style daily puzzle games + multiplayer, one ~1 MB `index.html`. **Its source files (`src/*.js`, `style.css`, `build.py`) are not in the repo**, so edit `index.html` directly unless they get committed. |
+| `index.html` (root) | Home screen listing every game folder automatically. A new game is a new folder with an `index.html` and a `game.json` (`title`, `tagline`, `color`, `tags`, `order`) for its card. |
 | `libs/` | Shared code and tools for every project: three.js, multiplayer (`netroom`), a puzzle solver (`exact-cover`), and test/push tools. See `libs/README.md`. |
 
 ## Rules
