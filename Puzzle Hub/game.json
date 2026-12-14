@@ -2,6 +2,8 @@
   "title": "The Puzzle Hub",
   "tagline": "Daily word, crossword, logic and trivia puzzles, plus multiplayer: Word Duel, Four in a Row, Dots & Boxes, Ultimate Tic-Tac-Toe and Mancala.",
   "color": "#4f8ef7",
+  "cover": "cover.jpg",
+  "preview": "preview.mp4",
   "tags": [
     "puzzles",
     "daily",
