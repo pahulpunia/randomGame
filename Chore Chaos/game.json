@@ -1,0 +1,10 @@
+{
+  "title": "Chore Chaos",
+  "tagline": "Race your friends through your morning chores and catch the bus first, while dropping chandeliers, fridges and bowling balls on each other.",
+  "color": "#ffd84d",
+  "ink": "#2b1d4a",
+  "tags": ["party", "local multiplayer", "physics"],
+  "cover": "cover.jpg",
+  "preview": ["preview-1.mp4", "preview-2.mp4"],
+  "order": 3
+}
