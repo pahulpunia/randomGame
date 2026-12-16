@@ -1,12 +1,12 @@
 {
   "title": "Chore Chaos",
-  "tagline": "Take turns rushing through your morning routine (coffee, teeth, the garden, the mail) and out to the car, while everyone else sets the house on you. One hit and your run is over.",
+  "tagline": "Take turns rushing through your morning routine and out to the car while everyone else sets the house on you: falling lamps, flying toast, a possessed garden gnome. One hit and your run is over.",
   "color": "#ffd84d",
   "ink": "#2b1d4a",
   "tags": [
     "party",
     "local multiplayer",
-    "turn based"
+    "ragdoll"
   ],
   "cover": "cover.jpg",
   "preview": [

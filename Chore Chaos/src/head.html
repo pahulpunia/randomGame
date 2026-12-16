@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Chore Chaos</title>
+<meta name="description" content="Take turns racing through your morning chores while your friends set the whole house on you.">
+<meta name="theme-color" content="#1b1530">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#1b1530;overflow:hidden;font-family:ui-rounded,"SF Pro Rounded","Nunito","Trebuchet MS",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;background:radial-gradient(circle at 50% 30%,rgba(60,40,110,.88),rgba(18,12,36,.96));z-index:5;overflow:auto;padding:16px}
+.hide{display:none!important}
+.box{width:min(980px,100%);text-align:center;margin:auto}
+h1{font-size:clamp(40px,8vw,88px);margin:0;letter-spacing:2px;line-height:1;color:#ffd84d;text-shadow:0 5px 0 #c2410c,0 10px 0 #2b1d4a;transform:rotate(-2deg)}
+.sub{margin:14px 0 22px;color:#d9d0ff;font-size:clamp(14px,2vw,18px)}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:720px){.slots{grid-template-columns:repeat(2,1fr)}}
+.slot{background:#2a2147;border:3px solid #3e3266;border-radius:18px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.slot.on{border-color:var(--c);box-shadow:0 0 0 3px rgba(255,255,255,.06),0 6px 0 rgba(0,0,0,.35)}
+.slot .dot{width:54px;height:54px;border-radius:50%;background:var(--c);border:4px solid #1b1530;position:relative}
+.slot .dot:after{content:"";position:absolute;left:12px;top:16px;width:8px;height:8px;border-radius:50%;background:#1b1530;box-shadow:16px 0 0 #1b1530}
+.slot.off .dot{filter:grayscale(1) brightness(.5)}
+.slot b{font-size:19px}
+.pick{display:flex;align-items:center;gap:6px;width:100%}
+.pick button{flex:0 0 34px;height:34px;border-radius:10px;border:0;background:#3e3266;color:#fff;font-size:18px;cursor:pointer}
+.pick span{flex:1;font-size:14px;background:#1b1530;border-radius:10px;padding:8px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:20px 0}
+.opt{background:#2a2147;border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;font-size:15px}
+.opt button{border:0;border-radius:9px;background:#3e3266;color:#fff;padding:6px 10px;font-size:14px;cursor:pointer;font-family:inherit}
+.opt button.sel{background:#ffd84d;color:#2b1d4a;font-weight:800}
+.go{font-family:inherit;font-size:26px;font-weight:900;border:0;border-radius:18px;padding:14px 48px;background:#ffd84d;color:#2b1d4a;cursor:pointer;box-shadow:0 6px 0 #c2410c;letter-spacing:1px}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 #c2410c}
+.go.alt{background:#3e3266;color:#fff;box-shadow:0 6px 0 #1b1530;font-size:20px;padding:12px 30px}
+.help{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;text-align:left;font-size:14px;color:#d9d0ff}
+.help div{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 12px;line-height:1.5}
+kbd{display:inline-block;min-width:22px;text-align:center;background:#1b1530;border:1px solid #5a4b8c;border-bottom-width:3px;border-radius:6px;padding:0 5px;font-family:inherit;font-size:13px;color:#fff}
+.err{color:#ff8a8a;min-height:20px;margin-top:8px;font-size:14px}
+#touch{position:fixed;inset:0;z-index:3;pointer-events:none}
+#touch .tb{position:absolute;pointer-events:auto;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff;font-weight:900}
+#touch .tb.down{background:rgba(255,216,77,.45)}
+#rot{z-index:9}
+#pauseBtn{position:fixed;right:10px;top:10px;z-index:4;border:0;border-radius:12px;background:rgba(0,0,0,.35);color:#fff;font-size:18px;width:40px;height:40px;cursor:pointer}
+@media (max-height:520px){h1{font-size:40px}.sub{margin:8px 0 12px;font-size:13px}.help{display:none}.slot{padding:8px;gap:4px}.slot .dot{width:34px;height:34px}.slot .dot:after{left:6px;top:9px;width:6px;height:6px;box-shadow:10px 0 0 #1b1530}.opts{margin:10px 0}.go{font-size:22px;padding:10px 40px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="menu" class="ov">
+  <div class="box">
+    <h1>CHORE CHAOS</h1>
+    <div class="sub">Take turns running through your morning chores while everyone else sets off the house on you.</div>
+    <div class="slots" id="slots"></div>
+    <div class="opts">
+      <div class="opt">Runs each <span id="optWin"></span></div>
+      <div class="opt">Chores <span id="optChores"></span></div>
+      <div class="opt">CPU skill <span id="optSkill"></span></div>
+    </div>
+    <button class="go" id="startBtn">PLAY</button>
+    <div class="err" id="err"></div>
+    <div class="help">
+      <div><b>Keyboard 1</b><br><kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump / up the stairs<br><kbd>S</kbd> duck · hold to do a chore · use a door</div>
+      <div><b>Keyboard 2</b><br><kbd>J</kbd><kbd>L</kbd> move · <kbd>I</kbd> jump / up the stairs<br><kbd>K</kbd> duck · hold to do a chore · use a door</div>
+      <div><b>Controller</b><br>Stick / D-pad move · <kbd>A</kbd> jump<br><kbd>B</kbd> duck / chore / door / fire<br><kbd>Start</kbd> pause</div>
+      <div><b>Trapping</b><br>Left / right picks a trap near the runner, action sets it off. Some traps (the gnome, the toy robot, the vacuum, the RC car) you take over: walk them around and press action to attack.</div>
+      <div><b>How it works</b><br>One player runs at a time: do each chore in order, then leave in the car. One hit ends your run. 1 point per chore, +2 for getting out. Most points wins.</div>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="ov hide">
+  <div class="box">
+    <h1 style="font-size:64px">PAUSED</h1>
+    <div style="display:flex;gap:16px;justify-content:center;margin-top:30px;flex-wrap:wrap">
+      <button class="go" id="resumeBtn">RESUME</button>
+      <button class="go alt" id="soundBtn">SOUND: ON</button>
+      <button class="go alt" id="quitBtn">MENU</button>
+    </div>
+  </div>
+</div>
+
+<div id="over" class="ov hide">
+  <div class="box">
+    <h1 id="overTitle" style="font-size:64px">WINNER</h1>
+    <div class="sub" id="overSub"></div>
+    <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap">
+      <button class="go" id="againBtn">PLAY AGAIN</button>
+      <button class="go alt" id="menuBtn">MENU</button>
+    </div>
+  </div>
+</div>
+
+<div id="rot" class="ov hide"><div class="box"><h1 style="font-size:44px">TURN SIDEWAYS</h1><div class="sub">Chore Chaos plays in landscape.</div></div></div>
+<div id="touch" class="hide"></div>
+<button id="pauseBtn" class="hide" title="Pause">II</button>
+
+<script>
+/* BUILD:SCRIPTS */
+</script>
+</body>
+</html>
