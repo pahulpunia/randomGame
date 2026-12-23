@@ -45,7 +45,8 @@
     probeMax: 4000,                         // ...but no longer than this for a route listed earlier that is still connecting
     search: 12000,                          // while alone in a room, look for it on the other routes this often
     peer: {},                               // options passed to new Peer() (host, port, path, secure... for a custom PeerJS server)
-    peerLib: [here + 'peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
+    // the copy next to this file (pasted into a built page, that's the repo's copy as seen from a game folder), then CDNs
+    peerLib: [here ? here + 'peerjs.min.js' : '../libs/netroom/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
     ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }],   // for WebRTC links
     hostTimeout: 11000,                     // a player silent this long no longer counts as present (so can't be host)
     tick: 2500                              // how often everyone says hello and the host re-sends the state
@@ -618,8 +619,12 @@
   function picker(room, o = {}) {
     const sel = document.createElement('select');
     sel.className = o.className || 'netroom-picker'; sel.title = o.title || 'How to connect (Auto picks one that works)';
+    let shown = '';
     const fill = () => {
       const net = room && room.net, cur = net ? net.route : null, auto = !(net ? net.forced() : preferred());
+      const key = [auto, cur, net ? net.forced() : preferred(), ...routeOrder().map(r => r.name)].join('|');
+      if (key === shown) return;           // unchanged: leave the options alone (an open drop-down stays open)
+      shown = key;
       const opt = (v, t) => { const e = document.createElement('option'); e.value = v; e.textContent = t; return e; };
       sel.replaceChildren(opt('auto', 'Auto' + (auto && cur ? ' (' + cur + ')' : '')),
         ...routeOrder().filter(r => LINKS[r.type]).map(r => opt(r.name, r.name + (!auto && cur === r.name ? ' \u2713' : ''))));
@@ -786,7 +791,9 @@
     };
   }
 
-  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng, MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
+  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng,
+    myId: (app = 'randomgame') => myId(app),   // this tab's player id for an app (kept across reloads)
+    MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
   root.NetRoom = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

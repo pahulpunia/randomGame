@@ -77,7 +77,8 @@ export async function newPage(browser, view = 'desktop', { init = [] } = {}) {
 let shared = null;
 export async function pageUrl(target, { serve = true } = {}) {
   if (/^(https?|file):/.test(target)) return target;
-  const [p, q = ''] = target.split(/(?=[?#])/);
+  const cut = target.search(/[?#]/);               // keep the whole query + hash ('x.html#/game?room=AB')
+  const p = cut < 0 ? target : target.slice(0, cut), q = cut < 0 ? '' : target.slice(cut);
   let abs = path.resolve(fs.existsSync(path.resolve(p)) ? path.resolve(p) : path.join(REPO_ROOT, p));
   if (!fs.existsSync(abs)) throw new Error('No such page: ' + target);
   if (fs.statSync(abs).isDirectory()) abs = path.join(abs, 'index.html');

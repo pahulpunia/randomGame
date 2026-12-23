@@ -52,10 +52,11 @@ js_data = 'const DATA = ' + json.dumps(data, separators=(',', ':')) + ';\nDATA.w
 js_data += 'const OUTLIER_DATA = "' + open(D + 'outlier2.b64').read().strip() + '";\n'
 order = ['icons.js', 'core.js', 'guesswork.js', 'linkup.js', 'wordweave.js', 'honeycomb.js', 'pocket_order', 'foursides.js', 'mosaic.js', 'sudoku.js', 'domino.js']
 parts = []
+NETROOM = os.path.join(HERE, '..', 'libs', 'netroom', 'netroom.js')   # multiplayer rooms (shared with other games)
 for f in ['icons.js', 'core.js']:
     parts.append(open(os.path.join(SRC, f)).read())
 parts.append(js_data)
-for f in ['guesswork.js', 'fourfold.js', 'linkup.js', 'outlier.js', 'wordweave.js', 'honeycomb.js', 'crossword.js', 'foursides.js', 'swapgrid.js', 'rungs.js', 'sixteen.js', 'mosaic.js', 'sudoku.js', 'domino.js', 'crowns.js', 'halves.js', 'trail.js', 'pipeline.js', 'pixellogic.js', 'games_extra.js', 'quizzes.js', 'net.js', 'mp.js', 'mp_games.js']:
+for f in ['guesswork.js', 'fourfold.js', 'linkup.js', 'outlier.js', 'wordweave.js', 'honeycomb.js', 'crossword.js', 'foursides.js', 'swapgrid.js', 'rungs.js', 'sixteen.js', 'mosaic.js', 'sudoku.js', 'domino.js', 'crowns.js', 'halves.js', 'trail.js', 'pipeline.js', 'pixellogic.js', 'games_extra.js', 'quizzes.js', NETROOM, 'mp.js', 'mp_games.js']:
     parts.append(open(os.path.join(SRC, f)).read())
 parts.append("initTheme();\napplySettings();\nApp.start();\n")
 css = open(os.path.join(SRC, 'style.css')).read()

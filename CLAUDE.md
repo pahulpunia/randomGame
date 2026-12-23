@@ -27,7 +27,7 @@ Each game's README explains its files. Never edit a built `index.html` by hand.
 
 ```sh
 node libs/tools/pagetest.mjs "Puzzle Hub" --view both --small   # screenshots (--small: half size, fewer tokens) + every page error
-node "Game Name/test.mjs"                                        # games with their own test (Grinwells, games from newgame.mjs)
+node "Game Name/test.mjs"                                        # games with their own test (Grinwells, Puzzle Hub, newgame.mjs games)
 node libs/exact-cover/test.mjs                                   # puzzles: exactly one solution
 ```
 

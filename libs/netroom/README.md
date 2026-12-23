@@ -61,6 +61,7 @@ room.act({ move: 5 });       // anyone: sent to the host, which runs reduce() an
 - `room.now()` is the host's clock as estimated from the state messages. Deadlines your `reduce` sets with `Date.now()` (it runs on the host) should be counted down with `room.now()`, so timers agree on every screen.
 - The host is whoever joined earliest and is still here. If they leave or lose connection for 11 s, the next player becomes host and carries on from their copy. Reloading the page keeps your id (sessionStorage), so you keep your seat.
 - `room.emit(data)` + `opts.onEvent(data, fromId)` (5th argument of `session`) send quick messages that aren't part of the state, like cursors or emotes.
+- `NetRoom.myId(app)` is this tab's player id for an app (the same one `session` uses), `NetRoom.newCode()` a fresh room code.
 - `room.net.route` is the route in use (null while it looks), `room.net.upCount()` is 1 when it's connected, `room.net.routes()` lists every route with `{ name, type, ready, up, active }`.
 - `NetRoom.picker(room)` returns a `<select>` ("Auto (EMQX)", "HiveMQ", ...) that saves the player's choice in this browser and switches the room; call its `refresh()` when `onChange` gets `'links'`. Or do it yourself: `NetRoom.prefer('HiveMQ')` (or `'auto'`) before opening, `room.net.use('HiveMQ')` in a room.
 - `NetRoom.local(Game, ['Ann', 'Bob'], onChange)` gives the same interface for passing one device around, with no network.
@@ -92,4 +93,4 @@ its host picked by hand, that two players meet on the route both can reach, that
 player along, that losing the route in use mid-game moves both to another, and host hand-over. Test pages point
 at the local relays with `NetRoom.configure({ routes: [{ name: 'Local', type: 'mqtt', url: 'ws://127.0.0.1:9101/mqtt' }] })`.
 
-Used by Doodle Party and Grinwell's (real-time: `NetRoom.open`, see `Grinwells/src/30a_net.js`). Puzzle Hub still has its own built-in copy of the older all-at-once code (`ph:` storage keys).
+Used by Puzzle Hub (`src/mp.js`, pasted in by its `build.py`), Doodle Party and Grinwell's (real-time: `NetRoom.open`, see `Grinwells/src/30a_net.js`).

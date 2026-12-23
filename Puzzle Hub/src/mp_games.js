@@ -181,7 +181,7 @@
       <p>Create a room and share the code with up to five friends.</p>`,
     init(players, r, prev) {
       const boards = {}; players.forEach(p => { boards[p.id] = []; });
-      return { secret: ANSWERS[Math.floor(r() * ANSWERS.length)], round: randId(6), boards, out: {}, winner: null, wins: prev ? Object.assign({}, prev.wins) : {} };
+      return { secret: ANSWERS[Math.floor(r() * ANSWERS.length)], round: NetRoom.randId(6), boards, out: {}, winner: null, wins: prev ? Object.assign({}, prev.wins) : {} };
     },
     reduce(s, a, pid) {
       const w = String(a.guess || '').toLowerCase();
