@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icons · randomGame</title>
+<link rel="icon" href="../../assets/favicon.svg">
+<style>
+  :root { --bg: #14161b; --panel: #1d2027; --line: #2c313b; --ink: #e8e9ee; --dim: #8d93a3; --accent: #ffc94d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  h1 { font-size: 19px; margin: 0 8px 0 0; letter-spacing: .02em; }
+  h1 small { color: var(--dim); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  input[type=search] { flex: 1 1 220px; min-width: 0; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 9px 12px; font: inherit; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { background: var(--panel); color: var(--dim); border: 0; padding: 8px 12px; font: inherit; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: #2b303a; color: var(--ink); }
+  label.ctl { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); font-size: 13px; }
+  input[type=color] { width: 30px; height: 26px; border: 0; padding: 0; background: none; }
+  main { padding: 16px 18px 60px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 26px 0 10px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .cell { background: var(--panel); border: 1px solid transparent; border-radius: 10px; padding: 14px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; color: var(--fg, var(--ink)); }
+  .cell:hover { border-color: var(--line); background: #232731; }
+  .cell span { font-size: 11px; color: var(--dim); text-align: center; word-break: break-word; line-height: 1.2; }
+  .cell svg { display: block; }
+  .none { color: var(--dim); padding: 30px 0; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: #2b303a; color: var(--ink); padding: 10px 14px; border-radius: 10px; font-size: 13px; opacity: 0; transition: .2s; pointer-events: none; max-width: 92vw; white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  .note { color: var(--dim); font-size: 13px; max-width: 70ch; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Icons <small id="count"></small></h1>
+  <input type="search" id="q" placeholder="Search names and tags: heart, arrow, delete, food..." autofocus>
+  <div class="seg" role="group" aria-label="Style">
+    <button id="bOut" aria-pressed="true">Outline</button><button id="bFill" aria-pressed="false">Filled</button>
+  </div>
+  <label class="ctl">Size <input type="range" id="size" min="16" max="64" value="28"></label>
+  <label class="ctl">Line <input type="range" id="stroke" min="1" max="3" step="0.25" value="2"></label>
+  <label class="ctl">Colour <input type="color" id="color" value="#e8e9ee"></label>
+</header>
+<main>
+  <p class="note">Click an icon to copy its name; Shift-click copies a code snippet. Tabler Icons (MIT), picked for games.
+    How to use them: <code>libs/icons/README.md</code>. "Filled" shows the filled version where there is one.</p>
+  <div id="sets"></div>
+  <h2>Copied from the games</h2>
+  <p class="note">Generic icons the games already draw (own style, not part of the set above): plain files in <code>libs/icons/games/</code>.</p>
+  <div class="grid" id="games"></div>
+</main>
+<div id="toast"></div>
+<script src="icons.js"></script>
+<script src="all.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let filled = false, meta = null;
+const GAME_ICONS = ['doodle-book', 'doodle-brush', 'doodle-check', 'doodle-clear', 'doodle-copy', 'doodle-crown', 'doodle-dice', 'doodle-eraser', 'doodle-fill', 'doodle-guess', 'doodle-mute', 'doodle-pencil', 'doodle-phone', 'doodle-sound', 'doodle-undo', 'game2d-rotate-phone', 'home-download', 'home-play', 'home-search', 'puzzlehub-back', 'puzzlehub-backspace', 'puzzlehub-calendar', 'puzzlehub-gear', 'puzzlehub-help', 'puzzlehub-moon', 'puzzlehub-stats', 'puzzlehub-sun'];
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1600); }
+function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => {}); toast('copied: ' + t); }
+function render() {
+  const q = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const size = +$('size').value, stroke = +$('stroke').value, color = $('color').value;
+  document.body.style.setProperty('--fg', color);
+  const names = Icons.names(filled);
+  const hit = (n, w) => n.includes(w) || (meta && meta[n] && ((meta[n].t || []).some(t => String(t).toLowerCase().includes(w)) || (meta[n].c || '').toLowerCase() === w));
+  const shown = names.filter(n => q.every(w => hit(n, w)));
+  // group by category (when meta.json could be loaded; it can't from a file opened off disk)
+  const groups = {};
+  for (const n of shown) (groups[meta && meta[n] ? meta[n].c || 'Other' : 'All'] ||= []).push(n);
+  const html = Object.keys(groups).sort().map(c => `<h2>${c} <span style="opacity:.6">${groups[c].length}</span></h2><div class="grid">` +
+    groups[c].map(n => `<div class="cell" data-n="${n}" title="${n}">${Icons.svg(n, { filled, size, stroke })}<span>${n}</span></div>`).join('') + '</div>').join('');
+  $('sets').innerHTML = html || '<div class="none">No icons match.</div>';
+  $('count').textContent = `${shown.length} of ${Icons.names().length}` + (filled ? ' with a filled version' : '');
+}
+$('sets').addEventListener('click', e => {
+  const c = e.target.closest('.cell'); if (!c) return; const n = c.dataset.n;
+  copy(e.shiftKey ? `Icons.svg('${n}'${filled ? ', { filled: true }' : ''})` : n);
+});
+for (const id of ['q', 'size', 'stroke', 'color']) $(id).addEventListener('input', render);
+$('bOut').onclick = () => { filled = false; $('bOut').setAttribute('aria-pressed', 'true'); $('bFill').setAttribute('aria-pressed', 'false'); render(); };
+$('bFill').onclick = () => { filled = true; $('bFill').setAttribute('aria-pressed', 'true'); $('bOut').setAttribute('aria-pressed', 'false'); render(); };
+$('games').innerHTML = GAME_ICONS.map(n => `<div class="cell" title="games/${n}.svg" style="background:#7d8394"><img src="games/${n}.svg" width="28" height="28" alt=""><span style="color:#1b1d22">${n}</span></div>`).join('');
+$('games').addEventListener('click', e => { const c = e.target.closest('.cell'); if (c) copy('libs/icons/' + c.title); });
+render();
+fetch('meta.json').then(r => r.json()).then(m => { meta = m.icons; render(); }).catch(() => {});
+</script>
+</body>
+</html>
