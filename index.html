@@ -115,8 +115,8 @@ footer a{color:inherit}
         <p class="sub">Pick one and play. <span class="count" id="count"></span></p>
       </div>
     </div>
-    <label class="search">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <label class="search"><!-- icons on this page: libs/icons (Tabler: search, filled player-play, download) -->
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
       <input id="q" type="search" placeholder="Find a game" autocomplete="off" aria-label="Find a game">
     </label>
   </header>
@@ -297,7 +297,7 @@ footer a{color:inherit}
           ${g.previews.length ? `<video data-clips="${esc(JSON.stringify(g.previews))}" muted ${g.previews.length === 1 ? 'loop' : ''} playsinline preload="none" aria-hidden="true"></video>` : ''}
           ${g.cover || g.previews.length ? '<div class="shade"></div>' : ''}
           <div class="big" ${g.cover || g.previews.length ? 'style="color:#fff"' : ''}>${esc(g.title)}</div>
-          <div class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>
+          <div class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"/></svg></div>
         </div>
         <div class="meta">
           ${g.tagline ? `<p class="tagline">${esc(g.tagline)}</p>` : ''}
@@ -305,7 +305,7 @@ footer a{color:inherit}
         </div>
       </a>
       ${g.download.length ? `<button class="dl" type="button" data-folder="${esc(g.folder)}" title="${g.download.length > 1 ? 'Download a .zip to play offline' : 'Download one .html file to play offline'}">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg>
         <span>Download</span></button>` : ''}
       </div>`;
     }).join('');
