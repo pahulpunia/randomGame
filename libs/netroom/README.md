@@ -91,4 +91,4 @@ its host picked by hand, that two players meet on the route both can reach, that
 player along, that losing the route in use mid-game moves both to another, and host hand-over. Test pages point
 at the local relays with `NetRoom.configure({ routes: [{ name: 'Local', type: 'mqtt', url: 'ws://127.0.0.1:9101/mqtt' }] })`.
 
-Puzzle Hub still has its own built-in copy of the older all-at-once code (`ph:` storage keys); Grinwell's has its own WebTorrent code (`Grinwells/src/30a_net.js`).
+Used by Doodle Party and Grinwell's (real-time: `NetRoom.open`, see `Grinwells/src/30a_net.js`). Puzzle Hub still has its own built-in copy of the older all-at-once code (`ph:` storage keys).
