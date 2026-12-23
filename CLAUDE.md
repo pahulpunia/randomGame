@@ -23,7 +23,7 @@ with screenshots, which are the ground truth, even when they contradict what you
 
 ```sh
 node libs/tools/pagetest.mjs "Puzzle Hub" --view both            # screenshots + every page error
-node libs/tools/pagetest.mjs Grinwells --wait 4000 --view 1280x720
+node Grinwells/test.mjs                                           # Grinwell's: render budgets, culling, overlay
 node libs/exact-cover/test.mjs                                    # check a puzzle is uniquely solvable: libs/exact-cover
 node libs/game2d/test.mjs                                         # after changing libs/game2d (record previews: libs/game2d/record.mjs)
 node libs/tools/test.mjs                                          # after changing libs/tools/build.mjs or newgame.mjs

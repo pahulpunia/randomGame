@@ -45,14 +45,17 @@ if(GL2&&typeof THREE!=='undefined'){try{
 function t3Draw(o,nl){if(!T3.on||!T3.scene.children.length)return;const c=T3.cam,s=o.spot,r=T3.r;
  c.projectionMatrix.fromArray(PJ);c.projectionMatrixInverse.copy(c.projectionMatrix).invert();c.matrixWorldInverse.fromArray(VW);c.matrixWorld.copy(c.matrixWorldInverse).invert();
  T3.scene.fog.density=o.fog||1e-4;T3.amb.color.setRGB(o.amb[0],o.amb[1],o.amb[2]);
+ // only what the camera can see (16a_view-culling.js)
+ for(const m of T3.scene.children){if(!m.isMesh)continue;const g=m.geometry;if(g&&!g.boundingSphere)g.computeBoundingSphere();
+  m.visible=visAt(m.position.x,m.position.z,(g&&g.boundingSphere?g.boundingSphere.radius*m.scale.x:1)+0.3);}
  for(let i=0;i<16;i++){const p=T3.pts[i];if(i<nl){p.position.set(LPOS[i*3],LPOS[i*3+1],LPOS[i*3+2]);p.color.setRGB(LCOL[i*3],LCOL[i*3+1],LCOL[i*3+2]);p.distance=LRNG[i];}else{p.color.setRGB(0,0,0);p.distance=1e-3;}}
  const sp=T3.spot;if(s){const ao=Math.acos(clamp(s.co,-1,1)),ai=Math.acos(clamp(s.ci,-1,1));sp.position.set(s.x,s.y,s.z);sp.target.position.set(s.x+s.dx,s.y+s.dy,s.z+s.dz);
   sp.color.setRGB(s.col[0],s.col[1],s.col[2]);sp.distance=s.rng;sp.angle=ao;sp.penumbra=clamp(1-ai/ao,0,1);}else sp.color.setRGB(0,0,0);
  // a three.js render target standing in for the game's scene framebuffer (never resized or disposed: that would
  // delete the game's framebuffer; a new one is made when the size changes)
  if(!T3.rt||T3.rt.width!==RW||T3.rt.height!==RH){if(T3.rt)r.properties.remove(T3.rt);T3.rt=new THREE.WebGLRenderTarget(RW,RH);}
- r.properties.get(T3.rt).__webglFramebuffer=FBO.fb;
+ r.properties.get(T3.rt).__webglFramebuffer=FBO.draw;
  r.resetState();r.setRenderTarget(T3.rt);r.render(T3.scene,c);r.resetState();
  // and back to the game's state
- gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.fb);gl.viewport(0,0,RW,RH);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.draw);gl.viewport(0,0,RW,RH);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);
  gl.useProgram(MP.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);shadowBind();}

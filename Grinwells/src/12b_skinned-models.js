@@ -93,6 +93,10 @@ function skinBuffers(sk,buf){const m=sk.man,nv=m.nv,ni=m.ni;let o=0;
  const mo=MOUTH[sk.id];let IX=idx,PP=P,NN=Nn,WW=W,JJ=J,SS=S;
  if(mo&&mo.cut){const r=mouthCut(m,mo,nv,P,Nn,W,J,S,idx);IX=r.idx;PP=r.P;NN=r.N;WW=r.W;JJ=r.J;SS=r.S;sk.nv=PP.length/3;sk.ni=IX.length;}
  sk.P=PP;sk.N=NN;sk.W=WW;sk.J=JJ;sk.out=new Float32Array(sk.nv*6);
+ // a bounding sphere around the rest pose (with room for raised arms), in the root's space: lets the shadow maps skip
+ // a mascot that's out of a light's reach (15b_shadows.js)
+ {const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<PP.length;i+=3)for(let c=0;c<3;c++){const v=PP[i+c];if(v<lo[c])lo[c]=v;if(v>hi[c])hi[c]=v;}
+  sk.bc=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];sk.br=Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*0.65;}
  sk.vbS=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbS);gl.bufferData(gl.ARRAY_BUFFER,SS,gl.STATIC_DRAW);
  sk.vbD=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.bufferData(gl.ARRAY_BUFFER,sk.out.byteLength,gl.DYNAMIC_DRAW);
  sk.ibo=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sk.ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,IX,gl.STATIC_DRAW);

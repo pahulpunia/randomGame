@@ -82,7 +82,11 @@ function shadowTree(n){if(n.hide||n.noSh)return;const u=SHD.prog.u,g=n.g;
    keep=shIn(w[0]*c[0]+w[4]*c[1]+w[8]*c[2]+w[12],w[1]*c[0]+w[5]*c[1]+w[9]*c[2]+w[13],w[2]*c[0]+w[6]*c[1]+w[10]*c[2]+w[14],g.br*Math.hypot(w[0],w[1],w[2])+0.05);}
   if(keep){gl.uniformMatrix4fv(u.uM,false,n.wm);drawG(g);}}
  for(const k of n.kids)shadowTree(k);
- if(n.sk&&n.sk.ready){const sk=n.sk;gl.uniformMatrix4fv(u.uM,false,n.wm);gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sk.ibo);
+ if(n.sk&&n.sk.ready){const sk=n.sk,w=n.wm,c=sk.bc;
+  // skinned mascots out of this light's reach or this face are skipped like everything else (they used to be drawn
+  // into all 18 cube faces every frame, wherever they stood: most of the frame's vertex work)
+  if(c&&!shIn(w[0]*c[0]+w[4]*c[1]+w[8]*c[2]+w[12],w[1]*c[0]+w[5]*c[1]+w[9]*c[2]+w[13],w[2]*c[0]+w[6]*c[1]+w[10]*c[2]+w[14],sk.br*Math.hypot(w[0],w[1],w[2])))return;
+  gl.uniformMatrix4fv(u.uM,false,n.wm);gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sk.ibo);
   gl.drawElements(gl.TRIANGLES,sk.ni,gl.UNSIGNED_SHORT,0);gl.bindBuffer(gl.ARRAY_BUFFER,DVBO);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}}
 // After the lights are packed for the main shader: which packed light each cube belongs to, and the maps bound.
 function shadowUniforms(nl,LPK){const u=MP.u;gl.uniform1f(u.uSOn,SHD.spot?1:0);if(SHD.spot)gl.uniformMatrix4fv(u.uSMat,false,SHD.smat);

@@ -52,6 +52,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/12c_guard-model.js` | The night guard model other players see in multiplayer (one colour per player) and its walking and torch poses. |
 | `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/15b_shadows.js` | Real shadows on the Clear picture style (see [Lighting and shadows](#lighting-and-shadows)). |
+| `src/16a_view-culling.js` | What the camera can see: rays over the tile map mark the tiles in view, and only those rooms, props, mascots and lights get drawn (see [Speed](#speed)). |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
 | `src/17b_desk-instruments.js` | The office wall clock and power panel (live textures), and the child's drawing. |
@@ -66,6 +67,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/25b_events.js` | Scripted night events (camera stare, the figure in the dining room, the cut-off call, the arcade, the lights going out, the surge, messages on the cameras, the finale) and the tapes. |
 | `src/26_hud-drawing.js` – `27_render-states.js` | HUD, camera tablet, boot screen, title, menu, newspaper night intros, gameplay, jumpscares, game over and win screens. |
 | `src/28_audio.js` – `31_loop.js` | Procedural and recorded audio (positional loops, occlusion), input, DOM menus, main loop. |
+| `src/31a_stats-overlay.js` | The F3 stats overlay: fps, resolution, draw calls, vertices, lights, shadow lights, what's in view. |
 | `src/30a_net.js` | Multiplayer: room codes over WebTorrent trackers, WebRTC data channels, the lobby, host snapshots and player inputs, co-op targeting and kills, the versus mascot controls, other players' torches and name tags. |
 | `assets/sfx/` | Recorded sound effects (small mono MP3s) and their loop points. |
 | `assets/tex/` | Tiny raw photo maps used as grime, grain and rust layers on the pixel textures. |
@@ -84,6 +86,10 @@ Requires [Node.js](https://nodejs.org) (no npm packages needed).
 node build.js          # writes index.html
 node build.js --watch  # rebuilds whenever something in src/ changes
 ```
+
+`node Grinwells/test.mjs` (from the repo root, about 2 minutes) boots the game on Clear, starts night 1 and checks
+the renderer's work in fixed views against budgets, that view culling leaves the picture unchanged, the F3 overlay
+and the lost-graphics message.
 
 The build also checks the combined script for syntax errors and reports which source file they're in, and inlines everything in `assets/` and three.js (`../libs/three/three.global.min.js`, from the repo root) so `index.html` stays a single file.
 
@@ -110,6 +116,20 @@ The phone calls and Harold's tapes are spoken, and Gus's broken voice box now an
 Every light in `LIGHTS` (`src/06_lights.js`) is a point light the shader adds up per pixel (up to 16 at a time, the ones reaching closest to the camera), plus your flashlight. A light can carry a `box` (x0, z0, x1, z1) that it never reaches past: the office's ceiling light has one, so the office is bright while the halls just outside stay dark. Your eyes adjust too (`eyeAdapt`): standing in a bright spot darkens the picture a little, so the dark outside looks darker still, and stepping out of the light takes a couple of seconds to adjust back.
 
 On the **Clear** picture style (WebGL2), lights cast real shadows (`src/15b_shadows.js`): one depth map from your flashlight, and depth cube maps for the three room lights that matter most to the view (bright, close, in front of you). Everything solid casts them: the building, props and doors, the mascots and the scanned props. The building and scanned props never move, so each light draws them once into its own cached cube; every frame that is copied in and only the things that can move are drawn on top, and only the parts within the light's reach (each mesh part has a bounding sphere). The other picture styles keep the old flat shadows under the mascots, and so does Clear when the automatic resolution drops: below 85% only the flashlight casts shadows, below 55% none do.
+
+## Speed
+
+- **View culling** (`src/16a_view-culling.js`): the walls are floor-to-ceiling, so every frame about 1,000 rays go
+  round the camera over the tile map and mark the tiles they reach (and their neighbours). The building is stored
+  room by room and only the rooms with a marked tile are drawn, nearest first; props, mascots (and their skinning)
+  and three.js meshes off the marked tiles are skipped, and only lights whose light map reaches a marked tile go to
+  the shader. From the office that's about a quarter of the vertices, and 8 of the 17 lights.
+- **Shadows** skip anything out of a light's reach, the skinned mascots included (they used to be drawn into all 18
+  cube faces every frame).
+- **Anti-aliasing**: on Clear on a computer with WebGL2, the scene is drawn 4x multisampled and resolved before the
+  picture effects; it's dropped once the automatic resolution steps down.
+- **F3** (or `?stats` in the address) shows fps, resolution, draw calls, vertices, lights, shadow lights and what's in
+  view. If the browser takes the graphics away (low memory), the game pauses and offers a reload.
 
 ## three.js
 

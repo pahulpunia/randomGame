@@ -28,9 +28,22 @@ function mkTarget(w,h,depth){const tex=gl.createTexture();gl.bindTexture(gl.TEXT
  const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);let rb=null;
  if(depth){rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{tex,fb,rb,w,h};}
-function freeTarget(t){if(!t)return;gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb);}
+function freeTarget(t){if(!t)return;gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb);
+ if(t.ms){gl.deleteFramebuffer(t.ms.fb);gl.deleteRenderbuffer(t.ms.cr);gl.deleteRenderbuffer(t.ms.dr);}}
+// Anti-aliasing on CLEAR (WebGL2, computers): the scene is drawn into a 4x multisampled buffer (FBO.draw) and
+// resolved into FBO.tex before bloom and the picture effects (msResolve). Dropped as soon as the automatic resolution
+// steps down, and on phones (memory), and in the other picture styles (they're soft or chunky on purpose).
+function mkMS(w,h){if(!GL2)return null;const s=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);if(s<2)return null;
+ const fb=gl.createFramebuffer(),cr=gl.createRenderbuffer(),dr=gl.createRenderbuffer();
+ gl.bindRenderbuffer(gl.RENDERBUFFER,cr);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,s,gl.RGBA8,w,h);
+ gl.bindRenderbuffer(gl.RENDERBUFFER,dr);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,s,gl.DEPTH_COMPONENT24,w,h);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,cr);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dr);
+ const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+ if(!ok){gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(cr);gl.deleteRenderbuffer(dr);return null;}return{fb,cr,dr,s};}
+function msResolve(){if(!FBO||!FBO.ms)return;gl.bindFramebuffer(gl.READ_FRAMEBUFFER,FBO.ms.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,FBO.fb);
+ gl.blitFramebuffer(0,0,RW,RH,0,0,RW,RH,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
 function makeFBO(){freeTarget(FBO);if(BLM){freeTarget(BLM.a);freeTarget(BLM.b);}
- FBO=mkTarget(RW,RH,true);const bw=Math.ceil(RW/4),bh=Math.ceil(RH/4);BLM={a:mkTarget(bw,bh,false),b:mkTarget(bw,bh,false),w:bw,h:bh};}
+ FBO=mkTarget(RW,RH,true);FBO.ms=GFXK==='clear'&&GFXC.res&&RES_K>=1&&!TOUCH?mkMS(RW,RH):null;FBO.draw=FBO.ms?FBO.ms.fb:FBO.fb;const bw=Math.ceil(RW/4),bh=Math.ceil(RH/4);BLM={a:mkTarget(bw,bh,false),b:mkTarget(bw,bh,false),w:bw,h:bh};}
 // The 3D view renders at roughly 240 lines and is scaled up by a whole number, so every game pixel is the same size on screen.
 const TARGET_H=240;
 function resize(){const iw=innerWidth||640,ih=innerHeight||360,k=Math.max(1,Math.round(ih/TARGET_H));H=clamp(Math.floor(ih/k),150,320);W=Math.floor(clamp(iw/k,H*1.2,H*2.3)/2)*2;

@@ -5,6 +5,14 @@ let gl=null;
 {const A={antialias:false,alpha:false,depth:true,stencil:false,premultipliedAlpha:false,powerPreference:'high-performance'};
  try{gl=glc.getContext('webgl2',A)||glc.getContext('webgl',A)||glc.getContext('experimental-webgl');}catch(e){gl=null;}}
 const GL2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;
+// The browser can take the graphics context away (a driver reset, a phone low on memory, a long time in the
+// background). Rebuilding every GPU resource isn't worth it here: pause, explain, and reload on request (nights
+// survived are saved; the night in progress restarts).
+glc.addEventListener('webglcontextlost',e=>{e.preventDefault();try{if(STATE==='play'&&!paused)setPause(true);}catch(x){}
+ let m=$('ctxlost');if(!m){m=document.createElement('div');m.id='ctxlost';
+  m.style.cssText='position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.86);color:#e6e2d6;font:16px/1.4 system-ui,sans-serif;text-align:center;padding:20px';
+  m.innerHTML='<div style="font-size:20px;font-weight:700">The graphics stopped working</div><div style="max-width:30em;opacity:.85">The browser reset the 3D graphics (this can happen when the computer or phone runs low on memory). Your saved nights are kept; the night you were on starts again.</div>';
+  const b=document.createElement('button');b.textContent='RELOAD';b.style.cssText='font:inherit;font-weight:700;padding:10px 22px;border-radius:8px;border:0;background:#e6e2d6;color:#111;cursor:pointer';b.onclick=()=>location.reload();m.appendChild(b);document.body.appendChild(m);}},false);
 function fatal(msg){const e=$('err');e.textContent=msg;e.style.display='block';showOv('menu',true);['bNew','bCont','bHelp'].forEach(id=>{const b=$(id);if(b)b.disabled=true;});}
 if(!gl){fatal("Your browser couldn't start WebGL, which this game needs for its 3D graphics. Try another browser, or turn on hardware acceleration.");return;}
 const PREC=`#ifdef GL_FRAGMENT_PRECISION_HIGH
