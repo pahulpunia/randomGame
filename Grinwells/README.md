@@ -52,6 +52,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/12c_guard-model.js` | The night guard model other players see in multiplayer (one colour per player) and its walking and torch poses. |
 | `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/15b_shadows.js` | Real shadows on the Clear picture style (see [Lighting and shadows](#lighting-and-shadows)). |
+| `src/16b_light-masks.js` | Each light's mask over the floor plan, so unshadowed lights don't shine through walls. |
 | `src/16a_view-culling.js` | What the camera can see: rays over the tile map mark the tiles in view, and only those rooms, props, mascots and lights get drawn (see [Speed](#speed)). |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
@@ -124,6 +125,9 @@ On the **Clear** picture style (WebGL2), lights cast real shadows (`src/15b_shad
   room by room and only the rooms with a marked tile are drawn, nearest first; props, mascots (and their skinning)
   and three.js meshes off the marked tiles are skipped, and only lights whose light map reaches a marked tile go to
   the shader. From the office that's about a quarter of the vertices, and 8 of the 17 lights.
+- **Lights stay in their rooms** (`src/16b_light-masks.js`): only three lights get shadow maps, so each light also has
+  a mask over the floor plan (4 samples a tile, 1 where a straight line from the light gets there); the shader
+  scales the light by it, so lamps no longer light the far side of their walls.
 - **Shadows** skip anything out of a light's reach, the skinned mascots included (they used to be drawn into all 18
   cube faces every frame).
 - **Anti-aliasing**: on Clear on a computer with WebGL2, the scene is drawn 4x multisampled and resolved before the

@@ -51,7 +51,7 @@ function drawScene(o){const u=MP.u;
   LPK[nl]=L;LPOS[nl*3]=L.x;LPOS[nl*3+1]=L.h;LPOS[nl*3+2]=L.z;LCOL[nl*3]=L.c[0]*m;LCOL[nl*3+1]=L.c[1]*m;LCOL[nl*3+2]=L.c[2]*m;LRNG[nl]=L.r;nl++;}
  for(let k=nl;k<16;k++){LCOL[k*3]=LCOL[k*3+1]=LCOL[k*3+2]=0;LRNG[k]=0.001;}LSTAT.n=nl;
  {let bi=-1;for(let i=0;i<nl;i++)if(LPK[i].box){bi=i;const b=LPK[i].box;gl.uniform4f(u.uLBox,b[0],b[1],b[2],b[3]);break;}gl.uniform1i(u.uLBI,bi);}
- shadowUniforms(nl,LPK);gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);gl.uniform1i(u.uNL,nl);
+ shadowUniforms(nl,LPK);lvUniforms(nl,LPK);gl.uniform3fv(u['uLPos[0]'],LPOS);gl.uniform3fv(u['uLCol[0]'],LCOL);gl.uniform1fv(u['uLRng[0]'],LRNG);gl.uniform1i(u.uNL,nl);
  {let nr=0;if(o.rs!==false)while(nr<3&&RSC[nr*3]>0)nr++;gl.uniform1i(u.uNR,nr);}
  const s=o.spot;if(s){gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform3fv(u.uSCol,s.col);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);}
  else{gl.uniform3f(u.uSPos,0,-50,0);gl.uniform3f(u.uSDir,0,-1,0);gl.uniform3f(u.uSCol,0,0,0);gl.uniform2f(u.uSCone,0.99,0.98);gl.uniform1f(u.uSRng,0.01);}

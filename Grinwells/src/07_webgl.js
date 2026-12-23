@@ -32,7 +32,7 @@ uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uni
 uniform vec3 uRPos[3];uniform vec3 uRDir[3];uniform vec3 uRCol[3];
 uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;uniform float uFade;
 uniform sampler2D uSM;uniform mat4 uSMat;uniform float uSOn;uniform samplerCube uPC0;uniform samplerCube uPC1;uniform samplerCube uPC2;
-uniform vec4 uLBox;uniform int uLBI;uniform int uPCI0;uniform int uPCI1;uniform int uPCI2;uniform vec2 uPNF0;uniform vec2 uPNF1;uniform vec2 uPNF2;
+uniform vec4 uLBox;uniform int uLBI;uniform sampler2D uLV;uniform vec2 uLC[16];uniform vec2 uLVS;uniform int uPCI0;uniform int uPCI1;uniform int uPCI2;uniform vec2 uPNF0;uniform vec2 uPNF1;uniform vec2 uPNF2;
 varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
 // shadows (15b_shadows.js): 1 = lit, 0 = in shadow. Cube maps hold each face's depth; four taps soften the edge
 float cubeSh(samplerCube t,vec3 d,vec2 nf){float z=max(abs(d.x),max(abs(d.y),abs(d.z)));float dz=((nf.y+nf.x)/(nf.y-nf.x)-2.0*nf.y*nf.x/((nf.y-nf.x)*z))*0.5+0.5;
@@ -43,7 +43,9 @@ float spotSh(vec3 p){vec4 q=uSMat*vec4(p,1.0);if(q.w<=0.0)return 1.0;vec3 m=q.xy
 void main(){if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
 vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*(uFade>0.5?vec3(vCol.g):vCol);vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
 vec3 n=normalize(vNrm);vec3 V=normalize(uEye-vPos);vec3 L=uAmb;vec3 S=vec3(0.0);
-for(int i=0;i<16;i++){if(i>=uNL)break;vec3 d=uLPos[i]-vPos;float d2=dot(d,d);if(d2>=uLRng[i]*uLRng[i])continue;float dl=sqrt(d2)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;if(i==uLBI){vec2 o2=max(uLBox.xy-vPos.xz,vPos.xz-uLBox.zw);a*=clamp(1.0-max(o2.x,o2.y)/0.6,0.0,1.0);if(a<=0.0)continue;}float nd=max(dot(n,l),0.0);
+for(int i=0;i<16;i++){if(i>=uNL)break;vec3 d=uLPos[i]-vPos;float d2=dot(d,d);if(d2>=uLRng[i]*uLRng[i])continue;float dl=sqrt(d2)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;if(i==uLBI){vec2 o2=max(uLBox.xy-vPos.xz,vPos.xz-uLBox.zw);a*=clamp(1.0-max(o2.x,o2.y)/0.6,0.0,1.0);if(a<=0.0)continue;}
+ // the light's mask (16b_light-masks.js): no light where a wall stands between it and this point
+ {vec2 lp=vPos.xz+n.xz*0.3;a*=dot(texture2D(uLV,vec2(lp.x*uLVS.x,(lp.y+uLC[i].x)*uLVS.y)),vec4(equal(vec4(uLC[i].y),vec4(0.0,1.0,2.0,3.0))));if(a<=0.0)continue;}float nd=max(dot(n,l),0.0);
  float sh=1.0;vec3 sp3=vPos+n*0.03-uLPos[i];if(i==uPCI0)sh=cubeSh(uPC0,sp3,uPNF0);else if(i==uPCI1)sh=cubeSh(uPC1,sp3,uPNF1);else if(i==uPCI2)sh=cubeSh(uPC2,sp3,uPNF2);
  L+=uLCol[i]*a*(nd*0.75*sh+0.25*(0.35+0.65*sh));if(sp>0.0)S+=uLCol[i]*a*nd*sh*pow(max(dot(n,normalize(l+V)),0.0),18.0);}
 vec3 sd=vPos-uSPos;float sl=length(sd)+0.0001;vec3 sn=sd/sl;float ca=dot(sn,uSDir);float cone=smoothstep(uSCone.y,uSCone.x,ca);
@@ -108,7 +110,7 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
-try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade','uLBox','uLBI','uSM','uSMat','uSOn','uPC0','uPC1','uPC2','uPCI0','uPCI1','uPCI2','uPNF0','uPNF1','uPNF2']);
+try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade','uLBox','uLBI','uSM','uSMat','uSOn','uPC0','uPC1','uPC2','uPCI0','uPCI1','uPCI2','uPNF0','uPNF1','uPNF2','uLV','uLC[0]','uLVS']);
  PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode','uDark','uHeat']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}
