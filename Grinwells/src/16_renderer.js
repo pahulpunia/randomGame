@@ -33,7 +33,7 @@ function drawDust(s){gl.useProgram(DUP.p);const u=DUP.u,k=0.2;gl.uniformMatrix4f
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,DUSTN);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(MP.p);}
 const LSTAT={n:0},LPK=[],LCAND=[];
 function drawScene(o){const u=MP.u;
- if(VIS_ON)visCompute(2.15/Math.max(o.fog||0.05,0.01)+2);
+ if(VIS_ON)visCompute(2.15/Math.max(o.fog||0.05,0.01)+2);beamNote(o);
  shadowPass(o);
  gl.bindFramebuffer(gl.FRAMEBUFFER,FBO.draw);gl.viewport(0,0,RW,RH);gl.clearColor(0.004,0.004,0.006,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(true);
@@ -74,13 +74,14 @@ function drawSilhouette(id,x,y,vy,face){const m=MODELS[id],r=m.root,sp=r.p.slice
  withPose(m,mm=>phantomPose(mm,id),()=>{r.p[0]=x;r.p[1]=vy;r.p[2]=y;r.r[1]=Math.atan2(Math.cos(face),Math.sin(face));gl.uniform1f(MP.u.uSil,1);drawTree(r,IDM);gl.uniform1f(MP.u.uSil,0);});
  r.p[0]=sp[0];r.p[1]=sp[1];r.p[2]=sp[2];r.r[0]=sr[0];r.r[1]=sr[1];r.r[2]=sr[2];}
 function fsTri(){gl.bindBuffer(gl.ARRAY_BUFFER,PBUF);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,3);}
-function bloomPass(){msResolve();gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);
+function bloomPass(){msResolve();BEAM.on=beamPass();gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,BLM.a.fb);gl.viewport(0,0,BLM.w,BLM.h);gl.useProgram(BRP.p);gl.bindTexture(gl.TEXTURE_2D,FBO.tex);gl.uniform1i(BRP.u.uS,0);gl.uniform2f(BRP.u.uTx,1/RW,1/RH);fsTri();
  gl.useProgram(BLP.p);gl.uniform1i(BLP.u.uS,0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,BLM.b.fb);gl.bindTexture(gl.TEXTURE_2D,BLM.a.tex);gl.uniform2f(BLP.u.uDir,1/BLM.w,0);fsTri();
  gl.bindFramebuffer(gl.FRAMEBUFFER,BLM.a.fb);gl.bindTexture(gl.TEXTURE_2D,BLM.b.tex);gl.uniform2f(BLP.u.uDir,0,1/BLM.h);fsTri();}
 function postPass(o){bloomPass();const u=PP.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RW,RH);gl.useProgram(PP.p);
- gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,BLM.a.tex);gl.uniform1i(u.uBloom,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FBO.tex);gl.uniform1i(u.uScene,0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,BLM.a.tex);gl.uniform1i(u.uBloom,1);
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,BEAM.on?BEAMT.tex:null);gl.uniform1i(u.uBeam,2);gl.uniform1f(u.uBeamK,BEAM.on?BEAM.k:0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FBO.tex);gl.uniform1i(u.uScene,0);
  gl.uniform2f(u.uRes,RW,RH);gl.uniform1f(u.uPx,RH/H);gl.uniform1f(u.uMode,GFXC.mode);gl.uniform1f(u.uTime,NOW%1000);gl.uniform1f(u.uCam,o.cam?1:0);gl.uniform1f(u.uStatic,o.st||0);gl.uniform1f(u.uRed,o.red||0);gl.uniform1f(u.uGlitch,o.glitch||0);
  gl.uniform1f(u.uGrain,(o.grain===undefined?0.035:o.grain)*GFXC.grain);gl.uniform1f(u.uLevels,GFXC.levels);gl.uniform1f(u.uBright,o.bright===undefined?1:o.bright);
  gl.uniform1f(u.uBloomK,o.bloom===undefined?0.85:o.bloom);gl.uniform1f(u.uCA,(o.ca===undefined?0.004:o.ca)*GFXC.ca);gl.uniform1f(u.uFear,o.fear||0);gl.uniform1f(u.uPulse,o.pulse||0);gl.uniform1f(u.uDark,o.dark||0);gl.uniform1f(u.uHeat,o.heat||0);

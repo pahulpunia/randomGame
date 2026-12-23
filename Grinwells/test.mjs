@@ -25,12 +25,14 @@ localStorage.setItem('grinwells-save', JSON.stringify({ max: 1, night: 1, gfx: '
   window.requestAnimationFrame = cb => { q.push(cb); return q.length; };
   window.__step = (n, ms = 1000 / 60) => { for (let i = 0; i < n; i++) { const cbs = q.splice(0); t += ms; for (const cb of cbs) cb(t); } };
   window.__frame = () => { for (const k in B) delete B[k]; window.__step(1); return { ...B }; };
+  // any WebGL error during a few frames (an incomplete framebuffer shows up as a black picture, not a page error)
+  window.__glErrors = (n) => { const gl = document.getElementById('gl').getContext('webgl2'); gl.getError(); const e = []; for (let i = 0; i < n; i++) { window.__step(1); const x = gl.getError(); if (x) e.push(x); } return e; };
 })();`;
 
 const browser = await launch();
 try {
   const { page, errors } = await newPage(browser, { width: 960, height: 540 }, { init: [INIT] });
-  await page.goto(await pageUrl('Grinwells/index.html'), { waitUntil: 'load', timeout: 120000 });
+  await page.goto(await pageUrl(process.env.GRIN_PAGE || 'Grinwells/index.html'), { waitUntil: 'load', timeout: 120000 });
   const step = (n, ms) => page.evaluate(([n, ms]) => window.__step(n, ms), [n, ms]);
   // boot -> menu -> night 1 -> office
   for (let i = 0; i < 12; i++) await step(10, 50);
@@ -41,11 +43,18 @@ try {
   await page.mouse.click(480, 270); await page.keyboard.press('Space');
   for (let i = 0; i < 16; i++) await step(10, 50);
   await step(40);
+  // wait for the photo-scanned props (three.js) to finish loading: they draw into the game's framebuffer
+  for (let i = 0; i < 40 && !(await page.evaluate(() => window.T3 && T3.scene.children.length > 30)); i++) await step(5);
   console.log('Office, night 1, CLEAR');
+  const glErr = await page.evaluate(() => window.__glErrors(5));
+  ok(!glErr.length, 'no WebGL errors over 5 frames' + (glErr.length ? ' (got ' + glErr.join(', ') + ')' : ''));
   const f = await page.evaluate(() => window.__frame());
   ok(f.verts < BUDGET.verts && f.draws < BUDGET.draws, `one frame: ${f.draws} draws, ${Math.round(f.verts / 1000)}k vertices (budget ${BUDGET.draws}, ${BUDGET.verts / 1000}k)`);
   ok((f.cube || 0) < BUDGET.shadowVerts, `shadow cube maps: ${Math.round((f.cube || 0) / 1000)}k vertices (budget ${BUDGET.shadowVerts / 1000}k)`);
-  await page.screenshot({ path: `${OUT}/office.png` });
+  const shotBuf = await page.screenshot({ path: `${OUT}/office.png` });
+  const mean = await page.evaluate(async (b64) => { const i = new Image(); await new Promise(r => { i.onload = r; i.src = 'data:image/png;base64,' + b64; });
+    const c = document.createElement('canvas'); c.width = 96; c.height = 54; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 96, 54); const d = x.getImageData(0, 0, 96, 54).data; let s = 0; for (let k = 0; k < d.length; k += 4) s += d[k] + d[k + 1] + d[k + 2]; return s / (d.length / 4) / 3; }, shotBuf.toString('base64'));
+  ok(mean > 12, `the office isn't black (mean brightness ${mean.toFixed(1)})`);
 
   // culling must not change the picture: same view with it off and on
   async function same(label) {

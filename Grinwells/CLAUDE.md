@@ -7,6 +7,9 @@ From the libs/ chat, 2026-12-23 (the owner asked for these renderer improvements
   lights don't pass through walls. `window.__view.masks=false` to compare.
 - `src/15b_shadows.js`: skinned mascots are culled per light and cube face (bounding sphere from `12b`).
 - Clear on desktop WebGL2: 4x MSAA scene buffer (`FBO.draw`, resolved in `bloomPass`); three.js draws into FBO.draw.
+- New `src/16c_beam.js`: flashlight beam (Clear, WebGL2), reads the scene depth (FBO.dtex, a texture now).
+- `07b_three.js`: three.js's render target is `depthBuffer:false`; three.js used to attach its own depth buffer to the
+  game's framebuffer, which broke the 4x MSAA one (WebGL error, black picture). The test now checks GL errors.
 - `src/31a_stats-overlay.js` (F3), lost-context message (`07_webgl.js`), `node Grinwells/test.mjs` (render budgets).
 - Multiplayer now runs on `libs/netroom` (`src/30a_net.js`: the tracker/WebRTC code became a small shim; the game
   protocol is unchanged, NET_V=4; `build.js` pastes netroom.js in; CONNECTION button in the room). Tested with

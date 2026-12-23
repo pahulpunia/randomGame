@@ -53,6 +53,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/15_screen-fbo.js` – `17_hud.js` | Picture settings and render targets, the renderer (shadows, silhouettes, bloom), 2D HUD drawing. |
 | `src/15b_shadows.js` | Real shadows on the Clear picture style (see [Lighting and shadows](#lighting-and-shadows)). |
 | `src/16b_light-masks.js` | Each light's mask over the floor plan, so unshadowed lights don't shine through walls. |
+| `src/16c_beam.js` | The flashlight beam in the air (Clear): ray marching against the scene depth and the torch's shadow map. |
 | `src/16a_view-culling.js` | What the camera can see: rays over the tile map mark the tiles in view, and only those rooms, props, mascots and lights get drawn (see [Speed](#speed)). |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
@@ -89,7 +90,7 @@ node build.js --watch  # rebuilds whenever something in src/ changes
 ```
 
 `node Grinwells/test.mjs` (from the repo root, about 2 minutes) boots the game on Clear, starts night 1 and checks
-the renderer's work in fixed views against budgets, that view culling leaves the picture unchanged, the F3 overlay
+for WebGL errors and a black picture, the renderer's work in fixed views against budgets, that view culling leaves the picture unchanged, the F3 overlay
 and the lost-graphics message.
 
 The build also checks the combined script for syntax errors and reports which source file they're in, and inlines everything in `assets/` and three.js (`../libs/three/three.global.min.js`, from the repo root) so `index.html` stays a single file.
@@ -130,6 +131,9 @@ On the **Clear** picture style (WebGL2), lights cast real shadows (`src/15b_shad
   scales the light by it, so lamps no longer light the far side of their walls.
 - **Shadows** skip anything out of a light's reach, the skinned mascots included (they used to be drawn into all 18
   cube faces every frame).
+- **Flashlight beam** (`src/16c_beam.js`): on Clear (WebGL2) a quarter-resolution pass marches each view ray through
+  the torch's cone up to the first surface (the scene's depth is a texture now), using the torch's shadow map, so
+  the dusty air glows in the beam and furniture and mascots cut shafts into it.
 - **Anti-aliasing**: on Clear on a computer with WebGL2, the scene is drawn 4x multisampled and resolved before the
   picture effects; it's dropped once the automatic resolution steps down.
 - **F3** (or `?stats` in the address) shows fps, resolution, draw calls, vertices, lights, shadow lights and what's in

@@ -53,7 +53,9 @@ function t3Draw(o,nl){if(!T3.on||!T3.scene.children.length)return;const c=T3.cam
   sp.color.setRGB(s.col[0],s.col[1],s.col[2]);sp.distance=s.rng;sp.angle=ao;sp.penumbra=clamp(1-ai/ao,0,1);}else sp.color.setRGB(0,0,0);
  // a three.js render target standing in for the game's scene framebuffer (never resized or disposed: that would
  // delete the game's framebuffer; a new one is made when the size changes)
- if(!T3.rt||T3.rt.width!==RW||T3.rt.height!==RH){if(T3.rt)r.properties.remove(T3.rt);T3.rt=new THREE.WebGLRenderTarget(RW,RH);}
+ // depthBuffer:false: otherwise three.js attaches a depth buffer of its own to the game's framebuffer the first time
+ // (replacing the game's depth texture, and breaking the multisampled one: a single-sample depth on a 4x framebuffer)
+ if(!T3.rt||T3.rt.width!==RW||T3.rt.height!==RH){if(T3.rt)r.properties.remove(T3.rt);T3.rt=new THREE.WebGLRenderTarget(RW,RH,{depthBuffer:false});}
  r.properties.get(T3.rt).__webglFramebuffer=FBO.draw;
  r.resetState();r.setRenderTarget(T3.rt);r.render(T3.scene,c);r.resetState();
  // and back to the game's state

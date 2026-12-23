@@ -1,5 +1,5 @@
 /* ================= SCREEN / FBO ================= */
-let W=320,H=180,SCALE=1,FBO=null,BLM=null,HIMG=null,HB=null;
+let W=320,H=180,SCALE=1,FBO=null,BLM=null,BEAMT=null,HIMG=null,HB=null;
 // W x H is the pixel-art HUD. The 3D view renders at RW x RH, which depends on the picture setting.
 let RW=320,RH=180;
 // Picture settings. res: 3D lines (0 = same as the HUD, nearest-neighbour upscale). mode picks the post effect.
@@ -26,9 +26,14 @@ const CUR={x:160,y:90};
 function mkTarget(w,h,depth){const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);let rb=null;
- if(depth){rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);}
- gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{tex,fb,rb,w,h};}
-function freeTarget(t){if(!t)return;gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb);
+ let dtex=null;
+ // WebGL2: depth in a texture (24 bit), so the flashlight beam (16c_beam.js) can read it; WebGL1: a 16-bit renderbuffer as before
+ if(depth&&GL2){dtex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,dtex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,dtex,0);gl.bindTexture(gl.TEXTURE_2D,null);}
+ else if(depth){rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{tex,fb,rb,dtex,w,h};}
+function freeTarget(t){if(!t)return;gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb);if(t.dtex)gl.deleteTexture(t.dtex);
  if(t.ms){gl.deleteFramebuffer(t.ms.fb);gl.deleteRenderbuffer(t.ms.cr);gl.deleteRenderbuffer(t.ms.dr);}}
 // Anti-aliasing on CLEAR (WebGL2, computers): the scene is drawn into a 4x multisampled buffer (FBO.draw) and
 // resolved into FBO.tex before bloom and the picture effects (msResolve). Dropped as soon as the automatic resolution
@@ -41,9 +46,9 @@ function mkMS(w,h){if(!GL2)return null;const s=Math.min(4,gl.getParameter(gl.MAX
  const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
  if(!ok){gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(cr);gl.deleteRenderbuffer(dr);return null;}return{fb,cr,dr,s};}
 function msResolve(){if(!FBO||!FBO.ms)return;gl.bindFramebuffer(gl.READ_FRAMEBUFFER,FBO.ms.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,FBO.fb);
- gl.blitFramebuffer(0,0,RW,RH,0,0,RW,RH,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
-function makeFBO(){freeTarget(FBO);if(BLM){freeTarget(BLM.a);freeTarget(BLM.b);}
- FBO=mkTarget(RW,RH,true);FBO.ms=GFXK==='clear'&&GFXC.res&&RES_K>=1&&!TOUCH?mkMS(RW,RH):null;FBO.draw=FBO.ms?FBO.ms.fb:FBO.fb;const bw=Math.ceil(RW/4),bh=Math.ceil(RH/4);BLM={a:mkTarget(bw,bh,false),b:mkTarget(bw,bh,false),w:bw,h:bh};}
+ gl.blitFramebuffer(0,0,RW,RH,0,0,RW,RH,gl.COLOR_BUFFER_BIT|(FBO.dtex?gl.DEPTH_BUFFER_BIT:0),gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+function makeFBO(){freeTarget(FBO);if(BLM){freeTarget(BLM.a);freeTarget(BLM.b);}if(BEAMT){freeTarget(BEAMT);BEAMT=null;}
+ FBO=mkTarget(RW,RH,true);if(FBO.dtex&&GFXC.res)BEAMT=mkTarget(Math.ceil(RW/4),Math.ceil(RH/4),false);FBO.ms=GFXK==='clear'&&GFXC.res&&RES_K>=1&&!TOUCH?mkMS(RW,RH):null;FBO.draw=FBO.ms?FBO.ms.fb:FBO.fb;const bw=Math.ceil(RW/4),bh=Math.ceil(RH/4);BLM={a:mkTarget(bw,bh,false),b:mkTarget(bw,bh,false),w:bw,h:bh};}
 // The 3D view renders at roughly 240 lines and is scaled up by a whole number, so every game pixel is the same size on screen.
 const TARGET_H=240;
 function resize(){const iw=innerWidth||640,ih=innerHeight||360,k=Math.max(1,Math.round(ih/TARGET_H));H=clamp(Math.floor(ih/k),150,320);W=Math.floor(clamp(iw/k,H*1.2,H*2.3)/2)*2;
