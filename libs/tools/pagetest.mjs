@@ -14,6 +14,7 @@
 //   --shot NAME        name of the final screenshot (default "final"; "none" to skip)
 //   --out DIR          where screenshots go (default /tmp/pagetest)
 //   --full             full-page screenshots
+//   --small            screenshots at half size (a quarter of the pixels: far fewer tokens to look at)
 //   --file             open as file:// instead of serving the repo over http
 //   --no-gl            launch without the SwiftShader WebGL flags
 //   --strict           exit with code 1 if the page logged any error
@@ -45,6 +46,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--shot') o.shot = next();
   else if (a === '--out') o.out = next();
   else if (a === '--full') o.full = true;
+  else if (a === '--small') o.small = true;
   else if (a === '--file') o.serve = false;
   else if (a === '--no-gl') o.gl = false;
   else if (a === '--strict') o.strict = true;
@@ -68,7 +70,17 @@ try {
     const tag = view.replace(/[^a-z0-9x]/gi, '');
     const { page, errors, logs } = await newPage(browser, view, { init: o.inits });
     const shots = [];
-    const shot = async (name) => { const f = path.join(o.out, `${tag}_${name}.png`); await page.screenshot({ path: f, fullPage: o.full }); shots.push(f); return f; };
+    const shot = async (name) => {
+    const f = path.join(o.out, `${tag}_${name}.png`);
+    if (!o.small) await page.screenshot({ path: f, fullPage: o.full });
+    else {   // shrink in the page itself (no image library needed)
+      const b64 = (await page.screenshot({ fullPage: o.full })).toString('base64');
+      const half = await page.evaluate(async (s) => { const i = new Image(); await new Promise(r => { i.onload = r; i.src = 'data:image/png;base64,' + s; });
+        const c = document.createElement('canvas'); c.width = Math.ceil(i.width / 2); c.height = Math.ceil(i.height / 2); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/png').split(',')[1]; }, b64);
+      fs.writeFileSync(f, Buffer.from(half, 'base64'));
+    }
+    shots.push(f); return f;
+  };
     const t0 = Date.now();
     console.log(`\n== ${view}: ${url}`);
     try { await page.goto(url, { waitUntil: 'load', timeout: 60000 }); } catch (e) { errors.push('load: ' + e.message.split('\n')[0]); }

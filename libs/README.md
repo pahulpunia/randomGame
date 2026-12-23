@@ -42,10 +42,20 @@ Older games keep their own build scripts (Chore Chaos `build.js`, Grinwell's `bu
 
 `node libs/tools/test.mjs` tests both tools (it makes and removes throwaway `_tools-test-*` games).
 
+**`peek.mjs`**: read code without reading whole files (saves tokens on long-line files such as Grinwell's `src/` or
+built pages, where `grep` prints 1,000-character lines).
+
+```sh
+node libs/tools/peek.mjs Grinwells/src uSnap             # every match, 70 characters either side, with file:line:col
+node libs/tools/peek.mjs Grinwells/src --def drawScene   # the whole function (also const/let/class/method)
+node libs/tools/peek.mjs libs/netroom/netroom.js --outline   # top-level definitions with line numbers
+```
+
 **`pagetest.mjs`**: load any page headlessly, run steps, screenshot it and list every error. WebGL works (SwiftShader), the repo is served over http so modules and `fetch` work, and the sandbox's proxy noise is filtered out.
 
 ```sh
 node libs/tools/pagetest.mjs "Puzzle Hub" --view both                       # desktop + phone screenshots, errors
+node libs/tools/pagetest.mjs "Puzzle Hub" --small                           # half-size screenshots: a quarter of the image tokens
 node libs/tools/pagetest.mjs "Puzzle Hub/index.html#/sudoku" --view mobile --wait 1200
 node libs/tools/pagetest.mjs Grinwells --view 1280x720 --wait 4000 --eval "typeof THREE"
 node libs/tools/pagetest.mjs "Puzzle Hub" --steps steps.mjs --strict         # exit 1 on any page error
