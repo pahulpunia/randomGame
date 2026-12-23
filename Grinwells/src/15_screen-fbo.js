@@ -15,7 +15,7 @@ function applyGfx(k,keep){if(!GFX[k])return;GFXK=k;GFXC=GFX[k];if(!keep){store.g
 // (85%, 70%, 55%, 45%, then 35%, never below the HUD's own resolution). After a long smooth spell it tries a step back up, and
 // if that's slow again it steps down and stays there. Picking a picture style starts over at 100%.
 let RES_K=1,resLock=false;const RES_STEPS=[1,0.85,0.7,0.55,0.45,0.35],PERF={acc:0,n:0,slow:0,fast:0,probe:0,skip:2};
-function perfTick(raw){if(!(raw>0)||raw>0.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<1)return;const fps=PERF.n/PERF.acc;PERF.acc=0;PERF.n=0;
+function perfTick(raw){if(PERF.hold||!(raw>0)||raw>0.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<1)return;const fps=PERF.n/PERF.acc;PERF.acc=0;PERF.n=0;
  if(PERF.skip>0){PERF.skip--;return;}
  if(PERF.probe>0){PERF.probe--;if(fps<48){resStep(1);resLock=true;PERF.probe=0;PERF.slow=0;return;}}
  if(fps<48){PERF.fast=0;if(++PERF.slow>=3){PERF.slow=0;resStep(1);}}
@@ -48,7 +48,7 @@ function mkMS(w,h){if(!GL2)return null;const s=Math.min(4,gl.getParameter(gl.MAX
 function msResolve(){if(!FBO||!FBO.ms)return;gl.bindFramebuffer(gl.READ_FRAMEBUFFER,FBO.ms.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,FBO.fb);
  gl.blitFramebuffer(0,0,RW,RH,0,0,RW,RH,gl.COLOR_BUFFER_BIT|(FBO.dtex?gl.DEPTH_BUFFER_BIT:0),gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
 function makeFBO(){freeTarget(FBO);if(BLM){freeTarget(BLM.a);freeTarget(BLM.b);}if(BEAMT){freeTarget(BEAMT);BEAMT=null;}
- FBO=mkTarget(RW,RH,true);if(FBO.dtex&&GFXC.res)BEAMT=mkTarget(Math.ceil(RW/4),Math.ceil(RH/4),false);FBO.ms=GFXK==='clear'&&GFXC.res&&RES_K>=1&&!TOUCH?mkMS(RW,RH):null;FBO.draw=FBO.ms?FBO.ms.fb:FBO.fb;const bw=Math.ceil(RW/4),bh=Math.ceil(RH/4);BLM={a:mkTarget(bw,bh,false),b:mkTarget(bw,bh,false),w:bw,h:bh};}
+ FBO=mkTarget(RW,RH,true);if(FBO.dtex&&GFXC.res)BEAMT=mkTarget(Math.ceil(RW/4),Math.ceil(RH/4),false);FBO.ms=GFXK==='clear'&&GFXC.res&&RES_K>=1&&!TOUCH?mkMS(RW,RH):null;FBO.draw=FBO.ms?FBO.ms.fb:FBO.fb;const bw=Math.ceil(RW/4),bh=Math.ceil(RH/4);BLM={a:mkTarget(bw,bh,false),b:mkTarget(bw,bh,false),w:bw,h:bh};aoTargets();}
 // The 3D view renders at roughly 240 lines and is scaled up by a whole number, so every game pixel is the same size on screen.
 const TARGET_H=240;
 function resize(){const iw=innerWidth||640,ih=innerHeight||360,k=Math.max(1,Math.round(ih/TARGET_H));H=clamp(Math.floor(ih/k),150,320);W=Math.floor(clamp(iw/k,H*1.2,H*2.3)/2)*2;

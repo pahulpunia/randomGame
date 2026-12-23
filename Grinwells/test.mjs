@@ -43,6 +43,9 @@ try {
   await page.mouse.click(480, 270); await page.keyboard.press('Space');
   for (let i = 0; i < 16; i++) await step(10, 50);
   await step(40);
+  // full resolution, held there (stepping frames headless looks slow to the automatic resolution, which would turn off
+  // the anti-aliasing, ambient occlusion and the shadows this test should exercise)
+  await page.evaluate(() => window.__view.fullRes && window.__view.fullRes()); await step(3);
   // wait for the photo-scanned props (three.js) to finish loading: they draw into the game's framebuffer
   for (let i = 0; i < 40 && !(await page.evaluate(() => window.T3 && T3.scene.children.length > 30)); i++) await step(5);
   console.log('Office, night 1, CLEAR');

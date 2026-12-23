@@ -54,6 +54,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/15b_shadows.js` | Real shadows on the Clear picture style (see [Lighting and shadows](#lighting-and-shadows)). |
 | `src/16b_light-masks.js` | Each light's mask over the floor plan, so unshadowed lights don't shine through walls. |
 | `src/16c_beam.js` | The flashlight beam in the air (Clear): ray marching against the scene depth and the torch's shadow map. |
+| `src/16d_ambient-occlusion.js` | Ambient occlusion on Clear: darker corners and gaps from the scene's depth. |
 | `src/16a_view-culling.js` | What the camera can see: rays over the tile map mark the tiles in view, and only those rooms, props, mascots and lights get drawn (see [Speed](#speed)). |
 | `src/18_state.js` – `25a_scares.js` | Game state, pathfinding, mascot AI, animation system, player, scares (apparitions, fake footsteps, breathing, fear). |
 | `src/17a_ui-layer.js` | A second, full-resolution canvas for crisp text: prompts, subtitles, the wristwatch and the camera tablet. |
@@ -134,6 +135,9 @@ On the **Clear** picture style (WebGL2), lights cast real shadows (`src/15b_shad
 - **Flashlight beam** (`src/16c_beam.js`): on Clear (WebGL2) a quarter-resolution pass marches each view ray through
   the torch's cone up to the first surface (the scene's depth is a texture now), using the torch's shadow map, so
   the dusty air glows in the beam and furniture and mascots cut shafts into it.
+- **Ambient occlusion** (`src/16d_ambient-occlusion.js`): on Clear at full automatic resolution, corners, the floor
+  along walls and the gaps around furniture get a little darker (screen-space, half resolution, blurred), which gives
+  the rooms more depth.
 - **Anti-aliasing**: on Clear on a computer with WebGL2, the scene is drawn 4x multisampled and resolved before the
   picture effects; it's dropped once the automatic resolution steps down.
 - **F3** (or `?stats` in the address) shows fps, resolution, draw calls, vertices, lights, shadow lights and what's in

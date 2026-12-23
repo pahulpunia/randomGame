@@ -7,6 +7,8 @@ From the libs/ chat, 2026-12-23 (the owner asked for these renderer improvements
   lights don't pass through walls. `window.__view.masks=false` to compare.
 - `src/15b_shadows.js`: skinned mascots are culled per light and cube face (bounding sphere from `12b`).
 - Clear on desktop WebGL2: 4x MSAA scene buffer (`FBO.draw`, resolved in `bloomPass`); three.js draws into FBO.draw.
+- New `src/16d_ambient-occlusion.js`: SSAO on Clear (half res, multiplied in postPass; `window.__view.ao.k` sets strength).
+  `window.__view.fullRes()` holds the automatic resolution at 100% (tests use it).
 - New `src/16c_beam.js`: flashlight beam (Clear, WebGL2), reads the scene depth (FBO.dtex, a texture now).
 - `07b_three.js`: three.js's render target is `depthBuffer:false`; three.js used to attach its own depth buffer to the
   game's framebuffer, which broke the 4x MSAA one (WebGL error, black picture). The test now checks GL errors.
