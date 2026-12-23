@@ -43,6 +43,10 @@ Older games keep their own build scripts (Chore Chaos `build.js`, Grinwell's `bu
 
 `node libs/tools/test.mjs` tests both tools (it makes and removes throwaway `_tools-test-*` games).
 
+**`status.mjs`**: the whole repo at a glance: every game folder's last commit, how it's built and whether its
+`index.html` is older than its `src/`, its test, and any one-time note (`CLAUDE.md`) waiting in it.
+`node libs/tools/status.mjs` or `node libs/tools/status.mjs "Puzzle Hub"` (adds its last 5 commits).
+
 **`peek.mjs`**: read code without reading whole files (saves tokens on long-line files such as Grinwell's `src/` or
 built pages, where `grep` prints 1,000-character lines).
 

@@ -33,5 +33,5 @@ node libs/exact-cover/test.mjs                                   # puzzles: exac
 
 Each lib's README says how to test it. Own Playwright scripts: `import { launch, newPage, pageUrl } from './libs/tools/pw.mjs'`
 (WebGL runs through SwiftShader, slowly; the sandbox can't reach public multiplayer servers: use `libs/netroom/test/relays.mjs`).
-Long-line or big files: `node libs/tools/peek.mjs <file|folder> <word>` (or `--def NAME`, `--outline`) instead of reading them whole.
+Where things stand: `node libs/tools/status.mjs`. Long-line or big files: `node libs/tools/peek.mjs <file|folder> <word>` (or `--def NAME`, `--outline`) instead of reading them whole.
 Before saying a puzzle works, check it with `libs/exact-cover` and screenshot it at desktop size.
