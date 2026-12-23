@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can I play online here? · NetRoom check</title>
+<link rel="icon" href="../../assets/favicon.svg">
+<style>
+  body { margin: 0; background: #14161b; color: #e8e9ee; font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #a7adbb; margin: 0 0 16px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; }
+  td, th { text-align: left; padding: 9px 8px; border-bottom: 1px solid #2c313b; }
+  th { color: #8d93a3; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .ok { color: #4ade80; } .bad { color: #f87171; } .wait { color: #fbbf24; }
+  #sum { font-size: 17px; font-weight: 600; }
+  button { font: inherit; font-weight: 700; padding: 9px 18px; border-radius: 9px; border: 0; background: #ffc94d; color: #14161b; cursor: pointer; }
+  small { color: #8d93a3; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Can I play online here?</h1>
+  <p>This checks every way the games' multiplayer (<code>libs/netroom</code>) can connect, from this network. A game needs
+    just one of them; it picks one that works by itself. "Relay" routes pass messages through a server and work
+    wherever the server is reachable; "direct" routes link the browsers and can still fail between some networks.</p>
+  <div id="sum" class="wait">Checking…</div>
+  <table><thead><tr><th>Route</th><th>Kind</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
+  <button id="again">Check again</button>
+  <p style="margin-top:18px"><small>Nothing is sent but a test message in an empty room. Your choice of route in a game
+    (the connection picker) is kept in this browser: <span id="pref"></span></small></p>
+</main>
+<script src="netroom.js"></script>
+<script>
+// For each route: open it on a throwaway room and time how long until it's ready (relays: our own test message came
+// back; PeerJS: registered with its server; trackers: the tracker answered). 10 seconds each, all at once.
+const KIND = { mqtt: 'relay (MQTT)', nostr: 'relay (Nostr)', peer: 'direct (PeerJS)', torrent: 'direct (WebTorrent)' };
+const q = new URLSearchParams(location.search);
+if (q.get('local')) NetRoom.configure({ routes: q.get('local').split(',').map((p, i) => ({ name: 'Local ' + (i + 1), type: 'mqtt', url: `ws://127.0.0.1:${p}/mqtt` })) });
+function check() {
+  const rows = document.getElementById('rows'), sum = document.getElementById('sum');
+  rows.textContent = ''; sum.className = 'wait'; sum.textContent = 'Checking…';
+  const topic = 'netroom-check/v1/' + NetRoom.randId(10), results = [];
+  const done = () => {
+    const good = results.filter(r => r.ok);
+    window.__check = results;
+    if (results.length < NetRoom.routes().length) return;
+    sum.className = good.length ? 'ok' : 'bad';
+    sum.textContent = good.length ? `Yes: ${good.length} of ${results.length} routes work here (fastest: ${good.sort((a, b) => a.ms - b.ms)[0].name}).` : 'No route got through from this network. Try another network (or mobile data).';
+  };
+  for (const r of NetRoom.routes()) {
+    const tr = document.createElement('tr'), res = document.createElement('td');
+    tr.innerHTML = `<td>${r.name}</td><td>${KIND[r.type] || r.type}</td>`; res.className = 'wait'; res.textContent = 'trying…'; tr.appendChild(res); rows.appendChild(tr);
+    const t0 = performance.now(); let link = null, finished = false;
+    const finish = (ok, why) => { if (finished) return; finished = true; clearTimeout(timer); try { link && link.close(); } catch (e) {}
+      const ms = Math.round(performance.now() - t0); res.className = ok ? 'ok' : 'bad'; res.textContent = ok ? `works (${ms} ms)` : (why || 'no answer'); results.push({ name: r.name, ok, ms }); done(); };
+    const timer = setTimeout(() => finish(false, 'no answer in 10 s'), 10000);
+    try { link = NetRoom.LINKS[r.type](r, { topic, hub: 'nrcheck-' + NetRoom.randId(12), onMsg: () => {}, onChange: () => { if (!link) return; if (link.ready) finish(true); else if (link.failed) finish(false, "couldn't connect (blocked or down)"); } }); }
+    catch (e) { finish(false, 'not supported in this browser'); }
+  }
+}
+document.getElementById('again').onclick = check;
+document.getElementById('pref').textContent = NetRoom.preferred() || 'Auto';
+check();
+</script>
+</body>
+</html>

@@ -27,6 +27,7 @@ fail between some home and school networks, so Auto tries relays first (real-tim
 | `netroom.js` | The library. Plain script, sets `window.NetRoom`. No build step. |
 | `peerjs.min.js` | PeerJS 1.5.5 (MIT, `peerjs-LICENSE.txt`). Loaded on demand from next to `netroom.js`, falling back to jsDelivr and unpkg. |
 | `demo.html` | A complete two-player tic-tac-toe in about 60 lines. Start here. |
+| `check.html` | "Can I play online here?": tries every route from this network and shows which work (send it to a friend whose school network blocks games: https://pahulpunia.github.io/randomGame/libs/netroom/check.html). |
 | `test/relays.mjs` | Local stand-in relays (2 MQTT brokers and a PeerJS server) for testing, because the sandbox can't reach the public ones. |
 | `test/run.mjs` | End-to-end test: headless browsers play full games with all relays, MQTT only, PeerJS only, a relay dying mid-game, and the host leaving. |
 
