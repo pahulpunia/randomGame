@@ -19,3 +19,10 @@ From the libs/ chat, 2026-12-23 (the owner asked for these renderer improvements
   protocol is unchanged, NET_V=4; `build.js` pastes netroom.js in; CONNECTION button in the room). Tested with
   two pages over a local broker (`?local=9121`): host, join, start, leave.
 Office frame went from ~3.1M to ~140k vertices; the picture is unchanged (the test compares culling on/off).
+Later the same day (README "Speed": smooth shadow edges, steady pixels):
+- WebGL2: `MP` and the beam shader are GLSL 3.00 (`GL3`, `es3()` converts; `mainFS(gl3)`, `SHADOW_GLSL`, `SHARP_GLSL`
+  in `07_webgl.js`). Shadow maps use compare mode + LINEAR (hardware PCF); units 3-6 always hold a depth texture
+  (`shStandIns` in `15b`): bind nothing else there while `MP` draws. `?glsl1` = the old WebGL1 shaders.
+- Sharp-pixel texture filter on Clear (`texPix`, `uSharp`; `atlasFilter` switches ATEX to LINEAR). Atlas textures
+  have a 1px gutter (`atlasPix` in `04_atlas.js`): upload atlas pieces through it (swapTex, uploadFace do).
+- Test hooks: `window.__view.player` (P), `.state`, `.gl3`, `.sharp`.

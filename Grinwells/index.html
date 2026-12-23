@@ -4436,7 +4436,8 @@ three/build/three.module.js:
     probeMax: 4000,                         // ...but no longer than this for a route listed earlier that is still connecting
     search: 12000,                          // while alone in a room, look for it on the other routes this often
     peer: {},                               // options passed to new Peer() (host, port, path, secure... for a custom PeerJS server)
-    peerLib: [here + 'peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
+    // the copy next to this file (pasted into a built page, that's the repo's copy as seen from a game folder), then CDNs
+    peerLib: [here ? here + 'peerjs.min.js' : '../libs/netroom/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
     ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }],   // for WebRTC links
     hostTimeout: 11000,                     // a player silent this long no longer counts as present (so can't be host)
     tick: 2500                              // how often everyone says hello and the host re-sends the state
@@ -5009,8 +5010,12 @@ three/build/three.module.js:
   function picker(room, o = {}) {
     const sel = document.createElement('select');
     sel.className = o.className || 'netroom-picker'; sel.title = o.title || 'How to connect (Auto picks one that works)';
+    let shown = '';
     const fill = () => {
       const net = room && room.net, cur = net ? net.route : null, auto = !(net ? net.forced() : preferred());
+      const key = [auto, cur, net ? net.forced() : preferred(), ...routeOrder().map(r => r.name)].join('|');
+      if (key === shown) return;           // unchanged: leave the options alone (an open drop-down stays open)
+      shown = key;
       const opt = (v, t) => { const e = document.createElement('option'); e.value = v; e.textContent = t; return e; };
       sel.replaceChildren(opt('auto', 'Auto' + (auto && cur ? ' (' + cur + ')' : '')),
         ...routeOrder().filter(r => LINKS[r.type]).map(r => opt(r.name, r.name + (!auto && cur === r.name ? ' \u2713' : ''))));
@@ -5177,7 +5182,9 @@ three/build/three.module.js:
     };
   }
 
-  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng, MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
+  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng,
+    myId: (app = 'randomgame') => myId(app),   // this tab's player id for an app (kept across reloads)
+    MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
   root.NetRoom = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5411,6 +5418,12 @@ function texEotm(){srand(70);const t=mk(32,46),GD=[236,196,90];fill(t,(x,y,q)=>[
 /* ---- 04_atlas.js ---- */
 /* ================= ATLAS ================= */
 const ATL={S:512,d:new Uint8Array(512*512*4),r:{},px:{}};
+// A texture's pixels as they go into the atlas (alpha 255), plus a one-pixel gutter on the right and below that
+// repeats its last column and row: filtered sampling (the sharp-pixel filter on CLEAR, 07_webgl.js) reaches up to half
+// a texel past those edges, and would otherwise blend in the empty gap between textures. Also used by swapTex.
+function atlasPix(t,x,y){const S=ATL.S,gw=x+t.w<S?1:0,gh=y+t.h<S?1:0,w=t.w+gw,h=t.h+gh,d=new Uint8Array(w*h*4);
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){const s=(Math.min(j,t.h-1)*t.w+Math.min(i,t.w-1))*4,o=(j*w+i)*4;d[o]=t.d[s];d[o+1]=t.d[s+1];d[o+2]=t.d[s+2];d[o+3]=255;}
+ return{w,h,d};}
 (function(){const list=[['wall',texWall()],['posterA',texPoster(0,0)],['posterB',texPoster(1,0)],['posterC',texPoster(2,0)],['posterD',texPoster(3,0)],['tile',texTile(false)],['tileB',texTile(true)],['metal',texMetal()],['office',texOffice(1)],['office2',texOffice(0)],['stagewall',texStageWall()],['door',texDoor()],['curtain',texCurtain()],['skirt',texSkirt()],['banner',texBanner()],
   ['fCheck',fChecker()],['fConc',fConc()],['fKTile',fKTile()],['fCarpet',fCarpet()],['fWood',fWood()],['ceil',ceilT()],['ceilD',ceilD()],['cloth',tCloth()],['card',tCard()],['woodp',tWood()],['metalp',tMetal()],['fur',tFur()],['feather',tFeather()],['suit',tSuit()],
   ['screenG',tScreenG()],['screenB',tScreenB()],['arcadeS',tArcade()],['marquee',tMarquee()],['hazard',tHazard()],['white',tWhite()],['endo',tEndo()],['porcelain',tPorcelain()],['furD',tFurD()],
@@ -5419,8 +5432,9 @@ const ATL={S:512,d:new Uint8Array(512*512*4),r:{},px:{}};
  const arc=list.find(e=>e[0]==='arcadeS')[1],drw=list.find(e=>e[0]==='drawing')[1];ATL.px.arcadeS=[arc,tArcadeHi()];ATL.px.drawing=[drw,texDrawing(1)];
  list.sort((a,b)=>b[1].h-a[1].h);let x=0,y=0,rowH=0;const S=ATL.S;
  for(const[n,t]of list){if(x+t.w>S){x=0;y+=rowH+1;rowH=0;}
-  for(let j=0;j<t.h;j++)for(let i=0;i<t.w;i++){const s=(j*t.w+i)*4,d=((y+j)*S+x+i)*4;ATL.d[d]=t.d[s];ATL.d[d+1]=t.d[s+1];ATL.d[d+2]=t.d[s+2];ATL.d[d+3]=255;}
-  ATL.r[n]=[(x+0.5)/S,(y+0.5)/S,(x+t.w-0.5)/S,(y+t.h-0.5)/S];ATL.r[n].pix=[x,y,t.w,t.h];x+=t.w+1;rowH=Math.max(rowH,t.h);}
+  ATL.r[n]=[(x+0.5)/S,(y+0.5)/S,(x+t.w-0.5)/S,(y+t.h-0.5)/S];ATL.r[n].pix=[x,y,t.w,t.h];
+  const g=atlasPix(t,x,y);for(let j=0;j<g.h;j++)for(let i=0;i<g.w*4;i++)ATL.d[((y+j)*S+x)*4+i]=g.d[j*g.w*4+i];
+  x+=t.w+1;rowH=Math.max(rowH,t.h);}
  if(y+rowH>S)console.error('texture atlas overflow');})();
 /* ---- 05_map.js ---- */
 /* ================= MAP ================= */
@@ -5524,27 +5538,53 @@ const SKIN_GPU=GL2&&!/[?&]cpuskin/.test(location.search),SKIN_GLSL=SKIN_GPU?`att
 vec3 skp(vec3 p,float j){int k=int(j+0.5)*3;vec4 q=vec4(p,1.0);return vec3(dot(uB[k],q),dot(uB[k+1],q),dot(uB[k+2],q));}
 vec3 skn(vec3 n,float j){int k=int(j+0.5)*3;return vec3(dot(uB[k].xyz,n),dot(uB[k+1].xyz,n),dot(uB[k+2].xyz,n));}
 `:'';
+// GL3 (WebGL2): the main shader and the flashlight beam's run as GLSL 3.00 (es3() converts a WebGL1-style shader). That
+// gives them the graphics card's own shadow filtering (sampler2DShadow / samplerCubeShadow: each lookup compares the four
+// nearest depth texels and blends the results: smooth shadow edges instead of stair steps, same cost) and the sharp-pixel
+// texture filter on CLEAR (texPix). ?glsl1 keeps the old shaders; if the 3.00 one won't compile, GL3 goes false by itself.
+let GL3=GL2&&!/[?&]glsl1/.test(location.search);
+function es3(src,frag){src=src.replace(/\battribute\b/g,'in').replace(/\bvarying\b/g,frag?'in':'out');
+ if(frag)src=src.replace(/\btexture(2D|Cube)\(/g,'texture(').replace(/\bgl_FragColor\b/g,'fragColor').replace(/\buniform /,'out vec4 fragColor;\nuniform ');
+ return '#version 300 es\n'+src;}
 const MAIN_VS=`attribute vec3 aPos;attribute vec3 aNrm;attribute vec2 aUV;attribute vec3 aCol;attribute float aEm;
 uniform mat4 uVP;uniform mat4 uM;uniform vec2 uSnap;
 varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
 `+SKIN_GLSL+`void main(){vec3 pos=aPos,nrm=aNrm;`+(SKIN_GPU?`if(uSkin>0.5){pos=skp(aPos,aJ.x)*aW.x+skp(aPos,aJ.y)*aW.y+skp(aPos,aJ.z)*aW.z+skp(aPos,aJ.w)*aW.w;nrm=skn(aNrm,aJ.x)*aW.x+skn(aNrm,aJ.y)*aW.y+skn(aNrm,aJ.z)*aW.z+skn(aNrm,aJ.w)*aW.w;}`:'')+`
 vec4 wp=uM*vec4(pos,1.0);vPos=wp.xyz;vNrm=(uM*vec4(nrm,0.0)).xyz;vUV=aUV;vCol=aCol;vEm=aEm;
 vec4 cp=uVP*wp;if(uSnap.x>0.0&&cp.w>0.05){vec2 s=uSnap*0.5;cp.xy=floor(cp.xy/cp.w*s+0.5)/s*cp.w;}gl_Position=cp;}`;
-const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];uniform int uNL;uniform int uNR;
-uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
-uniform vec3 uRPos[3];uniform vec3 uRDir[3];uniform vec3 uRCol[3];
-uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;uniform float uFade;
-uniform sampler2D uSM;uniform mat4 uSMat;uniform float uSOn;uniform samplerCube uPC0;uniform samplerCube uPC1;uniform samplerCube uPC2;
-uniform vec4 uLBox;uniform int uLBI;uniform sampler2D uLV;uniform vec2 uLC[16];uniform vec2 uLVS;uniform int uPCI0;uniform int uPCI1;uniform int uPCI2;uniform vec2 uPNF0;uniform vec2 uPNF1;uniform vec2 uPNF2;
-varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
-// shadows (15b_shadows.js): 1 = lit, 0 = in shadow. Cube maps hold each face's depth; four taps soften the edge
+// shadows (15b_shadows.js): 1 = lit, 0 = in shadow. Four taps around the point soften the edge; on GL3 each tap is
+// itself a filtered 2x2 comparison (PCF), so the edge becomes a smooth ramp instead of five hard steps.
+const SHADOW_GLSL=gl3=>gl3?`uniform highp sampler2DShadow uSM;uniform highp samplerCubeShadow uPC0;uniform highp samplerCubeShadow uPC1;uniform highp samplerCubeShadow uPC2;
+float cubeSh(highp samplerCubeShadow t,vec3 d,vec2 nf){float z=max(abs(d.x),max(abs(d.y),abs(d.z)));float dz=((nf.y+nf.x)/(nf.y-nf.x)-2.0*nf.y*nf.x/((nf.y-nf.x)*z))*0.5+0.5;
+ vec3 a=normalize(cross(d,abs(d.y)<0.9*length(d)?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)))*z*0.006;vec3 b=normalize(cross(d,a))*z*0.006;
+ return (texture(t,vec4(d+a+b,dz))+texture(t,vec4(d+a-b,dz))+texture(t,vec4(d-a+b,dz))+texture(t,vec4(d-a-b,dz)))*0.25;}
+float spotSh(vec3 p){vec4 q=uSMat*vec4(p,1.0);if(q.w<=0.0)return 1.0;vec3 m=q.xyz/q.w*0.5+0.5;if(m.x<0.0||m.x>1.0||m.y<0.0||m.y>1.0||m.z>1.0)return 1.0;float o=0.7/1024.0;
+ return (texture(uSM,vec3(m.xy+vec2(-o,-o),m.z))+texture(uSM,vec3(m.xy+vec2(o,-o),m.z))+texture(uSM,vec3(m.xy+vec2(-o,o),m.z))+texture(uSM,vec3(m.xy+vec2(o,o),m.z)))*0.25;}
+`:`uniform sampler2D uSM;uniform samplerCube uPC0;uniform samplerCube uPC1;uniform samplerCube uPC2;
 float cubeSh(samplerCube t,vec3 d,vec2 nf){float z=max(abs(d.x),max(abs(d.y),abs(d.z)));float dz=((nf.y+nf.x)/(nf.y-nf.x)-2.0*nf.y*nf.x/((nf.y-nf.x)*z))*0.5+0.5;
  vec3 a=normalize(cross(d,abs(d.y)<0.9*length(d)?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)))*z*0.006;vec3 b=normalize(cross(d,a))*z*0.006;
  return (step(dz,textureCube(t,d+a+b).r)+step(dz,textureCube(t,d+a-b).r)+step(dz,textureCube(t,d-a+b).r)+step(dz,textureCube(t,d-a-b).r))*0.25;}
 float spotSh(vec3 p){vec4 q=uSMat*vec4(p,1.0);if(q.w<=0.0)return 1.0;vec3 m=q.xyz/q.w*0.5+0.5;if(m.x<0.0||m.x>1.0||m.y<0.0||m.y>1.0||m.z>1.0)return 1.0;float o=0.7/1024.0;
  return (step(m.z,texture2D(uSM,m.xy+vec2(-o,-o)).r)+step(m.z,texture2D(uSM,m.xy+vec2(o,-o)).r)+step(m.z,texture2D(uSM,m.xy+vec2(-o,o)).r)+step(m.z,texture2D(uSM,m.xy+vec2(o,o)).r))*0.25;}
+`;
+// On CLEAR (GL3) pixel-art textures stay crisp, but each texel edge is blended over about one screen pixel (and the
+// atlas is filtered: atlasFilter), so the texels don't crawl and shimmer as the view moves. uSharp turns it on.
+// Glowing faces (screens, signs, the clock) keep hard pixels: their bright texels blended with dim ones clip to a
+// coloured fringe in the bloom.
+const SHARP_GLSL=gl3=>gl3?`uniform float uSharp;
+vec4 texPix(vec2 uv){if(uSharp<0.5)return texture(uTex,uv);vec2 ts=vec2(textureSize(uTex,0)),p=uv*ts,w=max(fwidth(p),vec2(1e-5)),s=floor(p+0.5);
+ return texture(uTex,(vEm>0.0?floor(p)+0.5:s+clamp((p-s)/w,-0.5,0.5))/ts);}
+`:'';
+const mainFS=gl3=>PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];uniform int uNL;uniform int uNR;
+uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
+uniform vec3 uRPos[3];uniform vec3 uRDir[3];uniform vec3 uRCol[3];
+uniform vec3 uEye;uniform vec3 uFogC;uniform float uFogD;uniform vec4 uTint;uniform float uAlpha;uniform vec4 uFlat;uniform float uSil;uniform float uFade;
+uniform mat4 uSMat;uniform float uSOn;
+uniform vec4 uLBox;uniform int uLBI;uniform sampler2D uLV;uniform vec2 uLC[16];uniform vec2 uLVS;uniform int uPCI0;uniform int uPCI1;uniform int uPCI2;uniform vec2 uPNF0;uniform vec2 uPNF1;uniform vec2 uPNF2;
+varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
+`+SHADOW_GLSL(gl3)+SHARP_GLSL(gl3)+`
 void main(){if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
-vec4 t=texture2D(uTex,vUV);vec3 alb=t.rgb*(uFade>0.5?vec3(vCol.g):vCol);vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
+vec4 t=`+(gl3?'texPix(vUV)':'texture2D(uTex,vUV)')+`;vec3 alb=t.rgb*(uFade>0.5?vec3(vCol.g):vCol);vec3 base=alb*uTint.rgb;float em=max(vEm,0.0);float sp=max(-vEm,0.0);
 vec3 n=normalize(vNrm);vec3 V=normalize(uEye-vPos);vec3 L=uAmb;vec3 S=vec3(0.0);
 for(int i=0;i<16;i++){if(i>=uNL)break;vec3 d=uLPos[i]-vPos;float d2=dot(d,d);if(d2>=uLRng[i]*uLRng[i])continue;float dl=sqrt(d2)+0.0001;vec3 l=d/dl;float a=clamp(1.0-dl/uLRng[i],0.0,1.0);a*=a;if(i==uLBI){vec2 o2=max(uLBox.xy-vPos.xz,vPos.xz-uLBox.zw);a*=clamp(1.0-max(o2.x,o2.y)/0.6,0.0,1.0);if(a<=0.0)continue;}
  // the light's mask (16b_light-masks.js): no light where a wall stands between it and this point
@@ -5613,7 +5653,9 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
-try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm','aJ','aW'],['uB[0]','uSkin','uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade','uLBox','uLBI','uSM','uSMat','uSOn','uPC0','uPC1','uPC2','uPCI0','uPCI1','uPCI2','uPNF0','uPNF1','uPNF2','uLV','uLC[0]','uLVS']);
+const MP_ATTR=['aPos','aNrm','aUV','aCol','aEm','aJ','aW'],MP_UNI=['uSharp','uB[0]','uSkin','uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade','uLBox','uLBI','uSM','uSMat','uSOn','uPC0','uPC1','uPC2','uPCI0','uPCI1','uPCI2','uPNF0','uPNF1','uPNF2','uLV','uLC[0]','uLVS'];
+try{if(GL3)try{MP=mkProg(es3(MAIN_VS,false),es3(mainFS(true),true),MP_ATTR,MP_UNI);}catch(e){console.warn('GLSL 3.00 shader failed, using the WebGL1 one (hard shadow edges, plain pixels):',e);GL3=false;}
+ if(!MP)MP=mkProg(MAIN_VS,mainFS(false),MP_ATTR,MP_UNI);
  PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode','uDark','uHeat','uBeam','uBeamK','uAO','uAOK']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}
@@ -5621,9 +5663,13 @@ catch(e){console.error(e);fatal("Your graphics driver couldn't compile this game
 const ATEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,ATL.S,ATL.S,0,gl.RGBA,gl.UNSIGNED_BYTE,ATL.d);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+// the sharp-pixel filter (texPix) needs the atlas filtered; other picture styles keep plain nearest pixels
+let ATEX_LIN=false,SHARP_ON=true;
+function atlasFilter(on){if(on===ATEX_LIN)return;ATEX_LIN=on;const f=on?gl.LINEAR:gl.NEAREST;gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f);}
 let creepyOn=false;
-function swapTex(n,v){const t=ATL.px[n][v],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<t.w*t.h;i++){buf[i*4]=t.d[i*4];buf[i*4+1]=t.d[i*4+1];buf[i*4+2]=t.d[i*4+2];buf[i*4+3]=255;}gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}
-function setCreepy(on){if(on===creepyOn)return;creepyOn=on;gl.bindTexture(gl.TEXTURE_2D,ATEX);for(const n of['posterA','posterB','posterC','posterD']){const t=ATL.px[n][on?1:0],p=ATL.r[n].pix,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<buf.length;i++)buf[i]=(i&3)===3?255:t.d[i];gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}}
+// put another version of an atlas texture in its place (with its gutter, 04_atlas.js)
+function swapTex(n,v){const p=ATL.r[n].pix,g=atlasPix(ATL.px[n][v],p[0],p[1]);gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],g.w,g.h,gl.RGBA,gl.UNSIGNED_BYTE,g.d);}
+function setCreepy(on){if(on===creepyOn)return;creepyOn=on;for(const n of['posterA','posterB','posterC','posterD'])swapTex(n,on?1:0);}
 /* ---- 07b_three.js ---- */
 /* ================= THREE.JS ================= */
 // three.js (libs/three at the repo root, r187, built into index.html as the global THREE) draws into the same frames
@@ -7050,11 +7096,19 @@ function lookAtM(o,ex,ey,ez,cx,cy,cz,ux,uy,uz){let fx=cx-ex,fy=cy-ey,fz=cz-ez,l=
  let sx=fy*uz-fz*uy,sy=fz*ux-fx*uz,sz=fx*uy-fy*ux;l=Math.hypot(sx,sy,sz);sx/=l;sy/=l;sz/=l;const vx=sy*fz-sz*fy,vy=sz*fx-sx*fz,vz=sx*fy-sy*fx;
  o[0]=sx;o[4]=sy;o[8]=sz;o[1]=vx;o[5]=vy;o[9]=vz;o[2]=-fx;o[6]=-fy;o[10]=-fz;o[3]=o[7]=o[11]=0;
  o[12]=-(sx*ex+sy*ey+sz*ez);o[13]=-(vx*ex+vy*ey+vz*ez);o[14]=fx*ex+fy*ey+fz*ez;o[15]=1;return o;}
-const shParams=tgt=>{gl.texParameteri(tgt,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(tgt,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(tgt,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(tgt,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);};
+// on GL3 (07_webgl.js) the maps compare in the texture unit (LEQUAL: 1 = lit) and blend the four nearest results (PCF)
+const shParams=tgt=>{const f=GL3?gl.LINEAR:gl.NEAREST;gl.texParameteri(tgt,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(tgt,gl.TEXTURE_MAG_FILTER,f);gl.texParameteri(tgt,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(tgt,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ if(GL3){gl.texParameteri(tgt,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(tgt,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);}};
 function shDepthFb(face,tex){const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,face,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('shadow framebuffer incomplete');return fb;}
 function shCube(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,t);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.DEPTH_COMPONENT24,SHD.C,SHD.C,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
  shParams(gl.TEXTURE_CUBE_MAP);const fbs=[];for(let f=0;f<6;f++)fbs.push(shDepthFb(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,t));gl.bindTexture(gl.TEXTURE_CUBE_MAP,null);return{t,fbs,n:0.1,f:1,ver:-1};}
+// On GL3 the main shader's shadow samplers must always find a depth texture set up for comparing: 1x1 stand-ins
+// sit on units 3-6 whenever the real maps aren't bound (shadows off, the camera feeds, while the maps are drawn).
+function shDummy(cube){const t=gl.createTexture(),tg=cube?gl.TEXTURE_CUBE_MAP:gl.TEXTURE_2D;gl.bindTexture(tg,t);
+ for(let f=0;f<(cube?6:1);f++)gl.texImage2D(cube?gl.TEXTURE_CUBE_MAP_POSITIVE_X+f:gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,1,1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);shParams(tg);gl.bindTexture(tg,null);return t;}
+function shStandIns(){if(!SHD.d2)return;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.d2);for(let u=4;u<7;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SHD.dc);}gl.activeTexture(gl.TEXTURE0);}
+if(GL3){SHD.d2=shDummy(false);SHD.dc=shDummy(true);shStandIns();}
 if(GL2){try{
  SHD.prog=mkProg(SH_VS,SH_FS,['aPos','_n','_t','_c','_e','aJ','aW'],['uVP','uM','uB[0]','uSkin']);
  SHD.sm=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,SHD.sm);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SHD.S,SHD.S,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);shParams(gl.TEXTURE_2D);SHD.smFb=shDepthFb(gl.TEXTURE_2D,SHD.sm);
@@ -7071,7 +7125,7 @@ function shBegin(){gl.useProgram(SHD.prog.p);gl.enableVertexAttribArray(0);for(l
 function shFace(L,f){const F=CUBE_FACES[f];lookAtM(SHD.V4,L.x,L.h,L.z,L.x+F[0],L.h+F[1],L.z+F[2],F[3],F[4],F[5]);M4.mul(SHD.VP4,SHD.P4,SHD.V4);}
 // Before anything goes into the scene buffer: decides what casts shadows this frame and renders the depth maps.
 function shadowPass(o){SHD.lv=(SHD.ok&&o.realShadows&&GFXK==='clear')?(RES_K>=0.85?2:RES_K>=0.55?1:0):0;SHD.spot=false;SHD.lights.fill(null);if(!SHD.lv)return;
- for(let u=3;u<7;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(u===3?gl.TEXTURE_2D:gl.TEXTURE_CUBE_MAP,null);}gl.activeTexture(gl.TEXTURE0);
+ if(GL3)shStandIns();else{for(let u=3;u<7;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(u===3?gl.TEXTURE_2D:gl.TEXTURE_CUBE_MAP,null);}gl.activeTexture(gl.TEXTURE0);}
  for(const n of PROPN)worldOf(n,IDM);for(const a of ANIMS)if(!a.hidden&&!a.noDraw)worldOf(a.mdl.root,IDM);
  shBegin();const s=o.spot;
  if(s&&Math.max(s.col[0],s.col[1],s.col[2])>0.05){const up=Math.abs(s.dy)>0.95?[1,0,0]:[0,1,0],half=Math.acos(clamp(s.co,-1,1))+0.08,th=Math.atan(Math.tan(half)*1.415);
@@ -7125,7 +7179,7 @@ function shadowUniforms(nl,LPK){const u=MP.u;gl.uniform1f(u.uSOn,SHD.spot?1:0);i
  for(let k=0;k<3;k++){const L=SHD.lights[k];let idx=-1;if(L)for(let i=0;i<nl;i++)if(LPK[i]===L){idx=i;break;}gl.uniform1i(u['uPCI'+k],idx);
   if(idx>=0)gl.uniform2f(u['uPNF'+k],SHD.cubes[k].n,SHD.cubes[k].f);}
  shadowBind();}
-function shadowBind(){if(!SHD.lv)return;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.sm);for(let k=0;k<3;k++){gl.activeTexture(gl.TEXTURE4+k);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SHD.cubes[k].t);}gl.activeTexture(gl.TEXTURE0);}
+function shadowBind(){if(!SHD.lv){if(GL3)shStandIns();return;}gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.sm);for(let k=0;k<3;k++){gl.activeTexture(gl.TEXTURE4+k);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SHD.cubes[k].t);}gl.activeTexture(gl.TEXTURE0);}
 /* ---- 16_renderer.js ---- */
 /* ================= RENDERER ================= */
 const VP=new Float32Array(16),PJ=new Float32Array(16),VW=new Float32Array(16),RT4=new Float32Array(16),TMP=new Float32Array(16),SM=new Float32Array(16),IDM=M4.I(),DEFT=new Float32Array([1,1,1,0]);
@@ -7186,7 +7240,7 @@ function drawScene(o){const u=MP.u;
  else{gl.uniform3f(u.uSPos,0,-50,0);gl.uniform3f(u.uSDir,0,-1,0);gl.uniform3f(u.uSCol,0,0,0);gl.uniform2f(u.uSCone,0.99,0.98);gl.uniform1f(u.uSRng,0.01);}
  gl.uniform3fv(u['uRPos[0]'],RSP);gl.uniform3fv(u['uRDir[0]'],RSD);gl.uniform3fv(u['uRCol[0]'],o.rs===false?RS0:RSC);
  gl.uniform3f(u.uEye,VIEW.x,VIEW.y,VIEW.z);gl.uniform3f(u.uFogC,0.004,0.004,0.006);gl.uniform1f(u.uFogD,o.fog);const snapW=GFXC.snap?RW:0,snapH=GFXC.snap?RH:0;gl.uniform2f(u.uSnap,snapW,snapH);gl.uniform1i(u.uTex,0);gl.uniform1f(u.uAlpha,1);gl.uniform4f(u.uFlat,0,0,0,0);gl.uniform1f(u.uSil,0);gl.uniform1f(u.uFade,0);
- gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ATEX);{const sh=GL3&&SHARP_ON&&GFXK==='clear';atlasFilter(sh);gl.uniform1f(u.uSharp,sh?1:0);}
  bindVBO(WVBO);gl.uniformMatrix4fv(u.uM,false,IDM);gl.uniform4fv(u.uTint,DEFT);drawWorld(WCH.chunks);
  // soft seams between wall textures (alpha from the vertex colour; keeps the bloom alpha underneath)
  if(FCOUNT){bindVBO(FVBO);gl.uniform1f(u.uFade,1);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
@@ -7270,6 +7324,8 @@ function drawWorld(chunks){if(!VIS_ON){gl.drawArrays(gl.TRIANGLES,0,WCOUNT);retu
  for(const c of WDRAW)gl.drawArrays(gl.TRIANGLES,c.first,c.count);}
 // for tests and the F3 overlay: window.__view.on = false draws everything
 window.__view={get on(){return VIS_ON;},set on(v){VIS_ON=!!v;},stats:VSTAT};
+// tests: the player (position x/y, facing a, pitch, flash...) and the game state, to look at fixed views
+Object.defineProperty(window.__view,'player',{get(){return P;}});Object.defineProperty(window.__view,'state',{get(){return STATE;}});
 /* ---- 16b_light-masks.js ---- */
 /* ================= LIGHTS STAY IN THEIR ROOMS ================= */
 // Only the three lights nearest the view get shadow maps (15b_shadows.js); without this, every other lamp would also
@@ -7308,7 +7364,8 @@ Object.defineProperty(window.__view,'masks',{get(){return LV_ON;},set(v){LV_ON=!
 // cone, scaled by distance and fog, and dark where the torch's shadow map says something is in the way, so furniture
 // and the mascots cut shafts into the haze. postPass adds it (BEAM_K sets how strong). Only the player's own view.
 const BEAM={want:false,s:null,fog:0.05,k:1,err:0};
-const BEAM_FS=`precision highp float;uniform sampler2D uDepth;uniform sampler2D uSM;uniform mat4 uSMat;uniform float uSOn;
+// (on GL3, 07_webgl.js, it runs as GLSL 3.00 and reads the torch's shadow map through a filtering shadow sampler)
+const BEAM_FS=`precision highp float;uniform sampler2D uDepth;`+(GL3?'uniform highp sampler2DShadow uSM;':'uniform sampler2D uSM;')+`uniform mat4 uSMat;uniform float uSOn;
 uniform vec3 uEye;uniform vec3 uFwd;uniform vec3 uRt;uniform vec3 uUp;uniform vec2 uNF;uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;uniform float uFogD;uniform float uT;
 varying vec2 vUv;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715))));}
@@ -7318,24 +7375,26 @@ void main(){float z=texture2D(uDepth,vUv).r*2.0-1.0;float vz=2.0*uNF.x*uNF.y/((u
  for(int i=0;i<16;i++){float t=st*(float(i)+j);vec3 p=uEye+rd*t;vec3 sd=p-uSPos;float sl=length(sd)+0.0001;
   float c=smoothstep(uSCone.y,uSCone.x,dot(sd/sl,uSDir));if(c<=0.0)continue;
   float a=clamp(1.0-sl/uSRng,0.0,1.0);a*=a;float sh=1.0;
-  if(uSOn>0.5){vec4 q=uSMat*vec4(p,1.0);if(q.w>0.0){vec3 m=q.xyz/q.w*0.5+0.5;if(m.x>0.0&&m.x<1.0&&m.y>0.0&&m.y<1.0&&m.z<1.0)sh=step(m.z,texture2D(uSM,m.xy).r+0.002);}}
+  if(uSOn>0.5){vec4 q=uSMat*vec4(p,1.0);if(q.w>0.0){vec3 m=q.xyz/q.w*0.5+0.5;if(m.x>0.0&&m.x<1.0&&m.y>0.0&&m.y<1.0&&m.z<1.0)sh=`+(GL3?'texture(uSM,vec3(m.xy,m.z-0.002))':'step(m.z,texture2D(uSM,m.xy).r+0.002)')+`;}}
   acc+=vec3(c*a*sh*exp(-uFogD*uFogD*t*t)*smoothstep(0.15,0.6,sl));}
  gl_FragColor=vec4(uSCol*acc*st*0.016,1.0);}`;
 let BMP=null;
-if(GL2){try{BMP=mkProg(POST_VS,BEAM_FS,['aP'],['uDepth','uSM','uSMat','uSOn','uEye','uFwd','uRt','uUp','uNF','uSPos','uSDir','uSCol','uSCone','uSRng','uFogD','uT']);}catch(e){console.warn('flashlight beam is off:',e);BMP=null;}}
+if(GL2){try{BMP=mkProg(GL3?es3(POST_VS,false):POST_VS,GL3?es3(BEAM_FS,true):BEAM_FS,['aP'],['uDepth','uSM','uSMat','uSOn','uEye','uFwd','uRt','uUp','uNF','uSPos','uSDir','uSCol','uSCone','uSRng','uFogD','uT']);}catch(e){console.warn('flashlight beam is off:',e);BMP=null;}}
 // drawScene: remember whether this frame gets a beam (the player's view on CLEAR with the torch on)
 function beamNote(o){const s=o.spot;BEAM.want=!!(BMP&&BEAMT&&FBO.dtex&&o.realShadows&&s&&GFXK==='clear'&&Math.max(s.col[0],s.col[1],s.col[2])>0.05);BEAM.s=s;BEAM.fog=o.fog||0.05;}
 // after msResolve (scene colour and depth ready): render the beam into BEAMT; returns whether there is one this frame
 function beamPass(){if(!BEAM.want)return false;BEAM.want=false;const s=BEAM.s,u=BMP.u;
  gl.bindFramebuffer(gl.FRAMEBUFFER,BEAMT.fb);gl.viewport(0,0,BEAMT.w,BEAMT.h);gl.useProgram(BMP.p);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FBO.dtex);gl.uniform1i(u.uDepth,0);
- gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.spot?SHD.sm:null);gl.uniform1i(u.uSM,3);gl.uniform1f(u.uSOn,SHD.spot?1:0);if(SHD.spot)gl.uniformMatrix4fv(u.uSMat,false,SHD.smat);
+ gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.spot?SHD.sm:(SHD.d2||null));gl.uniform1i(u.uSM,3);gl.uniform1f(u.uSOn,SHD.spot?1:0);if(SHD.spot)gl.uniformMatrix4fv(u.uSMat,false,SHD.smat);
  // camera basis from the view matrix (rows: right, up, -forward), scaled by the projection's half-angle tangents
  const tx=1/PJ[0],ty=1/PJ[5];gl.uniform3f(u.uEye,VIEW.x,VIEW.y,VIEW.z);gl.uniform3f(u.uFwd,-VW[2],-VW[6],-VW[10]);gl.uniform3f(u.uRt,VW[0]*tx,VW[4]*tx,VW[8]*tx);gl.uniform3f(u.uUp,VW[1]*ty,VW[5]*ty,VW[9]*ty);
  gl.uniform2f(u.uNF,0.04,40);gl.uniform3f(u.uSPos,s.x,s.y,s.z);gl.uniform3f(u.uSDir,s.dx,s.dy,s.dz);gl.uniform3fv(u.uSCol,s.col);gl.uniform2f(u.uSCone,s.ci,s.co);gl.uniform1f(u.uSRng,s.rng);
  gl.uniform1f(u.uFogD,BEAM.fog);gl.uniform1f(u.uT,NOW%100);fsTri();
  if(window.__beamDebug)BEAM.err=gl.getError();gl.activeTexture(gl.TEXTURE0);return true;}
 Object.defineProperty(window.__view,'beam',{get(){return BEAM;}});
+Object.defineProperty(window.__view,'gl3',{get(){return GL3;}});   // GLSL 3.00 shaders: smooth shadows, sharp pixels (07_webgl.js)
+Object.defineProperty(window.__view,'sharp',{get(){return SHARP_ON;},set(v){SHARP_ON=!!v;}});
 Object.defineProperty(window.__view,'fbo',{get(){const st=fb=>{if(!fb)return null;gl.bindFramebuffer(gl.FRAMEBUFFER,fb);const s=gl.checkFramebufferStatus(gl.FRAMEBUFFER);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return s;};
  return{ms:FBO.ms?{s:FBO.ms.s,status:st(FBO.ms.fb),cs:(gl.bindRenderbuffer(gl.RENDERBUFFER,FBO.ms.cr),gl.getRenderbufferParameter(gl.RENDERBUFFER,gl.RENDERBUFFER_SAMPLES)),ds:(gl.bindRenderbuffer(gl.RENDERBUFFER,FBO.ms.dr),gl.getRenderbufferParameter(gl.RENDERBUFFER,gl.RENDERBUFFER_SAMPLES))}:null,main:st(FBO.fb),beam:BEAMT?st(BEAMT.fb):null,res:RES_K,RW,RH};}});
 /* ---- 16d_ambient-occlusion.js ---- */
@@ -7419,8 +7478,8 @@ function seg7(t,x,y,w,h,s,ch,on,off){const lit=SEG[ch]||'',m=Math.floor((h-s)/2)
  for(const k in bar){const r=bar[k];rect(t,r[0],r[1],r[2],r[3],lit.includes(k)?on:off);}}
 let instKey='',instUp=0;
 function instFace(name){const p=ATL.r[name].pix;return{t:mk(p[2],p[3]),p};}
-function uploadFace(f){const{t,p}=f,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<t.w*t.h;i++){buf[i*4]=t.d[i*4];buf[i*4+1]=t.d[i*4+1];buf[i*4+2]=t.d[i*4+2];buf[i*4+3]=255;}
- gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}
+function uploadFace(f){const{t,p}=f,g=atlasPix(t,p[0],p[1]);   // with its gutter (04_atlas.js)
+ gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],g.w,g.h,gl.RGBA,gl.UNSIGNED_BYTE,g.d);}
 function gameClock(){const tot=Math.floor(gameT/HOUR*60),h=Math.floor(tot/60),m=tot%60;return{h:h===0?12:h,m};}
 function updateInstruments(){
  const dead=PO||power<=0||STATE!=='play',{h,m}=gameClock(),pw=Math.max(0,Math.ceil(power)),n=usage(),blink=Math.floor(NOW*2)%2===0,low=pw<20;

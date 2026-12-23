@@ -9,8 +9,8 @@ function seg7(t,x,y,w,h,s,ch,on,off){const lit=SEG[ch]||'',m=Math.floor((h-s)/2)
  for(const k in bar){const r=bar[k];rect(t,r[0],r[1],r[2],r[3],lit.includes(k)?on:off);}}
 let instKey='',instUp=0;
 function instFace(name){const p=ATL.r[name].pix;return{t:mk(p[2],p[3]),p};}
-function uploadFace(f){const{t,p}=f,buf=new Uint8Array(t.w*t.h*4);for(let i=0;i<t.w*t.h;i++){buf[i*4]=t.d[i*4];buf[i*4+1]=t.d[i*4+1];buf[i*4+2]=t.d[i*4+2];buf[i*4+3]=255;}
- gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,buf);}
+function uploadFace(f){const{t,p}=f,g=atlasPix(t,p[0],p[1]);   // with its gutter (04_atlas.js)
+ gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texSubImage2D(gl.TEXTURE_2D,0,p[0],p[1],g.w,g.h,gl.RGBA,gl.UNSIGNED_BYTE,g.d);}
 function gameClock(){const tot=Math.floor(gameT/HOUR*60),h=Math.floor(tot/60),m=tot%60;return{h:h===0?12:h,m};}
 function updateInstruments(){
  const dead=PO||power<=0||STATE!=='play',{h,m}=gameClock(),pw=Math.max(0,Math.ceil(power)),n=usage(),blink=Math.floor(NOW*2)%2===0,low=pw<20;

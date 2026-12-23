@@ -19,11 +19,19 @@ function lookAtM(o,ex,ey,ez,cx,cy,cz,ux,uy,uz){let fx=cx-ex,fy=cy-ey,fz=cz-ez,l=
  let sx=fy*uz-fz*uy,sy=fz*ux-fx*uz,sz=fx*uy-fy*ux;l=Math.hypot(sx,sy,sz);sx/=l;sy/=l;sz/=l;const vx=sy*fz-sz*fy,vy=sz*fx-sx*fz,vz=sx*fy-sy*fx;
  o[0]=sx;o[4]=sy;o[8]=sz;o[1]=vx;o[5]=vy;o[9]=vz;o[2]=-fx;o[6]=-fy;o[10]=-fz;o[3]=o[7]=o[11]=0;
  o[12]=-(sx*ex+sy*ey+sz*ez);o[13]=-(vx*ex+vy*ey+vz*ez);o[14]=fx*ex+fy*ey+fz*ez;o[15]=1;return o;}
-const shParams=tgt=>{gl.texParameteri(tgt,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(tgt,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(tgt,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(tgt,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);};
+// on GL3 (07_webgl.js) the maps compare in the texture unit (LEQUAL: 1 = lit) and blend the four nearest results (PCF)
+const shParams=tgt=>{const f=GL3?gl.LINEAR:gl.NEAREST;gl.texParameteri(tgt,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(tgt,gl.TEXTURE_MAG_FILTER,f);gl.texParameteri(tgt,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(tgt,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ if(GL3){gl.texParameteri(tgt,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(tgt,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);}};
 function shDepthFb(face,tex){const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,face,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('shadow framebuffer incomplete');return fb;}
 function shCube(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,t);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.DEPTH_COMPONENT24,SHD.C,SHD.C,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
  shParams(gl.TEXTURE_CUBE_MAP);const fbs=[];for(let f=0;f<6;f++)fbs.push(shDepthFb(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,t));gl.bindTexture(gl.TEXTURE_CUBE_MAP,null);return{t,fbs,n:0.1,f:1,ver:-1};}
+// On GL3 the main shader's shadow samplers must always find a depth texture set up for comparing: 1x1 stand-ins
+// sit on units 3-6 whenever the real maps aren't bound (shadows off, the camera feeds, while the maps are drawn).
+function shDummy(cube){const t=gl.createTexture(),tg=cube?gl.TEXTURE_CUBE_MAP:gl.TEXTURE_2D;gl.bindTexture(tg,t);
+ for(let f=0;f<(cube?6:1);f++)gl.texImage2D(cube?gl.TEXTURE_CUBE_MAP_POSITIVE_X+f:gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,1,1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);shParams(tg);gl.bindTexture(tg,null);return t;}
+function shStandIns(){if(!SHD.d2)return;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.d2);for(let u=4;u<7;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SHD.dc);}gl.activeTexture(gl.TEXTURE0);}
+if(GL3){SHD.d2=shDummy(false);SHD.dc=shDummy(true);shStandIns();}
 if(GL2){try{
  SHD.prog=mkProg(SH_VS,SH_FS,['aPos','_n','_t','_c','_e','aJ','aW'],['uVP','uM','uB[0]','uSkin']);
  SHD.sm=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,SHD.sm);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SHD.S,SHD.S,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);shParams(gl.TEXTURE_2D);SHD.smFb=shDepthFb(gl.TEXTURE_2D,SHD.sm);
@@ -40,7 +48,7 @@ function shBegin(){gl.useProgram(SHD.prog.p);gl.enableVertexAttribArray(0);for(l
 function shFace(L,f){const F=CUBE_FACES[f];lookAtM(SHD.V4,L.x,L.h,L.z,L.x+F[0],L.h+F[1],L.z+F[2],F[3],F[4],F[5]);M4.mul(SHD.VP4,SHD.P4,SHD.V4);}
 // Before anything goes into the scene buffer: decides what casts shadows this frame and renders the depth maps.
 function shadowPass(o){SHD.lv=(SHD.ok&&o.realShadows&&GFXK==='clear')?(RES_K>=0.85?2:RES_K>=0.55?1:0):0;SHD.spot=false;SHD.lights.fill(null);if(!SHD.lv)return;
- for(let u=3;u<7;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(u===3?gl.TEXTURE_2D:gl.TEXTURE_CUBE_MAP,null);}gl.activeTexture(gl.TEXTURE0);
+ if(GL3)shStandIns();else{for(let u=3;u<7;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(u===3?gl.TEXTURE_2D:gl.TEXTURE_CUBE_MAP,null);}gl.activeTexture(gl.TEXTURE0);}
  for(const n of PROPN)worldOf(n,IDM);for(const a of ANIMS)if(!a.hidden&&!a.noDraw)worldOf(a.mdl.root,IDM);
  shBegin();const s=o.spot;
  if(s&&Math.max(s.col[0],s.col[1],s.col[2])>0.05){const up=Math.abs(s.dy)>0.95?[1,0,0]:[0,1,0],half=Math.acos(clamp(s.co,-1,1))+0.08,th=Math.atan(Math.tan(half)*1.415);
@@ -94,4 +102,4 @@ function shadowUniforms(nl,LPK){const u=MP.u;gl.uniform1f(u.uSOn,SHD.spot?1:0);i
  for(let k=0;k<3;k++){const L=SHD.lights[k];let idx=-1;if(L)for(let i=0;i<nl;i++)if(LPK[i]===L){idx=i;break;}gl.uniform1i(u['uPCI'+k],idx);
   if(idx>=0)gl.uniform2f(u['uPNF'+k],SHD.cubes[k].n,SHD.cubes[k].f);}
  shadowBind();}
-function shadowBind(){if(!SHD.lv)return;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.sm);for(let k=0;k<3;k++){gl.activeTexture(gl.TEXTURE4+k);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SHD.cubes[k].t);}gl.activeTexture(gl.TEXTURE0);}
+function shadowBind(){if(!SHD.lv){if(GL3)shStandIns();return;}gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SHD.sm);for(let k=0;k<3;k++){gl.activeTexture(gl.TEXTURE4+k);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SHD.cubes[k].t);}gl.activeTexture(gl.TEXTURE0);}

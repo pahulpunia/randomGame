@@ -3,7 +3,8 @@
 //   node Grinwells/test.mjs          (about 2 minutes; screenshots in /tmp/grinwells-test)
 // Fails if a frame in the office draws far more than it should (vertex and draw-call budgets), if view culling
 // changes the picture (office and three cameras, culling on vs off), if the stats overlay or the lost-graphics
-// message are missing, or on any page error. Software rendering (SwiftShader), so frame times mean nothing here:
+// message are missing, if WebGL2 doesn't get the GLSL 3.00 shaders, or on any page error.
+// GRIN_PAGE='Grinwells/index.html?glsl1' runs it on the old WebGL1 shaders. Software rendering (SwiftShader), so frame times mean nothing here:
 // it counts work instead.
 import fs from 'node:fs';
 import { launch, newPage, pageUrl, closeServer } from '../libs/tools/pw.mjs';
@@ -51,6 +52,9 @@ try {
   console.log('Office, night 1, CLEAR');
   const glErr = await page.evaluate(() => window.__glErrors(5));
   ok(!glErr.length, 'no WebGL errors over 5 frames' + (glErr.length ? ' (got ' + glErr.join(', ') + ')' : ''));
+  // WebGL2 runs the GLSL 3.00 shaders (smooth shadow edges, sharp-pixel filter) unless the page asks for the old ones
+  const gl3 = await page.evaluate(() => window.__view.gl3), want3 = !/[?&]glsl1/.test(process.env.GRIN_PAGE || '');
+  ok(gl3 === want3, want3 ? 'GLSL 3.00 shaders in use (smooth shadows, steady pixels)' : 'WebGL1 shaders in use (?glsl1)');
   const f = await page.evaluate(() => window.__frame());
   ok(f.verts < BUDGET.verts && f.draws < BUDGET.draws, `one frame: ${f.draws} draws, ${Math.round(f.verts / 1000)}k vertices (budget ${BUDGET.draws}, ${BUDGET.verts / 1000}k)`);
   ok((f.cube || 0) < BUDGET.shadowVerts, `shadow cube maps: ${Math.round((f.cube || 0) / 1000)}k vertices (budget ${BUDGET.shadowVerts / 1000}k)`);

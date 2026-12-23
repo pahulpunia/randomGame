@@ -49,3 +49,5 @@ function drawWorld(chunks){if(!VIS_ON){gl.drawArrays(gl.TRIANGLES,0,WCOUNT);retu
  for(const c of WDRAW)gl.drawArrays(gl.TRIANGLES,c.first,c.count);}
 // for tests and the F3 overlay: window.__view.on = false draws everything
 window.__view={get on(){return VIS_ON;},set on(v){VIS_ON=!!v;},stats:VSTAT};
+// tests: the player (position x/y, facing a, pitch, flash...) and the game state, to look at fixed views
+Object.defineProperty(window.__view,'player',{get(){return P;}});Object.defineProperty(window.__view,'state',{get(){return STATE;}});

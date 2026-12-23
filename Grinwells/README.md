@@ -144,6 +144,18 @@ On the **Clear** picture style (WebGL2), lights cast real shadows (`src/15b_shad
   the rooms more depth.
 - **Anti-aliasing**: on Clear on a computer with WebGL2, the scene is drawn 4x multisampled and resolved before the
   picture effects; it's dropped once the automatic resolution steps down.
+- **Smooth shadow edges** (WebGL2): the main shader and the beam's run as GLSL 3.00 (`GL3`, `es3()` in
+  `src/07_webgl.js`) and read the shadow maps through the graphics card's shadow filtering (`sampler2DShadow` /
+  `samplerCubeShadow`, compare mode on the depth maps), so each of the four lookups is already a blended 2x2 test and
+  the edge is a smooth ramp instead of stair steps. 1x1 stand-in depth maps sit on units 3-6 whenever the real ones
+  aren't bound (`shStandIns`), because a shadow sampler must always find one.
+- **Steady pixels** (Clear, WebGL2): textures are sampled with a sharp-pixel filter (`texPix`): each texel stays
+  crisp, but its edges are blended over about one screen pixel (the atlas switches to linear filtering on Clear,
+  `atlasFilter`), so floor tiles and wall grime don't crawl and stair-step as you move. Glowing faces (screens, signs,
+  the clock) keep hard pixels. Every atlas texture has a one-pixel gutter repeating its last column and row
+  (`atlasPix` in `src/04_atlas.js`), so the filter never blends in the gap between textures.
+  `?glsl1` in the address turns both off (the WebGL1 shaders); `window.__view.sharp = false` turns off just the
+  filter.
 - **F3** (or `?stats` in the address) shows fps, resolution, draw calls, vertices, lights, shadow lights and what's in
   view. If the browser takes the graphics away (low memory), the game pauses and offers a reload.
 
