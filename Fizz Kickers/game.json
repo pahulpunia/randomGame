@@ -1,0 +1,10 @@
+{
+  "title": "Fizz Kickers",
+  "tagline": "Soda-powered toasters, teapots, boots and fishbowls drive up the walls, fly and flip to slam a giant tangerine into the other team's juicer. 1v1 or 2v2, solo or two players on one screen.",
+  "color": "#ff9a2e",
+  "ink": "#25143a",
+  "tags": ["sports", "local multiplayer", "physics"],
+  "cover": "cover.jpg",
+  "preview": ["preview-1.mp4", "preview-2.mp4"],
+  "order": 5
+}
