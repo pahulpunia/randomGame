@@ -1,10 +1,15 @@
-/* NetRoom: free, serverless multiplayer for the games in this repo.
-   Taken out of Puzzle Hub's multiplayer so any game can use it with one <script> tag (no build step).
+/* NetRoom: free, serverless multiplayer for the games in this repo (one <script> tag, no build step).
 
-   Every room connects through several independent free services at the same time and sends each message
-   through all of them; copies are dropped on arrival, so the game keeps working while ANY one is up:
-     - three public MQTT brokers (EMQX, HiveMQ, Eclipse Mosquitto) used as plain message relays
-     - PeerJS (a direct WebRTC link between browsers, set up through the PeerJS cloud server)
+   A room talks through ONE route at a time. Opening a room tries every route at once, uses the one the room is
+   already on (other players answer there), or for a new room the first route in the list that connects, and closes
+   the rest. If the route drops, it looks again; while nobody else is in the room it keeps glancing at the other
+   routes now and then, in case the others ended up somewhere else. Players can pick a route themselves
+   (NetRoom.prefer(name), or the ready-made NetRoom.picker(room) drop-down); switching in a room brings the
+   players on Auto along. Routes:
+     - public MQTT brokers used as plain message relays: EMQX, HiveMQ, Eclipse (port 443, gets through strict
+       networks that block the others' ports) and Mosquitto
+     - PeerJS: a direct WebRTC link between browsers, set up through the PeerJS cloud server
+     - WebTorrent trackers and Nostr relays (see below, when those link types are present in this file)
 
    Two levels:
      NetRoom.open({ app, game, code, onMsg, onLinks })   -> raw room: send(kind, data) to everyone
@@ -14,27 +19,57 @@
 
    See README.md in this folder for the full API and a worked example (demo.html).
    Settings can be changed per page with NetRoom.configure({...}) or for testing with
-   localStorage['netroom:override'] = JSON.stringify({ mqtt: [{ name, url }], usePeer: false }).
+   localStorage['netroom:override'] = JSON.stringify({ routes: [{ name, type: 'mqtt', url }] }).
    Licence: same as the rest of this repo. PeerJS (peerjs.min.js, MIT) is loaded on demand.            */
 (function (root) {
   'use strict';
   const here = (() => { try { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; } catch (e) { return ''; } })();
 
   const CFG = {
-    mqtt: [
-      { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
-      { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
-      { name: 'Mosquitto', url: 'wss://test.mosquitto.org:8081/mqtt' }
+    // in order of preference for a new room (Auto picks the first that connects)
+    routes: [
+      { name: 'EMQX', type: 'mqtt', url: 'wss://broker.emqx.io:8084/mqtt' },
+      { name: 'HiveMQ', type: 'mqtt', url: 'wss://broker.hivemq.com:8884/mqtt' },
+      { name: 'Eclipse', type: 'mqtt', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
+      { name: 'Mosquitto', type: 'mqtt', url: 'wss://test.mosquitto.org:8081/mqtt' },
+      { name: 'Nostr Damus', type: 'nostr', url: 'wss://relay.damus.io' },
+      { name: 'Nostr nos.lol', type: 'nostr', url: 'wss://nos.lol' },
+      { name: 'Nostr Primal', type: 'nostr', url: 'wss://relay.primal.net' },
+      { name: 'PeerJS', type: 'peer' },
+      { name: 'WebTorrent', type: 'torrent', url: 'wss://tracker.openwebtorrent.com' },
+      { name: 'WebTorrent 2', type: 'torrent', url: 'wss://tracker.webtorrent.dev' }
     ],
+    route: null,                            // a route name: use only that one (a player's own choice, prefer(), wins)
+    direct: false,                          // true: try the browser-to-browser routes first (lower latency, for real-time games)
+    probe: 1500,                            // after the first route connects, wait this long for the room to answer on another
+    probeMax: 4000,                         // ...but no longer than this for a route listed earlier that is still connecting
+    search: 12000,                          // while alone in a room, look for it on the other routes this often
     peer: {},                               // options passed to new Peer() (host, port, path, secure... for a custom PeerJS server)
     peerLib: [here + 'peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
-    usePeer: true,
+    ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }],   // for WebRTC links
     hostTimeout: 11000,                     // a player silent this long no longer counts as present (so can't be host)
     tick: 2500                              // how often everyone says hello and the host re-sends the state
   };
-  try { const o = JSON.parse(localStorage.getItem('netroom:override') || 'null'); if (o) Object.assign(CFG, o); } catch (e) {}
-
-  function configure(o) { Object.assign(CFG, o || {}); return CFG; }
+  // Older settings still work: mqtt: [{ name, url }] replaces the MQTT routes, usePeer: false drops PeerJS.
+  function applyCfg(o) {
+    if (!o || typeof o !== 'object') return;
+    const { mqtt, usePeer, ...rest } = o;
+    Object.assign(CFG, rest);
+    if (mqtt) CFG.routes = [...mqtt.map(b => ({ name: b.name, type: 'mqtt', url: b.url })), ...CFG.routes.filter(r => r.type !== 'mqtt')];
+    if (usePeer === false) CFG.routes = CFG.routes.filter(r => r.type !== 'peer');
+    if (usePeer === true && !CFG.routes.some(r => r.type === 'peer')) CFG.routes.push({ name: 'PeerJS', type: 'peer' });
+  }
+  try { applyCfg(JSON.parse(localStorage.getItem('netroom:override') || 'null')); } catch (e) {}
+  function configure(o) { applyCfg(o); return CFG; }
+  const DIRECT = { peer: 1, torrent: 1 };
+  const routeOrder = () => CFG.direct ? [...CFG.routes.filter(r => DIRECT[r.type]), ...CFG.routes.filter(r => !DIRECT[r.type])] : CFG.routes.slice();
+  // a player's own choice of route (kept in this browser); null = Auto
+  function prefer(name) { try { if (name && name !== 'auto') localStorage.setItem('netroom:route', name); else localStorage.removeItem('netroom:route'); } catch (e) {} }
+  function preferred() {
+    let p = null; try { p = localStorage.getItem('netroom:route'); } catch (e) {}
+    const ok = n => n && CFG.routes.some(r => r.name === n);
+    return ok(p) ? p : ok(CFG.route) ? CFG.route : null;
+  }
 
   function randId(n, abc = 'abcdefghijkmnpqrstuvwxyz23456789') {
     let s = ''; const a = new Uint32Array(n);
@@ -63,7 +98,7 @@
   }
   class MqttLink {
     constructor(name, url, topic, onMsg, onChange) {
-      Object.assign(this, { name, url, topic, onMsg, onChange, up: false, closed: false, tries: 0 });
+      Object.assign(this, { name, url, topic, onMsg, onChange, up: false, failed: false, closed: false, tries: 0 });
       this.connect();
     }
     connect() {
@@ -78,7 +113,7 @@
       const lost = () => {
         if (this.ws !== ws) return;
         clearTimeout(giveUp); clearInterval(this.ping); this.ws = null;
-        if (this.up) { this.up = false; this.onChange(); }
+        if (this.up) { this.up = false; this.onChange(); } else if (!this.failed) { this.failed = true; this.onChange(); }
         this.retry();
       };
       ws.onclose = lost; ws.onerror = lost;
@@ -110,13 +145,14 @@
         this.ping = setInterval(() => { try { this.ws && this.ws.send(new Uint8Array([0xc0, 0])); } catch (e) {} }, 25000);
       } else if (type === 9) {                // SUBACK
         this.tries = 0;
-        if (!this.up) { this.up = true; this.onChange(); }
+        if (!this.up) { this.up = true; this.failed = false; this.onChange(); }
       } else if (type === 3) {                // PUBLISH
         const tl = (body[0] << 8) | body[1];
         let o = 2 + tl; if ((head >> 1) & 3) o += 2;
         try { this.onMsg(dec.decode(body.subarray(o))); } catch (e) {}
       }
     }
+    get ready() { return this.up; }
     send(text) {
       if (!this.up || !this.ws) return;
       try { this.ws.send(mqttPacket(0x30, [...mqttStr(this.topic), ...enc.encode(text)])); } catch (e) {}
@@ -125,6 +161,219 @@
       this.closed = true; clearTimeout(this.rt); clearInterval(this.ping);
       const ws = this.ws; this.ws = null; this.up = false;
       if (ws) try { ws.send(new Uint8Array([0xe0, 0])); ws.close(); } catch (e) {}
+    }
+  }
+
+  /* --- Nostr relays as message relays (wss on port 443, so they get through strict networks) ---
+     Every message is an ephemeral event (kind 20390, not stored) tagged with a hash of the room's topic, signed with
+     a throwaway key (BIP-340 Schnorr on secp256k1, below). A link counts as ready once one of its own events comes
+     back, which proves this relay accepts and passes on ours. */
+  const sha256 = (() => {
+    const K = [], H0 = []; let n = 2;
+    const frac = x => ((x - Math.floor(x)) * 4294967296) >>> 0;
+    for (let found = 0; found < 64; n++) { let prime = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; } if (!prime) continue; if (found < 8) H0.push(frac(Math.pow(n, 1 / 2))); K.push(frac(Math.pow(n, 1 / 3))); found++; }
+    const W = new Uint32Array(64);
+    return function (data) {
+      const len = data.length, total = ((len + 9 + 63) >> 6) << 6, buf = new Uint8Array(total);
+      buf.set(data); buf[len] = 0x80; const bits = len * 8;
+      const dv = new DataView(buf.buffer); dv.setUint32(total - 4, bits >>> 0); dv.setUint32(total - 8, Math.floor(bits / 4294967296));
+      const h = H0.slice();
+      for (let o = 0; o < total; o += 64) {
+        for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+        for (let i = 16; i < 64; i++) {
+          const a = W[i - 15], b = W[i - 2];
+          W[i] = (W[i - 16] + (((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3)) + W[i - 7] + (((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10))) >>> 0;
+        }
+        let [A, B, C, D, E, F, G, Hh] = h;
+        for (let i = 0; i < 64; i++) {
+          const t1 = (Hh + (((E >>> 6) | (E << 26)) ^ ((E >>> 11) | (E << 21)) ^ ((E >>> 25) | (E << 7))) + ((E & F) ^ (~E & G)) + K[i] + W[i]) >>> 0;
+          const t2 = ((((A >>> 2) | (A << 30)) ^ ((A >>> 13) | (A << 19)) ^ ((A >>> 22) | (A << 10))) + ((A & B) ^ (A & C) ^ (B & C))) >>> 0;
+          Hh = G; G = F; F = E; E = (D + t1) >>> 0; D = C; C = B; B = A; A = (t1 + t2) >>> 0;
+        }
+        h[0] = (h[0] + A) >>> 0; h[1] = (h[1] + B) >>> 0; h[2] = (h[2] + C) >>> 0; h[3] = (h[3] + D) >>> 0;
+        h[4] = (h[4] + E) >>> 0; h[5] = (h[5] + F) >>> 0; h[6] = (h[6] + G) >>> 0; h[7] = (h[7] + Hh) >>> 0;
+      }
+      const out = new Uint8Array(32), ov = new DataView(out.buffer); h.forEach((x, i) => ov.setUint32(i * 4, x)); return out;
+    };
+  })();
+  const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  const cat = (...a) => { const o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+  const Schnorr = (() => {
+    const P = 2n ** 256n - 0x1000003D1n, N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+    const G = [0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n, 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n, 1n];
+    const md = (a, m = P) => { const r = a % m; return r >= 0n ? r : r + m; };
+    const inv = (a, m = P) => { let lm = 1n, hm = 0n, lo = md(a, m), hi = m; while (lo > 1n) { const r = hi / lo; [lm, hm] = [hm - lm * r, lm]; [lo, hi] = [hi - lo * r, lo]; } return md(lm, m); };
+    const dbl = ([X, Y, Z]) => { if (Z === 0n || Y === 0n) return [0n, 1n, 0n]; const YY = md(Y * Y), S = md(4n * X * YY), M = md(3n * X * X), X3 = md(M * M - 2n * S); return [X3, md(M * (S - X3) - 8n * YY * YY), md(2n * Y * Z)]; };
+    const add = (p, q) => {
+      if (p[2] === 0n) return q; if (q[2] === 0n) return p;
+      const [X1, Y1, Z1] = p, [X2, Y2, Z2] = q, Z1Z1 = md(Z1 * Z1), Z2Z2 = md(Z2 * Z2), U1 = md(X1 * Z2Z2), U2 = md(X2 * Z1Z1), S1 = md(Y1 * Z2 * Z2Z2), S2 = md(Y2 * Z1 * Z1Z1);
+      if (U1 === U2) return S1 === S2 ? dbl(p) : [0n, 1n, 0n];
+      const H = md(U2 - U1), R = md(S2 - S1), HH = md(H * H), HHH = md(H * HH), V = md(U1 * HH), X3 = md(R * R - HHH - 2n * V);
+      return [X3, md(R * (V - X3) - S1 * HHH), md(H * Z1 * Z2)];
+    };
+    const mulG = (k) => { let r = [0n, 1n, 0n], q = G; while (k > 0n) { if (k & 1n) r = add(r, q); q = dbl(q); k >>= 1n; } const zi = inv(r[2]), z2 = md(zi * zi); return [md(r[0] * z2), md(r[1] * z2 * zi)]; };
+    const b32 = n => { const o = new Uint8Array(32); for (let i = 31; i >= 0; i--) { o[i] = Number(n & 255n); n >>= 8n; } return o; };
+    const num = b => BigInt('0x' + (hex(b) || '0'));
+    const tagged = (tag, ...m) => { const t = sha256(new TextEncoder().encode(tag)); return sha256(cat(t, t, ...m)); };
+    const rand32 = () => { const b = new Uint8Array(32); try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < 32; i++) b[i] = Math.random() * 256; } return b; };
+    function key() { let d = 0n; while (d <= 0n || d >= N) d = num(rand32()); const [x, y] = mulG(d); return { d: (y & 1n) ? N - d : d, px: b32(x), pub: hex(b32(x)) }; }
+    function sign(msg, k) {
+      const t = b32(k.d).map((x, i) => x ^ tagged('BIP0340/aux', rand32())[i]);
+      const k0 = md(num(tagged('BIP0340/nonce', t, k.px, msg)), N); if (k0 === 0n) throw new Error('bad nonce');
+      const [rx, ry] = mulG(k0), kk = (ry & 1n) ? N - k0 : k0, e = md(num(tagged('BIP0340/challenge', b32(rx), k.px, msg)), N);
+      return hex(cat(b32(rx), b32(md(kk + e * k.d, N))));
+    }
+    return { key, sign };
+  })();
+  const NOSTR_KIND = 20390;
+  class NostrLink {
+    constructor(name, url, topic, onMsg, onChange) {
+      Object.assign(this, { name, url, onMsg, onChange, up: false, failed: false, closed: false, tries: 0 });
+      this.tag = 'nr-' + hex(sha256(enc.encode(topic))).slice(0, 24);
+      this.connect();
+    }
+    connect() {
+      if (this.closed) return;
+      let ws; try { ws = new WebSocket(this.url); } catch (e) { this.retry(); return; }
+      this.ws = ws; this.sub = 'nr' + randId(10); this.ping = 'ping:' + randId(12);
+      const giveUp = setTimeout(() => { if (!this.up) try { ws.close(); } catch (e) {} }, 9000);
+      ws.onopen = () => {
+        try { this.key = this.key || Schnorr.key(); } catch (e) { ws.close(); return; }
+        ws.send(JSON.stringify(['REQ', this.sub, { kinds: [NOSTR_KIND], '#t': [this.tag], since: Math.floor(Date.now() / 1000) - 10 }]));
+        this.publish(this.ping);
+      };
+      ws.onmessage = (e) => {
+        let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (!Array.isArray(m)) return;
+        if (m[0] === 'EVENT' && m[1] === this.sub && m[2] && typeof m[2].content === 'string') {
+          const c = m[2].content;
+          if (c === this.ping) { clearTimeout(giveUp); if (!this.up) { this.up = true; this.failed = false; this.tries = 0; this.onChange(); } return; }
+          if (c[0] === '{') try { this.onMsg(c); } catch (x) {}
+        } else if (m[0] === 'CLOSED' && m[1] === this.sub) try { ws.close(); } catch (x) {}
+      };
+      const lost = () => {
+        if (this.ws !== ws) return;
+        clearTimeout(giveUp); this.ws = null;
+        if (this.up) { this.up = false; this.onChange(); } else if (!this.failed) { this.failed = true; this.onChange(); }
+        this.retry();
+      };
+      ws.onclose = lost; ws.onerror = lost;
+    }
+    retry() { if (this.closed) return; this.tries++; clearTimeout(this.rt); this.rt = setTimeout(() => this.connect(), Math.min(20000, 1500 * this.tries) + Math.random() * 800); }
+    publish(content) {
+      const ws = this.ws; if (!ws || ws.readyState !== 1 || !this.key) return;
+      const ev = { pubkey: this.key.pub, created_at: Math.floor(Date.now() / 1000), kind: NOSTR_KIND, tags: [['t', this.tag]], content };
+      const id = sha256(enc.encode(JSON.stringify([0, ev.pubkey, ev.created_at, ev.kind, ev.tags, ev.content])));
+      ev.id = hex(id); ev.sig = Schnorr.sign(id, this.key);
+      try { ws.send(JSON.stringify(['EVENT', ev])); } catch (e) {}
+    }
+    get ready() { return this.up; }
+    send(text) { if (this.up) this.publish(text); }
+    close() {
+      this.closed = true; clearTimeout(this.rt);
+      const ws = this.ws; this.ws = null; this.up = false;
+      if (ws) try { if (ws.readyState === 1) ws.send(JSON.stringify(['CLOSE', this.sub])); ws.close(); } catch (e) {}
+    }
+  }
+
+  /* --- WebTorrent trackers: direct WebRTC links between every pair of players, set up through a public tracker ---
+     The room is a "swarm" named after a hash of its topic. Each player posts a few WebRTC offers to the tracker,
+     which hands them to others in the swarm; their answers come back the same way, and from then on the browsers
+     talk directly (data channels), every player to every other. */
+  const gather = (pc) => new Promise((res) => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+  });
+  class TorrentLink {
+    constructor(name, url, topic, onMsg, onChange) {
+      Object.assign(this, { name, url, onMsg, onChange, up: false, ready: false, failed: false, closed: false, tries: 0, peers: new Map(), offers: new Map(), answering: new Set() });
+      this.pid = randId(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
+      this.hash = ('nr' + hex(sha256(enc.encode(topic)))).slice(0, 20);
+      this.connect();
+    }
+    connect() {
+      if (this.closed) return;
+      if (typeof RTCPeerConnection === 'undefined') { this.failed = true; this.onChange(); return; }
+      let ws; try { ws = new WebSocket(this.url); } catch (e) { this.retry(); return; }
+      this.ws = ws; this.first = true;
+      const giveUp = setTimeout(() => { if (!this.ready) try { ws.close(); } catch (e) {} }, 9000);
+      ws.onopen = () => { this.announce(); clearInterval(this.iv); this.iv = setInterval(() => this.announce(), 6000); };
+      ws.onmessage = (e) => {
+        let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (!m || m.info_hash !== this.hash) return;
+        if (m.interval !== undefined || m.complete !== undefined || m.incomplete !== undefined) { clearTimeout(giveUp); if (!this.ready) { this.ready = true; this.failed = false; this.tries = 0; this.onChange(); } }
+        if (m.offer && m.peer_id && m.peer_id !== this.pid) this.answer(m);
+        if (m.answer && m.offer_id) this.accept(m);
+      };
+      const lost = () => {
+        if (this.ws !== ws) return;
+        clearTimeout(giveUp); clearInterval(this.iv); this.ws = null;
+        if (this.ready) { this.ready = false; this.onChange(); } else if (!this.failed) { this.failed = true; this.onChange(); }
+        this.retry();
+      };
+      ws.onclose = lost; ws.onerror = lost;
+    }
+    retry() { if (this.closed) return; this.tries++; clearTimeout(this.rt); this.rt = setTimeout(() => this.connect(), Math.min(20000, 1500 * this.tries) + Math.random() * 800); }
+    async announce() {
+      const ws = this.ws; if (!ws || ws.readyState !== 1 || this.busy) return;
+      this.busy = true;
+      try {
+        const now = Date.now();
+        for (const [id, o] of this.offers) if (now - o.t > 30000) { try { o.pc.close(); } catch (e) {} this.offers.delete(id); }
+        const open = [...this.peers.values()].filter(p => p.open).length, want = open < 8 ? 3 : 0, offers = [];
+        for (let i = 0; i < want && this.offers.size < 9; i++) {
+          const pc = new RTCPeerConnection({ iceServers: CFG.ice }), dc = pc.createDataChannel('nr', { ordered: true });
+          await pc.setLocalDescription(await pc.createOffer()); await gather(pc);
+          const id = randId(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
+          this.offers.set(id, { pc, dc, t: Date.now() }); offers.push({ offer: { type: 'offer', sdp: pc.localDescription.sdp }, offer_id: id });
+        }
+        if (this.ws !== ws || ws.readyState !== 1) return;
+        const m = { action: 'announce', info_hash: this.hash, peer_id: this.pid, numwant: offers.length, uploaded: 0, downloaded: 0, left: 1, offers };
+        if (this.first) { m.event = 'started'; this.first = false; }
+        ws.send(JSON.stringify(m));
+      } catch (e) {} finally { this.busy = false; }
+    }
+    async answer(m) {
+      const from = m.peer_id, have = this.peers.get(from);
+      if ((have && have.open) || this.answering.has(from)) return;
+      this.answering.add(from);
+      try {
+        const pc = new RTCPeerConnection({ iceServers: CFG.ice });
+        pc.ondatachannel = (e) => this.wire(from, pc, e.channel);
+        await pc.setRemoteDescription(m.offer); await pc.setLocalDescription(await pc.createAnswer()); await gather(pc);
+        const ws = this.ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ action: 'announce', info_hash: this.hash, peer_id: this.pid, to_peer_id: from, answer: { type: 'answer', sdp: pc.localDescription.sdp }, offer_id: m.offer_id }));
+        setTimeout(() => { this.answering.delete(from); if (!(this.peers.get(from) || {}).open) try { pc.close(); } catch (e) {} }, 15000);
+      } catch (e) { this.answering.delete(from); }
+    }
+    accept(m) {
+      const o = this.offers.get(m.offer_id); if (!o) return;
+      this.offers.delete(m.offer_id);
+      const have = this.peers.get(m.peer_id);
+      if (have && have.open) { try { o.pc.close(); } catch (e) {} return; }
+      o.pc.setRemoteDescription(m.answer).then(() => this.wire(m.peer_id, o.pc, o.dc)).catch(() => { try { o.pc.close(); } catch (e) {} });
+    }
+    wire(pid, pc, dc) {
+      const p = { pc, dc, open: false };
+      dc.onopen = () => {
+        const have = this.peers.get(pid);
+        if (have && have.open && have !== p) { try { pc.close(); } catch (e) {} return; }   // already linked the other way
+        this.peers.set(pid, p); p.open = true; this.setUp();
+      };
+      dc.onmessage = (e) => { if (typeof e.data === 'string') try { this.onMsg(e.data); } catch (x) {} };
+      const gone = () => { if (this.peers.get(pid) === p) { this.peers.delete(pid); this.setUp(); } };
+      dc.onclose = gone;
+      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') gone(); };
+    }
+    setUp() { const u = [...this.peers.values()].some(p => p.open); if (u !== this.up) { this.up = u; this.onChange(); } }
+    send(text) { for (const p of this.peers.values()) if (p.open && p.dc.readyState === 'open') try { p.dc.send(text); } catch (e) {} }
+    close() {
+      this.closed = true; clearTimeout(this.rt); clearInterval(this.iv);
+      const ws = this.ws; this.ws = null; this.ready = this.up = false;
+      if (ws) try { ws.close(); } catch (e) {}
+      for (const p of this.peers.values()) try { p.pc.close(); } catch (e) {}
+      for (const o of this.offers.values()) try { o.pc.close(); } catch (e) {}
+      this.peers.clear(); this.offers.clear();
     }
   }
 
@@ -152,15 +401,15 @@
     return peerLibPromise;
   }
   class PeerLink {
-    constructor(hubId, onMsg, onChange) {
-      Object.assign(this, { name: 'Direct', hubId, onMsg, onChange, up: false, closed: false, conns: [], tries: 0 });
-      loadPeerLib().then(() => this.claim()).catch(() => this.later(30000));
+    constructor(hubId, onMsg, onChange, name = 'PeerJS') {
+      Object.assign(this, { name, hubId, onMsg, onChange, up: false, ready: false, failed: false, closed: false, conns: [], tries: 0 });
+      loadPeerLib().then(() => this.claim()).catch(() => { this.failed = true; this.onChange(); this.later(30000); });
     }
     later(ms) { if (this.closed) return; clearTimeout(this.rt); this.rt = setTimeout(() => loadPeerLib().then(() => this.claim()).catch(() => this.later(30000)), ms); }
     reset() {
       this.conns.forEach(c => { try { c.close(); } catch (e) {} }); this.conns = [];
       if (this.peer) try { this.peer.destroy(); } catch (e) {}
-      this.peer = null; this.setUp();
+      this.peer = null; if (this.ready) { this.ready = false; this.onChange(); } this.setUp();
     }
     setUp() { const u = this.conns.some(c => c.open); if (u !== this.up) { this.up = u; this.onChange(); } }
     claim() {
@@ -168,14 +417,14 @@
       this.reset();
       const p = new root.Peer(this.hubId, Object.assign({ debug: 0 }, CFG.peer));
       this.peer = p; this.role = 'hub';
-      p.on('open', () => { this.tries = 0; });
+      p.on('open', () => { this.tries = 0; this.ready = true; this.failed = false; this.onChange(); });
       p.on('connection', (c) => this.add(c));
       p.on('disconnected', () => { if (!this.closed && this.peer === p) try { p.reconnect(); } catch (e) {} });
       p.on('error', (err) => {
         if (this.peer !== p) return;
         if (err && err.type === 'unavailable-id') this.join();
         else if (err && err.type === 'peer-unavailable') { /* the hub went away; claim() runs on close */ }
-        else { this.tries++; this.later(Math.min(30000, 3000 * this.tries)); }
+        else { this.tries++; this.failed = true; this.onChange(); this.later(Math.min(30000, 3000 * this.tries)); }
       });
     }
     join() {
@@ -184,6 +433,7 @@
       const p = new root.Peer(Object.assign({ debug: 0 }, CFG.peer));
       this.peer = p; this.role = 'guest';
       p.on('open', () => {
+        this.ready = true; this.failed = false; this.onChange();
         const c = p.connect(this.hubId, { reliable: true, serialization: 'json' });
         this.add(c);
         const t = setTimeout(() => { if (!c.open && this.peer === p) { this.tries++; this.later(Math.min(30000, 4000 * this.tries)); } }, 12000);
@@ -210,7 +460,7 @@
     close() { this.closed = true; clearTimeout(this.rt); this.reset(); }
   }
 
-  /* --- a raw room: every link at once, duplicates dropped --- */
+  /* --- a raw room: one route at a time (see the top of this file) --- */
   function myId(app) {
     const k = 'netroom:id:' + app;
     let id = null;
@@ -218,31 +468,166 @@
     if (!id) { id = randId(10); try { sessionStorage.setItem(k, id); } catch (e) {} }
     return id;
   }
+  // the link types, by route type: each has name, ready (reached its server), up (can deliver now), failed (its
+  // last try didn't connect), send(text), close(); ctx = { topic, hub, onMsg(text), onChange() }
+  const LINKS = {
+    mqtt: (r, c) => new MqttLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
+    peer: (r, c) => new PeerLink(c.hub, c.onMsg, c.onChange, r.name),
+    nostr: (r, c) => new NostrLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
+    torrent: (r, c) => new TorrentLink(r.name, r.url, c.topic, c.onMsg, c.onChange)
+  };
   // opts: { app: 'mygame' (namespace, keep it unique per project), game: 'mode', code: 'ABCD', onMsg(m), onLinks() }
-  // onMsg gets { f: senderId, k: kind, d: data } for every message from someone else.
+  // onMsg gets { f: senderId, k: kind, d: data } for every message from someone else. onLinks() runs when the
+  // route changes or connects/drops.
   function open({ app = 'randomgame', game = 'main', code, onMsg, onLinks }) {
     const me = myId(app);
     const topic = `${app}/v1/${game}/${String(code).toLowerCase()}`;
-    const seen = new Map(); let seq = 0;
-    const take = (raw) => {
-      let m; try { m = JSON.parse(raw); } catch (e) { return; }
-      if (!m || typeof m.i !== 'string' || seen.has(m.i)) return;
+    const hub = `nr1-${app}-${game}-${code}`.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const all = routeOrder().filter(r => LINKS[r.type]);
+    const seen = new Map(), live = new Map(), bad = new Set();   // live: route name -> open link; bad: routes that didn't connect here
+    let seq = 0, closed = false, active = null, probing = false, probeT0 = 0, grace = null, lostAt = 0, searchAt = 0, searchEnd = 0, moving = null;
+    let forced = preferred();
+    const changed = () => { if (onLinks) try { onLinks(); } catch (e) { console.error(e); } };
+    const idx = (name) => all.findIndex(r => r.name === name);
+    const pack = (k, d) => JSON.stringify({ i: me + '.' + Date.now().toString(36) + '.' + (++seq), f: me, k, d });
+    const alone = () => !active || Date.now() - (active.heard || 0) > CFG.hostTimeout;
+    const about = () => ({ a: alone(), x: [...bad] });   // sent with probes and answers
+
+    function mk(r) {
+      if (live.has(r.name)) return live.get(r.name);
+      let link = null;
+      try { link = LINKS[r.type](r, { topic, hub, onMsg: (t) => take(t, link), onChange: () => linkChanged(link) }); } catch (e) { console.warn('NetRoom: ' + r.name + ' unavailable', e); return null; }
+      link.heard = 0; link.type = r.type;
+      live.set(r.name, link);
+      return link;
+    }
+    function drop(link) { if (!link) return; if (live.get(link.name) === link) live.delete(link.name); try { link.close(); } catch (e) {} }
+    function linkChanged(link) {
+      if (closed || !link || live.get(link.name) !== link) return;
+      if (link.ready && !link.wasReady) {
+        link.wasReady = true; link.readyAt = Date.now();
+        bad.delete(link.name);
+        try { link.send(pack('_p', about())); } catch (e) {}     // is the room here?
+        if (moving === link.name) choose(link);
+      }
+      if (link.up && !link.wasUp && DIRECT[link.type]) try { link.send(pack('_p', about())); } catch (e) {}
+      link.wasUp = link.up;
+      if (!link.ready) link.wasReady = false;
+      if (link.failed) bad.add(link.name);
+      if (probing) consider();
+      changed();
+    }
+    function choose(link) {
+      clearTimeout(grace); grace = null; probing = false; moving = null;
+      active = link; link.search = false; lostAt = 0;
+      for (const l of [...live.values()]) if (l !== link) drop(l);
+      changed();
+    }
+    // while probing: once the first route connects, wait a moment for the room to answer anywhere, then take the
+    // first route in the list that's connected (also waiting a little longer for earlier routes still connecting)
+    function consider() {
+      if (!probing) return;
+      const ls = all.map(r => live.get(r.name)).filter(Boolean);
+      const best = ls.find(l => l.ready);
+      if (!best) return;
+      const earlier = ls.slice(0, ls.indexOf(best)).some(l => !l.failed && !l.ready);
+      const wait = Math.max(0, (best.readyAt || Date.now()) + CFG.probe - Date.now(), earlier ? probeT0 + CFG.probeMax - Date.now() : 0);
+      clearTimeout(grace);
+      grace = setTimeout(() => { grace = null; if (!probing) return; const b = all.map(r => live.get(r.name)).find(l => l && l.ready); if (b) choose(b); }, wait);
+    }
+    function probeAll() {
+      probing = true; probeT0 = Date.now(); clearTimeout(grace); grace = null;
+      for (const r of all) mk(r);
+      consider(); changed();
+    }
+    function start() {
+      if (forced) { const r = all.find(x => x.name === forced); if (r) { const l = mk(r); if (l) { choose(l); return; } } forced = null; }
+      probeAll();
+    }
+    function take(text, link) {
+      if (closed || !link) return;
+      let m; try { m = JSON.parse(text); } catch (e) { return; }
+      if (!m || typeof m.i !== 'string' || m.f === me) return;
+      link.heard = Date.now();
+      if (m.k === '_p') { if (link === active) try { link.send(pack('_h', about())); } catch (e) {} return; }
+      if (m.k === '_m') { if (link === active && !forced && m.d && idx(m.d.r) >= 0) moveTo(m.d.r); return; }
+      if (link !== active) {
+        if (probing) choose(link);                         // the room is on this route
+        else if (link.search) {                            // found the room on another route while alone in ours
+          const d = m.d || {}, theyAlone = m.k === '_h' && d.a;   // two lone players meet on the route listed
+          if (theyAlone && active && idx(link.name) > idx(active.name) && !(d.x || []).includes(active.name)) return;   // first, unless the other can't reach it
+          choose(link);
+        } else return;
+      }
+      if (m.k === '_h' || seen.has(m.i)) return;
       seen.set(m.i, 1); if (seen.size > 4000) seen.delete(seen.keys().next().value);
-      if (m.f !== me && onMsg) onMsg(m);
-    };
-    const changed = () => onLinks && onLinks();
-    const links = CFG.mqtt.map(b => new MqttLink(b.name, b.url, topic, take, changed));
-    if (CFG.usePeer) links.push(new PeerLink(`nr1-${app}-${game}-${code}`.toLowerCase().replace(/[^a-z0-9-]/g, ''), take, changed));
+      if (onMsg) onMsg(m);
+    }
+    function search() {
+      searchAt = Date.now(); searchEnd = Date.now() + 5000;
+      for (const r of all) if (!live.has(r.name)) { const l = mk(r); if (l) l.search = true; }
+    }
+    function endSearch() { searchEnd = 0; for (const l of [...live.values()]) if (l.search && l !== active) drop(l); }
+    function moveTo(name) {
+      const r = all.find(x => x.name === name); if (!r || (active && active.name === name)) return;
+      moving = name; const l = mk(r); if (!l) { moving = null; return; }
+      if (l.ready) choose(l);
+      setTimeout(() => { if (moving === name) { moving = null; const x = live.get(name); if (x && x !== active) drop(x); } }, 9000);
+    }
+    const watch = setInterval(() => {
+      if (closed) return;
+      if (searchEnd && Date.now() > searchEnd) endSearch();
+      if (forced || probing || moving) return;
+      if (!active) { probeAll(); return; }
+      if (!active.ready) {                                // our route dropped: after a few seconds, look again
+        lostAt = lostAt || Date.now();
+        if (Date.now() - lostAt > 6000) { const old = active; active = null; drop(old); probeAll(); }
+        return;
+      }
+      lostAt = 0;
+      if (alone() && !searchEnd && Date.now() - searchAt > CFG.search) search();
+    }, 1000);
+    start();
+
     return {
-      id: me, links, topic,
+      id: me, topic,
+      get route() { return active ? active.name : null; },        // the route in use (null while looking)
+      get links() { return [...live.values()]; },
+      routes() { return all.map(r => { const l = live.get(r.name); return { name: r.name, type: r.type, ready: !!(l && l.ready), up: !!(l && l.up), active: !!active && active.name === r.name }; }); },
+      forced: () => forced,
       send(k, d) {
-        const m = { i: me + '.' + Date.now().toString(36) + '.' + (++seq), f: me, k, d };
-        const s = JSON.stringify(m); seen.set(m.i, 1);
-        links.forEach(l => l.send(s));
+        const s = pack(k, d); seen.set(JSON.parse(s).i, 1);
+        if (active && !probing) active.send(s);
+        else for (const l of live.values()) if (l.ready) l.send(s);
       },
-      upCount() { return links.filter(l => l.up).length; },
-      close() { links.forEach(l => l.close()); }
+      upCount() { return active && active.up ? 1 : 0; },
+      // switch this room to a route by hand ('auto' to go back to automatic); everyone on Auto follows
+      use(name) {
+        if (!name || name === 'auto') { if (!forced) return; forced = null; probeAll(); return; }
+        const r = all.find(x => x.name === name); if (!r) return;
+        if (active && active.ready) try { active.send(pack('_m', { r: name })); } catch (e) {}
+        forced = name;
+        const l = mk(r); if (l) setTimeout(() => { if (!closed && forced === name) choose(l); }, active ? 150 : 0);
+      },
+      close() { closed = true; clearInterval(watch); clearTimeout(grace); for (const l of [...live.values()]) drop(l); }
     };
+  }
+
+  // A ready-made <select> for picking the route ("Auto (EMQX)", "HiveMQ", ...). Saves the choice in this browser
+  // and switches the room if one is given. Call sel.refresh() when the room's links change (onChange 'links').
+  function picker(room, o = {}) {
+    const sel = document.createElement('select');
+    sel.className = o.className || 'netroom-picker'; sel.title = o.title || 'How to connect (Auto picks one that works)';
+    const fill = () => {
+      const net = room && room.net, cur = net ? net.route : null, auto = !(net ? net.forced() : preferred());
+      const opt = (v, t) => { const e = document.createElement('option'); e.value = v; e.textContent = t; return e; };
+      sel.replaceChildren(opt('auto', 'Auto' + (auto && cur ? ' (' + cur + ')' : '')),
+        ...routeOrder().filter(r => LINKS[r.type]).map(r => opt(r.name, r.name + (!auto && cur === r.name ? ' \u2713' : ''))));
+      sel.value = auto ? 'auto' : (net ? net.forced() : preferred()) || 'auto';
+    };
+    sel.onchange = () => { prefer(sel.value); if (room && room.net) room.net.use(sel.value); fill(); };
+    sel.refresh = fill; fill();
+    return sel;
   }
 
   /* --- a shared game state with an automatic, self-replacing host ---
@@ -401,7 +786,7 @@
     };
   }
 
-  const api = { open, session, local, configure, config: CFG, randId, newCode, rng, MqttLink, PeerLink, loadPeerLib };
+  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng, MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
   root.NetRoom = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

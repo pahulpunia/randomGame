@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Built by libs/tools/build.mjs from src/index.html: edit that page and its files, then run  node libs/tools/build.mjs "Doodle Party"  (don't edit this file by hand) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -89,6 +90,7 @@ textarea.field{resize:vertical;line-height:1.35}
 .links i{width:9px;height:9px;border-radius:50%;background:#cfc6b4;border:1.5px solid var(--ink)}
 .links i.up{background:#3fc25a}
 .links.bad i{animation:blink 1s infinite}
+.links select{font:inherit;font-size:12px;max-width:9.5em;padding:2px 4px;border:1.5px solid var(--ink);border-radius:8px;background:#fffaf0;color:var(--ink)}
 @keyframes blink{50%{opacity:.3}}
 .room-main{height:calc(100vh - 62px);height:calc(100dvh - 62px);padding:16px;overflow:auto}
 .waiting{max-width:420px;margin:60px auto;padding:30px;text-align:center}
@@ -306,12 +308,2218 @@ canvas.board.editable[data-tool=fill]{cursor:cell}
 </head>
 <body>
 <div id="app"></div>
-<script src="../libs/netroom/netroom.js"></script>
-<script src="words.js"></script>
-<script src="board.js"></script>
-<script src="app.js"></script>
-<script src="guess.js"></script>
-<script src="phone.js"></script>
+<script>
+/* ===== libs/netroom/netroom.js ===== */
+/* NetRoom: free, serverless multiplayer for the games in this repo (one <script> tag, no build step).
+
+   A room talks through ONE route at a time. Opening a room tries every route at once, uses the one the room is
+   already on (other players answer there), or for a new room the first route in the list that connects, and closes
+   the rest. If the route drops, it looks again; while nobody else is in the room it keeps glancing at the other
+   routes now and then, in case the others ended up somewhere else. Players can pick a route themselves
+   (NetRoom.prefer(name), or the ready-made NetRoom.picker(room) drop-down); switching in a room brings the
+   players on Auto along. Routes:
+     - public MQTT brokers used as plain message relays: EMQX, HiveMQ, Eclipse (port 443, gets through strict
+       networks that block the others' ports) and Mosquitto
+     - PeerJS: a direct WebRTC link between browsers, set up through the PeerJS cloud server
+     - WebTorrent trackers and Nostr relays (see below, when those link types are present in this file)
+
+   Two levels:
+     NetRoom.open({ app, game, code, onMsg, onLinks })   -> raw room: send(kind, data) to everyone
+     NetRoom.session(def, code, name, onChange, opts)     -> shared game state with an automatic host:
+        the earliest player still here applies moves (def.reduce) and broadcasts the state; if they
+        leave, the next player carries on. Same interface for one device: NetRoom.local(def, names, onChange)
+
+   See README.md in this folder for the full API and a worked example (demo.html).
+   Settings can be changed per page with NetRoom.configure({...}) or for testing with
+   localStorage['netroom:override'] = JSON.stringify({ routes: [{ name, type: 'mqtt', url }] }).
+   Licence: same as the rest of this repo. PeerJS (peerjs.min.js, MIT) is loaded on demand.            */
+(function (root) {
+  'use strict';
+  const here = (() => { try { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; } catch (e) { return ''; } })();
+
+  const CFG = {
+    // in order of preference for a new room (Auto picks the first that connects)
+    routes: [
+      { name: 'EMQX', type: 'mqtt', url: 'wss://broker.emqx.io:8084/mqtt' },
+      { name: 'HiveMQ', type: 'mqtt', url: 'wss://broker.hivemq.com:8884/mqtt' },
+      { name: 'Eclipse', type: 'mqtt', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
+      { name: 'Mosquitto', type: 'mqtt', url: 'wss://test.mosquitto.org:8081/mqtt' },
+      { name: 'Nostr Damus', type: 'nostr', url: 'wss://relay.damus.io' },
+      { name: 'Nostr nos.lol', type: 'nostr', url: 'wss://nos.lol' },
+      { name: 'Nostr Primal', type: 'nostr', url: 'wss://relay.primal.net' },
+      { name: 'PeerJS', type: 'peer' },
+      { name: 'WebTorrent', type: 'torrent', url: 'wss://tracker.openwebtorrent.com' },
+      { name: 'WebTorrent 2', type: 'torrent', url: 'wss://tracker.webtorrent.dev' }
+    ],
+    route: null,                            // a route name: use only that one (a player's own choice, prefer(), wins)
+    direct: false,                          // true: try the browser-to-browser routes first (lower latency, for real-time games)
+    probe: 1500,                            // after the first route connects, wait this long for the room to answer on another
+    probeMax: 4000,                         // ...but no longer than this for a route listed earlier that is still connecting
+    search: 12000,                          // while alone in a room, look for it on the other routes this often
+    peer: {},                               // options passed to new Peer() (host, port, path, secure... for a custom PeerJS server)
+    peerLib: [here + 'peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
+    ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }],   // for WebRTC links
+    hostTimeout: 11000,                     // a player silent this long no longer counts as present (so can't be host)
+    tick: 2500                              // how often everyone says hello and the host re-sends the state
+  };
+  // Older settings still work: mqtt: [{ name, url }] replaces the MQTT routes, usePeer: false drops PeerJS.
+  function applyCfg(o) {
+    if (!o || typeof o !== 'object') return;
+    const { mqtt, usePeer, ...rest } = o;
+    Object.assign(CFG, rest);
+    if (mqtt) CFG.routes = [...mqtt.map(b => ({ name: b.name, type: 'mqtt', url: b.url })), ...CFG.routes.filter(r => r.type !== 'mqtt')];
+    if (usePeer === false) CFG.routes = CFG.routes.filter(r => r.type !== 'peer');
+    if (usePeer === true && !CFG.routes.some(r => r.type === 'peer')) CFG.routes.push({ name: 'PeerJS', type: 'peer' });
+  }
+  try { applyCfg(JSON.parse(localStorage.getItem('netroom:override') || 'null')); } catch (e) {}
+  function configure(o) { applyCfg(o); return CFG; }
+  const DIRECT = { peer: 1, torrent: 1 };
+  const routeOrder = () => CFG.direct ? [...CFG.routes.filter(r => DIRECT[r.type]), ...CFG.routes.filter(r => !DIRECT[r.type])] : CFG.routes.slice();
+  // a player's own choice of route (kept in this browser); null = Auto
+  function prefer(name) { try { if (name && name !== 'auto') localStorage.setItem('netroom:route', name); else localStorage.removeItem('netroom:route'); } catch (e) {} }
+  function preferred() {
+    let p = null; try { p = localStorage.getItem('netroom:route'); } catch (e) {}
+    const ok = n => n && CFG.routes.some(r => r.name === n);
+    return ok(p) ? p : ok(CFG.route) ? CFG.route : null;
+  }
+
+  function randId(n, abc = 'abcdefghijkmnpqrstuvwxyz23456789') {
+    let s = ''; const a = new Uint32Array(n);
+    try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < n; i++) a[i] = Math.random() * 1e9; }
+    for (let i = 0; i < n; i++) s += abc[a[i] % abc.length];
+    return s;
+  }
+  const ROOM_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const newCode = (n = 4) => randId(n, ROOM_ABC);
+
+  // Small seeded random generator (mulberry32): returns a function giving floats in [0, 1).
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  /* --- a tiny MQTT 3.1.1 client over WebSocket (QoS 0 is all a relay needs) --- */
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  function mqttStr(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+  function mqttPacket(type, body) {
+    const len = []; let n = body.length;
+    do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; len.push(d); } while (n);
+    const out = new Uint8Array(1 + len.length + body.length);
+    out[0] = type; out.set(len, 1); out.set(body, 1 + len.length);
+    return out;
+  }
+  class MqttLink {
+    constructor(name, url, topic, onMsg, onChange) {
+      Object.assign(this, { name, url, topic, onMsg, onChange, up: false, failed: false, closed: false, tries: 0 });
+      this.connect();
+    }
+    connect() {
+      if (this.closed) return;
+      let ws;
+      try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { this.retry(); return; }
+      ws.binaryType = 'arraybuffer';
+      this.ws = ws; this.buf = new Uint8Array(0);
+      const giveUp = setTimeout(() => { if (!this.up) try { ws.close(); } catch (e) {} }, 9000);
+      ws.onopen = () => ws.send(mqttPacket(0x10, [...mqttStr('MQTT'), 4, 0x02, 0, 40, ...mqttStr('nr' + randId(12))]));
+      ws.onmessage = (e) => this.feed(new Uint8Array(e.data));
+      const lost = () => {
+        if (this.ws !== ws) return;
+        clearTimeout(giveUp); clearInterval(this.ping); this.ws = null;
+        if (this.up) { this.up = false; this.onChange(); } else if (!this.failed) { this.failed = true; this.onChange(); }
+        this.retry();
+      };
+      ws.onclose = lost; ws.onerror = lost;
+    }
+    retry() {
+      if (this.closed) return;
+      this.tries++;
+      clearTimeout(this.rt);
+      this.rt = setTimeout(() => this.connect(), Math.min(20000, 1500 * this.tries) + Math.random() * 800);
+    }
+    feed(chunk) {
+      const b = new Uint8Array(this.buf.length + chunk.length); b.set(this.buf); b.set(chunk, this.buf.length);
+      let p = 0;
+      while (p + 2 <= b.length) {
+        let len = 0, mul = 1, q = p + 1, ok = false;
+        while (q < b.length) { const d = b[q++]; len += (d & 127) * mul; mul *= 128; if (!(d & 128)) { ok = true; break; } }
+        if (!ok || q + len > b.length) break;
+        this.packet(b[p], b.subarray(q, q + len));
+        p = q + len;
+      }
+      this.buf = b.slice(p);
+    }
+    packet(head, body) {
+      const type = head >> 4;
+      if (type === 2) {                       // CONNACK
+        if (body[1] !== 0) { try { this.ws.close(); } catch (e) {} return; }
+        this.ws.send(mqttPacket(0x82, [0, 1, ...mqttStr(this.topic), 0]));
+        clearInterval(this.ping);
+        this.ping = setInterval(() => { try { this.ws && this.ws.send(new Uint8Array([0xc0, 0])); } catch (e) {} }, 25000);
+      } else if (type === 9) {                // SUBACK
+        this.tries = 0;
+        if (!this.up) { this.up = true; this.failed = false; this.onChange(); }
+      } else if (type === 3) {                // PUBLISH
+        const tl = (body[0] << 8) | body[1];
+        let o = 2 + tl; if ((head >> 1) & 3) o += 2;
+        try { this.onMsg(dec.decode(body.subarray(o))); } catch (e) {}
+      }
+    }
+    get ready() { return this.up; }
+    send(text) {
+      if (!this.up || !this.ws) return;
+      try { this.ws.send(mqttPacket(0x30, [...mqttStr(this.topic), ...enc.encode(text)])); } catch (e) {}
+    }
+    close() {
+      this.closed = true; clearTimeout(this.rt); clearInterval(this.ping);
+      const ws = this.ws; this.ws = null; this.up = false;
+      if (ws) try { ws.send(new Uint8Array([0xe0, 0])); ws.close(); } catch (e) {}
+    }
+  }
+
+  /* --- Nostr relays as message relays (wss on port 443, so they get through strict networks) ---
+     Every message is an ephemeral event (kind 20390, not stored) tagged with a hash of the room's topic, signed with
+     a throwaway key (BIP-340 Schnorr on secp256k1, below). A link counts as ready once one of its own events comes
+     back, which proves this relay accepts and passes on ours. */
+  const sha256 = (() => {
+    const K = [], H0 = []; let n = 2;
+    const frac = x => ((x - Math.floor(x)) * 4294967296) >>> 0;
+    for (let found = 0; found < 64; n++) { let prime = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; } if (!prime) continue; if (found < 8) H0.push(frac(Math.pow(n, 1 / 2))); K.push(frac(Math.pow(n, 1 / 3))); found++; }
+    const W = new Uint32Array(64);
+    return function (data) {
+      const len = data.length, total = ((len + 9 + 63) >> 6) << 6, buf = new Uint8Array(total);
+      buf.set(data); buf[len] = 0x80; const bits = len * 8;
+      const dv = new DataView(buf.buffer); dv.setUint32(total - 4, bits >>> 0); dv.setUint32(total - 8, Math.floor(bits / 4294967296));
+      const h = H0.slice();
+      for (let o = 0; o < total; o += 64) {
+        for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+        for (let i = 16; i < 64; i++) {
+          const a = W[i - 15], b = W[i - 2];
+          W[i] = (W[i - 16] + (((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3)) + W[i - 7] + (((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10))) >>> 0;
+        }
+        let [A, B, C, D, E, F, G, Hh] = h;
+        for (let i = 0; i < 64; i++) {
+          const t1 = (Hh + (((E >>> 6) | (E << 26)) ^ ((E >>> 11) | (E << 21)) ^ ((E >>> 25) | (E << 7))) + ((E & F) ^ (~E & G)) + K[i] + W[i]) >>> 0;
+          const t2 = ((((A >>> 2) | (A << 30)) ^ ((A >>> 13) | (A << 19)) ^ ((A >>> 22) | (A << 10))) + ((A & B) ^ (A & C) ^ (B & C))) >>> 0;
+          Hh = G; G = F; F = E; E = (D + t1) >>> 0; D = C; C = B; B = A; A = (t1 + t2) >>> 0;
+        }
+        h[0] = (h[0] + A) >>> 0; h[1] = (h[1] + B) >>> 0; h[2] = (h[2] + C) >>> 0; h[3] = (h[3] + D) >>> 0;
+        h[4] = (h[4] + E) >>> 0; h[5] = (h[5] + F) >>> 0; h[6] = (h[6] + G) >>> 0; h[7] = (h[7] + Hh) >>> 0;
+      }
+      const out = new Uint8Array(32), ov = new DataView(out.buffer); h.forEach((x, i) => ov.setUint32(i * 4, x)); return out;
+    };
+  })();
+  const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  const cat = (...a) => { const o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+  const Schnorr = (() => {
+    const P = 2n ** 256n - 0x1000003D1n, N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+    const G = [0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n, 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n, 1n];
+    const md = (a, m = P) => { const r = a % m; return r >= 0n ? r : r + m; };
+    const inv = (a, m = P) => { let lm = 1n, hm = 0n, lo = md(a, m), hi = m; while (lo > 1n) { const r = hi / lo; [lm, hm] = [hm - lm * r, lm]; [lo, hi] = [hi - lo * r, lo]; } return md(lm, m); };
+    const dbl = ([X, Y, Z]) => { if (Z === 0n || Y === 0n) return [0n, 1n, 0n]; const YY = md(Y * Y), S = md(4n * X * YY), M = md(3n * X * X), X3 = md(M * M - 2n * S); return [X3, md(M * (S - X3) - 8n * YY * YY), md(2n * Y * Z)]; };
+    const add = (p, q) => {
+      if (p[2] === 0n) return q; if (q[2] === 0n) return p;
+      const [X1, Y1, Z1] = p, [X2, Y2, Z2] = q, Z1Z1 = md(Z1 * Z1), Z2Z2 = md(Z2 * Z2), U1 = md(X1 * Z2Z2), U2 = md(X2 * Z1Z1), S1 = md(Y1 * Z2 * Z2Z2), S2 = md(Y2 * Z1 * Z1Z1);
+      if (U1 === U2) return S1 === S2 ? dbl(p) : [0n, 1n, 0n];
+      const H = md(U2 - U1), R = md(S2 - S1), HH = md(H * H), HHH = md(H * HH), V = md(U1 * HH), X3 = md(R * R - HHH - 2n * V);
+      return [X3, md(R * (V - X3) - S1 * HHH), md(H * Z1 * Z2)];
+    };
+    const mulG = (k) => { let r = [0n, 1n, 0n], q = G; while (k > 0n) { if (k & 1n) r = add(r, q); q = dbl(q); k >>= 1n; } const zi = inv(r[2]), z2 = md(zi * zi); return [md(r[0] * z2), md(r[1] * z2 * zi)]; };
+    const b32 = n => { const o = new Uint8Array(32); for (let i = 31; i >= 0; i--) { o[i] = Number(n & 255n); n >>= 8n; } return o; };
+    const num = b => BigInt('0x' + (hex(b) || '0'));
+    const tagged = (tag, ...m) => { const t = sha256(new TextEncoder().encode(tag)); return sha256(cat(t, t, ...m)); };
+    const rand32 = () => { const b = new Uint8Array(32); try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < 32; i++) b[i] = Math.random() * 256; } return b; };
+    function key() { let d = 0n; while (d <= 0n || d >= N) d = num(rand32()); const [x, y] = mulG(d); return { d: (y & 1n) ? N - d : d, px: b32(x), pub: hex(b32(x)) }; }
+    function sign(msg, k) {
+      const t = b32(k.d).map((x, i) => x ^ tagged('BIP0340/aux', rand32())[i]);
+      const k0 = md(num(tagged('BIP0340/nonce', t, k.px, msg)), N); if (k0 === 0n) throw new Error('bad nonce');
+      const [rx, ry] = mulG(k0), kk = (ry & 1n) ? N - k0 : k0, e = md(num(tagged('BIP0340/challenge', b32(rx), k.px, msg)), N);
+      return hex(cat(b32(rx), b32(md(kk + e * k.d, N))));
+    }
+    return { key, sign };
+  })();
+  const NOSTR_KIND = 20390;
+  class NostrLink {
+    constructor(name, url, topic, onMsg, onChange) {
+      Object.assign(this, { name, url, onMsg, onChange, up: false, failed: false, closed: false, tries: 0 });
+      this.tag = 'nr-' + hex(sha256(enc.encode(topic))).slice(0, 24);
+      this.connect();
+    }
+    connect() {
+      if (this.closed) return;
+      let ws; try { ws = new WebSocket(this.url); } catch (e) { this.retry(); return; }
+      this.ws = ws; this.sub = 'nr' + randId(10); this.ping = 'ping:' + randId(12);
+      const giveUp = setTimeout(() => { if (!this.up) try { ws.close(); } catch (e) {} }, 9000);
+      ws.onopen = () => {
+        try { this.key = this.key || Schnorr.key(); } catch (e) { ws.close(); return; }
+        ws.send(JSON.stringify(['REQ', this.sub, { kinds: [NOSTR_KIND], '#t': [this.tag], since: Math.floor(Date.now() / 1000) - 10 }]));
+        this.publish(this.ping);
+      };
+      ws.onmessage = (e) => {
+        let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (!Array.isArray(m)) return;
+        if (m[0] === 'EVENT' && m[1] === this.sub && m[2] && typeof m[2].content === 'string') {
+          const c = m[2].content;
+          if (c === this.ping) { clearTimeout(giveUp); if (!this.up) { this.up = true; this.failed = false; this.tries = 0; this.onChange(); } return; }
+          if (c[0] === '{') try { this.onMsg(c); } catch (x) {}
+        } else if (m[0] === 'CLOSED' && m[1] === this.sub) try { ws.close(); } catch (x) {}
+      };
+      const lost = () => {
+        if (this.ws !== ws) return;
+        clearTimeout(giveUp); this.ws = null;
+        if (this.up) { this.up = false; this.onChange(); } else if (!this.failed) { this.failed = true; this.onChange(); }
+        this.retry();
+      };
+      ws.onclose = lost; ws.onerror = lost;
+    }
+    retry() { if (this.closed) return; this.tries++; clearTimeout(this.rt); this.rt = setTimeout(() => this.connect(), Math.min(20000, 1500 * this.tries) + Math.random() * 800); }
+    publish(content) {
+      const ws = this.ws; if (!ws || ws.readyState !== 1 || !this.key) return;
+      const ev = { pubkey: this.key.pub, created_at: Math.floor(Date.now() / 1000), kind: NOSTR_KIND, tags: [['t', this.tag]], content };
+      const id = sha256(enc.encode(JSON.stringify([0, ev.pubkey, ev.created_at, ev.kind, ev.tags, ev.content])));
+      ev.id = hex(id); ev.sig = Schnorr.sign(id, this.key);
+      try { ws.send(JSON.stringify(['EVENT', ev])); } catch (e) {}
+    }
+    get ready() { return this.up; }
+    send(text) { if (this.up) this.publish(text); }
+    close() {
+      this.closed = true; clearTimeout(this.rt);
+      const ws = this.ws; this.ws = null; this.up = false;
+      if (ws) try { if (ws.readyState === 1) ws.send(JSON.stringify(['CLOSE', this.sub])); ws.close(); } catch (e) {}
+    }
+  }
+
+  /* --- WebTorrent trackers: direct WebRTC links between every pair of players, set up through a public tracker ---
+     The room is a "swarm" named after a hash of its topic. Each player posts a few WebRTC offers to the tracker,
+     which hands them to others in the swarm; their answers come back the same way, and from then on the browsers
+     talk directly (data channels), every player to every other. */
+  const gather = (pc) => new Promise((res) => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+  });
+  class TorrentLink {
+    constructor(name, url, topic, onMsg, onChange) {
+      Object.assign(this, { name, url, onMsg, onChange, up: false, ready: false, failed: false, closed: false, tries: 0, peers: new Map(), offers: new Map(), answering: new Set() });
+      this.pid = randId(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
+      this.hash = ('nr' + hex(sha256(enc.encode(topic)))).slice(0, 20);
+      this.connect();
+    }
+    connect() {
+      if (this.closed) return;
+      if (typeof RTCPeerConnection === 'undefined') { this.failed = true; this.onChange(); return; }
+      let ws; try { ws = new WebSocket(this.url); } catch (e) { this.retry(); return; }
+      this.ws = ws; this.first = true;
+      const giveUp = setTimeout(() => { if (!this.ready) try { ws.close(); } catch (e) {} }, 9000);
+      ws.onopen = () => { this.announce(); clearInterval(this.iv); this.iv = setInterval(() => this.announce(), 6000); };
+      ws.onmessage = (e) => {
+        let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (!m || m.info_hash !== this.hash) return;
+        if (m.interval !== undefined || m.complete !== undefined || m.incomplete !== undefined) { clearTimeout(giveUp); if (!this.ready) { this.ready = true; this.failed = false; this.tries = 0; this.onChange(); } }
+        if (m.offer && m.peer_id && m.peer_id !== this.pid) this.answer(m);
+        if (m.answer && m.offer_id) this.accept(m);
+      };
+      const lost = () => {
+        if (this.ws !== ws) return;
+        clearTimeout(giveUp); clearInterval(this.iv); this.ws = null;
+        if (this.ready) { this.ready = false; this.onChange(); } else if (!this.failed) { this.failed = true; this.onChange(); }
+        this.retry();
+      };
+      ws.onclose = lost; ws.onerror = lost;
+    }
+    retry() { if (this.closed) return; this.tries++; clearTimeout(this.rt); this.rt = setTimeout(() => this.connect(), Math.min(20000, 1500 * this.tries) + Math.random() * 800); }
+    async announce() {
+      const ws = this.ws; if (!ws || ws.readyState !== 1 || this.busy) return;
+      this.busy = true;
+      try {
+        const now = Date.now();
+        for (const [id, o] of this.offers) if (now - o.t > 30000) { try { o.pc.close(); } catch (e) {} this.offers.delete(id); }
+        const open = [...this.peers.values()].filter(p => p.open).length, want = open < 8 ? 3 : 0, offers = [];
+        for (let i = 0; i < want && this.offers.size < 9; i++) {
+          const pc = new RTCPeerConnection({ iceServers: CFG.ice }), dc = pc.createDataChannel('nr', { ordered: true });
+          await pc.setLocalDescription(await pc.createOffer()); await gather(pc);
+          const id = randId(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
+          this.offers.set(id, { pc, dc, t: Date.now() }); offers.push({ offer: { type: 'offer', sdp: pc.localDescription.sdp }, offer_id: id });
+        }
+        if (this.ws !== ws || ws.readyState !== 1) return;
+        const m = { action: 'announce', info_hash: this.hash, peer_id: this.pid, numwant: offers.length, uploaded: 0, downloaded: 0, left: 1, offers };
+        if (this.first) { m.event = 'started'; this.first = false; }
+        ws.send(JSON.stringify(m));
+      } catch (e) {} finally { this.busy = false; }
+    }
+    async answer(m) {
+      const from = m.peer_id, have = this.peers.get(from);
+      if ((have && have.open) || this.answering.has(from)) return;
+      this.answering.add(from);
+      try {
+        const pc = new RTCPeerConnection({ iceServers: CFG.ice });
+        pc.ondatachannel = (e) => this.wire(from, pc, e.channel);
+        await pc.setRemoteDescription(m.offer); await pc.setLocalDescription(await pc.createAnswer()); await gather(pc);
+        const ws = this.ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ action: 'announce', info_hash: this.hash, peer_id: this.pid, to_peer_id: from, answer: { type: 'answer', sdp: pc.localDescription.sdp }, offer_id: m.offer_id }));
+        setTimeout(() => { this.answering.delete(from); if (!(this.peers.get(from) || {}).open) try { pc.close(); } catch (e) {} }, 15000);
+      } catch (e) { this.answering.delete(from); }
+    }
+    accept(m) {
+      const o = this.offers.get(m.offer_id); if (!o) return;
+      this.offers.delete(m.offer_id);
+      const have = this.peers.get(m.peer_id);
+      if (have && have.open) { try { o.pc.close(); } catch (e) {} return; }
+      o.pc.setRemoteDescription(m.answer).then(() => this.wire(m.peer_id, o.pc, o.dc)).catch(() => { try { o.pc.close(); } catch (e) {} });
+    }
+    wire(pid, pc, dc) {
+      const p = { pc, dc, open: false };
+      dc.onopen = () => {
+        const have = this.peers.get(pid);
+        if (have && have.open && have !== p) { try { pc.close(); } catch (e) {} return; }   // already linked the other way
+        this.peers.set(pid, p); p.open = true; this.setUp();
+      };
+      dc.onmessage = (e) => { if (typeof e.data === 'string') try { this.onMsg(e.data); } catch (x) {} };
+      const gone = () => { if (this.peers.get(pid) === p) { this.peers.delete(pid); this.setUp(); } };
+      dc.onclose = gone;
+      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') gone(); };
+    }
+    setUp() { const u = [...this.peers.values()].some(p => p.open); if (u !== this.up) { this.up = u; this.onChange(); } }
+    send(text) { for (const p of this.peers.values()) if (p.open && p.dc.readyState === 'open') try { p.dc.send(text); } catch (e) {} }
+    close() {
+      this.closed = true; clearTimeout(this.rt); clearInterval(this.iv);
+      const ws = this.ws; this.ws = null; this.ready = this.up = false;
+      if (ws) try { ws.close(); } catch (e) {}
+      for (const p of this.peers.values()) try { p.pc.close(); } catch (e) {}
+      for (const o of this.offers.values()) try { o.pc.close(); } catch (e) {}
+      this.peers.clear(); this.offers.clear();
+    }
+  }
+
+  /* --- PeerJS: the first player in a room claims a fixed "hub" id, everyone else connects to it --- */
+  let peerLibPromise = null;
+  function loadPeerLib() {
+    if (root.Peer) return Promise.resolve();
+    if (peerLibPromise) return peerLibPromise;
+    peerLibPromise = (async () => {
+      for (const src of CFG.peerLib) {
+        if (!src) continue;
+        const ok = await new Promise((res) => {
+          const s = document.createElement('script');
+          s.src = src; s.async = true;
+          const t = setTimeout(() => res(false), 8000);
+          s.onload = () => { clearTimeout(t); res(!!root.Peer); };
+          s.onerror = () => { clearTimeout(t); s.remove(); res(false); };
+          document.head.appendChild(s);
+        });
+        if (ok) return;
+      }
+      throw new Error('PeerJS unavailable');
+    })();
+    peerLibPromise.catch(() => { peerLibPromise = null; });
+    return peerLibPromise;
+  }
+  class PeerLink {
+    constructor(hubId, onMsg, onChange, name = 'PeerJS') {
+      Object.assign(this, { name, hubId, onMsg, onChange, up: false, ready: false, failed: false, closed: false, conns: [], tries: 0 });
+      loadPeerLib().then(() => this.claim()).catch(() => { this.failed = true; this.onChange(); this.later(30000); });
+    }
+    later(ms) { if (this.closed) return; clearTimeout(this.rt); this.rt = setTimeout(() => loadPeerLib().then(() => this.claim()).catch(() => this.later(30000)), ms); }
+    reset() {
+      this.conns.forEach(c => { try { c.close(); } catch (e) {} }); this.conns = [];
+      if (this.peer) try { this.peer.destroy(); } catch (e) {}
+      this.peer = null; if (this.ready) { this.ready = false; this.onChange(); } this.setUp();
+    }
+    setUp() { const u = this.conns.some(c => c.open); if (u !== this.up) { this.up = u; this.onChange(); } }
+    claim() {
+      if (this.closed) return;
+      this.reset();
+      const p = new root.Peer(this.hubId, Object.assign({ debug: 0 }, CFG.peer));
+      this.peer = p; this.role = 'hub';
+      p.on('open', () => { this.tries = 0; this.ready = true; this.failed = false; this.onChange(); });
+      p.on('connection', (c) => this.add(c));
+      p.on('disconnected', () => { if (!this.closed && this.peer === p) try { p.reconnect(); } catch (e) {} });
+      p.on('error', (err) => {
+        if (this.peer !== p) return;
+        if (err && err.type === 'unavailable-id') this.join();
+        else if (err && err.type === 'peer-unavailable') { /* the hub went away; claim() runs on close */ }
+        else { this.tries++; this.failed = true; this.onChange(); this.later(Math.min(30000, 3000 * this.tries)); }
+      });
+    }
+    join() {
+      if (this.closed) return;
+      this.reset();
+      const p = new root.Peer(Object.assign({ debug: 0 }, CFG.peer));
+      this.peer = p; this.role = 'guest';
+      p.on('open', () => {
+        this.ready = true; this.failed = false; this.onChange();
+        const c = p.connect(this.hubId, { reliable: true, serialization: 'json' });
+        this.add(c);
+        const t = setTimeout(() => { if (!c.open && this.peer === p) { this.tries++; this.later(Math.min(30000, 4000 * this.tries)); } }, 12000);
+        c.on('open', () => { clearTimeout(t); this.tries = 0; });
+        c.on('close', () => { if (this.peer === p) this.later(800 + Math.random() * 1500); });
+      });
+      p.on('error', (err) => {
+        if (this.peer !== p) return;
+        this.tries++; this.later(err && err.type === 'peer-unavailable' ? 600 + Math.random() * 1200 : Math.min(30000, 3000 * this.tries));
+      });
+    }
+    add(c) {
+      this.conns.push(c);
+      c.on('open', () => this.setUp());
+      c.on('data', (d) => {
+        if (typeof d !== 'string') return;
+        if (this.role === 'hub') this.conns.forEach(o => { if (o !== c && o.open) try { o.send(d); } catch (e) {} });
+        this.onMsg(d);
+      });
+      const gone = () => { this.conns = this.conns.filter(x => x !== c); this.setUp(); };
+      c.on('close', gone); c.on('error', gone);
+    }
+    send(text) { this.conns.forEach(c => { if (c.open) try { c.send(text); } catch (e) {} }); }
+    close() { this.closed = true; clearTimeout(this.rt); this.reset(); }
+  }
+
+  /* --- a raw room: one route at a time (see the top of this file) --- */
+  function myId(app) {
+    const k = 'netroom:id:' + app;
+    let id = null;
+    try { id = sessionStorage.getItem(k); } catch (e) {}
+    if (!id) { id = randId(10); try { sessionStorage.setItem(k, id); } catch (e) {} }
+    return id;
+  }
+  // the link types, by route type: each has name, ready (reached its server), up (can deliver now), failed (its
+  // last try didn't connect), send(text), close(); ctx = { topic, hub, onMsg(text), onChange() }
+  const LINKS = {
+    mqtt: (r, c) => new MqttLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
+    peer: (r, c) => new PeerLink(c.hub, c.onMsg, c.onChange, r.name),
+    nostr: (r, c) => new NostrLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
+    torrent: (r, c) => new TorrentLink(r.name, r.url, c.topic, c.onMsg, c.onChange)
+  };
+  // opts: { app: 'mygame' (namespace, keep it unique per project), game: 'mode', code: 'ABCD', onMsg(m), onLinks() }
+  // onMsg gets { f: senderId, k: kind, d: data } for every message from someone else. onLinks() runs when the
+  // route changes or connects/drops.
+  function open({ app = 'randomgame', game = 'main', code, onMsg, onLinks }) {
+    const me = myId(app);
+    const topic = `${app}/v1/${game}/${String(code).toLowerCase()}`;
+    const hub = `nr1-${app}-${game}-${code}`.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const all = routeOrder().filter(r => LINKS[r.type]);
+    const seen = new Map(), live = new Map(), bad = new Set();   // live: route name -> open link; bad: routes that didn't connect here
+    let seq = 0, closed = false, active = null, probing = false, probeT0 = 0, grace = null, lostAt = 0, searchAt = 0, searchEnd = 0, moving = null;
+    let forced = preferred();
+    const changed = () => { if (onLinks) try { onLinks(); } catch (e) { console.error(e); } };
+    const idx = (name) => all.findIndex(r => r.name === name);
+    const pack = (k, d) => JSON.stringify({ i: me + '.' + Date.now().toString(36) + '.' + (++seq), f: me, k, d });
+    const alone = () => !active || Date.now() - (active.heard || 0) > CFG.hostTimeout;
+    const about = () => ({ a: alone(), x: [...bad] });   // sent with probes and answers
+
+    function mk(r) {
+      if (live.has(r.name)) return live.get(r.name);
+      let link = null;
+      try { link = LINKS[r.type](r, { topic, hub, onMsg: (t) => take(t, link), onChange: () => linkChanged(link) }); } catch (e) { console.warn('NetRoom: ' + r.name + ' unavailable', e); return null; }
+      link.heard = 0; link.type = r.type;
+      live.set(r.name, link);
+      return link;
+    }
+    function drop(link) { if (!link) return; if (live.get(link.name) === link) live.delete(link.name); try { link.close(); } catch (e) {} }
+    function linkChanged(link) {
+      if (closed || !link || live.get(link.name) !== link) return;
+      if (link.ready && !link.wasReady) {
+        link.wasReady = true; link.readyAt = Date.now();
+        bad.delete(link.name);
+        try { link.send(pack('_p', about())); } catch (e) {}     // is the room here?
+        if (moving === link.name) choose(link);
+      }
+      if (link.up && !link.wasUp && DIRECT[link.type]) try { link.send(pack('_p', about())); } catch (e) {}
+      link.wasUp = link.up;
+      if (!link.ready) link.wasReady = false;
+      if (link.failed) bad.add(link.name);
+      if (probing) consider();
+      changed();
+    }
+    function choose(link) {
+      clearTimeout(grace); grace = null; probing = false; moving = null;
+      active = link; link.search = false; lostAt = 0;
+      for (const l of [...live.values()]) if (l !== link) drop(l);
+      changed();
+    }
+    // while probing: once the first route connects, wait a moment for the room to answer anywhere, then take the
+    // first route in the list that's connected (also waiting a little longer for earlier routes still connecting)
+    function consider() {
+      if (!probing) return;
+      const ls = all.map(r => live.get(r.name)).filter(Boolean);
+      const best = ls.find(l => l.ready);
+      if (!best) return;
+      const earlier = ls.slice(0, ls.indexOf(best)).some(l => !l.failed && !l.ready);
+      const wait = Math.max(0, (best.readyAt || Date.now()) + CFG.probe - Date.now(), earlier ? probeT0 + CFG.probeMax - Date.now() : 0);
+      clearTimeout(grace);
+      grace = setTimeout(() => { grace = null; if (!probing) return; const b = all.map(r => live.get(r.name)).find(l => l && l.ready); if (b) choose(b); }, wait);
+    }
+    function probeAll() {
+      probing = true; probeT0 = Date.now(); clearTimeout(grace); grace = null;
+      for (const r of all) mk(r);
+      consider(); changed();
+    }
+    function start() {
+      if (forced) { const r = all.find(x => x.name === forced); if (r) { const l = mk(r); if (l) { choose(l); return; } } forced = null; }
+      probeAll();
+    }
+    function take(text, link) {
+      if (closed || !link) return;
+      let m; try { m = JSON.parse(text); } catch (e) { return; }
+      if (!m || typeof m.i !== 'string' || m.f === me) return;
+      link.heard = Date.now();
+      if (m.k === '_p') { if (link === active) try { link.send(pack('_h', about())); } catch (e) {} return; }
+      if (m.k === '_m') { if (link === active && !forced && m.d && idx(m.d.r) >= 0) moveTo(m.d.r); return; }
+      if (link !== active) {
+        if (probing) choose(link);                         // the room is on this route
+        else if (link.search) {                            // found the room on another route while alone in ours
+          const d = m.d || {}, theyAlone = m.k === '_h' && d.a;   // two lone players meet on the route listed
+          if (theyAlone && active && idx(link.name) > idx(active.name) && !(d.x || []).includes(active.name)) return;   // first, unless the other can't reach it
+          choose(link);
+        } else return;
+      }
+      if (m.k === '_h' || seen.has(m.i)) return;
+      seen.set(m.i, 1); if (seen.size > 4000) seen.delete(seen.keys().next().value);
+      if (onMsg) onMsg(m);
+    }
+    function search() {
+      searchAt = Date.now(); searchEnd = Date.now() + 5000;
+      for (const r of all) if (!live.has(r.name)) { const l = mk(r); if (l) l.search = true; }
+    }
+    function endSearch() { searchEnd = 0; for (const l of [...live.values()]) if (l.search && l !== active) drop(l); }
+    function moveTo(name) {
+      const r = all.find(x => x.name === name); if (!r || (active && active.name === name)) return;
+      moving = name; const l = mk(r); if (!l) { moving = null; return; }
+      if (l.ready) choose(l);
+      setTimeout(() => { if (moving === name) { moving = null; const x = live.get(name); if (x && x !== active) drop(x); } }, 9000);
+    }
+    const watch = setInterval(() => {
+      if (closed) return;
+      if (searchEnd && Date.now() > searchEnd) endSearch();
+      if (forced || probing || moving) return;
+      if (!active) { probeAll(); return; }
+      if (!active.ready) {                                // our route dropped: after a few seconds, look again
+        lostAt = lostAt || Date.now();
+        if (Date.now() - lostAt > 6000) { const old = active; active = null; drop(old); probeAll(); }
+        return;
+      }
+      lostAt = 0;
+      if (alone() && !searchEnd && Date.now() - searchAt > CFG.search) search();
+    }, 1000);
+    start();
+
+    return {
+      id: me, topic,
+      get route() { return active ? active.name : null; },        // the route in use (null while looking)
+      get links() { return [...live.values()]; },
+      routes() { return all.map(r => { const l = live.get(r.name); return { name: r.name, type: r.type, ready: !!(l && l.ready), up: !!(l && l.up), active: !!active && active.name === r.name }; }); },
+      forced: () => forced,
+      send(k, d) {
+        const s = pack(k, d); seen.set(JSON.parse(s).i, 1);
+        if (active && !probing) active.send(s);
+        else for (const l of live.values()) if (l.ready) l.send(s);
+      },
+      upCount() { return active && active.up ? 1 : 0; },
+      // switch this room to a route by hand ('auto' to go back to automatic); everyone on Auto follows
+      use(name) {
+        if (!name || name === 'auto') { if (!forced) return; forced = null; probeAll(); return; }
+        const r = all.find(x => x.name === name); if (!r) return;
+        if (active && active.ready) try { active.send(pack('_m', { r: name })); } catch (e) {}
+        forced = name;
+        const l = mk(r); if (l) setTimeout(() => { if (!closed && forced === name) choose(l); }, active ? 150 : 0);
+      },
+      close() { closed = true; clearInterval(watch); clearTimeout(grace); for (const l of [...live.values()]) drop(l); }
+    };
+  }
+
+  // A ready-made <select> for picking the route ("Auto (EMQX)", "HiveMQ", ...). Saves the choice in this browser
+  // and switches the room if one is given. Call sel.refresh() when the room's links change (onChange 'links').
+  function picker(room, o = {}) {
+    const sel = document.createElement('select');
+    sel.className = o.className || 'netroom-picker'; sel.title = o.title || 'How to connect (Auto picks one that works)';
+    const fill = () => {
+      const net = room && room.net, cur = net ? net.route : null, auto = !(net ? net.forced() : preferred());
+      const opt = (v, t) => { const e = document.createElement('option'); e.value = v; e.textContent = t; return e; };
+      sel.replaceChildren(opt('auto', 'Auto' + (auto && cur ? ' (' + cur + ')' : '')),
+        ...routeOrder().filter(r => LINKS[r.type]).map(r => opt(r.name, r.name + (!auto && cur === r.name ? ' \u2713' : ''))));
+      sel.value = auto ? 'auto' : (net ? net.forced() : preferred()) || 'auto';
+    };
+    sel.onchange = () => { prefer(sel.value); if (room && room.net) room.net.use(sel.value); fill(); };
+    sel.refresh = fill; fill();
+    return sel;
+  }
+
+  /* --- a shared game state with an automatic, self-replacing host ---
+     def = {
+       id: 'connect4',               // used in the room topic
+       app: 'mygame',                // optional namespace (defaults to 'randomgame')
+       min: 2, max: 4,               // players needed to start / seats (extra people watch)
+       init(players, rand, prev) -> state       // players = [{ id, name }]; rand() = seeded random; prev = last game (for rematches)
+       reduce(state, action, playerId) -> new state, or null to ignore the action   (must not mutate state)
+       turnPid(state) -> playerId    // only for NetRoom.local: whose move the next action is
+       join(state, player) -> state  // optional: someone not seated sent act({ join: true }) during play; seat them (or null)
+     }
+     onChange(why) is called with 'state' | 'peers' | 'links' | 'tick'.
+     state.phase is 'lobby' before the start, 'play' while playing; set phase: 'over' in reduce when the game ends.
+     Built-in actions: act({ start: true }) (host, in lobby), act({ rematch: true }) (when over), act({ lobby: true }) (host). */
+  function session(def, code, myName, onChange, opts = {}) {
+    onChange = onChange || (() => {});
+    const peers = new Map();                    // id -> { n: name, j: joined, last }
+    const joined = Date.now();
+    let state = null, v = 0, lastAid = 0, closed = false;
+    let pending = [];
+    let clockOff = 0, clockFrom = null, clockSamples = [];   // estimated (host clock - my clock), see now()
+    const net = open({ app: opts.app || def.app || 'randomgame', game: def.id, code, onMsg, onLinks: () => onChange('links') });
+    const me = net.id;
+    peers.set(me, { n: myName, j: joined, last: Infinity });
+
+    const alive = () => [...peers.entries()].filter(([id, p]) => id === me || Date.now() - p.last < CFG.hostTimeout)
+      .sort((a, b) => a[1].j - b[1].j || (a[0] < b[0] ? -1 : 1));
+    const hostId = () => alive()[0][0];
+    const isHost = () => hostId() === me;
+    const hello = () => net.send('hi', { n: peers.get(me).n, j: joined, v });
+    const pushState = () => { if (state) net.send('st', { v, s: state, t: Date.now() }); };
+    const seed = () => (Math.random() * 2 ** 31) | 0;
+
+    function onMsg(m) {
+      if (closed) return;
+      const p = peers.get(m.f);
+      if (m.k === 'bye') { peers.delete(m.f); onChange('peers'); return; }
+      if (m.k === 'hi') {
+        const fresh = !p || Date.now() - p.last > CFG.hostTimeout;
+        peers.set(m.f, { n: String(m.d.n || 'Player').slice(0, 16), j: +m.d.j || Date.now(), last: Date.now() });
+        if (fresh) { hello(); if (isHost()) pushState(); onChange('peers'); }
+        else if (p.n !== m.d.n) onChange('peers');
+        return;
+      }
+      if (p) p.last = Date.now();
+      if (m.k === 'st') {
+        const d = m.d;
+        if (!d || !d.s) return;
+        if (typeof d.t === 'number' && m.f === hostId()) {
+          if (m.f !== clockFrom) { clockFrom = m.f; clockSamples = []; }
+          clockSamples.push(d.t - Date.now()); if (clockSamples.length > 12) clockSamples.shift();
+          clockOff = Math.max(...clockSamples);       // the fastest delivery is the best estimate
+        }
+        if (d.v > v || (d.v === v && m.f === hostId() && !isHost())) {
+          state = d.s; v = d.v;
+          const done = (state.acks && state.acks[me]) || 0;
+          pending = pending.filter(a => a.aid > done);
+          onChange('state');
+        } else if (d.v < v && isHost()) pushState();
+      } else if (m.k === 'act' && isHost()) apply(m.f, m.d);
+      else if (m.k === 'x' && opts.onEvent) opts.onEvent(m.d, m.f);
+    }
+
+    function apply(pid, x) {
+      if (!state || !x) return;
+      const acks = Object.assign({}, state.acks);
+      if (x.aid <= (acks[pid] || 0)) { pushState(); return; }
+      acks[pid] = x.aid;
+      let next = null;
+      try { next = generic(state, x.a, pid); } catch (e) { console.warn(e); }
+      state = Object.assign({}, next || state, { acks });
+      v++;
+      pushState(); onChange('state');
+    }
+    function generic(s, a, pid) {
+      const seated = (s.players || []).some(p => p.id === pid);
+      if (a.start && s.phase === 'lobby' && pid === hostId()) {
+        const players = alive().slice(0, def.max || 99).map(([id, p]) => ({ id, name: p.n }));
+        if (players.length < (def.min || 1)) return null;
+        return Object.assign(def.init(players, rng(seed()), null), { phase: 'play', players });
+      }
+      if (a.rematch && s.phase === 'over' && seated) {
+        const players = s.players.map(p => ({ id: p.id, name: (peers.get(p.id) || {}).n || p.name }));
+        return Object.assign(def.init(players, rng(seed()), s), { phase: 'play', players });
+      }
+      if (a.lobby && pid === hostId()) return { phase: 'lobby' };
+      if (a.join && s.phase === 'play' && !seated && def.join) {      // optional: let latecomers take a seat
+        if ((s.players || []).length >= (def.max || 99)) return null;
+        const p = peers.get(pid);
+        return def.join(s, { id: pid, name: p ? p.n : 'Player' });
+      }
+      if (s.phase !== 'play' || !seated) return null;
+      return def.reduce(s, a, pid);
+    }
+    function act(a) {
+      const aid = lastAid = Math.max(Date.now(), lastAid + 1);
+      if (isHost()) { apply(me, { aid, a }); return; }
+      pending.push({ aid, a });
+      net.send('act', { aid, a });
+    }
+
+    const tick = setInterval(() => {
+      if (closed) return;
+      hello();
+      const before = peers.size;
+      for (const [id, p] of peers) if (id !== me && Date.now() - p.last > 30000) peers.delete(id);
+      if (isHost()) {
+        if (!state) { state = { phase: 'lobby' }; v = Math.max(v, 1); onChange('state'); }
+        pushState();
+      } else pending.forEach(x => net.send('act', x));
+      if (peers.size !== before) onChange('peers');
+      onChange('tick');
+    }, CFG.tick);
+    hello();
+    setTimeout(() => { if (!closed && !state && isHost()) { state = { phase: 'lobby' }; v = 1; pushState(); onChange('state'); } }, 1600);
+
+    return {
+      me, code, net,
+      get state() { return state; },
+      get version() { return v; },
+      get pending() { return pending.length; },
+      isHost, hostId, act,
+      // the host's clock, estimated (use it for deadlines kept in the state, which the host sets with Date.now())
+      now: () => (isHost() || clockFrom !== hostId()) ? Date.now() : Date.now() + clockOff,
+      // fire-and-forget messages that aren't part of the state (cursor positions, emotes); arrive in opts.onEvent(data, fromId)
+      emit(d) { net.send('x', d); },
+      people: () => alive().map(([id, p]) => ({ id, name: p.n, host: id === alive()[0][0], me: id === me })),
+      present: (id) => alive().some(([x]) => x === id),
+      rename(n) { peers.get(me).n = n; hello(); onChange('peers'); },
+      close() { if (closed) return; net.send('bye', {}); closed = true; clearInterval(tick); setTimeout(() => net.close(), 150); }
+    };
+  }
+
+  /* the same interface for passing one device around */
+  function local(def, names, onChange) {
+    onChange = onChange || (() => {});
+    const players = names.map((n, i) => ({ id: 'L' + i, name: n }));
+    const fresh = (prev) => Object.assign(def.init(players, rng((Math.random() * 2 ** 31) | 0), prev), { phase: 'play', players });
+    let state = fresh(null);
+    return {
+      local: true, me: null,
+      get state() { return state; },
+      isHost: () => true, hostId: () => null,
+      act(a) {
+        let next = null;
+        if (a.rematch && state.phase === 'over') next = fresh(state);
+        else if (state.phase === 'play') next = def.reduce(state, a, def.turnPid ? def.turnPid(state) : players[0].id);
+        if (next) { state = next; onChange('state'); }
+      },
+      emit() {},
+      people: () => players.map(p => ({ id: p.id, name: p.name })),
+      present: () => true,
+      now: () => Date.now(),
+      close() {}
+    };
+  }
+
+  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng, MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
+  root.NetRoom = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== Doodle Party/src/words.js ===== */
+/* Doodle Party word lists. WORDS: things to draw in Guess the Doodle. IDEAS: starter sentences for Doodle Telephone. */
+window.WORDS = (
+  'apple,banana,guitar,house,ocean,spaceship,elephant,mountain,keyboard,penguin,astronaut,volcano,dragon,vampire,pirate,' +
+  'telescope,microscope,tornado,pyramid,castle,knight,wizard,zombie,alien,robot,dinosaur,skeleton,ghost,pumpkin,snowman,' +
+  'igloo,helicopter,submarine,motorcycle,bicycle,skateboard,roller coaster,ferris wheel,parachute,kite,balloon,fireworks,' +
+  'diamond,treasure chest,map,compass,clock,camera,television,radio,telephone,computer,lighthouse,windmill,rainbow,' +
+  'umbrella,sunglasses,backpack,toothbrush,ladder,hammer,scissors,candle,lamp,anchor,sword,shield,crown,ring,necklace,' +
+  'cupcake,pizza,hamburger,hot dog,taco,sandwich,popcorn,ice cream,donut,cookie,watermelon,pineapple,strawberry,cherry,' +
+  'carrot,broccoli,mushroom,corn,egg,cheese,bread,pancake,spaghetti,sushi,lemon,grapes,coconut,avocado,pretzel,' +
+  'cat,dog,horse,cow,pig,sheep,chicken,duck,owl,eagle,parrot,flamingo,peacock,swan,bat,frog,turtle,snake,lizard,crocodile,' +
+  'shark,whale,dolphin,octopus,jellyfish,crab,lobster,starfish,seahorse,snail,butterfly,bee,spider,ladybug,ant,mosquito,' +
+  'giraffe,zebra,lion,tiger,bear,panda,koala,kangaroo,monkey,gorilla,camel,rhino,hippo,squirrel,rabbit,hedgehog,fox,wolf,' +
+  'deer,mouse,unicorn,mermaid,ninja,cowboy,clown,chef,firefighter,doctor,teacher,detective,superhero,princess,king,' +
+  'tree,cactus,flower,sunflower,rose,palm tree,leaf,forest,island,desert,waterfall,river,bridge,beach,cave,cloud,' +
+  'lightning,snowflake,sun,moon,star,planet,comet,rocket,satellite,earth,fire,campfire,tent,sleeping bag,hammock,' +
+  'car,bus,train,airplane,boat,sailboat,tractor,truck,ambulance,police car,taxi,scooter,wheelchair,traffic light,' +
+  'stop sign,school,hospital,church,skyscraper,barn,museum,library,zoo,farm,playground,swing,slide,trampoline,' +
+  'basketball,football,baseball,soccer,tennis,bowling,golf,hockey,boxing,karate,swimming,surfing,skiing,fishing,' +
+  'chess,dice,puzzle,yo-yo,teddy bear,doll,drum,piano,violin,trumpet,microphone,headphones,guitar pick,saxophone,' +
+  'book,pencil,eraser,ruler,paintbrush,crayon,backpack,glasses,hat,shoe,boot,sock,glove,scarf,jacket,dress,tie,' +
+  'bed,chair,table,sofa,bathtub,toilet,shower,mirror,window,door,stairs,fence,mailbox,key,lock,bell,magnet,battery,' +
+  'light bulb,plug,remote,fan,fridge,oven,toaster,blender,kettle,frying pan,fork,spoon,knife,plate,cup,bottle,jar,' +
+  'basket,bucket,broom,vacuum,iron,washing machine,trash can,gift,candy cane,christmas tree,snow globe,easter egg,' +
+  'witch,broomstick,cauldron,spider web,haunted house,tooth,brain,heart,eye,nose,ear,hand,foot,beard,mustache,' +
+  'tattoo,muscle,yawn,sneeze,hiccup,dance,jump,sleep,run,swim,climb,cry,laugh,wink,hug,juggle,sing,cook,paint,' +
+  'selfie,wifi,password,email,video game,joystick,laptop,smartphone,battery low,tornado warning,traffic jam,' +
+  'birthday cake,wedding,graduation,vacation,picnic,sandcastle,treehouse,scarecrow,volcano eruption,shipwreck,' +
+  'quicksand,black hole,time machine,flying carpet,magic wand,crystal ball,genie,yeti,bigfoot,loch ness monster'
+).split(',').map(w => w.trim()).filter((w, i, a) => w && a.indexOf(w) === i);
+
+window.IDEAS = [
+  'A penguin opening a lemonade stand in the desert',
+  'Grandma winning a skateboard contest',
+  'A cat who is secretly the mayor',
+  'Two snowmen arguing about global warming',
+  'A shark at the dentist',
+  'The moon eating a giant cookie',
+  'A wizard who lost his wand in the couch',
+  'A dog driving a bus full of cats',
+  'An octopus juggling eight tacos',
+  'A robot falling in love with a toaster',
+  'A dinosaur trying to use a smartphone',
+  'Aliens visiting a fast food drive-thru',
+  'A very tired superhero doing laundry',
+  'A banana slipping on a person',
+  'A ghost who is afraid of the dark',
+  'A pirate ship sailing through the clouds',
+  'A giraffe stuck in a tiny car',
+  'The world\'s tallest sandwich',
+  'A chicken crossing the road on a unicycle',
+  'A volcano that erupts spaghetti',
+  'A knight fighting a giant vacuum cleaner',
+  'A frog throwing a birthday party',
+  'Mermaids playing beach volleyball',
+  'A snail winning a race',
+  'A vampire at the beach with sunscreen',
+  'A bear stealing a picnic basket',
+  'A teacher who is actually three kids in a coat',
+  'A tree wearing sunglasses',
+  'An astronaut mowing the lawn on Mars',
+  'A pizza delivery to the bottom of the ocean',
+  'A sheep counting people to fall asleep',
+  'A cactus trying to give a hug',
+  'A cow jumping over the moon, badly',
+  'Bigfoot taking a selfie',
+  'A haunted vending machine',
+  'A ninja hiding behind a lamp post',
+  'The last slice of pizza fighting for its life',
+  'A hamster running a power plant',
+  'A dragon with hiccups',
+  'Someone stepping on a LEGO brick',
+  'A cloud raining on only one person',
+  'A unicorn stuck in traffic',
+  'A goldfish planning an escape',
+  'A pigeon stealing a whole croissant',
+  'A clown car with a hundred clowns',
+  'A spider knitting a sweater',
+  'A sandcastle being attacked by crabs',
+  'An elephant hiding from a mouse',
+  'A monkey doing a math test',
+  'Breakfast that comes to life',
+  'A toilet that grants three wishes',
+  'A rocket powered by soda',
+  'A tiny king on a giant throne',
+  'A family of ducks at the airport',
+  'A haunted house that is really clean',
+  'A raccoon with a credit card',
+  'A whale stuck in a bathtub',
+  'Zombies doing yoga',
+  'A burger with too many layers',
+  'A detective looking for his own glasses'
+];
+</script>
+<script>
+/* ===== Doodle Party/src/board.js ===== */
+/* Doodle Party: the drawing board shared by both games.
+   Every drawing is a list of small "ops" on a fixed 800x600 canvas, so it looks the same on every screen
+   (the canvas is only scaled with CSS) and can be sent over the network, saved, and replayed stroke by stroke.
+     ['s', id, color, size, x0, y0, x1, y1, ...]   a piece of a brush/eraser stroke (one stroke = several pieces, same id)
+     ['f', id, color, x, y]                          bucket fill
+     ['c', id]                                       clear
+     ['u']                                           undo: removes everything with the last id still showing   */
+(function () {
+  'use strict';
+  const W = 800, H = 600, PAPER = '#ffffff';
+
+  const PALETTE = ['#1d1b26', '#ffffff', '#7c7a86', '#c9c6cf', '#e8412c', '#ff9b8a', '#f58b1f', '#ffcf8a',
+    '#f7c82f', '#fff08f', '#3aa845', '#a8e0a0', '#118c7e', '#2c7be5', '#9dcbff', '#3b3fb5', '#8a3fd1',
+    '#d4a6ff', '#e0357d', '#ffb0d0', '#7a4a2b', '#d2b48c'];
+  const SIZES = [3, 7, 14, 26, 44];
+
+  // What is on the paper after undos: the ops that still count, in order.
+  function visible(ops) {
+    const out = [], ids = [];
+    for (const o of ops) {
+      if (o[0] === 'u') {
+        const id = ids.pop();
+        if (id != null) for (let i = out.length - 1; i >= 0; i--) if (out[i][1] === id) out.splice(i, 1);
+      } else {
+        out.push(o);
+        if (ids[ids.length - 1] !== o[1]) ids.push(o[1]);
+      }
+    }
+    return out;
+  }
+
+  function hexRgb(hex) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [0, 0, 0];
+  }
+
+  // Scanline flood fill with a little tolerance, so antialiased edges don't leave a pale halo.
+  function floodFill(ctx, sx, sy, color) {
+    sx = Math.max(0, Math.min(W - 1, sx | 0)); sy = Math.max(0, Math.min(H - 1, sy | 0));
+    const img = ctx.getImageData(0, 0, W, H), d = img.data;
+    const at = (sy * W + sx) * 4;
+    const tr = d[at], tg = d[at + 1], tb = d[at + 2];
+    const [fr, fg, fb] = hexRgb(color);
+    if (Math.abs(tr - fr) < 6 && Math.abs(tg - fg) < 6 && Math.abs(tb - fb) < 6) return;
+    const TOL = 60;
+    const seen = new Uint8Array(W * H);
+    const ok = (p) => {
+      if (seen[p]) return false;
+      const i = p * 4;
+      return Math.abs(d[i] - tr) + Math.abs(d[i + 1] - tg) + Math.abs(d[i + 2] - tb) <= TOL;
+    };
+    const set = (p) => { seen[p] = 1; const i = p * 4; d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255; };
+    const stack = [sx, sy];
+    while (stack.length) {
+      const y = stack.pop(), x0 = stack.pop();
+      let x = x0;
+      const row = y * W;
+      if (!ok(row + x)) continue;
+      while (x > 0 && ok(row + x - 1)) x--;
+      let up = false, down = false;
+      for (; x < W && ok(row + x); x++) {
+        set(row + x);
+        if (y > 0) { const u = ok(row - W + x); if (u && !up) stack.push(x, y - 1); up = u; }
+        if (y < H - 1) { const dn = ok(row + W + x); if (dn && !down) stack.push(x, y + 1); down = dn; }
+      }
+    }
+    // grow the fill one pixel into the antialiased edge it stopped at
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = y * W + x;
+      if (seen[p]) continue;
+      if ((x > 0 && seen[p - 1] === 1) || (x < W - 1 && seen[p + 1] === 1) || (y > 0 && seen[p - W] === 1) || (y < H - 1 && seen[p + W] === 1)) {
+        const i = p * 4;
+        const lum = d[i] + d[i + 1] + d[i + 2], tl = tr + tg + tb;
+        if (Math.abs(lum - tl) < 300) { seen[p] = 2; d[i] = (d[i] + fr) >> 1; d[i + 1] = (d[i + 1] + fg) >> 1; d[i + 2] = (d[i + 2] + fb) >> 1; }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function drawOp(ctx, o) {
+    if (o[0] === 's') {
+      const c = o[2], sz = o[3];
+      ctx.strokeStyle = ctx.fillStyle = c; ctx.lineWidth = sz; ctx.lineCap = ctx.lineJoin = 'round';
+      if (o.length <= 6) { ctx.beginPath(); ctx.arc(o[4], o[5], sz / 2, 0, Math.PI * 2); ctx.fill(); return; }
+      ctx.beginPath(); ctx.moveTo(o[4], o[5]);
+      for (let i = 6; i < o.length; i += 2) ctx.lineTo(o[i], o[i + 1]);
+      ctx.stroke();
+    } else if (o[0] === 'f') floodFill(ctx, o[3], o[4], o[2]);
+    else if (o[0] === 'c') { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H); }
+  }
+
+  class Board {
+    constructor(canvas, opts = {}) {
+      this.c = canvas; canvas.width = W; canvas.height = H;
+      this.ctx = canvas.getContext('2d', { willReadFrequently: true });
+      this.opts = opts; this.ops = []; this.nextId = 1;
+      this.editable = false; this.tool = 'brush'; this.color = PALETTE[0]; this.size = SIZES[1];
+      this.cur = null; this.anim = 0;
+      this.redraw();
+      if (opts.input !== false) this.bind();
+    }
+    get blank() { return visible(this.ops).length === 0; }
+    paper() { this.ctx.fillStyle = PAPER; this.ctx.fillRect(0, 0, W, H); }
+    redraw() { this.stop(); this.paper(); for (const o of visible(this.ops)) drawOp(this.ctx, o); }
+    reset(ops) {
+      this.endStroke(false);
+      this.ops = (ops || []).slice();
+      this.nextId = 1 + this.ops.reduce((m, o) => typeof o[1] === 'number' ? Math.max(m, o[1]) : m, 0);
+      this.redraw();
+    }
+    apply(o) {                       // an op from someone else (or a replay)
+      this.ops.push(o);
+      if (o[0] === 'u') this.redraw(); else drawOp(this.ctx, o);
+    }
+    commit(o, drawn) {               // an op I made
+      this.ops.push(o);
+      if (!drawn) { if (o[0] === 'u') this.redraw(); else drawOp(this.ctx, o); }
+      if (this.opts.onOp) this.opts.onOp(o);
+      if (this.opts.onChange) this.opts.onChange();
+    }
+    undo() { if (!this.editable) return; this.endStroke(true); if (!this.blank) this.commit(['u']); }
+    clear() { if (!this.editable) return; this.endStroke(true); if (!this.blank) this.commit(['c', this.nextId++]); }
+    setEditable(on) { if (!on) this.endStroke(true); this.editable = !!on; this.c.classList.toggle('editable', !!on); this.cursor(); }
+
+    /* --- input --- */
+    bind() {
+      const c = this.c;
+      c.style.touchAction = 'none';
+      c.addEventListener('pointerdown', (e) => this.down(e));
+      c.addEventListener('pointermove', (e) => { this.hover(e); this.move(e); });
+      c.addEventListener('pointerup', () => this.endStroke(true));
+      c.addEventListener('pointercancel', () => this.endStroke(true));
+      c.addEventListener('pointerleave', () => { if (this.ring) this.ring.style.display = 'none'; });
+      c.addEventListener('contextmenu', (e) => { if (this.editable) e.preventDefault(); });
+    }
+    pt(e) {
+      const r = this.c.getBoundingClientRect();
+      return { x: Math.round(Math.max(0, Math.min(W, (e.clientX - r.left) / r.width * W))), y: Math.round(Math.max(0, Math.min(H, (e.clientY - r.top) / r.height * H))) };
+    }
+    down(e) {
+      if (!this.editable || (e.button && e.button !== 0)) return;
+      e.preventDefault();
+      try { this.c.setPointerCapture(e.pointerId); } catch (err) {}
+      const p = this.pt(e);
+      if (this.tool === 'fill') { this.commit(['f', this.nextId++, this.color, p.x, p.y]); return; }
+      const color = this.tool === 'eraser' ? PAPER : this.color;
+      this.cur = { id: this.nextId++, color, size: this.size, pend: [p.x, p.y], last: p, sent: false };
+      drawOp(this.ctx, ['s', 0, color, this.size, p.x, p.y]);
+      clearInterval(this.flushT);
+      this.flushT = setInterval(() => this.flush(false), 60);
+    }
+    move(e) {
+      const cur = this.cur; if (!cur) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ev of (evs.length ? evs : [e])) {
+        const p = this.pt(ev);
+        if (Math.hypot(p.x - cur.last.x, p.y - cur.last.y) < 1.5) continue;
+        drawOp(this.ctx, ['s', 0, cur.color, cur.size, cur.last.x, cur.last.y, p.x, p.y]);
+        cur.pend.push(p.x, p.y); cur.last = p;
+      }
+    }
+    flush(final) {
+      const cur = this.cur; if (!cur) return;
+      if (cur.pend.length > 2) {
+        this.commit(['s', cur.id, cur.color, cur.size, ...cur.pend], true);
+        cur.sent = true; cur.pend = [cur.last.x, cur.last.y];
+      } else if (final && !cur.sent) {
+        this.commit(['s', cur.id, cur.color, cur.size, ...cur.pend], true); cur.sent = true;
+      }
+    }
+    endStroke(send) {
+      if (!this.cur) return;
+      clearInterval(this.flushT);
+      if (send) this.flush(true);
+      this.cur = null;
+    }
+    // a circle that shows the brush size under the pointer
+    hover(e) {
+      if (!this.ring) {
+        if (!this.c.parentElement) return;
+        this.ring = document.createElement('div'); this.ring.className = 'brush-ring';
+        this.c.parentElement.appendChild(this.ring);
+      }
+      if (!this.editable || this.tool === 'fill' || e.pointerType === 'touch') { this.ring.style.display = 'none'; return; }
+      const r = this.c.getBoundingClientRect(), pr = this.c.parentElement.getBoundingClientRect();
+      const d = Math.max(4, this.size * r.width / W);
+      Object.assign(this.ring.style, { display: 'block', width: d + 'px', height: d + 'px', left: (e.clientX - pr.left - d / 2) + 'px', top: (e.clientY - pr.top - d / 2) + 'px' });
+    }
+    cursor() { this.c.dataset.tool = this.editable ? this.tool : 'none'; }
+
+    /* --- replay: draws the visible ops again bit by bit over `ms` milliseconds --- */
+    play(ops, ms = 2600, done) {
+      this.stop();
+      const vis = visible(ops || this.ops);
+      this.ops = (ops || this.ops).slice();
+      const cost = (o) => o[0] === 's' ? Math.max(1, (o.length - 4) / 2 - 1) : 25;
+      const total = vis.reduce((n, o) => n + cost(o), 0) || 1;
+      this.paper();
+      let oi = 0, si = 0, spent = 0;
+      const t0 = performance.now(), token = ++this.animTok;
+      const step = () => {
+        if (token !== this.animTok) return;
+        const goal = Math.min(total, (performance.now() - t0) / ms * total);
+        while (oi < vis.length && spent < goal) {
+          const o = vis[oi];
+          if (o[0] !== 's' || o.length <= 6) { drawOp(this.ctx, o); spent += cost(o); oi++; si = 0; continue; }
+          const n = (o.length - 4) / 2;                 // points in this piece
+          const want = Math.min(n - 1, si + Math.ceil(goal - spent));
+          const seg = ['s', 0, o[2], o[3]];
+          for (let k = si; k <= want; k++) seg.push(o[4 + k * 2], o[5 + k * 2]);
+          if (seg.length > 6) drawOp(this.ctx, seg);
+          spent += want - si; si = want;
+          if (si >= n - 1) { oi++; si = 0; }
+        }
+        if (oi < vis.length) this.anim = requestAnimationFrame(step);
+        else { this.anim = 0; if (done) done(); }
+      };
+      step();
+    }
+    stop() { this.animTok = (this.animTok || 0) + 1; if (this.anim) cancelAnimationFrame(this.anim); this.anim = 0; }
+    toImage(type = 'image/png') { return this.c.toDataURL(type); }
+  }
+  Board.prototype.animTok = 0;
+
+  /* --- the toolbar under a board --- */
+  function toolbar(board, host) {
+    const el = (t, cls, html) => { const e = document.createElement(t); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+    const bar = el('div', 'toolbar');
+    const tools = el('div', 'tb-group tools');
+    const TOOLS = [['brush', 'Brush (B)', '<svg viewBox="0 0 24 24"><path d="M14.5 3.5l6 6L10 20H4v-6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.5 5.5l6 6" stroke="currentColor" stroke-width="2.2"/></svg>'],
+      ['eraser', 'Eraser (E)', '<svg viewBox="0 0 24 24"><path d="M8 20h12M4.5 14.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19H9z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>'],
+      ['fill', 'Fill (F)', '<svg viewBox="0 0 24 24"><path d="M5 11l7-7 8 8-7 7a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M4 11h16" stroke="currentColor" stroke-width="2.2"/><path d="M20.5 16s-1.8 2.2-1.8 3.3a1.8 1.8 0 0 0 3.6 0c0-1.1-1.8-3.3-1.8-3.3z" fill="currentColor"/></svg>']];
+    const toolBtns = {};
+    for (const [t, title, svg] of TOOLS) {
+      const b = el('button', 'tb-btn', svg); b.title = title; b.type = 'button';
+      b.onclick = () => setTool(t); toolBtns[t] = b; tools.appendChild(b);
+    }
+    const sw = el('div', 'tb-group swatches');
+    const swBtns = [];
+    for (const c of PALETTE) {
+      const b = el('button', 'swatch'); b.type = 'button'; b.style.setProperty('--c', c); b.title = c;
+      b.onclick = () => setColor(c); swBtns.push([c, b]); sw.appendChild(b);
+    }
+    const pick = el('label', 'swatch custom', '<span>+</span>'); pick.title = 'Any colour';
+    const input = el('input'); input.type = 'color'; input.value = '#4a90e2';
+    input.oninput = () => setColor(input.value);
+    pick.appendChild(input); sw.appendChild(pick);
+    const sizes = el('div', 'tb-group sizes');
+    const sizeBtns = [];
+    SIZES.forEach((s, i) => {
+      const b = el('button', 'tb-btn size'); b.type = 'button'; b.title = `Size ${i + 1}`;
+      const dot = el('i'); dot.style.width = dot.style.height = Math.max(4, Math.min(26, s * 0.62)) + 'px'; b.appendChild(dot);
+      b.onclick = () => setSize(s); sizeBtns.push([s, b]); sizes.appendChild(b);
+    });
+    const acts = el('div', 'tb-group acts');
+    const undo = el('button', 'tb-btn', '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4.5 12H15a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    undo.title = 'Undo (Ctrl+Z)'; undo.type = 'button'; undo.onclick = () => board.undo();
+    const clear = el('button', 'tb-btn', '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>');
+    clear.title = 'Clear'; clear.type = 'button'; clear.onclick = () => board.clear();
+    acts.append(undo, clear);
+    bar.append(tools, sizes, sw, acts);
+    host.appendChild(bar);
+
+    function sync() {
+      for (const t in toolBtns) toolBtns[t].classList.toggle('on', board.tool === t);
+      for (const [c, b] of swBtns) b.classList.toggle('on', board.color === c);
+      pick.classList.toggle('on', !PALETTE.includes(board.color));
+      pick.style.setProperty('--c', PALETTE.includes(board.color) ? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' : board.color);
+      for (const [s, b] of sizeBtns) { b.classList.toggle('on', board.size === s); b.querySelector('i').style.background = board.tool === 'eraser' ? '#bbb' : board.color; }
+      board.cursor();
+    }
+    function setTool(t) { board.tool = t; sync(); }
+    function setColor(c) { board.color = c; if (board.tool === 'eraser') board.tool = 'brush'; sync(); }
+    function setSize(s) { board.size = s; if (board.tool === 'fill') board.tool = 'brush'; sync(); }
+    const key = (e) => {
+      if (!board.editable || !document.body.contains(bar)) return;
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); board.undo(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'b') setTool('brush'); else if (k === 'e') setTool('eraser'); else if (k === 'f') setTool('fill');
+      else if (k >= '1' && k <= '5') setSize(SIZES[+k - 1]);
+    };
+    document.addEventListener('keydown', key);
+    sync();
+    return { el: bar, sync, destroy() { document.removeEventListener('keydown', key); bar.remove(); } };
+  }
+
+  window.Doodle = { Board, toolbar, visible, PALETTE, SIZES, W, H };
+})();
+</script>
+<script>
+/* ===== Doodle Party/src/app.js ===== */
+/* Doodle Party: room, lobby and the pieces both games share.
+   One NetRoom session per room. The host picks a game in the lobby; its state carries `mode` ('guess' or
+   'phone') and the game's own fields. Each game file registers MODES[mode] = { init, reduce, advance, join, View }. */
+'use strict';
+const MODES = {};
+const Q = new URLSearchParams(location.search);
+// For tests against local relays (node libs/netroom/test/relays.mjs): ?local=9101,9102&peer=9000
+if (Q.get('local')) NetRoom.configure({
+  mqtt: Q.get('local').split(',').map((p, i) => ({ name: 'Local ' + (i + 1), url: `ws://127.0.0.1:${p}/mqtt` })),
+  usePeer: !!Q.get('peer'),
+  peer: Q.get('peer') ? { host: '127.0.0.1', port: +Q.get('peer'), path: '/', secure: false } : {}
+});
+
+/* ---------- small helpers ---------- */
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e && typeof v !== 'string') e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(9)) if (k != null && k !== false) e.append(k.nodeType ? k : String(k));
+  return e;
+}
+const rid = (n = 8) => NetRoom.randId(n);
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Words in the state are lightly scrambled so they don't show up by accident in a console or a network log.
+const obf = (w) => w == null ? null : btoa(encodeURIComponent(w).split('').reverse().join(''));
+const deobf = (x) => { try { return decodeURIComponent(atob(x).split('').reverse().join('')); } catch (e) { return ''; } };
+const present = (id) => App.room ? App.room.present(id) : true;
+const nameOf = (s, id) => ((s.players || []).find(p => p.id === id) || {}).name || 'Someone';
+const hue = (id) => { let x = 7; for (const c of String(id)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; };
+function avatar(id, name, size) {
+  const a = h('span', { class: 'av', text: (name || '?').trim().charAt(0).toUpperCase() || '?' });
+  a.style.setProperty('--h', hue(id)); if (size) a.style.setProperty('--s', size + 'px');
+  return a;
+}
+function fmtTime(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 100 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s); }
+function timerEl() { return h('div', { class: 'timer' }, h('b')); }
+function setTimer(el, deadline, total) {
+  if (!el) return;
+  if (!deadline) { el.hidden = true; return; }
+  el.hidden = false;
+  const left = deadline - App.room.now();
+  el.firstChild.textContent = fmtTime(left);
+  el.classList.toggle('long', el.firstChild.textContent.length > 3);
+  el.style.setProperty('--p', Math.max(0, Math.min(1, left / (total || 1))));
+  el.classList.toggle('hurry', left < 10500 && left > 0);
+}
+function toast(text) {
+  const t = h('div', { class: 'toast', text }); document.body.appendChild(t);
+  setTimeout(() => t.classList.add('out'), 1800); setTimeout(() => t.remove(), 2300);
+}
+// tiny sound effects (no files)
+const Sfx = {
+  ctx: null, on: localStorage.getItem('dp:sound') !== 'off',
+  tone(freqs, dur = 0.09, type = 'triangle', vol = 0.12) {
+    if (!this.on) return;
+    try {
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      let t = this.ctx.currentTime;
+      for (const f of freqs) {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur); t += dur * 0.8;
+      }
+    } catch (e) {}
+  },
+  good() { this.tone([660, 880, 1175]); }, tick() { this.tone([520], 0.05, 'square', 0.04); },
+  turn() { this.tone([392, 523]); }, end() { this.tone([523, 392, 330], 0.14); }
+};
+
+/* ---------- the one room definition; the game in play decides the rest ---------- */
+const DEFAULT_CFG = { mode: 'guess', rounds: 3, drawTime: 80, words: '', customOnly: false, speed: 'normal' };
+function cleanCfg(c) {
+  c = Object.assign({}, DEFAULT_CFG, c || {});
+  return {
+    mode: MODES[c.mode] ? c.mode : 'guess',
+    rounds: Math.max(1, Math.min(8, +c.rounds || 3)),
+    drawTime: Math.max(30, Math.min(240, +c.drawTime || 80)),
+    words: String(c.words || '').slice(0, 2000),
+    customOnly: !!c.customOnly,
+    speed: ['fast', 'normal', 'slow'].includes(c.speed) ? c.speed : 'normal'
+  };
+}
+const Def = {
+  id: 'party', app: 'doodle-party', min: 2, max: 12,
+  init(players, rand, prev) {
+    const cfg = cleanCfg(App.cfg);
+    return Object.assign(MODES[cfg.mode].init(players, cfg, Date.now()), { mode: cfg.mode, players });
+  },
+  reduce(s, a, pid) {
+    const M = MODES[s.mode]; if (!M) return null;
+    if (a.tick) return M.advance(s, Date.now());
+    return M.reduce(s, a, pid, Date.now());
+  },
+  join(s, p) { const M = MODES[s.mode]; return M && M.join ? M.join(s, p, Date.now()) : null; }
+};
+
+/* ---------- app ---------- */
+const App = {
+  room: null, view: null, viewKey: null, cfg: cleanCfg(JSON.parse(localStorage.getItem('dp:cfg') || 'null')),
+  name: localStorage.getItem('dp:name') || '',
+  stage: null,
+
+  boot() {
+    this.stage = document.getElementById('app');
+    const code = (Q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code && (Q.get('name') || this.name)) this.join(code, Q.get('name') || this.name);
+    else this.home(code);
+    // the host keeps the game moving (deadlines, hints, players who left)
+    setInterval(() => {
+      const r = this.room; if (!r || !r.isHost()) return;
+      const s = r.state; if (!s || s.phase !== 'play' || !MODES[s.mode]) return;
+      if (MODES[s.mode].advance(s, Date.now())) r.act({ tick: 1 });
+    }, 250);
+    // ...and tells everyone which game and settings are picked in the lobby
+    setInterval(() => { const r = this.room; if (r && r.isHost() && r.state && r.state.phase === 'lobby') r.emit({ t: 'cfg', cfg: this.cfg }); }, 2000);
+    setInterval(() => { if (this.view && this.view.tick) this.view.tick(); }, 200);
+    window.addEventListener('beforeunload', () => { /* keep the seat: NetRoom keeps our id for a reload */ });
+  },
+
+  setUrl(code) {
+    const q = new URLSearchParams(location.search); q.delete('name');
+    if (code) q.set('room', code); else q.delete('room');
+    const s = q.toString();
+    history.replaceState(null, '', location.pathname + (s ? '?' + s : ''));
+  },
+  inviteLink() {
+    const q = new URLSearchParams(); q.set('room', this.room.code);
+    for (const k of ['local', 'peer']) if (Q.get(k)) q.set(k, Q.get(k));
+    return location.origin + location.pathname + '?' + q;
+  },
+
+  join(code, name) {
+    this.name = name.trim().slice(0, 16) || 'Player';
+    localStorage.setItem('dp:name', this.name);
+    if (this.room) this.room.close();
+    this.room = NetRoom.session(Def, code, this.name, () => this.render(), { onEvent: (d, from) => this.onEvent(d, from) });
+    window.__room = this.room;
+    this.setUrl(code);
+    this.chrome();
+    this.render();
+  },
+  leave() {
+    if (this.room) this.room.close();
+    this.room = null; window.__room = null;
+    if (this.view && this.view.destroy) this.view.destroy();
+    this.view = null; this.viewKey = null;
+    this.setUrl(null);
+    this.home('');
+  },
+  onEvent(d, from) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'cfg') {
+      if (from === this.room.hostId() && !this.room.isHost()) { this.cfg = cleanCfg(d.cfg); if (this.viewKey === 'lobby') this.render(); }
+      return;
+    }
+    for (const m in MODES) if (MODES[m].onEvent) MODES[m].onEvent(d, from);
+  },
+
+  /* home screen */
+  home(code) {
+    document.body.dataset.screen = 'home';
+    const name = h('input', { class: 'field', placeholder: 'Your name', maxlength: 16, value: this.name, autocomplete: 'off' });
+    const codeIn = h('input', { class: 'field code', placeholder: 'ROOM', maxlength: 6, value: code || '', autocomplete: 'off', spellcheck: 'false' });
+    codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    const need = () => { if (name.value.trim()) return true; name.focus(); name.classList.add('shake'); setTimeout(() => name.classList.remove('shake'), 500); return false; };
+    const create = () => need() && this.join(NetRoom.newCode(4), name.value);
+    const join = () => { if (!need()) return; if (codeIn.value.length < 3) { codeIn.focus(); return; } this.join(codeIn.value, name.value); };
+    codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') (codeIn.value ? join() : create()); });
+    this.stage.replaceChildren(h('div', { class: 'home' },
+      h('div', { class: 'hero' },
+        h('div', { class: 'logo', html: LOGO_SVG }),
+        h('h1', {}, 'Doodle ', h('span', {}, 'Party')),
+        h('p', { class: 'sub' }, 'Draw badly with your friends. No sign-up, just share the room code.')),
+      h('div', { class: 'card join-card' },
+        h('label', { class: 'lbl' }, 'Your name'), name,
+        h('button', { class: 'btn big primary', onclick: create }, 'Create a room'),
+        h('div', { class: 'or' }, h('span', {}, 'or join one')),
+        h('div', { class: 'row' }, codeIn, h('button', { class: 'btn big', onclick: join }, 'Join'))),
+      h('div', { class: 'modes' },
+        h('div', { class: 'mode-tile mt-guess' }, h('div', { class: 'mt-ico', html: ICONS.guess }), h('div', { class: 'mt-txt' }, h('h3', {}, 'Guess the Doodle'),
+          h('p', {}, 'One person draws a secret word, everyone else races to guess it in the chat. Faster guesses score more.'))),
+        h('div', { class: 'mode-tile mt-phone' }, h('div', { class: 'mt-ico', html: ICONS.phone }), h('div', { class: 'mt-txt' }, h('h3', {}, 'Doodle Telephone'),
+          h('p', {}, 'Write a sentence, draw someone else\'s, describe someone else\'s drawing... then watch how wrong it all went.'))))
+    ));
+    setTimeout(() => (name.value ? codeIn : name).focus(), 50);
+  },
+
+  /* the bar above every room screen */
+  chrome() {
+    document.body.dataset.screen = 'room';
+    const codeChip = h('button', { class: 'code-chip', title: 'Copy invite link', onclick: () => this.copyInvite() }, h('small', {}, 'Room'), h('b', { text: this.room.code }), h('i', { html: ICONS.copy }));
+    // connection: a status dot and NetRoom's route picker (Auto, or one server by hand; the room follows)
+    this.linkDot = h('i'); this.picker = NetRoom.picker(this.room, { title: 'Connection (Auto picks one that works)' });
+    this.linksEl = h('div', { class: 'links' }, this.linkDot, this.picker);
+    this.soundBtn = h('button', { class: 'icon-btn', title: 'Sound', onclick: () => { Sfx.on = !Sfx.on; localStorage.setItem('dp:sound', Sfx.on ? 'on' : 'off'); this.soundBtn.innerHTML = Sfx.on ? ICONS.sound : ICONS.mute; } });
+    this.soundBtn.innerHTML = Sfx.on ? ICONS.sound : ICONS.mute;
+    this.main = h('main', { class: 'room-main' });
+    this.stage.replaceChildren(
+      h('header', { class: 'topbar' },
+        h('div', { class: 'tb-brand', html: LOGO_SVG + '<span>Doodle <b>Party</b></span>' }),
+        codeChip, h('div', { class: 'grow' }), this.linksEl, this.soundBtn,
+        h('button', { class: 'btn small ghost', onclick: () => { if (confirm('Leave this room?')) this.leave(); } }, 'Leave')),
+      this.main);
+    this.viewKey = null;
+  },
+  copyInvite() {
+    const link = this.inviteLink();
+    (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('Invite link copied!'), () => prompt('Copy this link:', link));
+  },
+
+  render() {
+    if (!this.room) return;
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this.draw(); });
+  },
+  draw() {
+    const r = this.room; if (!r) return;
+    const n = r.net.upCount();
+    this.linkDot.className = n ? 'up' : ''; this.linkDot.title = r.net.route ? r.net.route + (n ? ' (connected)' : ' (reconnecting...)') : 'Looking for a connection...';
+    this.linksEl.classList.toggle('bad', n === 0); this.picker.refresh();
+    const s = r.state;
+    let key = !s ? 'wait' : s.phase === 'lobby' ? 'lobby' : (MODES[s.mode] ? s.mode : 'wait');
+    if (key !== this.viewKey) {
+      if (this.view && this.view.destroy) this.view.destroy();
+      this.viewKey = key;
+      this.view = key === 'wait' ? Waiting() : key === 'lobby' ? Lobby() : MODES[key].View();
+      this.main.replaceChildren(this.view.el);
+      this.main.dataset.view = key;
+    }
+    if (this.view.update) this.view.update(s);
+  }
+};
+
+function Waiting() {
+  const el = h('div', { class: 'waiting card' }, h('div', { class: 'spinner' }), h('h2', {}, 'Joining room...'),
+    h('p', { class: 'muted' }, 'Connecting to the other players. If nobody else is in this room yet, it opens in a moment.'));
+  return { el, update() {
+    const n = App.room.net.upCount();
+    el.querySelector('p').textContent = n ? 'Connected. Waiting for the room to answer...' : 'Looking for a connection...';
+  } };
+}
+
+/* ---------- lobby ---------- */
+function Lobby() {
+  const el = h('div', { class: 'lobby' });
+  const players = h('div', { class: 'card lobby-players' });
+  const games = h('div', { class: 'card lobby-game' });
+  el.append(players, games);
+  let lastSig = '';
+  const host = () => App.room.isHost();
+  const set = (k, v) => {
+    if (!host()) return;
+    App.cfg = cleanCfg(Object.assign({}, App.cfg, { [k]: v }));
+    localStorage.setItem('dp:cfg', JSON.stringify(App.cfg));
+    App.room.emit({ t: 'cfg', cfg: App.cfg });
+    lastSig = ''; App.render();
+  };
+  const seg = (k, opts) => h('div', { class: 'seg' }, opts.map(([v, label]) =>
+    h('button', { class: App.cfg[k] === v ? 'on' : '', disabled: !host(), onclick: () => set(k, v) }, label)));
+
+  function update() {
+    const r = App.room, ppl = r.people();
+    const sig = JSON.stringify([ppl, App.cfg, host()]);
+    if (sig === lastSig) return; lastSig = sig;
+    const me = ppl.find(p => p.me);
+    players.replaceChildren(...[
+      h('div', { class: 'card-head' }, h('h2', {}, 'Players'), h('span', { class: 'count' }, `${ppl.length}/${Def.max}`)),
+      h('ul', { class: 'plist' }, ppl.map(p => h('li', { class: p.me ? 'me' : '' }, avatar(p.id, p.name), h('span', { class: 'pname', text: p.name }),
+        p.host ? h('span', { class: 'tag host', title: 'Host', html: ICONS.crown }) : null, p.me ? h('span', { class: 'tag', text: 'you' }) : null))),
+      ppl.length < 2 ? h('p', { class: 'muted hint' }, 'Waiting for friends to join...') : null,
+      h('div', { class: 'invite' },
+        h('div', { class: 'big-code', title: 'Room code', text: r.code }),
+        h('button', { class: 'btn', onclick: () => App.copyInvite() }, h('span', { html: ICONS.copy }), ' Copy invite link'),
+        h('button', { class: 'btn ghost small', onclick: () => { const n = prompt('Your name', me.name); if (n && n.trim()) { App.name = n.trim().slice(0, 16); localStorage.setItem('dp:name', App.name); r.rename(App.name); } } }, 'Change my name'))].filter(Boolean));
+
+    const c = App.cfg, M = c.mode;
+    const tile = (m, title, desc) => h('div', { class: `mode-tile pick mt-${m} ${M === m ? 'on' : ''} ${host() ? 'can' : (M !== m ? 'off' : '')}`, role: 'button', tabindex: host() ? 0 : -1,
+      onclick: () => set('mode', m), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set('mode', m); } } },
+      h('div', { class: 'mt-ico', html: ICONS[m] }), h('div', { class: 'mt-txt' }, h('h3', {}, title), h('p', {}, desc)));
+    const settings = M === 'guess' ? [
+      h('div', { class: 'setting' }, h('label', {}, 'Rounds'), seg('rounds', [[2, '2'], [3, '3'], [4, '4'], [5, '5']])),
+      h('div', { class: 'setting' }, h('label', {}, 'Drawing time'), seg('drawTime', [[60, '60s'], [80, '80s'], [100, '100s'], [120, '120s'], [150, '150s']])),
+      h('div', { class: 'setting col' }, h('label', {}, 'Your own words ', h('small', {}, '(optional, separated by commas)')),
+        host() ? h('textarea', { class: 'field', rows: 2, placeholder: 'mr. whiskers, our school, pizza friday', value: c.words, onchange: (e) => set('words', e.target.value) })
+          : h('div', { class: 'muted', text: c.words ? `${c.words.split(',').filter(w => w.trim()).length} custom words added` : 'None' }),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: c.customOnly, disabled: !host(), onchange: (e) => set('customOnly', e.target.checked) }), ' Use only these words'))
+    ] : [
+      h('div', { class: 'setting' }, h('label', {}, 'Speed'), seg('speed', [['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Relaxed']])),
+      h('p', { class: 'muted' }, 'Everyone writes a sentence, then the books get passed around: draw what you read, describe what you see. ',
+        h('b', {}, 'Best with 4 or more players.'))
+    ];
+    const enough = ppl.length >= 2;
+    games.replaceChildren(
+      h('div', { class: 'card-head' }, h('h2', {}, host() ? 'Pick a game' : 'Game')),
+      h('div', { class: 'mode-pick' },
+        tile('guess', 'Guess the Doodle', 'Take turns drawing a secret word while everyone guesses.'),
+        tile('phone', 'Doodle Telephone', 'Write, draw, describe, repeat. Then laugh at the results.')),
+      h('div', { class: 'settings' }, settings),
+      host() ? h('button', { class: 'btn big primary start', disabled: !enough, onclick: () => r.act({ start: true }) }, enough ? 'Start game' : 'Need at least 2 players')
+        : h('p', { class: 'waiting-host' }, h('span', { class: 'dots' }), ` Waiting for ${(ppl.find(p => p.host) || {}).name || 'the host'} to start`));
+  }
+  return { el, update };
+}
+
+/* ---------- art ---------- */
+const LOGO_SVG = '<svg viewBox="0 0 48 48" class="logo-svg"><rect x="4" y="8" width="34" height="30" rx="5" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="M10 30c4-9 8-12 11-6s6 4 10-6" fill="none" stroke="#e8412c" stroke-width="3.2" stroke-linecap="round"/><path d="M30 6l12 12-14 14-7 2 2-7z" fill="#f7c82f" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M38 14l-6-6" stroke="currentColor" stroke-width="3"/></svg>';
+const ICONS = {
+  guess: '<svg viewBox="0 0 48 48"><rect x="5" y="9" width="28" height="22" rx="4" fill="#fff" stroke="currentColor" stroke-width="3"/><circle cx="19" cy="20" r="5" fill="#f7c82f" stroke="currentColor" stroke-width="2.5"/><path d="M27 31l12 0a4 4 0 0 0 4-4v-9a4 4 0 0 0-4-4h-3" fill="none" stroke="currentColor" stroke-width="3"/><text x="38" y="26" font-size="12" font-weight="900" text-anchor="middle" fill="currentColor">?</text><path d="M14 31l-3 7 8-7" fill="#fff" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>',
+  phone: '<svg viewBox="0 0 48 48"><rect x="4" y="12" width="18" height="24" rx="3" fill="#fff" stroke="currentColor" stroke-width="3" transform="rotate(-8 13 24)"/><rect x="26" y="12" width="18" height="24" rx="3" fill="#ffcf8a" stroke="currentColor" stroke-width="3" transform="rotate(8 35 24)"/><path d="M9 20h8M9 25h6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" transform="rotate(-8 13 24)"/><circle cx="35" cy="23" r="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M21 6c3-3 7-3 9 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M29 3l1 3-3 1" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
+  crown: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="#f7c82f" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M14.5 3.5l6 6L10 20H4v-6z" fill="#f7c82f" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  book: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" fill="#fff" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 21V5" stroke="currentColor" stroke-width="2"/></svg>',
+  dice: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>'
+};
+</script>
+<script>
+/* ===== Doodle Party/src/guess.js ===== */
+/* Guess the Doodle: players take turns drawing a secret word; everyone else guesses in the chat.
+   Game logic (init/reduce/advance/join) runs on the host only. Strokes don't go through the state: the artist
+   sends them as numbered events ({t:'op'}), and anyone who misses some asks for them again ({t:'need'}).   */
+(function () {
+  'use strict';
+  const CHOOSE_MS = 15000, REVEAL_MS = 6500;
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const isLetter = (c) => /[\p{L}\p{N}]/u.test(c);
+  const mask = (chars, shown) => chars.map((c, i) => isLetter(c) ? (shown.includes(i) ? c : '_') : c).join('');
+  function lev(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function pushChat(s, m) { const ci = (s.ci || 0) + 1; return Object.assign({}, s, { chat: [...(s.chat || []), Object.assign({ i: ci }, m)].slice(-40), ci }); }
+  const sys = (s, t, k = 'sys') => pushChat(s, { t, k });
+  const seatedHere = (s) => s.order.filter(present);
+
+  function pickWords(s) {
+    const pool = s.customOnly ? s.custom : WORDS.concat(s.custom, s.custom);
+    const used = new Set(s.used.map(norm));
+    let left = pool.filter(w => !used.has(norm(w)));
+    if (left.length < 3) left = pool.slice();
+    const out = [];
+    for (const w of shuffle(left)) { if (!out.some(o => norm(o) === norm(w))) out.push(w); if (out.length === 3) break; }
+    return out;
+  }
+
+  function nextTurn(s, now) {
+    if (seatedHere(s).length < 2) return finish(s, 'Not enough players left. Game over!');
+    let round = s.round, t = s.turn;
+    for (let guard = 0; guard < s.order.length * 2 + 2; guard++) {
+      t++;
+      if (t >= s.order.length) { t = 0; round++; }
+      if (round > s.rounds) return finish(s);
+      const id = s.order[t];
+      if (!present(id)) continue;
+      let n = Object.assign({}, s, {
+        round, turn: t, drawer: id, sub: 'choose', choices: pickWords(s).map(obf), word: null, pattern: '',
+        hints: [], hintAt: [], guessed: {}, turnPts: {}, tk: rid(10), deadline: now + CHOOSE_MS, total: CHOOSE_MS, reveal: null, why: null
+      });
+      if (t === 0 || round !== s.round) n = sys(n, `Round ${round} of ${s.rounds}`, 'round');
+      return sys(n, `${nameOf(s, id)} is picking a word`);
+    }
+    return finish(s);
+  }
+  function choose(s, i, now) {
+    const w = deobf(s.choices[i]), chars = Array.from(w);
+    const L = chars.filter(isLetter).length;
+    let nh = L <= 3 ? 0 : L <= 5 ? 1 : L <= 8 ? 2 : 3;
+    nh = Math.max(0, Math.min(nh, L - 2));
+    const T = s.drawTime * 1000;
+    const fr = [[], [0.55], [0.45, 0.72], [0.38, 0.58, 0.78]][nh];
+    const n = Object.assign({}, s, {
+      sub: 'draw', word: obf(w), choices: null, pattern: mask(chars, []), hints: [], hintAt: fr.map(f => now + Math.round(T * f)),
+      deadline: now + T, total: T, used: [...s.used, w].slice(-100)
+    });
+    return sys(n, `${nameOf(s, s.drawer)} is drawing now!`, 'draw');
+  }
+  function hint(s) {
+    const chars = Array.from(deobf(s.word));
+    const hidden = chars.map((c, i) => isLetter(c) && !s.hints.includes(i) ? i : -1).filter(i => i >= 0);
+    if (hidden.length <= 1) return Object.assign({}, s, { hintAt: [] });
+    const hints = [...s.hints, hidden[Math.floor(Math.random() * hidden.length)]];
+    return Object.assign({}, s, { hints, pattern: mask(chars, hints), hintAt: s.hintAt.slice(1) });
+  }
+  function endTurn(s, now, why) {
+    const w = deobf(s.word);
+    const n = Object.assign({}, s, { sub: 'reveal', reveal: w, why, deadline: now + REVEAL_MS, total: REVEAL_MS, hintAt: [] });
+    return sys(n, `The word was "${w}"`, 'reveal');
+  }
+  function finish(s, msg) {
+    return sys(Object.assign({}, s, { sub: 'final', deadline: null, drawer: null, choices: null }), msg || 'Game over!', 'round');
+  }
+  function allGuessed(s) {
+    const g = s.order.filter(id => id !== s.drawer && present(id));
+    return g.every(id => s.guessed[id] != null);
+  }
+
+  const Guess = {
+    init(players, cfg, now) {
+      const custom = cfg.words.split(',').map(w => w.trim().replace(/\s+/g, ' ').slice(0, 30)).filter(w => norm(w));
+      const order = shuffle(players.map(p => p.id));
+      const s = {
+        gid: rid(8), players, order, scores: Object.fromEntries(order.map(id => [id, 0])),
+        round: 1, rounds: cfg.rounds, drawTime: cfg.drawTime, custom, customOnly: cfg.customOnly && custom.length >= 3,
+        turn: -1, used: [], chat: [], ci: 0, sub: 'start'
+      };
+      return nextTurn(sys(s, `New game: ${cfg.rounds} rounds, ${cfg.drawTime} seconds to draw.`, 'round'), now);
+    },
+    join(s, p) {
+      if (s.order.includes(p.id) || s.sub === 'final') return null;
+      return sys(Object.assign({}, s, { players: [...s.players, p], order: [...s.order, p.id], scores: Object.assign({}, s.scores, { [p.id]: 0 }) }), `${p.name} joined the game`);
+    },
+    advance(s, now) {
+      if (s.sub === 'choose') {
+        if (!present(s.drawer)) return nextTurn(sys(s, `${nameOf(s, s.drawer)} left, skipping their turn`), now);
+        if (now >= s.deadline) return choose(s, Math.floor(Math.random() * s.choices.length), now);
+      } else if (s.sub === 'draw') {
+        if (!present(s.drawer)) return endTurn(s, now, 'left');
+        if (now >= s.deadline) return endTurn(s, now, 'time');
+        if (allGuessed(s)) return endTurn(s, now, 'all');
+        if (s.hintAt.length && now >= s.hintAt[0]) return hint(s);
+      } else if (s.sub === 'reveal') {
+        if (now >= s.deadline) return nextTurn(s, now);
+      }
+      return null;
+    },
+    reduce(s, a, pid, now) {
+      if (a.choose != null) {
+        if (s.sub !== 'choose' || pid !== s.drawer || !s.choices || !s.choices[a.choose]) return null;
+        return choose(s, a.choose, now);
+      }
+      if (typeof a.say === 'string') {
+        const text = a.say.replace(/\s+/g, ' ').trim().slice(0, 100), n = nameOf(s, pid);
+        if (!text) return null;
+        if (s.sub !== 'draw') return pushChat(s, { n, p: pid, t: text });
+        if (pid === s.drawer || s.guessed[pid] != null) return pushChat(s, { n, p: pid, t: text, k: 'g' });
+        const w = norm(deobf(s.word)), g = norm(text);
+        if (g === w || (' ' + g + ' ').includes(' ' + w + ' ')) {
+          const k = Object.keys(s.guessed).length;
+          const pts = Math.round((50 + 250 * Math.max(0, s.deadline - now) / s.total + Math.max(0, 50 - 15 * k)) / 5) * 5;
+          const dp = Math.max(10, 50 - 10 * k);
+          const scores = Object.assign({}, s.scores, { [pid]: (s.scores[pid] || 0) + pts, [s.drawer]: (s.scores[s.drawer] || 0) + dp });
+          const turnPts = Object.assign({}, s.turnPts, { [pid]: pts, [s.drawer]: (s.turnPts[s.drawer] || 0) + dp });
+          let n2 = Object.assign({}, s, { scores, turnPts, guessed: Object.assign({}, s.guessed, { [pid]: pts }) });
+          n2 = pushChat(n2, { t: `${n} guessed the word!`, k: 'ok', p: pid });
+          return allGuessed(n2) ? endTurn(n2, now, 'all') : n2;
+        }
+        let n2 = pushChat(s, { n, p: pid, t: text });
+        if (w.length >= 4 && lev(g, w) <= (w.length >= 7 ? 2 : 1)) n2 = pushChat(n2, { t: `"${text}" is very close!`, k: 'close', to: pid });
+        return n2;
+      }
+      return null;
+    }
+  };
+
+  /* ---------- live strokes ---------- */
+  const Net = {
+    tk: null, drawer: false, board: null, recv: [], applied: 0, askT: 0, lastAsk: 0, lastAns: {}, lastHead: 0, saveT: 0,
+    setTurn(tk, amDrawer, midDraw) {
+      if (tk === this.tk && amDrawer === this.drawer) return;
+      const fresh = tk !== this.tk;
+      this.tk = tk; this.drawer = amDrawer;
+      if (!fresh) return;
+      clearTimeout(this.askT); this.lastAns = {};
+      let ops = [];
+      if (amDrawer) try { ops = JSON.parse(sessionStorage.getItem('dp:ops:' + tk) || '[]'); } catch (e) {}
+      this.board.reset(ops);
+      this.recv = amDrawer ? this.board.ops : []; this.applied = this.recv.length;
+      if (!amDrawer && midDraw) this.askSoon(300);
+    },
+    local(o) {
+      if (!this.drawer || !this.tk) return;
+      this.recv = this.board.ops; this.applied = this.recv.length;
+      App.room.emit({ t: 'op', k: this.tk, i: this.recv.length - 1, o });
+      clearTimeout(this.saveT);
+      const tk = this.tk;
+      this.saveT = setTimeout(() => { try { sessionStorage.setItem('dp:ops:' + tk, JSON.stringify(this.board.ops)); } catch (e) {} }, 700);
+    },
+    sendFrom(from) {
+      const ops = this.board.ops;
+      for (let i = from; i < ops.length; i += 120) App.room.emit({ t: 'ops', k: this.tk, from: i, list: ops.slice(i, i + 120) });
+    },
+    drain() {
+      while (this.recv[this.applied] !== undefined) { this.board.apply(this.recv[this.applied]); this.applied++; }
+      if (this.recv.length > this.applied) this.askSoon(700);
+    },
+    askSoon(ms) { clearTimeout(this.askT); this.askT = setTimeout(() => this.ask(), ms); },
+    ask() {
+      if (this.drawer || !this.tk || Date.now() - this.lastAsk < 600) return;
+      this.lastAsk = Date.now();
+      App.room.emit({ t: 'need', k: this.tk, from: this.applied });
+    },
+    heartbeat() {
+      if (!this.drawer || !this.tk || Date.now() - this.lastHead < 2000) return;
+      this.lastHead = Date.now();
+      App.room.emit({ t: 'head', k: this.tk, n: this.board.ops.length });
+    },
+    onEvent(d) {
+      if (!this.board || d.k !== this.tk) return;
+      if (d.t === 'op' && !this.drawer) { if (this.recv[d.i] === undefined) this.recv[d.i] = d.o; this.drain(); }
+      else if (d.t === 'ops' && !this.drawer && Array.isArray(d.list)) { d.list.forEach((o, j) => { if (this.recv[d.from + j] === undefined) this.recv[d.from + j] = o; }); this.drain(); }
+      else if (d.t === 'need' && this.drawer) {
+        const f = Math.max(0, d.from | 0);
+        if (Date.now() - (this.lastAns[f] || 0) < 500) return;
+        this.lastAns[f] = Date.now(); this.sendFrom(f);
+      } else if (d.t === 'head' && !this.drawer && d.n > this.applied) this.askSoon(50);
+    }
+  };
+  Guess.onEvent = (d) => { if (['op', 'ops', 'need', 'head'].includes(d.t)) Net.onEvent(d); };
+
+  /* ---------- screen ---------- */
+  Guess.View = function () {
+    const timer = timerEl();
+    const roundEl = h('div', { class: 'g-round' });
+    const wordEl = h('div', { class: 'g-word' });
+    const top = h('div', { class: 'g-top card' }, timer, roundEl, wordEl);
+    const plist = h('ol', { class: 'g-players' });
+    const canvas = h('canvas', { class: 'board' });
+    const overlay = h('div', { class: 'overlay', hidden: true });
+    const wrap = h('div', { class: 'board-wrap' }, canvas, overlay);
+    const tbHost = h('div', { class: 'tb-host' });
+    const stage = h('div', { class: 'g-stage' }, wrap, tbHost);
+    const msgs = h('div', { class: 'msgs' });
+    const input = h('input', { class: 'field', maxlength: 100, autocomplete: 'off', placeholder: 'Type your guess here...' });
+    let lastSend = 0;
+    const form = h('form', { class: 'chat-form', onsubmit: (e) => {
+      e.preventDefault();
+      const t = input.value.trim(); if (!t || Date.now() - lastSend < 250) return;
+      lastSend = Date.now(); App.room.act({ say: t }); input.value = '';
+    } }, input);
+    const chat = h('div', { class: 'g-chat card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Chat')), msgs, form);
+    const el = h('div', { class: 'guess' }, top, h('div', { class: 'g-side card' }, plist), stage, chat);
+
+    const board = new Doodle.Board(canvas, { onOp: (o) => Net.local(o) });
+    Net.board = board; Net.tk = null;
+    const tb = Doodle.toolbar(board, tbHost);
+    let gid = null, lastI = 0, ovSig = '', plSig = '', joinAsked = null, lastSub = null, s = null;
+
+    function update(st) {
+      s = st;
+      const me = App.room.me;
+      if (s.gid !== gid) { gid = s.gid; lastI = 0; msgs.replaceChildren(); ovSig = ''; Net.tk = null; }
+      if (!s.order.includes(me) && joinAsked !== gid && s.sub !== 'final') { joinAsked = gid; App.room.act({ join: true }); }
+      const amDrawer = s.drawer === me, drawing = s.sub === 'draw';
+      if (s.tk) Net.setTurn(s.tk, amDrawer, drawing);
+      board.setEditable(amDrawer && drawing);
+      el.classList.toggle('is-drawer', amDrawer && drawing);
+      if (lastSub !== s.sub + s.tk) {
+        if (s.sub === 'choose' && amDrawer) Sfx.turn();
+        if (s.sub === 'reveal' && lastSub) Sfx.end();
+        lastSub = s.sub + s.tk;
+      }
+
+      roundEl.replaceChildren(s.sub === 'final' ? h('b', {}, 'Game over') : h('span', {}, 'Round ', h('b', {}, `${s.round}/${s.rounds}`)));
+      if (s.sub === 'draw' && amDrawer) wordEl.replaceChildren(h('small', {}, 'Draw this'), h('strong', { class: 'secret', text: deobf(s.word) }));
+      else if (s.sub === 'draw') {
+        const parts = s.pattern.split(' ').map(p => Array.from(p).length);
+        wordEl.replaceChildren(h('small', {}, 'Guess this'), h('div', { class: 'blanks' }, Array.from(s.pattern).map(c => h('span', { class: c === ' ' ? 'gap' : c === '_' ? 'b' : 'l', text: c === '_' ? '' : c }))),
+          h('sup', { class: 'len', text: parts.join(' ') }));
+      } else if (s.sub === 'reveal') wordEl.replaceChildren(h('small', {}, 'The word was'), h('strong', { text: s.reveal }));
+      else if (s.sub === 'choose') wordEl.replaceChildren(h('small', {}, amDrawer ? 'Your turn!' : `${nameOf(s, s.drawer)}'s turn`), h('strong', { class: 'muted', text: 'Picking a word...' }));
+      else wordEl.replaceChildren(h('strong', {}, 'Final scores'));
+
+      // players, best first
+      const rows = s.order.map(id => ({ id, name: nameOf(s, id), score: s.scores[id] || 0, on: present(id) })).sort((a, b) => b.score - a.score);
+      const sig = JSON.stringify([rows, s.drawer, s.guessed, s.sub]);
+      if (sig !== plSig) {
+        plSig = sig;
+        let rank = 0, prev = null;
+        plist.replaceChildren(...rows.map((r, i) => {
+          if (r.score !== prev) { rank = i + 1; prev = r.score; }
+          const got = s.guessed && s.guessed[r.id] != null && s.sub !== 'final';
+          return h('li', { class: [r.id === me ? 'me' : '', got ? 'got' : '', r.on ? '' : 'off', r.id === s.drawer ? 'drawing' : ''].join(' ') },
+            h('span', { class: 'rank', text: '#' + rank }), avatar(r.id, r.name),
+            h('span', { class: 'who' }, h('span', { class: 'pname', text: r.name + (r.id === me ? ' (you)' : '') }), h('span', { class: 'pts', text: r.score + ' pts' })),
+            r.id === s.drawer && s.sub !== 'final' ? h('span', { class: 'badge', title: 'Drawing', html: ICONS.pencil }) : got ? h('span', { class: 'badge ok', title: 'Guessed it', html: ICONS.check }) : null);
+        }));
+      }
+
+      // overlay on the board
+      const osig = [s.sub, s.tk, amDrawer, s.sub === 'final' ? JSON.stringify(s.scores) + App.room.isHost() : ''].join('|');
+      if (osig !== ovSig) { ovSig = osig; drawOverlay(amDrawer); }
+
+      // chat
+      const canGhost = amDrawer || (s.guessed && s.guessed[me] != null);
+      for (const m of s.chat || []) {
+        if (m.i <= lastI) continue;
+        lastI = m.i;
+        if (m.k === 'g' && !canGhost) continue;
+        if (m.k === 'close' && m.to !== me) continue;
+        if (m.k === 'ok') Sfx.good();
+        const line = m.n != null
+          ? h('div', { class: 'msg ' + (m.k || '') }, h('b', { text: m.n + ': ', style: { color: `hsl(${hue(m.p)} 55% 38%)` } }), h('span', { text: m.t }))
+          : h('div', { class: 'msg ' + (m.k || 'sys'), text: m.t });
+        msgs.appendChild(line);
+      }
+      while (msgs.children.length > 120) msgs.firstChild.remove();
+      msgs.scrollTop = msgs.scrollHeight;
+      input.placeholder = drawing && amDrawer ? 'Chat (only players who guessed see this)' : drawing && canGhost ? 'You got it! Chat with the others who did' : drawing ? 'Type your guess here...' : 'Chat...';
+      tbHost.hidden = !(amDrawer && drawing);
+      tick();
+    }
+
+    function drawOverlay(amDrawer) {
+      const sub = s.sub;
+      overlay.hidden = sub === 'draw';
+      overlay.className = 'overlay ' + sub;
+      if (sub === 'choose') {
+        overlay.replaceChildren(amDrawer
+          ? h('div', { class: 'ov-card' }, h('h2', {}, 'Pick a word to draw'), h('div', { class: 'choices' },
+              s.choices.map((c, i) => h('button', { class: 'btn big choice', onclick: () => App.room.act({ choose: i }) }, deobf(c)))),
+              h('p', { class: 'muted' }, 'A random one is picked when time runs out.'))
+          : h('div', { class: 'ov-card' }, avatar(s.drawer, nameOf(s, s.drawer), 64), h('h2', {}, `${nameOf(s, s.drawer)} is picking a word...`)));
+      } else if (sub === 'reveal') {
+        const why = { time: "Time's up!", all: 'Everyone got it!', left: 'The artist left.' }[s.why] || '';
+        const pts = s.order.map(id => [id, s.turnPts[id] || 0]).sort((a, b) => b[1] - a[1]);
+        overlay.replaceChildren(h('div', { class: 'ov-card' }, h('p', { class: 'why', text: why }), h('small', {}, 'The word was'), h('h2', { class: 'reveal-word', text: s.reveal }),
+          h('ul', { class: 'turn-pts' }, pts.map(([id, p]) => h('li', { class: p ? 'plus' : '' }, h('span', { text: nameOf(s, id) + (id === s.drawer ? ' (artist)' : '') }), h('b', { text: p ? '+' + p : '0' }))))));
+      } else if (sub === 'final') {
+        const rows = s.order.map(id => [id, s.scores[id] || 0]).sort((a, b) => b[1] - a[1]);
+        const pod = [1, 0, 2].filter(i => rows[i]).map(i => h('div', { class: 'pod p' + (i + 1) }, avatar(rows[i][0], nameOf(s, rows[i][0]), i ? 52 : 68),
+          h('b', { text: nameOf(s, rows[i][0]) }), h('span', { text: rows[i][1] + ' pts' }), h('div', { class: 'step', text: i + 1 })));
+        const host = App.room.isHost();
+        overlay.replaceChildren(h('div', { class: 'ov-card final' }, h('h2', {}, 'Game over!'), h('div', { class: 'podium' }, pod),
+          rows.length > 3 ? h('ol', { class: 'rest', start: 4 }, rows.slice(3).map(([id, p]) => h('li', {}, h('span', { text: nameOf(s, id) }), h('b', { text: p + ' pts' })))) : null,
+          host ? h('div', { class: 'row center' },
+            h('button', { class: 'btn big primary', onclick: () => { App.room.act({ lobby: true }); App.room.act({ start: true }); } }, 'Play again'),
+            h('button', { class: 'btn big', onclick: () => App.room.act({ lobby: true }) }, 'Back to lobby'))
+            : h('p', { class: 'muted' }, 'Waiting for the host to start another game...')));
+        Sfx.end();
+      } else overlay.replaceChildren();
+    }
+
+    let lastSec = -1;
+    function tick() {
+      if (!s) return;
+      setTimer(timer, s.sub === 'final' ? null : s.deadline, s.total);
+      Net.heartbeat();
+      const left = s.deadline ? Math.ceil((s.deadline - App.room.now()) / 1000) : -1;
+      if (s.sub === 'draw' && left <= 5 && left > 0 && left !== lastSec) Sfx.tick();
+      lastSec = left;
+    }
+    return { el, update, tick, destroy() { tb.destroy(); Net.board = null; Net.tk = null; } };
+  };
+
+  MODES.guess = Guess;
+})();
+</script>
+<script>
+/* ===== Doodle Party/src/phone.js ===== */
+/* Doodle Telephone: everyone writes a sentence, then the "books" go round: draw the sentence you get,
+   describe the drawing you get, and so on. At the end the host flips through every book for everyone.
+   Book b at step k is done by order[(b + k) % N]. Sentences live in the state (they're small); drawings are
+   sent once as events ({t:'blob'}) and kept by everyone, and anyone missing one asks for it ({t:'want'}).  */
+(function () {
+  'use strict';
+  const TIMES = { fast: { write: 30, draw: 60, desc: 30 }, normal: { write: 45, draw: 100, desc: 45 }, slow: { write: 70, draw: 160, desc: 70 } };
+  const GRACE = 3000;            // after the deadline, wait this long for late submissions before skipping them
+  const kind = (k) => k === 0 ? 'write' : k % 2 ? 'draw' : 'desc';
+  const K = (b, k) => b + ':' + k;
+  const N = (s) => s.order.length;
+  const bookOf = (s, pid, k) => { const i = s.order.indexOf(pid); return i < 0 ? -1 : ((i - k) % N(s) + N(s)) % N(s); };
+  const holder = (s, b, k) => s.order[(b + k) % N(s)];
+  const stepMs = (s, k) => TIMES[s.speed][kind(k)] * 1000;
+
+  function nextStep(s, now) {
+    if (s.step + 1 >= s.steps) return Object.assign({}, s, { sub: 'reveal', rv: { b: 0, k: 0 }, deadline: null });
+    const step = s.step + 1;
+    return Object.assign({}, s, { step, deadline: now + stepMs(s, step), total: stepMs(s, step) });
+  }
+  const stepDone = (s) => { for (let b = 0; b < N(s); b++) if (!s.done[K(b, s.step)]) return false; return true; };
+
+  const Phone = {
+    init(players, cfg, now) {
+      const order = shuffle(players.map(p => p.id));
+      const s = { gid: rid(8), players, order, steps: Math.max(order.length, 3), step: 0, speed: cfg.speed, texts: {}, done: {}, sub: 'play', rv: null };
+      return Object.assign(s, { deadline: now + stepMs(s, 0), total: stepMs(s, 0) });
+    },
+    advance(s, now) {
+      if (s.sub !== 'play') return null;
+      let done = null;
+      for (let b = 0; b < N(s); b++) {
+        const key = K(b, s.step);
+        if (s.done[key]) continue;
+        if (!present(holder(s, b, s.step)) || now > s.deadline + GRACE) { done = done || Object.assign({}, s.done); done[key] = 2; }
+      }
+      if (!done) return null;
+      const n = Object.assign({}, s, { done });
+      return stepDone(n) ? nextStep(n, now) : n;
+    },
+    reduce(s, a, pid, now) {
+      if (a.sub) {
+        if (s.sub !== 'play' || a.sub.k !== s.step) return null;
+        const b = bookOf(s, pid, s.step); if (b < 0) return null;
+        const key = K(b, s.step);
+        if (s.done[key]) return null;
+        const n = Object.assign({}, s, { done: Object.assign({}, s.done, { [key]: 1 }) });
+        if (kind(s.step) !== 'draw') n.texts = Object.assign({}, s.texts, { [key]: String(a.sub.text || '').replace(/\s+/g, ' ').trim().slice(0, 140) });
+        return stepDone(n) ? nextStep(n, now) : n;
+      }
+      const isHost = App.room && pid === App.room.me;    // reduce runs on the host, so "me" is the host
+      if (a.page && isHost && (s.sub === 'reveal')) {
+        let { b, k } = s.rv;
+        if (k < s.steps - 1) k++;
+        else if (b < N(s) - 1) { b++; k = 0; }
+        else return Object.assign({}, s, { sub: 'done', rv: null });
+        return Object.assign({}, s, { rv: { b, k } });
+      }
+      if (a.skipBook && isHost && s.sub === 'reveal') {
+        const b = s.rv.b;
+        return b < N(s) - 1 ? Object.assign({}, s, { rv: { b: b + 1, k: 0 } }) : Object.assign({}, s, { sub: 'done', rv: null });
+      }
+      return null;
+    }
+  };
+
+  /* ---------- drawings, shared by everyone ---------- */
+  const Blobs = {
+    map: new Map(), wantAt: {}, ansT: {}, listeners: new Set(),
+    get(k) {
+      if (this.map.has(k)) return this.map.get(k);
+      try { const v = sessionStorage.getItem('dp:blob:' + k); if (v) { const o = JSON.parse(v); this.map.set(k, o); return o; } } catch (e) {}
+      return null;
+    },
+    put(k, ops) {
+      this.map.set(k, ops);
+      try { sessionStorage.setItem('dp:blob:' + k, JSON.stringify(ops)); } catch (e) {}
+      this.listeners.forEach(f => f(k));
+    },
+    forget(exceptGid) {
+      try { for (let i = sessionStorage.length - 1; i >= 0; i--) { const k = sessionStorage.key(i); if (/^dp:(blob|draft):/.test(k) && !k.includes(exceptGid)) sessionStorage.removeItem(k); } } catch (e) {}
+      for (const k of [...this.map.keys()]) if (!k.startsWith(exceptGid)) this.map.delete(k);
+    },
+    want(keys) {
+      keys = keys.filter(k => !this.get(k) && Date.now() - (this.wantAt[k] || 0) > 2500);
+      if (!keys.length) return;
+      keys.forEach(k => this.wantAt[k] = Date.now());
+      App.room.emit({ t: 'want', keys });
+    },
+    send(k) { const ops = this.get(k); if (ops) App.room.emit({ t: 'blob', key: k, ops }); },
+    onEvent(d) {
+      if (d.t === 'blob' && typeof d.key === 'string' && Array.isArray(d.ops)) {
+        clearTimeout(this.ansT[d.key]);
+        if (!this.get(d.key)) this.put(d.key, d.ops);
+      } else if (d.t === 'want' && Array.isArray(d.keys)) {
+        for (const k of d.keys.slice(0, 40)) if (this.get(k)) {
+          clearTimeout(this.ansT[k]);
+          this.ansT[k] = setTimeout(() => this.send(k), 120 + Math.random() * 700);
+        }
+      }
+    }
+  };
+  Phone.onEvent = (d) => { if (d.t === 'blob' || d.t === 'want') Blobs.onEvent(d); };
+  const bkey = (s, b, k) => `${s.gid}:${b}:${k}`;
+
+  /* ---------- screen ---------- */
+  Phone.View = function () {
+    const el = h('div', { class: 'phone' });
+    let s = null, key = null, screen = null, gid = null;
+    const submitted = {};
+    const onBlob = () => { if (screen && screen.blob) screen.blob(); };
+    Blobs.listeners.add(onBlob);
+
+    function update(st) {
+      s = st;
+      if (s.gid !== gid) { gid = s.gid; Blobs.forget(gid); }
+      const me = App.room.me, seat = s.order.includes(me);
+      const myBook = bookOf(s, me, s.step);
+      let k2;
+      if (s.sub === 'play') k2 = !seat ? `${gid}|spec|${s.step}` : `${gid}|play|${s.step}|${s.done[K(myBook, s.step)] || submitted[bkey(s, myBook, s.step)] ? 'wait' : 'go'}`;
+      else if (s.sub === 'reveal') k2 = `${gid}|reveal|${s.rv.b}`;
+      else k2 = `${gid}|done`;
+      if (k2 !== key) {
+        key = k2;
+        if (screen && screen.destroy) screen.destroy();
+        screen = s.sub === 'reveal' ? Reveal() : s.sub === 'done' ? Album() : (!seat || k2.endsWith('wait')) ? Wait(!seat) : Task(myBook);
+        el.replaceChildren(screen.el);
+        if (s.sub === 'play' && !k2.endsWith('wait') && seat) Sfx.turn();
+      }
+      if (screen.update) screen.update();
+    }
+    function tick() {
+      if (!s) return;
+      if (screen && screen.tick) screen.tick();
+    }
+
+    function header(title, timer) {
+      const steps = h('div', { class: 'p-steps' }, Array.from({ length: s.steps }, (_, k) =>
+        h('i', { class: [kind(k), k < s.step ? 'past' : '', k === s.step ? 'now' : ''].join(' '), title: kind(k) })));
+      return h('div', { class: 'p-head' }, h('div', {}, h('small', {}, `Step ${s.step + 1} of ${s.steps}`), h('h2', {}, title)), steps, timer);
+    }
+
+    // one task: write / draw / describe
+    function Task(b) {
+      const step = s.step, kd = kind(step), mkey = bkey(s, b, step);
+      const timer = timerEl();
+      const prevKey = K(b, step - 1);
+      const prevText = step > 0 ? s.texts[prevKey] : null;
+      const prevMissing = step > 0 && s.done[prevKey] === 2;
+      let board = null, tb = null, ta = null, shown = null;
+      const draftKey = 'dp:draft:' + mkey;
+      const done = h('button', { class: 'btn big primary done-btn', onclick: () => submit() }, h('span', { html: ICONS.check }), ' Done');
+      let body;
+      if (kd === 'write' || kd === 'desc') {
+        ta = h('textarea', { class: 'field p-text', maxlength: 140, rows: 2, placeholder: kd === 'write' ? 'e.g. A cat running for president' : 'Describe what you see...' });
+        try { ta.value = sessionStorage.getItem(draftKey) || ''; } catch (e) {}
+        ta.addEventListener('input', () => { try { sessionStorage.setItem(draftKey, ta.value); } catch (e) {} });
+        ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } });
+        const idea = kd === 'write' ? h('button', { class: 'btn', onclick: () => { ta.value = IDEAS[Math.floor(Math.random() * IDEAS.length)]; ta.dispatchEvent(new Event('input')); ta.focus(); } }, h('span', { html: ICONS.dice }), ' Give me an idea') : null;
+        if (kd === 'desc') {
+          const cv = h('canvas', { class: 'board' });
+          shown = new Doodle.Board(cv, { input: false });
+          body = h('div', { class: 'p-task desc' }, header('What is this drawing?', timer),
+            h('div', { class: 'board-wrap static' }, cv, h('div', { class: 'ov-note', hidden: true })),
+            h('div', { class: 'p-answer' }, ta, done));
+        } else {
+          body = h('div', { class: 'p-task write' }, header('Write a sentence for someone to draw', timer),
+            h('div', { class: 'p-paper' }, h('p', { class: 'muted' }, 'Something fun, weird or hard to draw. Keep it short.'), ta,
+              h('div', { class: 'row' }, idea, h('div', { class: 'grow' }), done)));
+        }
+        setTimeout(() => ta.focus(), 60);
+      } else {
+        const cv = h('canvas', { class: 'board' });
+        board = new Doodle.Board(cv, { onChange: () => { try { sessionStorage.setItem(draftKey, JSON.stringify(board.ops)); } catch (e) {} } });
+        try { board.reset(JSON.parse(sessionStorage.getItem(draftKey) || '[]')); } catch (e) {}
+        board.setEditable(true);
+        const tbHost = h('div', { class: 'tb-host' });
+        tb = Doodle.toolbar(board, tbHost);
+        body = h('div', { class: 'p-task draw' }, header('Draw this', timer),
+          h('div', { class: 'p-prompt' }, prevMissing || !prevText ? h('i', { class: 'muted', text: "They didn't write anything. Draw whatever you like!" }) : h('q', { text: prevText })),
+          h('div', { class: 'board-wrap' }, cv), h('div', { class: 'p-tools' }, tbHost, done));
+      }
+      function fillShown() {
+        if (!shown) return;
+        const note = body.querySelector('.ov-note');
+        if (prevMissing) { note.hidden = false; note.textContent = "They didn't draw anything. Make something up!"; return; }
+        const ops = Blobs.get(bkey(s, b, step - 1));
+        if (ops) { if (!shown.loaded) { shown.loaded = true; shown.reset(ops); } note.hidden = true; }
+        else { note.hidden = false; note.textContent = 'Loading the drawing...'; Blobs.want([bkey(s, b, step - 1)]); }
+      }
+      function submit() {
+        if (submitted[mkey]) return;
+        submitted[mkey] = true;
+        if (board) {
+          board.setEditable(false);
+          Blobs.put(mkey, Doodle.visible(board.ops));
+          Blobs.send(mkey);
+          App.room.act({ sub: { k: step } });
+        } else App.room.act({ sub: { k: step, text: ta.value } });
+        App.render();
+      }
+      fillShown();
+      return {
+        el: body,
+        blob: fillShown,
+        tick() {
+          setTimer(timer, s.deadline, s.total);
+          if (shown && !shown.loaded) fillShown();
+          if (!submitted[mkey] && s.step === step && App.room.now() >= s.deadline - 700) submit();   // time's up: hand in what's there
+        },
+        destroy() { if (tb) tb.destroy(); }
+      };
+    }
+
+    function Wait(spectator) {
+      const timer = timerEl();
+      const chips = h('div', { class: 'p-chips' });
+      const box = h('div', { class: 'p-wait card' },
+        spectator ? h('h2', {}, 'A game is in progress') : h('h2', {}, 'Nice! Waiting for the others...'),
+        spectator ? h('p', { class: 'muted' }, "You'll be in the next one. You can watch the books when they're revealed.") : null,
+        timer, chips);
+      return {
+        el: h('div', { class: 'p-wait-wrap' }, box),
+        update() {
+          chips.replaceChildren(...s.order.map(id => {
+            const d = s.done[K(bookOf(s, id, s.step), s.step)];
+            return h('span', { class: 'chip ' + (d ? 'done' : '') + (present(id) ? '' : ' off') }, avatar(id, nameOf(s, id), 26), nameOf(s, id), d ? h('i', { html: ICONS.check }) : h('i', { class: 'dots' }));
+          }));
+        },
+        tick() { setTimer(timer, s.deadline, s.total); }
+      };
+    }
+
+    // one entry of a book: who did it, and the sentence or drawing
+    function entry(b, k, animate) {
+      const who = holder(s, b, k), st = s.done[K(b, k)];
+      const head = h('div', { class: 'e-who' }, avatar(who, nameOf(s, who), 28), h('b', { text: nameOf(s, who) }),
+        h('span', { class: 'muted', text: k === 0 ? 'wrote' : kind(k) === 'draw' ? 'drew' : 'thought it was' }));
+      if (kind(k) !== 'draw') {
+        const t = s.texts[K(b, k)];
+        return { el: h('div', { class: 'entry text ' + (k % 2 ? 'r' : 'l') }, head, h('div', { class: 'bubble' + (t ? '' : ' empty'), text: t || '(nothing written)' })), fill() {} };
+      }
+      const cv = h('canvas', { class: 'board' }), bd = new Doodle.Board(cv, { input: false });
+      const note = h('div', { class: 'ov-note' });
+      const e = { el: h('div', { class: 'entry draw ' + (k % 2 ? 'r' : 'l') }, head, h('div', { class: 'board-wrap static' }, cv, note)), bd, ok: false };
+      e.fill = () => {
+        if (e.ok) return;
+        if (st === 2) { note.textContent = '(nothing drawn)'; e.ok = true; return; }
+        const ops = Blobs.get(bkey(s, b, k));
+        if (!ops) { note.textContent = 'Loading drawing...'; Blobs.want([bkey(s, b, k)]); return; }
+        e.ok = true; note.hidden = true;
+        if (animate) bd.play(ops, Math.min(4500, 1200 + ops.length * 25)); else bd.reset(ops);
+      };
+      e.fill();
+      return e;
+    }
+
+    function Reveal() {
+      const b = s.rv.b, owner = holder(s, b, 0);
+      const list = h('div', { class: 'entries' });
+      const next = h('button', { class: 'btn big primary', onclick: () => App.room.act({ page: 1 }) });
+      const skip = h('button', { class: 'btn ghost', onclick: () => App.room.act({ skipBook: 1 }) }, 'Skip to next book');
+      const foot = h('div', { class: 'album-foot' });
+      const el2 = h('div', { class: 'album card' },
+        h('div', { class: 'album-head' }, h('span', { class: 'book-ico', html: ICONS.book }), h('h2', {}, `${nameOf(s, owner)}'s book`),
+          h('span', { class: 'muted', text: `Book ${b + 1} of ${s.order.length}` })), list, foot);
+      const shownE = [];
+      // ask for every drawing in this book now, so they're here by the time their page comes up
+      Blobs.want(Array.from({ length: s.steps }, (_, k) => k).filter(k => kind(k) === 'draw' && s.done[K(b, k)] === 1).map(k => bkey(s, b, k)));
+      return {
+        el: el2,
+        update() {
+          if (s.sub !== 'reveal' || s.rv.b !== b) return;
+          while (shownE.length <= s.rv.k) {
+            const e = entry(b, shownE.length, true);
+            shownE.push(e); list.appendChild(e.el);
+            requestAnimationFrame(() => e.el.scrollIntoView({ behavior: 'smooth', block: 'end' }));
+            Sfx.tick();
+          }
+          const host = App.room.isHost(), last = s.rv.k >= s.steps - 1;
+          next.textContent = !last ? 'Next page' : b < s.order.length - 1 ? 'Next book' : 'Finish';
+          foot.replaceChildren(...(host ? (last ? [next] : [skip, next]) : [h('p', { class: 'muted' }, `${nameOf(s, App.room.hostId()) || 'The host'} is turning the pages`)]));
+        },
+        blob() { shownE.forEach(e => e.fill()); },
+        tick() { shownE.forEach(e => { if (!e.ok) e.fill(); }); }
+      };
+    }
+
+    function Album() {
+      let cur = 0;
+      const tabs = h('div', { class: 'tabs' });
+      const list = h('div', { class: 'entries' });
+      let ents = [];
+      const host = App.room.isHost();
+      function show(b) {
+        cur = b;
+        tabs.querySelectorAll('button').forEach((t, i) => t.classList.toggle('on', i === b));
+        ents = Array.from({ length: s.steps }, (_, k) => entry(b, k, false));
+        list.replaceChildren(...ents.map(e => e.el));
+      }
+      tabs.append(...s.order.map((id, b) => h('button', { class: 'tab', onclick: () => show(b) }, avatar(id, nameOf(s, id), 22), nameOf(s, id))));
+      Blobs.want(Object.keys(s.done).filter(k => s.done[k] === 1 && kind(+k.split(':')[1]) === 'draw').map(k => `${s.gid}:${k}`));
+      const el2 = h('div', { class: 'album card done' },
+        h('div', { class: 'album-head' }, h('h2', {}, 'All the books'), h('div', { class: 'grow' }),
+          h('button', { class: 'btn', onclick: () => saveImage(cur) }, 'Save this book as an image')),
+        tabs, list,
+        h('div', { class: 'album-foot' }, host ? [
+          h('button', { class: 'btn big primary', onclick: () => { App.room.act({ lobby: true }); App.room.act({ start: true }); } }, 'Play again'),
+          h('button', { class: 'btn big', onclick: () => App.room.act({ lobby: true }) }, 'Back to lobby')]
+          : h('p', { class: 'muted' }, 'Waiting for the host to start another game...')));
+      show(0);
+      Sfx.end();
+      return { el: el2, blob() { ents.forEach(e => e.fill()); }, tick() { ents.forEach(e => { if (e.fill && !e.ok && e.bd) e.fill(); }); } };
+    }
+
+    // one tall picture of a whole book
+    function saveImage(b) {
+      const W = 800, pad = 28, items = [];
+      const c = document.createElement('canvas'), x = c.getContext('2d');
+      x.font = '600 30px Nunito, sans-serif';
+      const wrapText = (t) => { const words = t.split(' '), lines = []; let line = ''; for (const w of words) { const tt = line ? line + ' ' + w : w; if (x.measureText(tt).width > W - pad * 4 && line) { lines.push(line); line = w; } else line = tt; } if (line) lines.push(line); return lines; };
+      let y = 90;
+      for (let k = 0; k < s.steps; k++) {
+        const who = nameOf(s, holder(s, b, k));
+        if (kind(k) === 'draw') { items.push({ k, who, y, hgt: 600 * (W - pad * 2) / 800 + 40 }); }
+        else { const lines = wrapText(s.texts[K(b, k)] || '(nothing written)'); items.push({ k, who, y, lines, hgt: lines.length * 40 + 70 }); }
+        y += items[items.length - 1].hgt + 20;
+      }
+      c.width = W; c.height = y + 20;
+      x.fillStyle = '#f6efe2'; x.fillRect(0, 0, W, c.height);
+      x.fillStyle = '#1d1b26'; x.font = '800 36px Nunito, sans-serif';
+      x.fillText(`${nameOf(s, holder(s, b, 0))}'s book`, pad, 56);
+      for (const it of items) {
+        x.font = '700 20px Nunito, sans-serif'; x.fillStyle = '#6b6577';
+        x.fillText(it.who, pad, it.y + 20);
+        if (it.lines) {
+          x.fillStyle = '#fff'; x.strokeStyle = '#1d1b26'; x.lineWidth = 3;
+          x.beginPath(); x.roundRect(pad, it.y + 32, W - pad * 2, it.hgt - 40, 16); x.fill(); x.stroke();
+          x.fillStyle = '#1d1b26'; x.font = '600 30px Nunito, sans-serif';
+          it.lines.forEach((l, i) => x.fillText(l, pad * 2, it.y + 76 + i * 40));
+        } else {
+          const tmp = document.createElement('canvas'), bd = new Doodle.Board(tmp, { input: false });
+          const ops = Blobs.get(bkey(s, b, it.k)); if (ops) bd.reset(ops);
+          const w = W - pad * 2, hh = 600 * w / 800;
+          x.drawImage(tmp, pad, it.y + 32, w, hh);
+          x.strokeStyle = '#1d1b26'; x.lineWidth = 3; x.strokeRect(pad, it.y + 32, w, hh);
+        }
+      }
+      const a = document.createElement('a');
+      a.download = `doodle-telephone-${nameOf(s, holder(s, b, 0)).replace(/[^a-z0-9]+/gi, '-')}.png`;
+      a.href = c.toDataURL('image/png'); a.click();
+    }
+
+    return { el, update, tick, destroy() { Blobs.listeners.delete(onBlob); if (screen && screen.destroy) screen.destroy(); } };
+  };
+
+  MODES.phone = Phone;
+})();
+</script>
 <script>App.boot();</script>
 </body>
 </html>

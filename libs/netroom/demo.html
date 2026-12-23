@@ -20,14 +20,17 @@
 <div class="card" id="app"></div>
 <script src="netroom.js"></script>
 <script>
-// For testing against local relays (node test/relays.mjs): demo.html?local=9101,9102&peer=9000
+// For testing against local relays (node test/relays.mjs): demo.html?local=9101,9102&nostr=9201&peer=9000&torrent=9301
 (() => {
   const q = new URLSearchParams(location.search);
-  if (q.get('local')) NetRoom.configure({
-    mqtt: q.get('local').split(',').map((p, i) => ({ name: 'Local ' + (i + 1), url: `ws://127.0.0.1:${p}/mqtt` })),
-    usePeer: !!q.get('peer'),
-    peer: q.get('peer') ? { host: '127.0.0.1', port: +q.get('peer'), path: '/', secure: false } : {}
-  });
+  if (q.get('local') || q.get('nostr') || q.get('torrent')) {
+    const routes = (q.get('local') || '').split(',').filter(Boolean).map((p, i) => ({ name: 'Local ' + (i + 1), type: 'mqtt', url: `ws://127.0.0.1:${p}/mqtt` }));
+    if (q.get('nostr')) routes.push({ name: 'Local Nostr', type: 'nostr', url: `ws://127.0.0.1:${q.get('nostr')}` });
+    if (q.get('peer')) routes.push({ name: 'PeerJS', type: 'peer' });
+    if (q.get('torrent')) routes.push({ name: 'Local tracker', type: 'torrent', url: `ws://127.0.0.1:${q.get('torrent')}` });
+    NetRoom.configure({ routes, peer: q.get('peer') ? { host: '127.0.0.1', port: +q.get('peer'), path: '/', secure: false } : {} });
+  }
+  if (q.has('route')) NetRoom.prefer(q.get('route'));   // e.g. ?route=Local%202 (tests); 'auto' or empty = Auto
 })();
 
 // The whole game: three functions. The host runs reduce(); everyone else just draws the state.
@@ -66,10 +69,13 @@ function join(code, name) {
   draw();
 }
 
+let picker = null;
 function draw() {
   if (!room) return;
   const s = room.state;
-  const links = el('div', { className: 'links' }, ...room.net.links.map(l => el('i', { className: l.up ? 'up' : '', title: l.name })), ` ${room.net.upCount()}/${room.net.links.length}`);
+  // the route in use, and a drop-down to pick one by hand (NetRoom.picker keeps itself up to date via refresh())
+  picker = picker || NetRoom.picker(room); picker.refresh();
+  const links = el('div', { className: 'links' }, el('i', { className: room.net.upCount() ? 'up' : '', title: room.net.route || 'connecting' }), ' ', picker);
   const head = [el('div', {}, 'Room ', el('b', {}, room.code)), links];
   if (!s) return app.replaceChildren(...head, el('p', {}, 'Connecting…'));
   if (s.phase === 'lobby') {

@@ -4,10 +4,23 @@ Free multiplayer for any game in this repo, with no server of our own. It's Puzz
 (Word Duel, Four in a Row, Dots & Boxes) pulled out into one file, so a new game can add online play by
 writing three functions.
 
-Every room connects through **four free services at once**: three public MQTT brokers (EMQX, HiveMQ,
-Mosquitto) and PeerJS, which links browsers directly over WebRTC. Every message goes through all of them
-and duplicates are dropped, so the game keeps working while **any one** of them is up. Free servers go down
-often, and that's why there are four.
+A room uses **one connection ("route") at a time**. Opening a room tries every route at once, uses the one
+the room is already on (the players there answer), or for a new room the first route in the list that connects,
+and closes the rest. If that route drops mid-game, everyone looks again and they meet on the next one that works.
+Players can also pick a route by hand (a drop-down, `NetRoom.picker(room)`); switching inside a room brings
+everyone on Auto along. The routes, in the order Auto prefers them for a new room:
+
+| Route | What it is |
+| --- | --- |
+| EMQX, HiveMQ, Mosquitto | Public MQTT brokers used as message relays (ports 8084, 8884, 8081). |
+| Eclipse | The Eclipse public MQTT broker on port 443, which gets through networks that block the ports above (schools, offices). |
+| Nostr Damus, Nostr nos.lol, Nostr Primal | Public Nostr relays (port 443) used as message relays: each message is an ephemeral, signed event (throwaway key, BIP-340 Schnorr in plain JS). |
+| PeerJS | A direct WebRTC link between browsers, set up through the PeerJS cloud server. |
+| WebTorrent, WebTorrent 2 | Direct WebRTC links between every pair of players, set up through public WebTorrent trackers (what Grinwell's uses). |
+
+Relays (MQTT, Nostr) work on any network that lets the page reach them; direct links have lower latency but can
+fail between some home and school networks, so Auto tries relays first (real-time games can set
+`NetRoom.configure({ direct: true })` to try direct links first).
 
 | File | What it is |
 | --- | --- |
@@ -47,7 +60,8 @@ room.act({ move: 5 });       // anyone: sent to the host, which runs reduce() an
 - `room.now()` is the host's clock as estimated from the state messages. Deadlines your `reduce` sets with `Date.now()` (it runs on the host) should be counted down with `room.now()`, so timers agree on every screen.
 - The host is whoever joined earliest and is still here. If they leave or lose connection for 11 s, the next player becomes host and carries on from their copy. Reloading the page keeps your id (sessionStorage), so you keep your seat.
 - `room.emit(data)` + `opts.onEvent(data, fromId)` (5th argument of `session`) send quick messages that aren't part of the state, like cursors or emotes.
-- `room.net.links` lists the four connections (`{ name, up }`) and `room.net.upCount()` how many are connected, for a status indicator.
+- `room.net.route` is the route in use (null while it looks), `room.net.upCount()` is 1 when it's connected, `room.net.routes()` lists every route with `{ name, type, ready, up, active }`.
+- `NetRoom.picker(room)` returns a `<select>` ("Auto (EMQX)", "HiveMQ", ...) that saves the player's choice in this browser and switches the room; call its `refresh()` when `onChange` gets `'links'`. Or do it yourself: `NetRoom.prefer('HiveMQ')` (or `'auto'`) before opening, `room.net.use('HiveMQ')` in a room.
 - `NetRoom.local(Game, ['Ann', 'Bob'], onChange)` gives the same interface for passing one device around, with no network.
 - Lower level: `NetRoom.open({ app, game, code, onMsg, onLinks })` returns `{ id, send(kind, data), upCount(), close() }`; `onMsg` gets `{ f: fromId, k: kind, d: data }` from everyone else. Use this for real-time games (positions many times a second) where a host-run reducer doesn't fit.
 
@@ -57,18 +71,24 @@ mean anyone who guesses a room code can read that room, so never send anything p
 ## Settings
 
 `NetRoom.configure({ ... })` before opening a room, or for one browser
-`localStorage['netroom:override'] = '{"usePeer":false}'`:
-`mqtt` (list of `{ name, url }` WebSocket brokers), `usePeer`, `peer` (options for `new Peer()`, e.g. a self-hosted PeerJS server), `peerLib` (where to load PeerJS from), `hostTimeout`, `tick`.
+`localStorage['netroom:override'] = '{"direct":true}'`:
+`routes` (the list above: `{ name, type: 'mqtt' | 'nostr' | 'peer' | 'torrent', url }`), `route` (a route name to
+use only that one; a player's own choice wins), `direct`, `probe` / `probeMax` / `search` (timings, ms), `ice`
+(STUN servers for direct links), `peer` (options for `new Peer()`, e.g. a self-hosted PeerJS server), `peerLib`,
+`hostTimeout`, `tick`. The older `mqtt: [{ name, url }]` (replaces the MQTT routes) and `usePeer: false` still work.
 
 ## Testing
 
 ```sh
 cd libs/netroom/test && npm install && cd -      # once per session (node_modules isn't committed)
-node libs/netroom/test/run.mjs                   # full automatic test, about 30 s
+node libs/netroom/test/run.mjs                   # full automatic test, about a minute
 node libs/netroom/test/relays.mjs                # or just the local relays, then open
-                                                 # demo.html?local=9101,9102&peer=9000&room=TEST&name=Ann
+                                                 # demo.html?local=9101,9102&nostr=9201&peer=9000&torrent=9301&room=TEST&name=Ann
 ```
 
-Test pages point at the local relays with `NetRoom.configure({ mqtt: [{ name: 'Local', url: 'ws://127.0.0.1:9101/mqtt' }], peer: { host: '127.0.0.1', port: 9000, path: '/', secure: false } })`.
+The test plays full games over each kind of route on its own, then checks that a joiner finds a room on the route
+its host picked by hand, that two players meet on the route both can reach, that switching by hand brings the other
+player along, that losing the route in use mid-game moves both to another, and host hand-over. Test pages point
+at the local relays with `NetRoom.configure({ routes: [{ name: 'Local', type: 'mqtt', url: 'ws://127.0.0.1:9101/mqtt' }] })`.
 
-Puzzle Hub still has its own built-in copy of this code (same behavior, `ph:` storage keys); Grinwell's uses WebTorrent trackers instead (`Grinwells/src/30a_net.js`).
+Puzzle Hub still has its own built-in copy of the older all-at-once code (`ph:` storage keys); Grinwell's has its own WebTorrent code (`Grinwells/src/30a_net.js`).

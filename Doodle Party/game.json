@@ -4,7 +4,10 @@
   "color": "#f7c82f",
   "ink": "#1d1b26",
   "cover": "cover.jpg",
-  "tags": ["party", "drawing", "multiplayer"],
-  "order": 3,
-  "download": ["index.html", "app.js", "board.js", "guess.js", "phone.js", "words.js", "../libs/netroom/netroom.js", "../libs/netroom/peerjs.min.js", "../libs/netroom/peerjs-LICENSE.txt"]
+  "tags": [
+    "party",
+    "drawing",
+    "multiplayer"
+  ],
+  "order": 3
 }

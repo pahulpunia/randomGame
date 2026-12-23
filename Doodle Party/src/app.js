@@ -199,7 +199,9 @@ const App = {
   chrome() {
     document.body.dataset.screen = 'room';
     const codeChip = h('button', { class: 'code-chip', title: 'Copy invite link', onclick: () => this.copyInvite() }, h('small', {}, 'Room'), h('b', { text: this.room.code }), h('i', { html: ICONS.copy }));
-    this.linksEl = h('div', { class: 'links', title: 'Connections (any one is enough)' });
+    // connection: a status dot and NetRoom's route picker (Auto, or one server by hand; the room follows)
+    this.linkDot = h('i'); this.picker = NetRoom.picker(this.room, { title: 'Connection (Auto picks one that works)' });
+    this.linksEl = h('div', { class: 'links' }, this.linkDot, this.picker);
     this.soundBtn = h('button', { class: 'icon-btn', title: 'Sound', onclick: () => { Sfx.on = !Sfx.on; localStorage.setItem('dp:sound', Sfx.on ? 'on' : 'off'); this.soundBtn.innerHTML = Sfx.on ? ICONS.sound : ICONS.mute; } });
     this.soundBtn.innerHTML = Sfx.on ? ICONS.sound : ICONS.mute;
     this.main = h('main', { class: 'room-main' });
@@ -224,8 +226,8 @@ const App = {
   draw() {
     const r = this.room; if (!r) return;
     const n = r.net.upCount();
-    this.linksEl.replaceChildren(...r.net.links.map(l => h('i', { class: l.up ? 'up' : '', title: l.name + (l.up ? ' (connected)' : ' (trying...)') })));
-    this.linksEl.classList.toggle('bad', n === 0);
+    this.linkDot.className = n ? 'up' : ''; this.linkDot.title = r.net.route ? r.net.route + (n ? ' (connected)' : ' (reconnecting...)') : 'Looking for a connection...';
+    this.linksEl.classList.toggle('bad', n === 0); this.picker.refresh();
     const s = r.state;
     let key = !s ? 'wait' : s.phase === 'lobby' ? 'lobby' : (MODES[s.mode] ? s.mode : 'wait');
     if (key !== this.viewKey) {
@@ -244,7 +246,7 @@ function Waiting() {
     h('p', { class: 'muted' }, 'Connecting to the other players. If nobody else is in this room yet, it opens in a moment.'));
   return { el, update() {
     const n = App.room.net.upCount();
-    el.querySelector('p').textContent = n ? 'Connected. Waiting for the room to answer...' : 'Looking for a connection... (any one of four servers is enough)';
+    el.querySelector('p').textContent = n ? 'Connected. Waiting for the room to answer...' : 'Looking for a connection...';
   } };
 }
 
