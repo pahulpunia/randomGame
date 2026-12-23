@@ -30,7 +30,14 @@ try {
     fs.writeFileSync(`${SHOTS}/${view}-title.png`, await page.screenshot());
 
     // start a tournament from the menu, then both players say they're ready
-    await ev(() => { SETTINGS.opp = 0; });
+    await ev(() => { SETTINGS.opp = 0; SETTINGS.target = 5; });
+    if (phone) {
+      // the ▶ end of the TOURNAMENT button changes how many wins it takes, without starting
+      const p = await ev(() => { const b = title.items()[0]; return g.toClient(b.x + b.w - 30, b.y + b.h / 2); });
+      await page.touchscreen.tap(p.x, p.y); await step(10);
+      ok(await ev(() => SETTINGS.target) === 7 && (await ins()).scene === 'title', 'tapping ▶ on TOURNAMENT sets first to 7 wins');
+      await ev(() => { SETTINGS.target = 5; });
+    }
     if (phone) { const p = await ev(() => { const b = title.items()[0]; return g.toClient(b.x + b.w / 2, b.y + b.h / 2); }); await page.touchscreen.tap(p.x, p.y); }
     else await page.keyboard.press('Enter');
     await step(60);

@@ -31,7 +31,12 @@ function uiUpdate(list, grid) {
   if (nav.left) { if (it.left) it.left(); else if (cols > 1) UI.focus = (UI.focus - 1 + n) % n; }
   if (nav.right) { if (it.right) it.right(); else if (cols > 1) UI.focus = (UI.focus + 1) % n; }
   if (nav.confirm) { sound.play('select'); list[UI.focus].click(); return; }
-  for (const t of inp.taps) for (let k = 0; k < n; k++) if (inside(list[k], t.x, t.y)) { UI.focus = k; sound.play('select'); list[k].click(); return; }
+  for (const t of inp.taps) for (let k = 0; k < n; k++) if (inside(list[k], t.x, t.y)) {
+    const b = list[k]; UI.focus = k;
+    if (b.left && t.x < b.x + 70) { b.left(); return; }              // the ◀ ▶ ends of a button change its setting
+    if (b.right && t.x > b.x + b.w - 70) { b.right(); return; }
+    sound.play('select'); b.click(); return;
+  }
 }
 function uiButton(b, focused) {
   const grow = focused ? 1.04 : 1, w = b.w * grow, h = b.h * grow, x = b.x - (w - b.w) / 2, y = b.y - (h - b.h) / 2;
@@ -41,7 +46,7 @@ function uiButton(b, focused) {
   const tc = b.ink || '#1d1630';
   if (b.sub) { d.text(b.label, x + w / 2, y + h * 0.4, { size: b.size || 28, color: tc, stroke: false, maxWidth: w - 30 }); d.text(b.sub, x + w / 2, y + h * 0.74, { size: 15, color: tc, stroke: false, alpha: 0.75, maxWidth: w - 30 }); }
   else d.text(b.label, x + w / 2, y + h / 2 + 1, { size: b.size || 28, color: tc, stroke: false, maxWidth: w - 30 });
-  if (b.left && focused) { d.text('◀', x + 24, y + h / 2, { size: 20, color: tc, stroke: false }); d.text('▶', x + w - 24, y + h / 2, { size: 20, color: tc, stroke: false }); }
+  if (b.left && (focused || touchy())) { d.text('◀', x + 24, y + h / 2, { size: 20, color: tc, stroke: false }); d.text('▶', x + w - 24, y + h / 2, { size: 20, color: tc, stroke: false }); }
 }
 
 /* ---------------- title ---------------- */
@@ -300,7 +305,7 @@ const FF = {
   // play one mini-game right away. p1 / p2: null = a person, 0 / 1 / 2 = computer level. Both computers = a demo.
   play(id, o = {}) {
     SEATS[0] = o.p1 === undefined ? null : o.p1; SEATS[1] = o.p2 === undefined ? 1 : o.p2;
-    Object.assign(TOUR, { mode: o.tour ? 'tour' : 'single', target: o.target || 5, wins: [0, 0], played: 0, last: id });
+    Object.assign(TOUR, { mode: o.tour ? 'tour' : 'single', target: o.target || 5, wins: [0, 0], played: 0, last: id, order: [] });
     g.scenes.go('match', { id, skipIntro: o.skipIntro !== false });
   },
   games: () => GAMES.map(gm => gm.id),
