@@ -4,12 +4,13 @@
 //   node libs/tools/newgame.mjs "Star Catch"                    a canvas game on libs/game2d, 1 player
 //   node libs/tools/newgame.mjs "Star Catch" --players 2        2 players on one screen (a phone's halves face each other)
 //   node libs/tools/newgame.mjs "Tile Tap" --template dom       a page game (HTML buttons) using Game2D's sound and confetti
+//   node libs/tools/newgame.mjs "Dark Maze" --template 3d       a first-person three.js game (maze, flashlight, touch stick)
 //
 // It makes <Name>/src/index.html, src/main.js, src/style.css (the files you edit), game.json (its home-screen card),
 // README.md and test.mjs, then builds <Name>/index.html with libs/tools/build.mjs. The game shows up on the home
 // screen once it's pushed (pass --hidden to keep it off for now: "hidden" in game.json).
 //
-// Options: --template canvas | dom   --players 1 | 2 (canvas)   --title "Shown Title" (default: the folder name)
+// Options: --template canvas | dom | 3d   --players 1 | 2 (canvas)   --title "Shown Title" (default: the folder name)
 //          --tagline "One line for the card"   --color "#4cc9f0" (card colour)   --tags "arcade, party"
 //          --hidden   --test (run its test.mjs straight away)
 import fs from 'node:fs';
@@ -26,6 +27,7 @@ const PALETTE = ['#4cc9f0', '#ff5d73', '#3ddc97', '#ffd23f', '#9b5de5', '#f78c6b
 const DEFAULTS = {
   canvas: { tagline: p => p === 2 ? 'Two players, one screen: catch more falling stars than your friend.' : 'Catch the falling stars before time runs out.', tags: p => ['arcade'].concat(p === 2 ? ['2 players'] : []) },
   dom: { tagline: () => 'Tap the lit tile as fast as you can.', tags: () => ['quick', 'tap'] },
+  '3d': { tagline: () => 'Find three keys in a dark maze, then get out.', tags: () => ['3D', 'maze'] },
 };
 
 function fail(msg) { console.error(msg); process.exit(2); }
@@ -45,7 +47,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (!name) name = a.trim().replace(/[\\/]+$/, '');
   else fail('Unknown argument ' + a);
 }
-if (!name) fail('Usage: node libs/tools/newgame.mjs "Game Name" [--template canvas|dom] [--players 2] (--help)');
+if (!name) fail('Usage: node libs/tools/newgame.mjs "Game Name" [--template canvas|dom|3d] [--players 2] (--help)');
 if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,47}$/u.test(name) && !/^_[\p{L}\p{N} ._-]{1,47}$/u.test(name)) fail(`"${name}": use letters, numbers, spaces, dots, dashes and underscores (folder names become web addresses)`);
 if (RESERVED.has(name.toLowerCase())) fail(`"${name}" is a shared folder name, pick another`);
 if (!fs.existsSync(path.join(TEMPLATES, o.template))) fail(`No template "${o.template}": ${fs.readdirSync(TEMPLATES).join(', ')}`);

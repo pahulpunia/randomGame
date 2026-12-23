@@ -21,6 +21,7 @@ Everything here is shared by all the projects in this repo. Pages use it with a 
 node libs/tools/newgame.mjs "Star Catch"                  # canvas game on libs/game2d (catch falling stars), 1 player
 node libs/tools/newgame.mjs "Star Catch" --players 2      # 2 players on one screen: on a phone the halves face each other
 node libs/tools/newgame.mjs "Tile Tap" --template dom     # page game (HTML buttons) with Game2D's sound and confetti
+node libs/tools/newgame.mjs "Dark Maze" --template 3d     # first-person three.js game: maze, flashlight, keys, touch stick, icons
 node libs/tools/newgame.mjs --help                        # --title, --tagline, --color, --tags, --hidden, --test
 ```
 

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{TAGLINE}}">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- This is the page you edit. libs/tools/build.mjs pastes these files into ../index.html (the page people play). -->
+<canvas id="view"></canvas>
+<div id="hud"><span id="keys"></span><span id="time"></span></div>
+<div id="overlay" class="show">
+  <h1>{{TITLE}}</h1>
+  <p id="msg">{{TAGLINE}}</p>
+  <button id="start"><i data-icon="player-play" data-filled></i> Play</button>
+  <p class="hint" id="hint"></p>
+</div>
+<div id="pad" aria-hidden="true"><div id="stick"></div></div>
+<script src="../../libs/three/three.global.min.js"></script>
+<script src="../../libs/icons/icons.js"></script>
+<script src="icon-data.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@ import { build } from './build.mjs';
 let fails = 0, count = 0;
 const ok = (cond, what, extra) => { count++; console.log((cond ? '  ok   ' : '  FAIL ') + what + (!cond && extra !== undefined ? '  -> ' + JSON.stringify(extra).slice(0, 400) : '')); if (!cond) fails++; };
 const run = (args, opts = {}) => spawnSync('node', args, Object.assign({ cwd: REPO_ROOT, encoding: 'utf8' }, opts));
-const tmpGames = ['_tools-test-build', '_tools-test-one', '_tools-test-two', '_tools-test-page', '_tools-test-hidden'];
+const tmpGames = ['_tools-test-build', '_tools-test-one', '_tools-test-two', '_tools-test-page', '_tools-test-3d', '_tools-test-hidden'];
 const cleanup = () => { for (const n of tmpGames) fs.rmSync(path.join(REPO_ROOT, n), { recursive: true, force: true }); };
 cleanup();
 
@@ -108,7 +108,7 @@ window.urls = { dot: asset('art/dot.png'), levels: asset("data/levels.json"), we
   const orders = fs.readdirSync(REPO_ROOT).filter(d => !tmpGames.includes(d)).map(d => { try { return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, d, 'game.json'), 'utf8')).order || 0; } catch (e) { return 0; } });
   ok(r.status === 0 && card.hidden === true && card.title === 'Hidden One' && card.ink === '#1b1530' && card.color === '#ffd23f' && card.tags.join() === 'a,b' && card.order === Math.max(...orders) + 1,
     'game.json: title, colour with readable text colour, tags, hidden, next free order', card);
-  for (const [name, args, what] of [['_tools-test-one', [], 'canvas game, 1 player'], ['_tools-test-two', ['--players', '2'], 'canvas game, 2 players face to face'], ['_tools-test-page', ['--template', 'dom'], 'page game']]) {
+  for (const [name, args, what] of [['_tools-test-one', [], 'canvas game, 1 player'], ['_tools-test-two', ['--players', '2'], 'canvas game, 2 players face to face'], ['_tools-test-page', ['--template', 'dom'], 'page game'], ['_tools-test-3d', ['--template', '3d'], '3D game']]) {
     r = run(['libs/tools/newgame.mjs', name, ...args]);
     const files = ['index.html', 'game.json', 'README.md', 'test.mjs', 'src/index.html', 'src/main.js', 'src/style.css'].every(f => fs.existsSync(path.join(REPO_ROOT, name, f)));
     const leftovers = ['src/index.html', 'src/main.js', 'README.md', 'test.mjs', 'index.html'].map(f => fs.readFileSync(path.join(REPO_ROOT, name, f), 'utf8')).join('').match(/\{\{[A-Z_]+\}\}/g);
