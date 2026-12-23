@@ -101,7 +101,23 @@ function skinBuffers(sk,buf){const m=sk.man,nv=m.nv,ni=m.ni;let o=0;
  sk.vbD=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.bufferData(gl.ARRAY_BUFFER,sk.out.byteLength,gl.DYNAMIC_DRAW);
  sk.ibo=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sk.ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,IX,gl.STATIC_DRAW);
  if(typeof DIBO!=='undefined')gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);
+ // WebGL2: the shader poses the mesh (SKIN_GPU, 07_webgl.js): vbD keeps the rest pose, vbJ holds each vertex's 4 bones
+ // and weights, and drawSkin hands over the bone matrices (skinGPU) instead of re-skinning 20k+ vertices in JavaScript
+ if(SKIN_GPU&&sk.nb<=32){const o=sk.out,nv=sk.nv;for(let i=0;i<nv;i++){o.set(sk.P.subarray(i*3,i*3+3),i*6);o.set(sk.N.subarray(i*3,i*3+3),i*6+3);}
+  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.bufferData(gl.ARRAY_BUFFER,o,gl.STATIC_DRAW);
+  const jw=new Float32Array(nv*8);for(let i=0;i<nv;i++)for(let k=0;k<4;k++){jw[i*8+k]=sk.J[i*4+k]/12;jw[i*8+4+k]=sk.W[i*4+k];}
+  sk.vbJ=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbJ);gl.bufferData(gl.ARRAY_BUFFER,jw,gl.STATIC_DRAW);sk.gpu=true;sk.pal=new Float32Array(sk.nb*12);}
  sk.ready=true;sk.dirty=true;}
+// the bone matrices for the shader, relative to the model's root (like skinUpdate's), as 3 rows of 4 per bone
+function skinPal(sk,rw){const a=rw,ib=sk.ib,P=sk.pal,s2=a[0]*a[0]+a[1]*a[1]+a[2]*a[2]||1;
+ SKR[0]=a[0]/s2;SKR[1]=a[4]/s2;SKR[2]=a[8]/s2;SKR[4]=a[1]/s2;SKR[5]=a[5]/s2;SKR[6]=a[9]/s2;SKR[8]=a[2]/s2;SKR[9]=a[6]/s2;SKR[10]=a[10]/s2;
+ SKR[12]=-(SKR[0]*a[12]+SKR[4]*a[13]+SKR[8]*a[14]);SKR[13]=-(SKR[1]*a[12]+SKR[5]*a[13]+SKR[9]*a[14]);SKR[14]=-(SKR[2]*a[12]+SKR[6]*a[13]+SKR[10]*a[14]);SKR[3]=SKR[7]=SKR[11]=0;SKR[15]=1;
+ for(let b=0;b<sk.nb;b++){M4.mul(SKT,SKR,sk.bones[b].wm);const t=SKT,o=b*12;
+  for(let c=0;c<4;c++){const x=ib[o+c*3],y=ib[o+c*3+1],z=ib[o+c*3+2],w=c===3?1:0;for(let r=0;r<3;r++)P[o+r*4+c]=t[r]*x+t[4+r]*y+t[8+r]*z+t[12+r]*w;}}}
+// on: bone matrices into the program whose uniforms u are given, bones and weights on attributes 5 and 6; off: undo
+function skinGPU(sk,rw,u,on){if(on){skinPal(sk,rw);gl.uniform4fv(u['uB[0]'],sk.pal);gl.uniform1f(u.uSkin,1);
+  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbJ);gl.enableVertexAttribArray(5);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(5,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(6,4,gl.FLOAT,false,32,16);}
+ else{gl.disableVertexAttribArray(5);gl.disableVertexAttribArray(6);gl.uniform1f(u.uSkin,0);}}
 // Skin into the model root's space: M_i = inverse(root world) x bone world x inverse bind. Skipped when no bone moved.
 const SKR=new Float32Array(16),SKT=new Float32Array(16);
 function skinUpdate(sk,rw){const a=rw,M=sk.M,ib=sk.ib;
@@ -128,10 +144,11 @@ function skinUpdate(sk,rw){const a=rw,M=sk.M,ib=sk.ib;
 // skin is relative to its root); about 23k vertices each, so this matters on phones.
 let SKF=0;
 function drawSkin(n,shadowM){const sk=n.sk;if(!sk.ready)return;const u=MP.u;
- if(!shadowM&&(SKF-(sk.lastF??-9)>=2||Math.hypot(n.wm[12]-VIEW.x,n.wm[14]-VIEW.z)<8)){skinUpdate(sk,n.wm);sk.lastF=SKF;}
+ if(!sk.gpu&&!shadowM&&(SKF-(sk.lastF??-9)>=2||Math.hypot(n.wm[12]-VIEW.x,n.wm[14]-VIEW.z)<8)){skinUpdate(sk,n.wm);sk.lastF=SKF;}
  gl.uniformMatrix4fv(u.uM,false,shadowM||n.wm);if(!shadowM)gl.uniform4fv(u.uTint,n.tint||DEFT);
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
  gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbS);gl.vertexAttribPointer(2,2,gl.FLOAT,false,24,0);gl.vertexAttribPointer(3,3,gl.FLOAT,false,24,8);gl.vertexAttribPointer(4,1,gl.FLOAT,false,24,20);
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sk.ibo);if(!shadowM)gl.bindTexture(gl.TEXTURE_2D,sk.tex);
- gl.drawElements(gl.TRIANGLES,sk.ni,gl.UNSIGNED_SHORT,0);
+ if(sk.gpu)skinGPU(sk,n.wm,u,true);
+ gl.drawElements(gl.TRIANGLES,sk.ni,gl.UNSIGNED_SHORT,0);if(sk.gpu)skinGPU(sk,null,u,false);
  if(!shadowM)gl.bindTexture(gl.TEXTURE_2D,ATEX);bindVBO(DVBO);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}

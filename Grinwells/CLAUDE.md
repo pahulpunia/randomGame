@@ -5,6 +5,8 @@ From the libs/ chat, 2026-12-23 (the owner asked for these renderer improvements
   view (`drawWorld(WCH.chunks)` replaces the single building draw). `window.__view.on=false` draws everything.
 - New `src/16b_light-masks.js`: per-light floor-plan masks (texture unit 7, `uLV`/`uLC` in MAIN_FS) so unshadowed
   lights don't pass through walls. `window.__view.masks=false` to compare.
+- GPU skinning (WebGL2): `SKIN_GLSL` in MAIN_VS and SH_VS (uB bone rows, aJ/aW on attributes 5/6), `skinGPU()` in
+  `12b`; vbD now holds the rest pose there. `?cpuskin` forces the old CPU path.
 - `src/15b_shadows.js`: skinned mascots are culled per light and cube face (bounding sphere from `12b`).
 - Clear on desktop WebGL2: 4x MSAA scene buffer (`FBO.draw`, resolved in `bloomPass`); three.js draws into FBO.draw.
 - New `src/16d_ambient-occlusion.js`: SSAO on Clear (half res, multiplied in postPass; `window.__view.ao.k` sets strength).

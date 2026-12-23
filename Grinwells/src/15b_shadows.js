@@ -11,7 +11,7 @@
 const SHD={ok:false,lv:0,S:1024,C:256,sm:null,smFb:null,spot:false,cubes:[],lights:[null,null,null],
  smat:new Float32Array(16),P4:new Float32Array(16),V4:new Float32Array(16),VP4:new Float32Array(16),prog:null,
  cx:0,cy:0,cz:0,cr:0,cm:0,cf:0,sdx:0,sdy:0,sdz:0,sca:0,ssa:0};
-const SH_VS=`attribute vec3 aPos;uniform mat4 uVP;uniform mat4 uM;void main(){gl_Position=uVP*(uM*vec4(aPos,1.0));}`;
+const SH_VS=`attribute vec3 aPos;uniform mat4 uVP;uniform mat4 uM;`+SKIN_GLSL+`void main(){vec3 p=aPos;`+(SKIN_GPU?`if(uSkin>0.5)p=skp(aPos,aJ.x)*aW.x+skp(aPos,aJ.y)*aW.y+skp(aPos,aJ.z)*aW.z+skp(aPos,aJ.w)*aW.w;`:'')+`gl_Position=uVP*(uM*vec4(p,1.0));}`;
 const SH_FS=`precision mediump float;void main(){gl_FragColor=vec4(1.0);}`;
 // the six faces of a cube map, as GL samples them: view direction, then up
 const CUBE_FACES=[[1,0,0,0,-1,0],[-1,0,0,0,-1,0],[0,1,0,0,0,1],[0,-1,0,0,0,-1],[0,0,1,0,-1,0],[0,0,-1,0,-1,0]];
@@ -25,7 +25,7 @@ function shDepthFb(face,tex){const fb=gl.createFramebuffer();gl.bindFramebuffer(
 function shCube(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,t);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.DEPTH_COMPONENT24,SHD.C,SHD.C,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
  shParams(gl.TEXTURE_CUBE_MAP);const fbs=[];for(let f=0;f<6;f++)fbs.push(shDepthFb(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,t));gl.bindTexture(gl.TEXTURE_CUBE_MAP,null);return{t,fbs,n:0.1,f:1,ver:-1};}
 if(GL2){try{
- SHD.prog=mkProg(SH_VS,SH_FS,['aPos'],['uVP','uM']);
+ SHD.prog=mkProg(SH_VS,SH_FS,['aPos','_n','_t','_c','_e','aJ','aW'],['uVP','uM','uB[0]','uSkin']);
  SHD.sm=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,SHD.sm);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SHD.S,SHD.S,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);shParams(gl.TEXTURE_2D);SHD.smFb=shDepthFb(gl.TEXTURE_2D,SHD.sm);
  for(let k=0;k<3;k++)SHD.cubes.push(shCube());
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);SHD.ok=true;
@@ -87,7 +87,8 @@ function shadowTree(n){if(n.hide||n.noSh)return;const u=SHD.prog.u,g=n.g;
   // into all 18 cube faces every frame, wherever they stood: most of the frame's vertex work)
   if(c&&!shIn(w[0]*c[0]+w[4]*c[1]+w[8]*c[2]+w[12],w[1]*c[0]+w[5]*c[1]+w[9]*c[2]+w[13],w[2]*c[0]+w[6]*c[1]+w[10]*c[2]+w[14],sk.br*Math.hypot(w[0],w[1],w[2])))return;
   gl.uniformMatrix4fv(u.uM,false,n.wm);gl.bindBuffer(gl.ARRAY_BUFFER,sk.vbD);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sk.ibo);
-  gl.drawElements(gl.TRIANGLES,sk.ni,gl.UNSIGNED_SHORT,0);gl.bindBuffer(gl.ARRAY_BUFFER,DVBO);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}}
+  if(sk.gpu)skinGPU(sk,n.wm,u,true);
+  gl.drawElements(gl.TRIANGLES,sk.ni,gl.UNSIGNED_SHORT,0);if(sk.gpu)skinGPU(sk,null,u,false);gl.bindBuffer(gl.ARRAY_BUFFER,DVBO);gl.vertexAttribPointer(0,3,gl.FLOAT,false,48,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,DIBO);}}
 // After the lights are packed for the main shader: which packed light each cube belongs to, and the maps bound.
 function shadowUniforms(nl,LPK){const u=MP.u;gl.uniform1f(u.uSOn,SHD.spot?1:0);if(SHD.spot)gl.uniformMatrix4fv(u.uSMat,false,SHD.smat);
  for(let k=0;k<3;k++){const L=SHD.lights[k];let idx=-1;if(L)for(let i=0;i<nl;i++)if(LPK[i]===L){idx=i;break;}gl.uniform1i(u['uPCI'+k],idx);

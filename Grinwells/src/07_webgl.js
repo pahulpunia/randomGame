@@ -22,10 +22,17 @@ precision mediump float;
 #endif
 `;
 // Vertex: pos3 nrm3 uv2 col3 em1. em>0 = emissive, em<0 = shininess (specular amount).
+// WebGL2: Gus and Mr. Grin are posed in the vertex shader (bone matrices uB, joints aJ, weights aW; 12b_skinned-models.js);
+// WebGL1 still poses them on the CPU. SKIN_GLSL is shared with the shadow shader (15b_shadows.js).
+const SKIN_GPU=GL2&&!/[?&]cpuskin/.test(location.search),SKIN_GLSL=SKIN_GPU?`attribute vec4 aJ;attribute vec4 aW;uniform vec4 uB[96];uniform float uSkin;
+vec3 skp(vec3 p,float j){int k=int(j+0.5)*3;vec4 q=vec4(p,1.0);return vec3(dot(uB[k],q),dot(uB[k+1],q),dot(uB[k+2],q));}
+vec3 skn(vec3 n,float j){int k=int(j+0.5)*3;return vec3(dot(uB[k].xyz,n),dot(uB[k+1].xyz,n),dot(uB[k+2].xyz,n));}
+`:'';
 const MAIN_VS=`attribute vec3 aPos;attribute vec3 aNrm;attribute vec2 aUV;attribute vec3 aCol;attribute float aEm;
 uniform mat4 uVP;uniform mat4 uM;uniform vec2 uSnap;
 varying vec3 vPos;varying vec3 vNrm;varying vec2 vUV;varying vec3 vCol;varying float vEm;
-void main(){vec4 wp=uM*vec4(aPos,1.0);vPos=wp.xyz;vNrm=(uM*vec4(aNrm,0.0)).xyz;vUV=aUV;vCol=aCol;vEm=aEm;
+`+SKIN_GLSL+`void main(){vec3 pos=aPos,nrm=aNrm;`+(SKIN_GPU?`if(uSkin>0.5){pos=skp(aPos,aJ.x)*aW.x+skp(aPos,aJ.y)*aW.y+skp(aPos,aJ.z)*aW.z+skp(aPos,aJ.w)*aW.w;nrm=skn(aNrm,aJ.x)*aW.x+skn(aNrm,aJ.y)*aW.y+skn(aNrm,aJ.z)*aW.z+skn(aNrm,aJ.w)*aW.w;}`:'')+`
+vec4 wp=uM*vec4(pos,1.0);vPos=wp.xyz;vNrm=(uM*vec4(nrm,0.0)).xyz;vUV=aUV;vCol=aCol;vEm=aEm;
 vec4 cp=uVP*wp;if(uSnap.x>0.0&&cp.w>0.05){vec2 s=uSnap*0.5;cp.xy=floor(cp.xy/cp.w*s+0.5)/s*cp.w;}gl_Position=cp;}`;
 const MAIN_FS=PREC+`uniform sampler2D uTex;uniform vec3 uAmb;uniform vec3 uLPos[16];uniform vec3 uLCol[16];uniform float uLRng[16];uniform int uNL;uniform int uNR;
 uniform vec3 uSPos;uniform vec3 uSDir;uniform vec3 uSCol;uniform vec2 uSCone;uniform float uSRng;
@@ -110,7 +117,7 @@ function mkProg(vs,fs,attrs,unis){const sh=(type,src)=>{const s=gl.createShader(
  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(const n of unis)u[n]=gl.getUniformLocation(p,n);return{p,u};}
 let MP,PP,BRP,BLP,DUP;
-try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm'],['uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade','uLBox','uLBI','uSM','uSMat','uSOn','uPC0','uPC1','uPC2','uPCI0','uPCI1','uPCI2','uPNF0','uPNF1','uPNF2','uLV','uLC[0]','uLVS']);
+try{MP=mkProg(MAIN_VS,MAIN_FS,['aPos','aNrm','aUV','aCol','aEm','aJ','aW'],['uB[0]','uSkin','uVP','uM','uSnap','uTex','uAmb','uLPos[0]','uLCol[0]','uLRng[0]','uNL','uNR','uSPos','uSDir','uSCol','uSCone','uSRng','uRPos[0]','uRDir[0]','uRCol[0]','uEye','uFogC','uFogD','uTint','uAlpha','uFlat','uSil','uFade','uLBox','uLBI','uSM','uSMat','uSOn','uPC0','uPC1','uPC2','uPCI0','uPCI1','uPCI2','uPNF0','uPNF1','uPNF2','uLV','uLC[0]','uLVS']);
  PP=mkProg(POST_VS,POST_FS,['aP'],['uScene','uBloom','uRes','uTime','uCam','uStatic','uRed','uGlitch','uGrain','uLevels','uBright','uBloomK','uCA','uFear','uPulse','uPx','uMode','uDark','uHeat','uBeam','uBeamK','uAO','uAOK']);
  BRP=mkProg(POST_VS,BRIGHT_FS,['aP'],['uS','uTx']);BLP=mkProg(POST_VS,BLUR_FS,['aP'],['uS','uDir']);
  DUP=mkProg(DUST_VS,DUST_FS,['aP'],['uVP','uCen','uT','uSPos','uSDir','uSCone','uSRng','uPx','uCol']);}

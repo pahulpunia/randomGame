@@ -46,7 +46,7 @@ The game ships as one self-contained `index.html`, built from the files in `src/
 | `src/07b_three.js` | The three.js bridge: three.js shares the game's WebGL context, frame, camera, fog and lights, so anything in `T3.scene` is drawn in the building and lit like it (see [three.js](#threejs)). |
 | `src/09a_sculpt.js` | Sculpting for Ophelia and Noodles: soft-blended signed distance shapes meshed with surface nets, with feathers, shading and grime baked into the vertices. |
 | `src/10_level-geometry.js` – `14_build-world.js` | Level and prop geometry (posters placed apart, soft blends where two wall textures meet), the mascots' jointed skeletons, and Ophelia's sculpted parts. |
-| `src/12b_skinned-models.js` | Gus and Mr. Grin: textured meshes skinned to the same joints the poses drive (CPU skinning, four bones a vertex). |
+| `src/12b_skinned-models.js` | Gus and Mr. Grin: textured meshes skinned to the same joints the poses drive (four bones a vertex; in the vertex shader on WebGL2, on the CPU on WebGL1). |
 | `src/11c_vents.js` | The ceiling vents and the ducts between them (Noodles' routes), the office vent's hinged grate and handle, and the eyes that glint in a vent. |
 | `src/12d_noodles-model.js` | Noodles, the snake: a sculpted head with a battered chef's hat on a chain of body segments that hangs out of the vents. |
 | `src/12c_guard-model.js` | The night guard model other players see in multiplayer (one colour per player) and its walking and torch poses. |
@@ -130,6 +130,10 @@ On the **Clear** picture style (WebGL2), lights cast real shadows (`src/15b_shad
 - **Lights stay in their rooms** (`src/16b_light-masks.js`): only three lights get shadow maps, so each light also has
   a mask over the floor plan (4 samples a tile, 1 where a straight line from the light gets there); the shader
   scales the light by it, so lamps no longer light the far side of their walls.
+- **Skinning on the graphics card** (WebGL2): Gus and Mr. Grin are posed in the vertex shader from their bone
+  matrices (`SKIN_GPU`, `skinGPU` in `src/12b_skinned-models.js`), in the main and shadow shaders, instead of
+  re-skinning 20,000+ vertices in JavaScript and uploading them every frame (1.1 MB a frame on the menu before).
+  WebGL1 keeps the CPU path; `?cpuskin` forces it, for comparison (the pictures match).
 - **Shadows** skip anything out of a light's reach, the skinned mascots included (they used to be drawn into all 18
   cube faces every frame).
 - **Flashlight beam** (`src/16c_beam.js`): on Clear (WebGL2) a quarter-resolution pass marches each view ray through
