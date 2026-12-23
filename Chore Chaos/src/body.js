@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- bodies: always-on ragdolls ---------------- */
 // Every character is a little Verlet ragdoll. While they're fine, each point is pulled toward the
 // animation pose with a spring (loose arms and head, firmer legs, the pelvis pinned to the controller),

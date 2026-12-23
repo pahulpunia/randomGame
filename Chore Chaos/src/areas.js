@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- the five areas ---------------- */
 // Each painter draws one area's background: wall, floor and furniture behind the walking line.
 // Things that move or hurt are traps and are drawn in hazart.js. paintFore draws the layer in front.

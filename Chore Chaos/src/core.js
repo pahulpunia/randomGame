@@ -1,3 +1,4 @@
+'use strict';
 /* CHORE CHAOS: a local party game in the style of a "do your chores while your friends wreck the house" game.
    The map is five areas joined by doors (upstairs, downstairs, garden, garage, front yard). Each area is a single
    floor seen from the front with depth: back wall, a perspective floor, and a layer of things in front.

@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- trap art ---------------- */
 // Traps warn you with their own wind-up (shaking, a click, steam, a wobble) instead of markers.
 function eyes(x, y, f, lit, col) {

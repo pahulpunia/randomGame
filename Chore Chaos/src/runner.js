@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- players ---------------- */
 function makePlayer(i, ctrl) {
   const d = PLAYER_DEFS[i];

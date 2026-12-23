@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Built by libs/tools/build.mjs from src/index.html: edit that page and its files, then run  node libs/tools/build.mjs "Chore Chaos"  (don't edit this file by hand) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -6,7 +7,7 @@
 <title>Chore Chaos</title>
 <meta name="description" content="Take turns racing through your morning chores while your friends set the whole house on you.">
 <meta name="theme-color" content="#1b1530">
-<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj4KICA8cmVjdCB4PSIwIiAgeT0iMCIgIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiNmZmQzNGQiLz4KICA8cmVjdCB4PSI2IiAgeT0iMCIgIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM3YzgyOGUiLz4KICA8cmVjdCB4PSIxMiIgeT0iMCIgIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiNlNTQ4NGQiLz4KICA8cmVjdCB4PSIwIiAgeT0iNiIgIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM3YzgyOGUiLz4KICA8cmVjdCB4PSI2IiAgeT0iNiIgIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiNmZmQzNGQiLz4KICA8cmVjdCB4PSIxMiIgeT0iNiIgIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM3YzgyOGUiLz4KICA8cmVjdCB4PSIwIiAgeT0iMTIiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM0ZjhlZjciLz4KICA8cmVjdCB4PSI2IiAgeT0iMTIiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM3YzgyOGUiLz4KICA8cmVjdCB4PSIxMiIgeT0iMTIiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiNmZmQzNGQiLz4KPC9zdmc+Cg==" type="image/svg+xml">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#1b1530;overflow:hidden;font-family:ui-rounded,"SF Pro Rounded","Nunito","Trebuchet MS",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -97,9 +98,10 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:#1b1530;bor
 <div id="touch" class="hide"></div>
 <button id="pauseBtn" class="hide" title="Pause">II</button>
 
+<!-- the game, in this order (libs/tools/build.mjs pastes them into ../index.html) -->
 <script>
-"use strict";
-/* ===== core.js ===== */
+/* ===== Chore Chaos/src/core.js ===== */
+'use strict';
 /* CHORE CHAOS: a local party game in the style of a "do your chores while your friends wreck the house" game.
    The map is five areas joined by doors (upstairs, downstairs, garden, garage, front yard). Each area is a single
    floor seen from the front with depth: back wall, a perspective floor, and a layer of things in front.
@@ -223,8 +225,10 @@ const G = {
   turnIdx: 0, roundNo: 1, result: null, turnT: 0, fade: 0, banner: null, carOut: 0, carV: 0,
 };
 const TURN_LIMIT = 90;
-
-/* ===== world.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/world.js ===== */
+'use strict';
 /* ---------------- the map ---------------- */
 // Positions are per area: x runs from 0 to the area's width, y from 0 (ceiling / sky) down to the floor.
 const AREAS = {
@@ -281,8 +285,10 @@ const CHORES = {
 };
 const CAR = { area: 'garage', x: 806, w: 70 };
 const SPAWN = { area: 'up', x: 905 };
-
-/* ===== hazards.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/hazards.js ===== */
+'use strict';
 /* ---------------- traps ---------------- */
 // Two kinds:
 //  - one-shot traps: idle -> arm (wind-up you can see and hear) -> fire (hit boxes live) -> cool -> idle
@@ -524,8 +530,10 @@ function visibleHazards() {
   const [a, b] = viewSpan();
   return G.hazards.filter(h => h.area === r.area && h.hx > a + 14 && h.hx < b - 14).sort((p, q) => p.hx - q.hx || p.hy - q.hy);
 }
-
-/* ===== body.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/body.js ===== */
+'use strict';
 /* ---------------- bodies: always-on ragdolls ---------------- */
 // Every character is a little Verlet ragdoll. While they're fine, each point is pulled toward the
 // animation pose with a spring (loose arms and head, firmer legs, the pelvis pinned to the controller),
@@ -611,8 +619,10 @@ function knock(p, kx, pow, h) {
   G.lastHit = h ? h.id : 'manual';
   if (p === G.runner && G.mode === 'play') endTurn({ ko: true, by: h && h.by });
 }
-
-/* ===== runner.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/runner.js ===== */
+'use strict';
 /* ---------------- players ---------------- */
 function makePlayer(i, ctrl) {
   const d = PLAYER_DEFS[i];
@@ -712,8 +722,10 @@ function updateTrapper(p, dt) {
   if (i.act && !pv.act && p.cd <= 0 && G.turnT > GRACE && p.cursor.state === 'idle') { triggerHazard(p.cursor, p); if (p.cursor.kind !== 'ctrl') p.cd = RELOAD; }
 }
 function puff(p, n) { for (let k = 0; k < n; k++) G.parts.push({ area: p.area, x: p.x + rnd(-10, 10), y: p.y - 4, vx: rnd(-60, 60), vy: rnd(-60, -10), life: .4, max: .4, c: 'rgba(255,255,255,.75)', s: rnd(3, 6), g: -200 }); }
-
-/* ===== cpu.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/cpu.js ===== */
+'use strict';
 /* ---------------- CPU players ---------------- */
 // CPU runners walk to the next chore (through doors when it's in another area) and jump, duck or run
 // from traps they notice. CPU trappers pick a trap the runner is about to walk into, or take over a
@@ -824,8 +836,10 @@ function botTrapper(p, dt) {
   const gap = G.time - (G.lastCpuFire || -99) < sk.gap;
   if (b.seen > sk.react && !busy && !gap && b.trigT <= 0) { b.trigT = .1; if (Math.random() < sk.trig) inp.act = 1; }
 }
-
-/* ===== flow.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/flow.js ===== */
+'use strict';
 /* ---------------- turn flow ---------------- */
 // A match is cfg.rounds rounds; in each round everyone takes one run while the others trap.
 // 1 point per chore done, +2 for getting out. Most points wins.
@@ -972,8 +986,10 @@ function step(dt) {
   G.parts = G.parts.filter(q => q.life > 0);
   G.shake = Math.max(0, G.shake - dt * 30);
 }
-
-/* ===== gfx.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/gfx.js ===== */
+'use strict';
 /* ---------------- drawing helpers ---------------- */
 // Everything is drawn as vector shapes every frame at the screen's own resolution (no stretched images).
 // Depth comes from one-point perspective around the camera: the vanishing point sits at (camera x, HORIZON),
@@ -1148,8 +1164,10 @@ function plant(x, y, s = 1) {
   for (const [dx, dy, a] of [[-10, -40, -.5], [10, -44, .5], [0, -54, 0], [-16, -30, -.9], [16, -32, .9]]) { ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s, 7 * s, 16 * s, a, 0, 7); ctx.fill(); ctx.stroke(); }
 }
 function picture(x, y, w, h, art) { box3(x, y, w, h, .04, '#ffffff', '#eee', '#ddd', 2.5, 2); rr(x + 5, y + 5, w - 10, h - 10, 1, art, null); poly([[x + 6, y + h - 6], [x + w * .35, y + h * .45], [x + w * .55, y + h * .7], [x + w * .75, y + h * .38], [x + w - 6, y + h - 6]], 'rgba(255,255,255,.5)', null); }
-
-/* ===== areas.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/areas.js ===== */
+'use strict';
 /* ---------------- the five areas ---------------- */
 // Each painter draws one area's background: wall, floor and furniture behind the walking line.
 // Things that move or hurt are traps and are drawn in hazart.js. paintFore draws the layer in front.
@@ -1425,8 +1443,10 @@ const FORE = {
   garage() { layer(1.18, () => { box3(250, 276, 80, 64, .05, '#d7b98e', '#e3c9a0', '#c2a57c', 3, 3); box3(330, 296, 60, 44, .05, '#c9a87a', '#dcbf93', '#b39168', 3, 3); seg(256, 300, 324, 300, 3, '#b48d5f'); box3(860, 300, 70, 40, .05, '#e53935', '#ef5350', '#c62828', 3, 4); rr(880, 292, 30, 8, 3, '#424242', INK, 2); box3(1160, 290, 40, 50, .05, '#cfd8dc', '#eceff1', '#b0bec5', 3, 4); }); },
   front() { layer(1.18, () => { for (const x of [480, 900, 1300]) for (let k = 0; k < 4; k++) circ(x + k * 22, 318 - (k % 2) * 8, 20, k % 2 ? '#4f9a45' : '#5aa64f', INK, 2); for (let x = -20; x < 1500; x += 120) { circ(x, 300, 7, '#ff8a65', INK, 1.5); circ(x + 14, 304, 6, '#fff176', INK, 1.5); } }); },
 };
-
-/* ===== hazart.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/hazart.js ===== */
+'use strict';
 /* ---------------- trap art ---------------- */
 // Traps warn you with their own wind-up (shaking, a click, steam, a wobble) instead of markers.
 function eyes(x, y, f, lit, col) {
@@ -1724,8 +1744,10 @@ function drawApple(x, y, s) {
   ell(9, -20, 7, 3.5, '#43a047', INK, 2, -.4);
   ctx.restore();
 }
-
-/* ===== draw.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/draw.js ===== */
+'use strict';
 /* ---------------- characters, props, markers, HUD ---------------- */
 function drawCharacter(p) {
   const P = p.body; if (!P) return;
@@ -1967,8 +1989,10 @@ function render() {
   ctx.setTransform(hs, 0, 0, hs, 0, 0);
   drawHUD(cv.width / hs, cv.height / hs);
 }
-
-/* ===== ui.js ===== */
+</script>
+<script>
+/* ===== Chore Chaos/src/ui.js ===== */
+'use strict';
 /* ---------------- menu + UI ---------------- */
 const $ = s => document.querySelector(s);
 const CTRL_OPTS = ['wasd', 'ijkl', 'arrows', 'pad0', 'pad1', 'pad2', 'pad3', 'cpu', 'off'].concat(IS_TOUCH ? ['touch'] : []);

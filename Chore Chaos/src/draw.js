@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- characters, props, markers, HUD ---------------- */
 function drawCharacter(p) {
   const P = p.body; if (!P) return;

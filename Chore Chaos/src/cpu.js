@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- CPU players ---------------- */
 // CPU runners walk to the next chore (through doors when it's in another area) and jump, duck or run
 // from traps they notice. CPU trappers pick a trap the runner is about to walk into, or take over a

@@ -6,7 +6,7 @@
 <title>Chore Chaos</title>
 <meta name="description" content="Take turns racing through your morning chores while your friends set the whole house on you.">
 <meta name="theme-color" content="#1b1530">
-<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#1b1530;overflow:hidden;font-family:ui-rounded,"SF Pro Rounded","Nunito","Trebuchet MS",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -97,8 +97,18 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:#1b1530;bor
 <div id="touch" class="hide"></div>
 <button id="pauseBtn" class="hide" title="Pause">II</button>
 
-<script>
-/* BUILD:SCRIPTS */
-</script>
+<!-- the game, in this order (libs/tools/build.mjs pastes them into ../index.html) -->
+<script src="core.js"></script>
+<script src="world.js"></script>
+<script src="hazards.js"></script>
+<script src="body.js"></script>
+<script src="runner.js"></script>
+<script src="cpu.js"></script>
+<script src="flow.js"></script>
+<script src="gfx.js"></script>
+<script src="areas.js"></script>
+<script src="hazart.js"></script>
+<script src="draw.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

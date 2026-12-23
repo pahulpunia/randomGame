@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- turn flow ---------------- */
 // A match is cfg.rounds rounds; in each round everyone takes one run while the others trap.
 // 1 point per chore done, +2 for getting out. Most points wins.

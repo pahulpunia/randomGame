@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- the map ---------------- */
 // Positions are per area: x runs from 0 to the area's width, y from 0 (ceiling / sky) down to the floor.
 const AREAS = {

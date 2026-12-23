@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- menu + UI ---------------- */
 const $ = s => document.querySelector(s);
 const CTRL_OPTS = ['wasd', 'ijkl', 'arrows', 'pad0', 'pad1', 'pad2', 'pad3', 'cpu', 'off'].concat(IS_TOUCH ? ['touch'] : []);

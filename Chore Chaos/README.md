@@ -14,12 +14,14 @@ through doors (W goes up the stairs).
 
 ## Building
 
-`index.html` is built from `src/`: run `node "Chore Chaos/build.js"` after changing anything in `src/`, and never
-edit `index.html` by hand. The build just inlines the scripts into `src/head.html`, in the order listed in `build.js`.
+`index.html` is built from `src/` by the shared build script: `node libs/tools/build.mjs "Chore Chaos"` (or
+`node "Chore Chaos/build.js"`, which runs it; `--check` says if `index.html` is out of date, `--watch` rebuilds on
+save). Never edit `index.html` by hand. `src/index.html` is the page and runs as it is while you work; it loads the
+scripts in order and the build pastes them in (each file starts with `'use strict'`).
 
 | File in `src/` | What it does |
 | --- | --- |
-| `head.html` | The page: styles, menu, pause and results screens. The scripts go where `BUILD:SCRIPTS` is. |
+| `index.html` | The page: styles, menu, pause and results screens, and the script tags in load order. |
 | `core.js` | Sizes (`VH` = world units on screen top to bottom, `GY` = floor line, `BACK` = where wall meets floor), CPU skill table, sound, input (keyboard, controllers, touch), the game state `G`. |
 | `world.js` | The five areas, the doors between them (`routeDoor` finds the way), the chores and the car. |
 | `hazards.js` | The 27 traps. One-shot traps: idle → arm (their own wind-up, no markers) → fire → cool. Taken-over traps (`kind: 'ctrl'`): a trapper drives them for `CTRL_T` seconds; attacks wind up for `WIND` seconds first. `zone` is only used by CPUs. `ARM`, `RELOAD`, `GRACE` are the main balance knobs. |

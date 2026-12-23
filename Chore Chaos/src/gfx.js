@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- drawing helpers ---------------- */
 // Everything is drawn as vector shapes every frame at the screen's own resolution (no stretched images).
 // Depth comes from one-point perspective around the camera: the vanishing point sits at (camera x, HORIZON),

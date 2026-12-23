@@ -1,3 +1,4 @@
+'use strict';
 /* ---------------- traps ---------------- */
 // Two kinds:
 //  - one-shot traps: idle -> arm (wind-up you can see and hear) -> fire (hit boxes live) -> cool -> idle
