@@ -57,6 +57,8 @@ g.scenes.go('play');
 
 ## Using it in a game
 
+- **Easiest:** `node libs/tools/newgame.mjs "My Game"` makes a working starter game on Game2D (1 or 2 players), and
+  `node libs/tools/build.mjs "My Game"` pastes the library into its single-file `index.html`.
 - **Script tag:** `<script src="../libs/game2d/game2d.js"></script>`. Add `"download": ["index.html", "../libs/game2d/game2d.js"]`
   to the game's `game.json` so the home screen's Download button includes it.
 - **Inlined by a build** (single-file games such as Chore Chaos and Puzzle Hub): put the file's text before the game's

@@ -1,0 +1,2 @@
+/* The game draws everything on its canvas; this only colours the page behind it. */
+html, body { background: #1b1530; }

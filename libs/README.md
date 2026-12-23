@@ -13,6 +13,34 @@ Everything here is shared by all the projects in this repo. Pages use it with a 
 
 ## tools/
 
+**`newgame.mjs`**: start a new game. It makes a folder with a small working game wired to the shared libraries
+(source files in `src/`, `game.json` for its home-screen card, a README and a test), builds it and prints what to do next.
+
+```sh
+node libs/tools/newgame.mjs "Star Catch"                  # canvas game on libs/game2d (catch falling stars), 1 player
+node libs/tools/newgame.mjs "Star Catch" --players 2      # 2 players on one screen: on a phone the halves face each other
+node libs/tools/newgame.mjs "Tile Tap" --template dom     # page game (HTML buttons) with Game2D's sound and confetti
+node libs/tools/newgame.mjs --help                        # --title, --tagline, --color, --tags, --hidden, --test
+```
+
+**`build.mjs`**: build a game's single-file `index.html` from its source page (`<game>/src/index.html`): every local
+script (including `../../libs/...`), stylesheet, icon, picture and `asset('...')` file is pasted in, so the game works
+from GitHub Pages and as one downloaded file. The source page is a normal page that also works unbuilt.
+
+```sh
+node libs/tools/build.mjs "Star Catch"           # src/index.html -> index.html (prints what went in, warns about big files)
+node libs/tools/build.mjs "Star Catch" --check   # exit 1 if index.html is older than src/ (game tests run this)
+node libs/tools/build.mjs "Star Catch" --watch   # rebuild on every save
+```
+
+In the source page: `<script src>` and `<link rel="stylesheet">` are pasted in, in order; `url()` and `@import` in CSS,
+`<img>`, `<audio>`, `<video>` and icons become `data:` URLs; files code loads go through
+`const asset = p => (window.ASSETS && window.ASSETS[p]) || p;` and `asset('art/hero.png')` (names built in code:
+`<meta name="assets" content="art/*.png">`); `data-keep` leaves a file separate (list it in `"download"` in game.json).
+Older games keep their own build scripts (Chore Chaos `build.js`, Grinwell's `build.js`, Puzzle Hub `build.py`).
+
+`node libs/tools/test.mjs` tests both tools (it makes and removes throwaway `_tools-test-*` games).
+
 **`pagetest.mjs`**: load any page headlessly, run steps, screenshot it and list every error. WebGL works (SwiftShader), the repo is served over http so modules and `fetch` work, and the sandbox's proxy noise is filtered out.
 
 ```sh

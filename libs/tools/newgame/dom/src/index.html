@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{TAGLINE}}">
+<meta name="theme-color" content="#1b1530">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- This is the page you edit. libs/tools/build.mjs pastes these files into ../index.html (the page people play). -->
+<main class="app">
+  <header>
+    <h1>{{TITLE}}</h1>
+    <div class="stats"><span>Score <b id="score">0</b></span><span>Time <b id="time">20</b></span><span>Best <b id="best">0</b></span></div>
+  </header>
+  <div id="board" class="board" aria-label="Board"></div>
+  <p id="msg" class="msg">Tap the lit tile as fast as you can. Missing costs a second.</p>
+  <button id="start" class="start">Start</button>
+  <p class="keys">Keys: 1 2 3 4 / Q W E R / A S D F / Z X C V, Enter to start, M for sound</p>
+</main>
+<script src="../../libs/game2d/game2d.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
