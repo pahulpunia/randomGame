@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Game2D demo</title>
+<meta name="theme-color" content="#1b1530">
+<style>html,body{background:#1b1530}</style>
+</head>
+<body>
+<script src="game2d.js"></script>
+<script>
+/* Game2D demo: one scene per part of the library. Open it directly or with ?scene=duel (menu, duel, party, art,
+   lab, inputs). Tests drive it through window.demo and Game2D.debug (see test.mjs in this folder). */
+'use strict';
+const { math, ease, color, touch, sound, physics } = Game2D;
+const INK = '#2b2233';
+const g = Game2D.create({
+  width: 420, height: 420, background: '#1b1530',
+  pause: { items: [{ label: 'Back to the menu', action: () => { g.resume(); g.scenes.go('menu', null, { fade: 0.25 }); } }] },
+  inspect: () => demo.inspect(),
+});
+const d = g.draw, inp = g.input;
+
+/* ---------- small helpers for canvas buttons ---------- */
+const UI = {
+  draw(b, sel) {
+    const down = b.t > 0, r = Math.min(14, b.h / 2.6), y = b.y + (down ? 2 : 0);
+    d.rrect(b.x, b.y + 4, b.w, b.h, r, { fill: 'rgba(0,0,0,0.35)', stroke: null });
+    d.rrect(b.x, y, b.w, b.h, r, { fill: sel ? '#ffd84d' : (b.color || '#3e3266'), stroke: INK, lw: 2.5 });
+    if (b.sub) {
+      d.text(b.label, b.x + 16, y + b.h * 0.36, { size: b.size || 18, align: 'left', color: sel ? INK : '#fff', stroke: sel ? false : INK, maxWidth: b.w - 30 });
+      d.text(b.sub, b.x + 16, y + b.h * 0.72, { size: 11.5, align: 'left', color: sel ? 'rgba(43,34,51,0.8)' : 'rgba(255,255,255,0.75)', stroke: false, weight: 600, maxWidth: b.w - 30 });
+    } else d.text(typeof b.label === 'function' ? b.label() : b.label, b.x + b.w / 2, y + b.h / 2 + 1, { size: b.size || 14, color: sel ? INK : '#fff', stroke: sel ? false : INK, strokeWidth: 3, maxWidth: b.w - 10 });
+  },
+  hit: (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h,
+  tapped(list) { for (const t of inp.taps) for (const b of list) if (UI.hit(b, t)) return b; return null; },
+  tick(list, dt) { for (const b of list) if (b.t > 0) b.t -= dt; },
+};
+const backBtn = { label: '‹ Menu', w: 76, h: 30, size: 13, action: () => g.scenes.go('menu', null, { fade: 0.25 }) };
+function placeBack() { const v = g.view; backBtn.x = v.x + g.safe.left + 10; backBtn.y = v.y + g.safe.top + 10; return backBtn; }
+function heading(text, sub) {
+  const v = g.view;
+  d.text(text, v.x + v.w / 2, v.y + g.safe.top + 26, { size: 22, color: '#ffd84d', maxWidth: v.w - 200 });
+  if (sub) d.text(sub, v.x + v.w / 2, v.y + g.safe.top + 48, { size: 11.5, color: 'rgba(255,255,255,0.75)', stroke: false, weight: 600, maxWidth: v.w - 40 });
+}
+
+/* ======================================================================================================
+   Menu
+   ====================================================================================================== */
+const ITEMS = [
+  { id: 'duel', title: 'Face to face', sub: '2 players, 1 phone: the top half is turned around for player 2', color: '#2f6f8f' },
+  { id: 'party', title: 'Party brawl', sub: 'Ragdolls for 1-4: keys, gamepads, touch and CPUs', color: '#8f2f4a' },
+  { id: 'art', title: 'Drawing & effects', sub: 'Shapes, text, sprites, tweens, particles, sound', color: '#7a5f1c' },
+  { id: 'lab', title: 'Physics lab', sub: 'Ropes, bodies, a ragdoll and a bouncing laser', color: '#2a7a55' },
+  { id: 'inputs', title: 'Input tester', sub: 'Every control set and touch layout, live', color: '#5a3d8f' },
+];
+const menu = {
+  pausable: false,
+  enter() {
+    g.setSize(420, 420, 'contain'); g.setOrientation(null);
+    this.sel = 0; this.t = 0; this.bob = { v: 0, vel: 0 };
+    this.btns = ITEMS.map((it, i) => ({ label: it.title, sub: it.sub, color: it.color, i, t: 0 }));
+    this.soundBtn = { label: () => 'Sound: ' + (sound.muted ? 'off' : 'on'), w: 110, h: 30, size: 13, t: 0 };
+    this.bg = g.cache(420, 420, (dd) => {
+      dd.rect(-400, -400, 1220, 1220, { fill: dd.radial(210, 150, 420, '#3a2a6a', '#1b1530'), stroke: null });
+      const r = Game2D.rng(3);
+      for (let i = 0; i < 26; i++) dd.blob(r.range(-200, 620), r.range(-200, 620), r.range(12, 46), { fill: color.alpha(r.pick(['#4cc9f0', '#ff5d73', '#ffd23f', '#3ddc97', '#9b5de5']), 0.12), stroke: null }, { seed: i });
+    }, { pad: 400 });
+  },
+  layout() {
+    const v = g.view, n = ITEMS.length, w = Math.min(v.w - 40, 460), gap = 9, x = v.x + (v.w - w) / 2;
+    const room = v.y + v.h - g.safe.bottom - 14 - (v.y + 112), bh = Math.max(40, Math.min(58, (room - gap * (n - 1)) / n));
+    const top = v.y + 112 + Math.max(0, (room - n * (bh + gap) + gap) / 2);
+    this.btns.forEach((b, i) => Object.assign(b, { x, y: top + i * (bh + gap), w, h: bh }));
+    Object.assign(this.soundBtn, { x: v.x + v.w - g.safe.right - 120, y: v.y + g.safe.top + 10 });
+  },
+  update(dt) {
+    this.t += dt; this.layout(); UI.tick(this.btns, dt);
+    const n = inp.nav;
+    if (n.up || n.left) { this.sel = (this.sel + ITEMS.length - 1) % ITEMS.length; sound.play('tick'); }
+    if (n.down || n.right) { this.sel = (this.sel + 1) % ITEMS.length; sound.play('tick'); }
+    if (inp.pointer.type === 'mouse') { const i = this.btns.findIndex(b => UI.hit(b, inp.pointer)); if (i >= 0 && i !== this.sel) this.sel = i; }
+    if (n.confirm) this.open(this.sel);
+    const b = UI.tapped(this.btns.concat([this.soundBtn]));
+    if (b === this.soundBtn) { sound.toggle(); sound.play('click'); } else if (b) this.open(b.i);
+    if (inp.pressed('KeyM')) sound.toggle();
+    Game2D.math.spring(this.bob, Math.sin(this.t * 2.2) * 6, 120, 8, dt);
+  },
+  open(i) { this.sel = i; this.btns[i].t = 0.15; sound.play('select'); g.scenes.go(ITEMS[i].id, null, { fade: 0.25 }); },
+  render(ctx) {
+    this.layout();
+    const v = g.view;
+    d.cached(this.bg, 0, 0);
+    d.text('Game2D', v.x + v.w / 2, v.y + g.safe.top + 48 + this.bob.v, { size: 46, color: '#ffd84d', shadow: '#c2410c', shadowY: 5, strokeWidth: 8 });
+    d.text('every part of libs/game2d, one scene each', v.x + v.w / 2, v.y + g.safe.top + 88, { size: 13, color: '#d9d0ff', stroke: false, weight: 700, maxWidth: v.w - 30 });
+    this.btns.forEach((b, i) => UI.draw(b, i === this.sel));
+    UI.draw(this.soundBtn, false);
+  },
+};
+
+/* ======================================================================================================
+   Face to face: two players on one phone lying flat. Bottom half = player 1, top half = player 2 (turned 180°).
+   Each player's slider and smash button sit at their own edge, and their score, the countdown and the result
+   are drawn facing them. On a computer: player 1 = arrow keys (↑ smash), player 2 = A/D (W smash).
+   ====================================================================================================== */
+const DUEL_COLORS = ['#4cc9f0', '#ff5d73'];
+const duel = {
+  enter() {
+    g.setSize(360, 640, 'contain'); g.setOrientation('portrait');
+    inp.setZones(touch.faceToFace({
+      colors: DUEL_COLORS, tint: true,
+      controls: [{ type: 'stick', axis: 'x', at: [0, 1], dx: 92, dy: -78, r: 52, region: [0, 0.35, 0.62, 0.65] }, { type: 'button', action: 'a', label: '⚡', at: [1, 1], dx: -66, dy: -78, r: 42 }],
+    }), { show: 'touch' });
+    this.score = [0, 0]; this.smashes = [0, 0]; this.cool = [0, 0]; this.paddles = [{ x: 180, w: 86 }, { x: 180, w: 86 }];
+    this.ball = { x: 180, y: 320, vx: 0, vy: 0, r: 9, live: false, speed: 280 }; this.winner = -1; this.rally = 0;
+    this.serve(g.rand() < 0.5 ? 0 : 1);
+  },
+  exit() { g.setOrientation(null); },
+  arena() { const v = g.view; return { x0: Math.max(v.x, -80), x1: Math.min(v.x + v.w, 440), y0: v.y, y1: v.y + v.h }; },
+  py(i) { const A = this.arena(); return i === 0 ? A.y1 - 168 : A.y0 + 168; },
+  serve(toward) {
+    const b = this.ball, A = this.arena();
+    b.x = (A.x0 + A.x1) / 2; b.y = (A.y0 + A.y1) / 2; b.speed = 280; b.live = false; this.rally = 0;
+    const ang = (g.rand() - 0.5) * 0.9;
+    b.vx = Math.sin(ang) * b.speed; b.vy = Math.cos(ang) * b.speed * (toward === 0 ? 1 : -1);
+    g.countdown({ zones: true }).then(ok => { if (ok) b.live = true; });
+  },
+  // each player: their touch zone, a keyboard set and a gamepad, whichever they use
+  ctrl(i) {
+    const t = g.controller('touch:p' + (i + 1)), k = g.controller(i === 0 ? 'arrows' : 'wasd'), p = g.controller('pad' + i);
+    return { x: t.sx || k.sx || p.sx, smash: t.pressed('a') || k.pressed('a') || k.pressed('up') || p.pressed('a') };
+  },
+  update(dt) {
+    const A = this.arena(), b = this.ball;
+    for (let i = 0; i < 2; i++) {
+      const c = this.ctrl(i), P = this.paddles[i];
+      P.x = math.clamp(P.x + c.x * 560 * dt, A.x0 + P.w / 2, A.x1 - P.w / 2);
+      this.cool[i] = Math.max(0, this.cool[i] - dt);
+      if (c.smash && this.cool[i] <= 0 && this.winner < 0) this.smash(i);
+    }
+    if (!b.live) return;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < A.x0 + b.r) { b.x = A.x0 + b.r; b.vx = Math.abs(b.vx); this.wall(); }
+    if (b.x > A.x1 - b.r) { b.x = A.x1 - b.r; b.vx = -Math.abs(b.vx); this.wall(); }
+    for (let i = 0; i < 2; i++) {
+      const P = this.paddles[i], y = this.py(i), toward = i === 0 ? b.vy > 0 : b.vy < 0;
+      const hit = physics.circleRect(b, { x: P.x - P.w / 2, y: y - 8, w: P.w, h: 16 });
+      if (hit && toward) {
+        const off = math.clamp((b.x - P.x) / (P.w / 2), -1, 1);
+        b.speed = Math.min(b.speed * 1.05, 900); this.rally++;
+        const ang = off * 1.0;
+        b.vx = Math.sin(ang) * b.speed; b.vy = Math.cos(ang) * b.speed * (i === 0 ? -1 : 1);
+        b.y = y + (i === 0 ? -(8 + b.r) : 8 + b.r);
+        sound.play('bump'); g.fx.emit('sparks', b.x, b.y, { count: 8, colors: [DUEL_COLORS[i], '#ffffff'] });
+        g.controller('pad' + i).rumble(60, 0.4, 0.2);
+      }
+    }
+    g.fx.emit('trail', b.x, b.y, { colors: ['rgba(255,255,255,0.45)'], size: [b.r * 0.8, b.r * 0.8] });
+    if (b.y < A.y0 - 20) this.point(0);
+    if (b.y > A.y1 + 20) this.point(1);
+  },
+  wall() { sound.play('tick'); g.fx.emit('dust', this.ball.x, this.ball.y, { count: 4 }); },
+  smash(i) {
+    const b = this.ball, P = this.paddles[i], y = this.py(i);
+    this.cool[i] = 0.7; this.smashes[i]++;
+    g.fx.emit('pop', P.x, y, { colors: [DUEL_COLORS[i]] });
+    const near = b.live && Math.abs(b.y - y) < 80 && Math.abs(b.x - P.x) < P.w / 2 + 40 && (i === 0 ? b.vy > 0 : b.vy < 0);
+    if (!near) { sound.play('whoosh'); return; }
+    b.speed = Math.min(b.speed * 1.45, 1100);
+    b.vx = (b.x - P.x) / (P.w / 2) * b.speed * 0.4; b.vy = Math.sqrt(Math.max(1, b.speed * b.speed - b.vx * b.vx)) * (i === 0 ? -1 : 1);
+    sound.play('shoot'); g.hitStop(0.07); g.shake(0.35); g.flash(DUEL_COLORS[i], 0.18, 0.35);
+    g.fx.emit('sparks', b.x, b.y, { count: 22, colors: ['#fff7c2', DUEL_COLORS[i]] });
+    g.controller('pad' + i).rumble(140, 0.9, 0.5);
+  },
+  point(i) {
+    const A = this.arena();
+    this.score[i]++;
+    sound.play('score'); g.shake(0.4); g.flash(DUEL_COLORS[i], 0.3, 0.35);
+    g.fx.emit('confetti', (A.x0 + A.x1) / 2, i === 0 ? A.y1 - 60 : A.y0 + 60, { count: 50, angle: i === 0 ? -Math.PI / 2 : Math.PI / 2 });
+    this.ball.live = false;
+    if (this.score[i] >= 5) {
+      this.winner = i; sound.play('win');
+      g.fx.after(3, () => { this.score = [0, 0]; this.winner = -1; this.serve(1 - i); });
+    } else this.serve(1 - i);
+  },
+  render(ctx) {
+    const v = g.view, A = this.arena(), b = this.ball;
+    g.camera.draw(ctx, () => {
+      d.rect(v.x - 50, v.y - 50, v.w + 100, v.h + 100, { fill: '#123044', stroke: null });
+      d.rect(A.x0, A.y0, A.x1 - A.x0, A.y1 - A.y0, { fill: d.linear(0, A.y0, 0, A.y1, '#1f6f6a', '#1b5c69', '#1f6f6a'), stroke: null });
+      d.line(A.x0, (A.y0 + A.y1) / 2, A.x1, (A.y0 + A.y1) / 2, 'rgba(255,255,255,0.35)', 3);
+      d.circle((A.x0 + A.x1) / 2, (A.y0 + A.y1) / 2, 46, { stroke: 'rgba(255,255,255,0.25)', lw: 3 });
+      d.line(A.x0 + 2, A.y0, A.x0 + 2, A.y1, 'rgba(255,255,255,0.5)', 4); d.line(A.x1 - 2, A.y0, A.x1 - 2, A.y1, 'rgba(255,255,255,0.5)', 4);
+      for (let i = 0; i < 2; i++) {
+        const P = this.paddles[i], y = this.py(i), k = 1 - this.cool[i] / 0.7;
+        d.shadow(P.x, y + 10, P.w * 0.55, 7, 0.3);
+        d.rrect(P.x - P.w / 2, y - 8, P.w, 16, 8, DUEL_COLORS[i]);
+        d.rrect(P.x - P.w / 2 + 6, y - 4, (P.w - 12) * k, 4, 2, { fill: 'rgba(255,255,255,0.65)', stroke: null });
+      }
+      g.fx.draw(ctx);
+      d.glow(b.x, b.y, b.r * 3.2, 'rgba(255,240,180,0.55)');
+      d.circle(b.x, b.y, b.r, '#fff7e0');
+    });
+    // each player's own text, facing them (on a computer both read normally)
+    const faceToFace = inp.zonesVisible();
+    for (let i = 0; i < 2; i++) {
+      const z = inp.zone('p' + (i + 1)), mine = this.score[i], theirs = this.score[1 - i];
+      const hud = (w, h) => {
+        d.text('PLAYER ' + (i + 1), w / 2, h * 0.18, { size: 15, color: DUEL_COLORS[i] });
+        d.text(mine + ' – ' + theirs, w / 2, h * 0.32, { size: 34, color: '#fff' });
+        if (this.winner >= 0) d.text(this.winner === i ? 'YOU WIN!' : 'so close…', w / 2, h * 0.5, { size: this.winner === i ? 40 : 26, color: this.winner === i ? '#ffd84d' : '#ffffff', shadow: true });
+        else if (faceToFace && !this.ball.live && !g.counting) d.text('this half is yours', w / 2, h * 0.5, { size: 14, color: 'rgba(255,255,255,0.7)', stroke: false });
+      };
+      if (faceToFace) z.draw(ctx, hud);
+      else { const h = v.h / 2; ctx.save(); ctx.translate(v.x, i === 0 ? v.y + h : v.y); hud(v.w, i === 0 ? h : h * 0.9); ctx.restore(); }
+    }
+    if (!faceToFace) d.text('P1: ← → and ↑ to smash    P2: A D and W to smash    (touch splits the screen face to face)', v.x + v.w / 2, v.y + v.h - g.safe.bottom - 14, { size: 11, stroke: false, color: 'rgba(255,255,255,0.7)', maxWidth: v.w - 20 });
+  },
+};
+
+/* ======================================================================================================
+   Party brawl: World bodies move the players, Verlet ragdolls draw them (Chore Chaos style), the camera keeps
+   everyone in view. Seats: W A S D (W jump, E punch) + touch, arrows (↑, /), I J K L (I, O), numpad (8, 9),
+   gamepads (A jump, X punch). Empty seats are CPUs; press a free control set's punch to take one over.
+   ====================================================================================================== */
+const LEVEL = { w: 1700, h: 520, ground: 440 };
+const PLAYERS = [{ name: 'PIP', color: '#3d8bff' }, { name: 'ROOK', color: '#ff4d5e' }, { name: 'MOSS', color: '#3fcf6a' }, { name: 'SUNNY', color: '#ffc23d' }];
+const party = {
+  enter() {
+    g.setSize(640, 360, 'contain'); g.setOrientation('landscape');
+    this.calm = new URLSearchParams(location.search).has('calm');
+    inp.setZones(touch.single({ controls: touch.layouts.leftRight(['up', 'a'], { labels: ['▲', '👊'] }), colors: [PLAYERS[0].color] }));
+    const W = this.world = new Game2D.World({ gravity: 2000, bodyCollisions: false, bounds: { x: 0, y: -600, w: LEVEL.w, h: LEVEL.h + 600, top: false, floor: false } });
+    W.solid(-60, LEVEL.ground, LEVEL.w + 120, 300);
+    this.ledges = [W.solid(260, 320, 240, 16, { oneWay: true }), W.solid(700, 250, 230, 16, { oneWay: true }), W.solid(1160, 320, 260, 16, { oneWay: true })];
+    this.crates = [W.solid(960, LEVEL.ground - 64, 64, 64), W.solid(470, LEVEL.ground - 48, 48, 48)];
+    this.verlet = new Game2D.Verlet({ gravity: 2000, solids: W.solids, bounds: { x: 0, y: -2000, w: LEVEL.w, h: LEVEL.h + 2000 }, iterations: 6, friction: 0.4 });
+    this.players = [];
+    ['wasd', 'cpu:2', 'cpu:3', 'cpu:4'].forEach((s, i) => this.add(i, s));
+    g.camera.follow(this.players.map(p => p.body), { zoom: true });
+    Object.assign(g.camera, { bounds: { x: 0, y: -300, w: LEVEL.w, h: LEVEL.h + 300 }, margin: 140, minZoom: 0.55, maxZoom: 1.35, lerp: 5 });
+    g.camera.snap();
+    this.hills = g.cache(800, 320, (dd) => {
+      for (let i = 0; i < 5; i++) dd.blob(i * 180 + 40, 190, 130, { fill: '#8a7bc8', stroke: null }, { seed: i + 2, wobble: 0.12, squash: 0.6 });
+      dd.rect(-40, 190, 880, 140, { fill: '#8a7bc8', stroke: null });
+    }, { pad: 20 });
+    this.trees = g.cache(600, 300, (dd) => {
+      dd.rect(-30, 150, 660, 160, { fill: '#3c7a4b', stroke: null });
+      for (let i = 0; i < 4; i++) { const x = i * 150 + 60; dd.rect(x - 6, 90, 12, 70, { fill: '#6b4a2f', stroke: null }); dd.blob(x, 80, 46, { fill: '#4f9a52', stroke: null }, { seed: i + 9 }); }
+    }, { pad: 30 });
+  },
+  add(i, scheme) {
+    const body = this.world.add({ x: 260 + i * 330, y: LEVEL.ground - 200, w: 26, h: 76, friction: 12, data: i });
+    const rd = this.verlet.ragdoll(body.x, body.bottom, { color: PLAYERS[i].color });
+    this.players[i] = { i, scheme, body, rd, face: i % 2 ? -1 : 1, walk: 0, punch: 0, cool: 0, down: 0, kos: 0, air: false, ai: { t: 0 } };
+  },
+  // a player's controls: their seat's control set (plus the touch zone for seat 1)
+  ctrl(p) {
+    const c = g.controller(p.scheme);
+    if (p.i !== 0) return c;
+    const t = g.controller('touch:p1');
+    return { x: t.x || c.x, pressed: a => t.pressed(a) || c.pressed(a), down: a => t.down(a) || c.down(a) };
+  },
+  update(dt) {
+    // join: a free keyboard set or gamepad pressing its punch / A takes over the first CPU seat
+    const free = ['wasd', 'arrows', 'ijkl', 'numpad', 'pad0', 'pad1', 'pad2', 'pad3'].filter(s => !this.players.some(p => p.scheme === s));
+    const j = inp.detect(free);
+    if (j) { const seat = this.players.find(p => p.scheme.startsWith('cpu')); if (seat) { seat.scheme = j; sound.play('powerup'); g.fx.emit('stars', seat.body.x, seat.body.y - 60); } }
+    for (const p of this.players) {
+      if (p.scheme.startsWith('cpu')) this.cpu(p, dt);
+      const c = this.ctrl(p), B = p.body;
+      p.cool = Math.max(0, p.cool - dt);
+      if (p.down > 0) { p.down -= dt; if (p.down <= 0) this.getUp(p); continue; }
+      const tx = c.x * 330;
+      B.vx = math.approach(B.vx, tx, (B.onGround ? 2800 : 1500) * dt);
+      if (Math.abs(c.x) > 0.2) p.face = Math.sign(c.x);
+      if (c.pressed('up') && B.onGround) { B.vy = -780; sound.play('jump'); g.fx.emit('dust', B.x, B.bottom, { count: 5 }); }
+      if (c.pressed('down') && B.onGround && B.ground && B.ground.oneWay) B.dropThrough = 0.25;
+      if (c.pressed('a') && p.cool <= 0) { p.punch = 0.24; p.cool = 0.42; sound.play('whoosh'); p.hitDone = false; }
+      if (p.punch > 0) { p.punch -= dt; if (!p.hitDone && p.punch < 0.16) { p.hitDone = true; this.punch(p); } }
+    }
+    this.world.step(dt);
+    for (const p of this.players) {
+      const B = p.body;
+      if (p.down > 0) { const pel = p.rd.p.pelvis; B.x = pel.x; B.y = pel.y; continue; }
+      if (B.onGround && p.air) { g.fx.emit('dust', B.x, B.bottom, { count: 6 }); sound.play('land'); }
+      p.air = !B.onGround;
+      if (B.y > LEVEL.h + 400) { B.x = LEVEL.w / 2; B.y = -200; B.vx = B.vy = 0; p.rd.move(B.x - p.rd.p.pelvis.x, B.y - p.rd.p.pelvis.y); }
+      p.walk += Math.abs(B.vx) * dt * 0.045;
+      const ext = p.punch > 0 ? math.clamp(1 - Math.abs(p.punch - 0.16) / 0.1, 0, 1) : 0;
+      p.rd.vx = B.vx; p.rd.vy = B.vy;
+      p.rd.pose(Game2D.humanPose(B.x, B.bottom, { face: p.face, walk: p.walk, run: Math.abs(B.vx) / 330, air: !B.onGround, arms: p.punch > 0 ? 'punch' : undefined, punch: ext, time: g.time }));
+    }
+    this.verlet.step(dt);
+  },
+  punch(p) {
+    for (const q of this.players) {
+      if (q === p || q.down > 0) continue;
+      const dx = q.body.x - p.body.x, dy = q.body.y - p.body.y;
+      if (Math.sign(dx) === p.face && Math.abs(dx) < 64 && Math.abs(dy) < 56) {
+        const big = !p.body.onGround;
+        q.down = 1.6; q.body.static = true; p.kos++;
+        q.rd.knock(p.face * (big ? 900 : 650), big ? -700 : -520, p.face * 380);
+        sound.play('hit'); g.hitStop(big ? 0.1 : 0.06); g.shake(big ? 0.6 : 0.4);
+        g.fx.emit('stars', q.body.x, q.body.y - 30); g.fx.emit('sparks', p.body.x + p.face * 40, p.body.y - 20);
+        if (big) g.slowMo(0.25, 0.9, { hold: 0.12 });
+        g.controller(p.scheme).rumble(120); g.controller(q.scheme).rumble(250, 1, 0.6);
+      }
+    }
+  },
+  getUp(p) {
+    const B = p.body, pts = p.rd.points;
+    let low = -Infinity; for (const q of pts) low = Math.max(low, q.y);
+    B.static = false; B.x = p.rd.p.pelvis.x; B.y = low - B.h / 2 - 1; B.vx = B.vy = 0;
+    p.rd.getUp();
+  },
+  cpu(p, dt) {
+    const c = g.controller(p.scheme), B = p.body;
+    const others = this.players.filter(q => q !== p && q.down <= 0);
+    if (!others.length || p.down > 0 || this.calm) { c.set({ x: 0, up: false, down: false, a: false }); return; }   // calm: tests
+    let tgt = others[0];
+    for (const q of others) if (Math.abs(q.body.x - B.x) < Math.abs(tgt.body.x - B.x)) tgt = q;
+    const dx = tgt.body.x - B.x, dy = tgt.body.y - B.y;
+    p.ai.t -= dt;
+    const close = Math.abs(dx) < 54 && Math.abs(dy) < 44;
+    const jump = B.onGround && ((dy < -60 && Math.abs(dx) < 260 && g.rand() < 0.05) || B.touching.left || B.touching.right || g.rand() < 0.004);
+    c.set({ x: close ? Math.sign(dx) * 0.2 : Math.sign(dx), up: jump, down: dy > 60 && g.rand() < 0.02, a: close && p.cool <= 0 && g.rand() < 0.12 });
+  },
+  render(ctx) {
+    const v = g.view, cam = g.camera;
+    d.rect(v.x, v.y, v.w, v.h, { fill: d.linear(0, v.y, 0, v.y + v.h, '#7cc6ff', '#ffd9a8'), stroke: null });
+    d.circle(v.x + v.w * 0.8, v.y + v.h * 0.22, 34, { fill: '#fff3b0', stroke: null }); d.glow(v.x + v.w * 0.8, v.y + v.h * 0.22, 90, 'rgba(255,240,170,0.6)');
+    cam.parallax(ctx, 0.15, dx => d.cached(this.hills, dx, -57), { repeat: 800 });
+    cam.parallax(ctx, 0.45, dx => d.cached(this.trees, dx, 87), { repeat: 600 });
+    cam.draw(ctx, () => {
+      d.rect(-60, LEVEL.ground, LEVEL.w + 120, 300, { fill: '#7a5537', stroke: null });
+      d.rrect(-60, LEVEL.ground - 6, LEVEL.w + 120, 22, 8, '#5fbf4a');
+      for (const s of this.ledges) { d.rrect(s.x, s.y, s.w, s.h, 6, '#c98b4a'); d.rrect(s.x, s.y - 4, s.w, 8, 4, '#5fbf4a'); }
+      for (const s of this.crates) { d.rrect(s.x, s.y, s.w, s.h, 5, '#d79b52'); d.line(s.x + 6, s.y + 6, s.x + s.w - 6, s.y + s.h - 6, INK, 2); d.line(s.x + s.w - 6, s.y + 6, s.x + 6, s.y + s.h - 6, INK, 2); }
+      for (const p of this.players) {
+        const hit = this.world.raycast(p.body.x, p.body.y, 0, 1, 900, { bodies: false });
+        if (hit) d.shadow(p.body.x, hit.y, 22, 6, Math.max(0.05, 0.3 - (hit.y - p.body.bottom) / 900));
+      }
+      for (const p of this.players) p.rd.draw(d);
+      for (const p of this.players) { const h = p.rd.p.head; d.text(PLAYERS[p.i].name, h.x, h.y - 26, { size: 12, color: PLAYERS[p.i].color, strokeWidth: 3.5 }); }
+      g.fx.draw(ctx);
+    });
+    // HUD: one card per seat
+    const w = Math.min(150, (v.w - 100) / 4), y = v.y + g.safe.top + 8;
+    this.players.forEach((p, i) => {
+      const x = v.x + v.w / 2 + (i - 2) * (w + 6) + 3;
+      d.rrect(x, y, w, 34, 10, { fill: 'rgba(27,21,48,0.75)', stroke: PLAYERS[i].color, lw: 2 });
+      d.text(PLAYERS[i].name + '  ' + p.kos, x + 10, y + 12, { size: 13, align: 'left', color: PLAYERS[i].color, strokeWidth: 3 });
+      const L = a => Game2D.controls.label(p.scheme, a);
+      const sc = p.scheme.startsWith('cpu') ? 'CPU' : p.scheme.startsWith('pad') ? 'Controller ' + (+p.scheme[3] + 1) : L('left') + ' ' + L('right') + '  jump ' + L('up') + '  hit ' + L('a');
+      d.text(sc, x + 10, y + 26, { size: 9.5, align: 'left', stroke: false, color: '#fff', weight: 600, maxWidth: w - 16 });
+    });
+    d.text('Free control sets can join: press their punch key (/ O Num9) or A on a controller', v.x + v.w / 2, v.y + v.h - g.safe.bottom - 12, { size: 10.5, color: '#fff', strokeWidth: 3, maxWidth: v.w - 20 });
+  },
+};
+
+/* ======================================================================================================
+   Drawing & effects: the Draw helpers, a sprite sheet drawn in code, a cached layer, tweens, every particle
+   preset, flash / shake / slow motion / hit-stop, and the sound presets. Tap or click anywhere for stars.
+   ====================================================================================================== */
+const EASES = ['linear', 'outQuad', 'inOutCubic', 'outBack', 'outElastic', 'outBounce'];
+const art = {
+  enter() {
+    g.setSize(640, 360, 'contain'); g.setOrientation(null);
+    this.t = 0; this.preset = 0; this.pixel = false;
+    this.stars = g.cache(640, 360, (dd) => {
+      const r = Game2D.rng(11);
+      dd.rect(-200, -200, 1040, 760, { fill: dd.linear(0, -200, 0, 560, '#241c44', '#14102a'), stroke: null });
+      for (let i = 0; i < 260; i++) dd.circle(r.range(-200, 840), r.range(-200, 560), r.range(0.4, 1.6), { fill: color.alpha('#ffffff', r.range(0.2, 0.9)), stroke: null });
+    }, { pad: 200 });
+    // a 4-frame sprite sheet drawn in code (16x16 frames), used like any image
+    const sheetImg = Game2D.canvasImage(64, 16, (dd, ctx) => {
+      for (let f = 0; f < 4; f++) {
+        const sq = [0, 2, 3, 1][f], x = f * 16;
+        ctx.fillStyle = '#2b2233'; ctx.fillRect(x + 3 - sq / 2, 4 + sq, 10 + sq, 11 - sq);
+        ctx.fillStyle = '#3ddc97'; ctx.fillRect(x + 4 - sq / 2, 5 + sq, 8 + sq, 9 - sq);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, 7 + sq, 2, 2); ctx.fillRect(x + 9, 7 + sq, 2, 2);
+        ctx.fillStyle = '#2b2233'; ctx.fillRect(x + 7, 8 + sq, 1, 1); ctx.fillRect(x + 10, 8 + sq, 1, 1);
+      }
+    });
+    this.sheet = Game2D.sheet(sheetImg, 16, 16, { anchor: [0.5, 1] }).anim('hop', [0, 1, 2, 3], 8);
+    this.dots = EASES.map((e, i) => ({ e, x: 0 }));
+    this.dots.forEach(dt => g.fx.tween(dt, { x: 1 }, 1.4, { ease: dt.e, yoyo: true, repeat: Infinity, delay: 0.3 }));
+    this.card = { s: 1 };
+    const B = (label, action, color) => ({ label, action, color, t: 0, size: 12 });
+    this.btns = [
+      B('Confetti', () => this.burst('confetti')), B('Sparks', () => this.burst('sparks')), B('Smoke', () => this.burst('smoke')),
+      B('Stars', () => this.burst('stars')), B('Debris', () => this.burst('debris', { floor: 318 })), B('Dust', () => this.burst('dust')),
+      B('Flash', () => { g.flash('#ffffff', 0.35, 0.8); sound.play('pop'); }), B('Shake', () => { g.shake(0.7); sound.play('bump'); }),
+      B('Slow-mo', () => { g.slowMo(0.2, 1.4, { hold: 0.4 }); sound.play('whoosh'); this.burst('confetti'); }),
+      B('Hit-stop', () => { g.hitStop(0.25); g.shake(0.5); sound.play('hit'); this.burst('sparks'); }),
+      B(() => '♪ ' + Object.keys(sound.presets)[this.preset], () => { const k = Object.keys(sound.presets); sound.play(k[this.preset], { force: true }); this.preset = (this.preset + 1) % k.length; }, '#5a3d8f'),
+      B(() => 'Pixel art: ' + (g.pixelArt ? 'on' : 'off'), () => { g.pixelArt = !g.pixelArt; sound.play('click'); }, '#5a3d8f'),
+    ];
+    this.btns.forEach((b, i) => Object.assign(b, { x: 22 + (i % 6) * 100, y: i < 6 ? 286 : 322, w: 94, h: 28 }));
+  },
+  burst(name, o) { g.fx.emit(name, 320, 236, o); sound.play(name === 'confetti' ? 'win' : name === 'sparks' ? 'shoot' : name === 'debris' ? 'explode' : 'pop'); },
+  update(dt) {
+    this.t += dt; UI.tick(this.btns, dt);
+    const b = UI.tapped(this.btns.concat([placeBack()]));
+    if (b) { if (b.t !== undefined) b.t = 0.15; b.action(); }
+    else for (const t of inp.taps) { const w = g.camera.toWorld(t.x, t.y); g.fx.emit('stars', w.x, w.y, { count: 8 }); g.fx.emit('pop', w.x, w.y); sound.play('pop'); }
+    for (let i = 0; i < 9; i++) if (inp.pressed('Digit' + (i + 1))) { this.btns[i].t = 0.15; this.btns[i].action(); }
+    math.spring(this.card, UI.hit({ x: 470, y: 150, w: 140, h: 66 }, inp.pointer) ? 1.08 : 1, 300, 12, dt);
+  },
+  render(ctx) {
+    const v = g.view, t = this.t;
+    d.rect(v.x, v.y, v.w, v.h, { fill: '#14102a', stroke: null });
+    g.camera.draw(ctx, () => {
+      d.cached(this.stars, 0, 0);
+      heading('Drawing & effects', 'outlined shapes, text, gradients, a code-drawn sprite sheet, a cached starfield, tweens; buttons fire every effect');
+      // shapes
+      const y = 92;
+      d.rrect(18, y - 22, 54, 44, [16, 4, 16, 4], '#ff9f1c');
+      d.circle(110, y, 22, '#4cc9f0');
+      d.ellipse(170, y, 28, 17, '#ff5d73', Math.sin(t) * 0.3);
+      d.poly([[210, y + 20], [236, y - 24], [262, y + 20]], '#ffd23f');
+      d.star(300, y, 24, '#ffe066', 5, 0.45, -Math.PI / 2 + t * 0.6);
+      d.capsule(334, y + 16, 372, y - 16, 8, '#3ddc97');
+      d.blob(412, y, 22, '#9b5de5', { seed: Math.floor(t * 2) % 5 + 1 });
+      d.ring(460, y, 18, 6, '#f78c6b');
+      d.path([[490, y + 18], [505, y - 20], [520, y + 14], [535, y - 18], [552, y + 16]], { stroke: '#ffffff', lw: 4 }, { smooth: true });
+      d.arrow(568, y + 18, 610, y - 18, '#ffffff', 3, 11);
+      // text
+      d.text('Bold title', 90, 150, { size: 30, color: '#ffd84d', shadow: '#c2410c', shadowY: 4, strokeWidth: 6 });
+      d.rrect(20, 172, 140, 34, 10, '#3e3266');
+      d.text('This long label shrinks to fit its box', 90, 189, { size: 16, maxWidth: 126, strokeWidth: 3 });
+      d.text('Wrapped text keeps to a set width and lines up neatly.', 252, 168, { size: 12, wrap: 150, stroke: false, weight: 700, color: '#e8e0ff' });
+      // gradients, glow, soft shadow
+      d.circle(392, 168, 30, { fill: d.radial(384, 158, 34, '#ffffff', '#7ee8fa', '#1b6b8f'), stroke: INK, lw: 2.5 });
+      d.glow(392, 168, 58 + Math.sin(t * 3) * 6, 'rgba(126,232,250,0.45)');
+      d.with({ x: 540, y: 183, scale: this.card.v || 1 }, () => d.softShadow({ blur: 14, y: 6 }, () => d.rrect(-70, -33, 140, 66, 14, { fill: d.linear(0, -33, 0, 33, '#ff8fab', '#c9184a'), stroke: null })));
+      d.with({ x: 540, y: 183, scale: this.card.v || 1 }, () => d.text('soft shadow', 0, 0, { size: 15 }));
+      // sprites: the same sheet smooth and pixel-sharp
+      const f = this.sheet.frame('hop', t);
+      ctx.imageSmoothingEnabled = true; d.sprite(this.sheet, f, 42, 266, { scale: 3.5 });
+      ctx.imageSmoothingEnabled = false; d.sprite(this.sheet, f, 100, 266, { scale: 3.5 });
+      ctx.imageSmoothingEnabled = !g.pixelArt;
+      d.text('smooth · sharp', 72, 276, { size: 10, stroke: false, weight: 700 });
+      // tweens
+      this.dots.forEach((dt, i) => {
+        const yy = 222 + i * 9.5, x0 = 208, x1 = 330;
+        d.line(x0, yy, x1, yy, 'rgba(255,255,255,0.15)', 1.5);
+        d.circle(x0 + (x1 - x0) * dt.x, yy, 3.6, { fill: '#ffd23f', stroke: null });
+        d.text(dt.e, x0 - 6, yy, { size: 8.5, align: 'right', stroke: false, weight: 700, color: 'rgba(255,255,255,0.7)' });
+      });
+      g.fx.draw(ctx);
+    });
+    UI.draw(placeBack(), false);
+    this.btns.forEach(b => UI.draw(b, false));
+  },
+};
+
+/* ======================================================================================================
+   Physics lab: World bodies (boxes, balls, a one-way ledge), Verlet ropes you can drag, a ragdoll you can
+   knock over, and a laser that raycasts against everything and bounces once.
+   Click / tap: grab a rope or the ragdoll, or drop a box / ball. Mouse or right stick: aim the laser.
+   ====================================================================================================== */
+const lab = {
+  enter() {
+    g.setSize(640, 360, 'contain'); g.setOrientation(null);
+    const W = this.world = new Game2D.World({ gravity: 1600, bounds: { x: 0, y: -400, w: 640, h: 730, top: false } });
+    W.solid(0, 318, 640, 60); W.solid(420, 236, 150, 12, { oneWay: true }); W.solid(500, 278, 40, 40);
+    this.v = new Game2D.Verlet({ gravity: 1600, solids: W.solids, bounds: { x: 0, y: -400, w: 640, h: 730 }, iterations: 10 });
+    this.bridge = this.v.rope(36, 150, 300, 150, 14, { pinEnd: true, length: 300 });
+    this.hang = this.v.rope(352, 50, 352, 170, 8);
+    this.weight = this.hang.points[8]; this.weight.im = 0.25; this.weight.r = 8;
+    this.guy = this.v.ragdoll(220, 318, { color: '#ff9f1c' }); this.guyDown = 0;
+    this.n = 0; this.grab = null; this.aim = { x: 600, y: 120 }; this.sweep = 0;
+    for (let i = 0; i < 5; i++) this.spawn(380 + i * 40, 40 - i * 50);
+  },
+  spawn(x, y) {
+    const k = this.n++ % 2;
+    this.world.add(k ? { x, y, r: 11 + (this.n % 3) * 3, bounce: 0.55, friction: 2, data: { c: ['#4cc9f0', '#ff5d73', '#ffd23f'][this.n % 3] } }
+      : { x, y, w: 26, h: 26, bounce: 0.1, data: { c: ['#3ddc97', '#9b5de5', '#f78c6b'][this.n % 3] } });
+    if (this.world.bodies.length > 24) this.world.remove(this.world.bodies[0]);
+  },
+  update(dt) {
+    const P = inp.pointer, back = UI.tapped([placeBack()]);
+    if (back) return back.action();
+    if (P.pressed) {
+      const head = this.guy.p.head, pel = this.guy.p.pelvis;
+      if (Math.hypot(P.x - pel.x, P.y - pel.y) < 40 || Math.hypot(P.x - head.x, P.y - head.y) < 26) {
+        const dir = P.x < pel.x ? 1 : -1;
+        this.guy.knock(dir * 700, -650, dir * 300); this.guyDown = 2.2; sound.play('hit'); g.shake(0.4); g.fx.emit('stars', head.x, head.y);
+      } else {
+        this.grab = this.v.grab(P.x, P.y, 26);
+        if (!this.grab && P.y < 300) { this.spawn(P.x, P.y); sound.play('pop'); }
+      }
+    }
+    if (!P.down) this.grab = null;
+    if (this.grab) { this.grab.x = P.x; this.grab.y = P.y; }
+    if (this.guyDown > 0) { this.guyDown -= dt; if (this.guyDown <= 0) this.guy.getUp(); }
+    else this.guy.pose(Game2D.humanPose(220, 318, { face: 1, arms: Math.sin(g.time * 2) > 0.6 ? 'up' : undefined, time: g.time }));
+    // aim: mouse, a gamepad's right stick, or a slow sweep
+    const pad = inp.pads.find(p => p.connected && (Math.abs(p.rx) > 0.2 || Math.abs(p.ry) > 0.2));
+    if (pad) { this.aim.x = 24 + pad.rx * 300; this.aim.y = 64 + pad.ry * 300; }
+    else if (inp.pointer.type === 'mouse' && inp.mouse.over) { this.aim.x = inp.mouse.x; this.aim.y = inp.mouse.y; }
+    else { this.sweep += dt; this.aim.x = 24 + Math.cos(this.sweep * 0.6) * 300; this.aim.y = 64 + Math.abs(Math.sin(this.sweep * 0.6)) * 300; }
+    this.world.step(dt);
+    this.v.step(dt);
+    // the laser: nearest of solids, bodies and the rope segments; bounce once off the surface normal
+    const shapes = this.world.solids.filter(s => !s.oneWay).concat(this.world.bodies, this.v.sticks.map(s => ({ x1: s.a.x, y1: s.a.y, x2: s.b.x, y2: s.b.y })));
+    let o = { x: 24, y: 64 }, dir = { x: this.aim.x - o.x, y: this.aim.y - o.y };
+    this.beam = [o];
+    for (let k = 0; k < 2; k++) {
+      const h = physics.raycast(o.x, o.y, dir.x, dir.y, 900, shapes, { skipInside: true });
+      if (!h) { const l = Math.hypot(dir.x, dir.y) || 1; this.beam.push({ x: o.x + dir.x / l * 900, y: o.y + dir.y / l * 900 }); break; }
+      this.beam.push({ x: h.x, y: h.y, nx: h.nx, ny: h.ny });
+      if (g.frame % 6 === 0) g.fx.emit('sparks', h.x, h.y, { count: 2 });
+      const l = Math.hypot(dir.x, dir.y), r = Game2D.vec.reflect({ x: dir.x / l, y: dir.y / l }, { x: h.nx, y: h.ny });
+      o = { x: h.x + r.x * 0.5, y: h.y + r.y * 0.5 }; dir = r;
+    }
+  },
+  render(ctx) {
+    const v = g.view;
+    d.rect(v.x, v.y, v.w, v.h, { fill: d.linear(0, v.y, 0, v.y + v.h, '#1d3b53', '#0f2133'), stroke: null });
+    g.camera.draw(ctx, () => {
+      heading('Physics lab', 'drag the ropes, poke the ragdoll, tap to drop boxes and balls; the laser bounces off whatever it hits');
+      d.rect(0, 318, 640, 60, { fill: '#2d4a3e', stroke: null }); d.line(0, 318, 640, 318, '#5fbf4a', 4);
+      for (const s of this.world.solids.slice(1)) d.rrect(s.x, s.y, s.w, s.h, 4, s.oneWay ? '#c98b4a' : '#7d8ca3');
+      for (const s of this.v.sticks) if (!s.hidden && !(s.tag instanceof Game2D.Ragdoll)) d.line(s.a.x, s.a.y, s.b.x, s.b.y, '#e8c07a', 4);
+      for (const p of this.bridge.points.concat(this.hang.points)) d.circle(p.x, p.y, p === this.weight ? 9 : 3, p.pinned ? '#ffffff' : p === this.weight ? '#ff5d73' : '#c98b4a');
+      for (const b of this.world.bodies) {
+        if (b.circle) d.circle(b.x, b.y, b.r, b.data.c); else d.with({ x: b.x, y: b.y }, () => d.rrect(-b.w / 2, -b.h / 2, b.w, b.h, 5, b.data.c));
+      }
+      this.guy.draw(d);
+      // turret and beam
+      d.circle(24, 64, 13, '#7d8ca3');
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 1; i < this.beam.length; i++) { const a = this.beam[i - 1], b = this.beam[i]; d.line(a.x, a.y, b.x, b.y, 'rgba(255,80,110,0.35)', 9); d.line(a.x, a.y, b.x, b.y, '#ff9fb2', 2.5); }
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 1; i < this.beam.length; i++) { const b = this.beam[i]; if (b.nx !== undefined) { d.glow(b.x, b.y, 14, 'rgba(255,160,180,0.9)'); d.arrow(b.x, b.y, b.x + b.nx * 22, b.y + b.ny * 22, '#ffffff', 2, 6); } }
+      g.fx.draw(ctx);
+    });
+    UI.draw(placeBack(), false);
+  },
+};
+
+/* ======================================================================================================
+   Input tester: every controller live, pointers with their ids, gamepads, the last control set that pressed
+   something (input.detect), and the touch zone presets (Z or the button cycles them; each zone's text faces
+   its player).
+   ====================================================================================================== */
+const LAYOUTS = ['faceToFace', 'sideBySide', 'quarters', 'ends', 'single'];
+const inputs = {
+  enter() {
+    g.setSize(640, 360, 'contain'); g.setOrientation(null);
+    this.k = 0; this.last = '-'; this.lastT = 0; this.wheel = 0;
+    this.next = { label: () => 'Touch layout: ' + LAYOUTS[this.k] + '  ›', w: 230, h: 30, size: 13, t: 0 };
+    this.apply();
+  },
+  apply() { inp.setZones(touch[LAYOUTS[this.k]]({ controls: touch.layouts.stickAndButtons(['a', 'b']), tint: true }), { show: 'always' }); },
+  update(dt) {
+    const v = g.view;
+    Object.assign(this.next, { x: v.x + v.w / 2 - 115, y: v.y + g.safe.top + 56 });
+    const b = UI.tapped([this.next, placeBack()]);
+    if (b === this.next || inp.pressed('KeyZ')) { this.k = (this.k + 1) % LAYOUTS.length; this.apply(); sound.play('select'); }
+    else if (b) return b.action();
+    const s = inp.detect(['keyboard', 'wasd', 'arrows', 'ijkl', 'numpad', 'pad0', 'pad1', 'pad2', 'pad3'].concat(inp.zones.map(z => 'touch:' + z.id)));
+    if (s) { this.last = s; this.lastT = 1; sound.play('tick'); }
+    this.lastT = Math.max(0, this.lastT - dt);
+    this.wheel += inp.mouse.wheel;
+    for (const name of this.schemes()) g.controller(name);
+  },
+  schemes() { return ['keyboard', 'wasd', 'arrows', 'ijkl', 'numpad'].concat(inp.pads.filter(p => p.connected).map(p => 'pad' + p.index), inp.zones.map(z => 'touch:' + z.id)); },
+  render(ctx) {
+    const v = g.view;
+    d.rect(v.x, v.y, v.w, v.h, { fill: '#17132b', stroke: null });
+    for (const z of inp.zones) { ctx.save(); ctx.strokeStyle = z.color; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.strokeRect(z.x + 2, z.y + 2, z.w - 4, z.h - 4); ctx.restore(); }
+    heading('Input tester', 'keys, mouse, touch and gamepads; every control set; Z or the button cycles the touch layouts');
+    // controllers table
+    const list = this.schemes(), rowH = 17, x0 = v.x + v.w / 2 - 210, y0 = v.y + g.safe.top + 100;
+    d.rrect(x0 - 10, y0 - 14, 440, list.length * rowH + 18, 12, { fill: 'rgba(10,8,20,0.72)', stroke: 'rgba(255,255,255,0.12)', lw: 1.5 });
+    list.forEach((name, i) => {
+      const c = g.controller(name), y = y0 + i * rowH;
+      d.text(name, x0, y, { size: 11, align: 'left', stroke: false, weight: 700, color: c.active ? '#ffd84d' : '#cfc6ee' });
+      d.circle(x0 + 108, y, 7, { stroke: 'rgba(255,255,255,0.4)', lw: 1.2 }); d.circle(x0 + 108 + c.x * 6, y + c.y * 6, 3, { fill: '#4cc9f0', stroke: null });
+      d.text('x ' + c.x.toFixed(2) + '  y ' + c.y.toFixed(2), x0 + 122, y, { size: 10, align: 'left', stroke: false, weight: 600, color: '#9d93c4' });
+      Game2D.controls.actions.forEach((a, k) => {
+        const on = c.down(a), lx = x0 + 214 + k * 23;
+        d.rrect(lx - 10, y - 7, 20, 14, 4, { fill: on ? '#3ddc97' : 'rgba(255,255,255,0.08)', stroke: null });
+        d.text(c.label(a) || '–', lx, y, { size: 8.5, stroke: false, weight: 800, color: on ? INK : '#9d93c4', maxWidth: 18 });
+      });
+    });
+    const keys = [...inp.keys.entries()].filter(([, k]) => k.held).map(([c]) => Game2D.controls.keyLabel(c));
+    const lines = ['keys held: ' + (keys.join(' ') || '-'), 'mouse ' + inp.mouse.x.toFixed(0) + ', ' + inp.mouse.y.toFixed(0) + '  wheel ' + this.wheel.toFixed(0) + '  pointers ' + inp.pointers.size,
+      'gamepads: ' + (inp.pads.filter(p => p.connected).map(p => p.index + 1 + ': ' + p.id.slice(0, 26)).join(', ') || 'none (press a button)'), 'last control set used: ' + this.last];
+    lines.forEach((l, i) => d.text(l, v.x + v.w / 2, y0 + list.length * rowH + 22 + i * 15, { size: 11, stroke: false, weight: 700, color: i === 3 && this.lastT > 0 ? '#ffd84d' : '#e8e0ff', maxWidth: v.w - 30 }));
+    // each zone's name, written the way its player sees it
+    for (const z of inp.zones) z.draw(ctx, (w, h) => { const label = z.id.toUpperCase() + '  ·  ' + z.rotate + '°'; d.rrect(w / 2 - 48, h * 0.5 - 12, 96, 24, 12, { fill: color.alpha(z.color, 0.85), stroke: INK, lw: 2 }); d.text(label, w / 2, h * 0.5, { size: 12, color: INK, stroke: false }); });
+    for (const p of inp.pointers.values()) { d.circle(p.x, p.y, 22, { fill: 'rgba(255,255,255,0.15)', stroke: '#fff', lw: 2 }); d.text('#' + p.id + ' ' + p.type, p.x, p.y - 32, { size: 11, strokeWidth: 3 }); }
+    UI.draw(this.next, false); UI.draw(placeBack(), false);
+  },
+};
+
+g.scenes.add({ menu, duel, party, art, lab, inputs });
+// back to the menu from any scene with Backspace (menu: M toggles sound)
+g.on('update', () => { if (g.scenes.name !== 'menu' && inp.pressed('Backspace')) g.scenes.go('menu', null, { fade: 0.25 }); });
+
+/* ---------- hooks for tests ---------- */
+window.demo = {
+  g, scenes: { menu, duel, party, art, lab, inputs },
+  go(name) { g.scenes.go(name); g.step(1); return g.scenes.name; },
+  inspect() {
+    const s = g.scenes.name;
+    if (s === 'duel') return { score: duel.score.slice(), smashes: duel.smashes.slice(), paddles: duel.paddles.map(p => Math.round(p.x * 10) / 10), ball: { x: Math.round(duel.ball.x), y: Math.round(duel.ball.y), live: duel.ball.live } };
+    if (s === 'party') return { players: party.players.map(p => ({ scheme: p.scheme, x: Math.round(p.body.x), y: Math.round(p.body.y), down: p.down > 0, kos: p.kos, ground: p.body.onGround })) };
+    if (s === 'lab') return { bodies: lab.world.bodies.length, beam: lab.beam ? lab.beam.length : 0, guyDown: lab.guyDown > 0 };
+    if (s === 'inputs') return { layout: LAYOUTS[inputs.k], last: inputs.last };
+    if (s === 'menu') return { sel: menu.sel };
+    return {};
+  },
+};
+const start = new URLSearchParams(location.search).get('scene');
+g.scenes.go(start && g.scenes.list[start] ? start : 'menu');
+</script>
+</body>
+</html>

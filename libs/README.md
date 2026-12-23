@@ -8,6 +8,7 @@ Everything here is shared by all the projects in this repo. Pages use it with a 
 | [`three/`](three/README.md) | three.js r187: ES modules, the official addons, and a one-file `three.global.min.js`. |
 | [`netroom/`](netroom/README.md) | Serverless multiplayer: rooms over 3 public MQTT relays + PeerJS at once, a shared game state with automatic host hand-over, pass-and-play. Demo and end-to-end test included. |
 | [`exact-cover/`](exact-cover/README.md) | Puzzle solver: checks a puzzle has exactly one solution, solves it, generates grids. Sudoku, queens/crowns and domino helpers. |
+| [`game2d/`](game2d/README.md) | 2D canvas games: screen fitting, fixed 60 Hz loop, keyboard/mouse/touch/gamepad input with per-player control sets and split-screen touch zones (halves can face each other on one phone), cartoon drawing, camera, tweens, particles, synth sound effects, bodies and Verlet ragdolls, scenes, countdown, pause menu. Also a confetti/effects overlay for DOM apps, a demo, tests and a preview-clip recorder. |
 | `tools/` | Command-line helpers for building and testing (below). |
 
 ## tools/

@@ -9,7 +9,7 @@ with screenshots, which are the ground truth, even when they contradict what you
 | `Grinwells/` | Grinwell's: Night Shift, a FNAF-style 3D horror game. Built from `src/` into one `index.html` (`node Grinwells/build.js`). Its README explains every file. |
 | `Puzzle Hub/` | NYT-style daily puzzle games + multiplayer. Built from `src/` + `data/` into one ~1.2 MB `index.html` (`python3 "Puzzle Hub/build.py"`); never edit `index.html` by hand. Its README explains every file. |
 | `index.html` (root) | Home screen listing every game folder automatically. A new game is a new folder with an `index.html` and a `game.json` (`title`, `tagline`, `color`, `tags`, `order`, plus optional `cover` image and `preview` clip or list of clips, 640×360 H.264, no audio) for its card, and `download` if the game needs more files than its `index.html` to play offline (the card's Download button zips them); the field list is in the comment at the top of the root `index.html`. The list of game folders is `games.json`, rewritten by a GitHub Action (`.github/workflows/games-list.yml`) on every push: don't edit it by hand. |
-| `libs/` | Shared code and tools for every project: three.js, multiplayer (`netroom`), a puzzle solver (`exact-cover`), and test/push tools. See `libs/README.md`. |
+| `libs/` | Shared code and tools for every project: three.js, a 2D game library (`game2d`: screen, loop, input with split-screen touch zones, drawing, camera, effects, sound, physics/ragdolls, scenes; use it for new 2D games), multiplayer (`netroom`), a puzzle solver (`exact-cover`), and test/push tools. See `libs/README.md`. |
 
 ## Rules
 
@@ -25,6 +25,7 @@ with screenshots, which are the ground truth, even when they contradict what you
 node libs/tools/pagetest.mjs "Puzzle Hub" --view both            # screenshots + every page error
 node libs/tools/pagetest.mjs Grinwells --wait 4000 --view 1280x720
 node libs/exact-cover/test.mjs                                    # check a puzzle is uniquely solvable: libs/exact-cover
+node libs/game2d/test.mjs                                         # after changing libs/game2d (record previews: libs/game2d/record.mjs)
 cd libs/netroom/test && npm install && cd - && node libs/netroom/test/run.mjs   # multiplayer over local relays
 ```
 
