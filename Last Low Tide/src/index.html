@@ -13,15 +13,17 @@
 <!-- This is the page you edit. libs/tools/build.mjs pastes these files into ../index.html (the page people play). -->
 <canvas id="view"></canvas>
 <div id="wash"></div><div id="cold"></div><div id="hurt"></div><div id="black"></div>
+<div id="tags"></div>
 <div id="hud">
   <div id="compass"><div id="marks"></div><i></i></div>
   <div id="clock"></div>
   <div id="goal"></div>
   <div id="staff" aria-label="Tide gauge"><div id="tube"><div id="water"></div><div id="ticks"></div><div id="tonight"><span></span></div><div id="you"><span>you</span></div></div><p id="tidetext"></p></div>
+  <div id="crew"></div><div id="chat" aria-live="polite"></div>
   <div id="vitals"></div>
   <div id="gains"></div>
   <div id="foe"><span></span><div><i></i></div></div>
-  <div id="aim"></div><div id="hit"></div><div id="prompt"></div><div id="toast"></div><div id="air"><i></i></div><div id="feat"></div>
+  <div id="catch">Click to look around</div><div id="aim"></div><div id="hit"></div><div id="prompt"></div><div id="toast"></div><div id="air"><i></i></div><div id="feat"></div>
   <div id="buildbar"></div>
   <div id="hotbar"></div>
 </div>
@@ -29,6 +31,7 @@
   <div id="pad"><div id="stick"></div></div>
   <button data-t="hit" class="big"></button><button data-t="jump"></button><button data-t="use"></button><button data-t="snack"></button><button data-t="craft"></button><button data-t="rotate"></button><button data-t="cancel"></button><button data-t="pause"></button>
 </div>
+<input id="say" maxlength="140" placeholder="Say something" aria-label="Say something" autocomplete="off">
 <div id="menu" class="sheet" role="dialog" aria-label="Pack and crafting"></div>
 <div id="page" class="sheet" role="dialog" aria-label="A message"></div>
 <div id="cine"><div id="lids"></div><i class="bar"></i><i class="bar"></i><p id="caption"></p><h1 id="card"></h1><button id="skip"></button></div>
@@ -45,8 +48,12 @@
 <script src="sites.js"></script>
 <script src="build.js"></script>
 <script src="hands.js"></script>
+<script src="crew.js"></script>
 <script src="player.js"></script>
+<script src="../../libs/netroom/netroom.js"></script>
+<script src="net.js"></script>
 <script src="ui.js"></script>
+<script src="lobby.js"></script>
 <script src="intro.js"></script>
 <script src="main.js"></script>
 </body>

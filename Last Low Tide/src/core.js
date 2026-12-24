@@ -43,7 +43,7 @@ const isNight = t => hourOf(t) > 19.6;
 const clockText = t => { const h = hourOf(t) % 24, m = Math.floor((h % 1) * 6) * 10; return `${Math.floor(h)}:${String(m).padStart(2, '0')}`; };
 
 // ---- the game object: everything that changes ----
-const G = { state: 'title', seed: 7, diff: 'rough', time: 5.6, sea: 0.6, day: 1, clock: 0, sites: [], parts: {}, fitted: {}, plans: {}, beacon: { lit: false, hp: 0, oil: 0, nights: 0, dark: 0 }, deaths: 0, stats: { kills: 0, gathered: 0 }, taken: [], bundle: null, endless: false };
+const G = { state: 'title', seed: 7, diff: 'rough', time: 5.6, sea: 0.6, day: 1, clock: 0, sites: [], parts: {}, fitted: {}, plans: {}, beacon: { lit: false, hp: 0, oil: 0, nights: 0, dark: 0 }, deaths: 0, stats: { kills: 0, gathered: 0 }, taken: {}, endless: false, crew: 1, guests: {}, slot: 'save' };
 
 // ---- sound: a small synth, no audio files ----
 const Snd = {
