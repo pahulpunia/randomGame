@@ -81,4 +81,4 @@ link. `src/net.js` explains the messages at its top. In short:
 
 `node "Last Low Tide/test.mjs"` plays a whole game, from the opening to the rescue. `node "Last Low Tide/test-coop.mjs"` does the
 same with three and four browsers through a local relay (`LAG=20` for a poor connection). In the console: `game.time(24 * 2 + 9)`
-(day 3, 9:00), `game.give({ wood: 99, harpoon: 1 })`.
+(day 3, 9:00), `game.give({ wood: 99, harpoon: 1 })`. `?blind` in the address runs the game without drawing it, for browsers without WebGL.

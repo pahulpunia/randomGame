@@ -1,7 +1,13 @@
 /* The world's surface: renderer, light, sky, the terrain height map (heightAt), the sea with its swell, rain, and particles. */
 'use strict';
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = (() => {
+  // ?blind plays on without drawing anything: for testing where there is no WebGL
+  if (/[?&]blind\b/.test(location.search)) { const no = () => {}; return { domElement: canvas, shadowMap: {}, info: { render: {} }, setPixelRatio: no, setSize: no, setClearColor: no, clearDepth: no, render: no }; }
+  try { return new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) {
+    const s = document.getElementById('screen'); s.className = 'show dim'; s.innerHTML = '<div class="card"><h1>Last<br>Low Tide</h1><p>This browser couldn\'t start WebGL, which the game needs for its 3D graphics. Turn on hardware acceleration in the browser\'s settings, or try another browser.</p></div>'; throw e;
+  }
+})();
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x88aabb, 0.006);
 const camera = new THREE.PerspectiveCamera(72, 1, 0.07, 1400); camera.rotation.order = 'YXZ'; scene.add(camera);
