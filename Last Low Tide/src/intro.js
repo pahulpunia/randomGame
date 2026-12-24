@@ -70,7 +70,7 @@ const Intro = {
   ],
   // ---- running it ----
   play(done) {
-    this.done = done; this.t = 0; this.i = -1; this.dt = 1 / 60; this.a = G.sites[0].a; UI.screen(null); document.body.classList.remove('play'); document.body.classList.add('cine'); $('skip').innerHTML = `Skip ${ic('player-track-next')}`; $('card').style.opacity = 0; this.say(''); Weather.clear(); G.state = 'intro'; FX.clear(); this.build(); for (const k of ['stack0', 'stack1']) inst[k].off = inst[k].dirty = true; if (G.sites[0].mesh) G.sites[0].mesh.visible = false; this.next();
+    this.done = done; this.t = 0; this.i = -1; this.dt = 1 / 60; this.a = G.sites[0].a; UI.screen(null); document.body.classList.remove('play'); document.body.classList.add('cine'); $('skip').style.display = ''; $('skip').innerHTML = `Skip ${ic('player-track-next')}`; $('card').style.opacity = 0; this.say(''); Weather.clear(); G.state = 'intro'; FX.clear(); this.build(); for (const k of ['stack0', 'stack1']) inst[k].off = inst[k].dirty = true; if (G.sites[0].mesh) G.sites[0].mesh.visible = false; this.next();
   },
   next() { this.i++; this.t = 0; const s = this.shots[this.i]; if (!s) return this.finish(); this.cues = s.cues.slice(); s.start(this); s.update(this, 0); },
   skip() { if (G.state !== 'intro' || this.leaving) return; this.leaving = true; $('black').style.transition = 'opacity .3s'; $('black').style.opacity = 1; Snd.play('swing', 0.5); if (G.manual) this.finish(); else setTimeout(() => this.finish(), 320); },
