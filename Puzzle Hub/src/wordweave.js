@@ -86,7 +86,8 @@
         const p = path.slice(); path = [];
         if (p.length < 4) { if (p.length > 1) flash('Too short'); draw(); return; }
         const w = wordOf(p);
-        const exact = themeWords.find(t => P.place[t].length === p.length && P.place[t].every((x, k) => x === p[k]));
+        // a theme word counts even when traced along another path that spells it; its own path on the board lights up
+        const exact = themeWords.find(t => t === w);
         if (exact) {
           if (st.found.includes(exact)) { flash('Already found'); return; }
           st.found.push(exact); st.log.push(isSpan(exact) ? 'S' : 'T');
