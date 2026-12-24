@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Last Low Tide</title>
+<meta name="description" content="A 3D survival game where the sea drains away every day and comes back higher every night.">
+<meta name="theme-color" content="#0d2a31">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- This is the page you edit. libs/tools/build.mjs pastes these files into ../index.html (the page people play). -->
+<canvas id="view"></canvas>
+<div id="wash"></div><div id="cold"></div><div id="hurt"></div><div id="black"></div>
+<div id="hud">
+  <div id="compass"><div id="marks"></div><i></i></div>
+  <div id="clock"></div>
+  <div id="goal"></div>
+  <div id="staff" aria-label="Tide gauge"><div id="tube"><div id="water"></div><div id="ticks"></div><div id="tonight"><span></span></div><div id="you"><span>you</span></div></div><p id="tidetext"></p></div>
+  <div id="vitals"></div>
+  <div id="gains"></div>
+  <div id="aim"></div><div id="prompt"></div><div id="toast"></div><div id="air"><i></i></div>
+  <div id="buildbar"></div>
+  <div id="hotbar"></div>
+</div>
+<div id="touch">
+  <div id="pad"><div id="stick"></div></div>
+  <button data-t="hit" class="big"></button><button data-t="jump"></button><button data-t="use"></button><button data-t="snack"></button><button data-t="craft"></button><button data-t="rotate"></button><button data-t="cancel"></button><button data-t="pause"></button>
+</div>
+<div id="menu" class="sheet" role="dialog" aria-label="Pack and crafting"></div>
+<div id="screen" class="show"></div>
+<script src="../../libs/three/three.global.min.js"></script>
+<script src="../../libs/icons/icons.js"></script>
+<script src="icon-data.js"></script>
+<script src="core.js"></script>
+<script src="world.js"></script>
+<script src="items.js"></script>
+<script src="nodes.js"></script>
+<script src="build.js"></script>
+<script src="creatures.js"></script>
+<script src="player.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

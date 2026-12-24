@@ -1,0 +1,67 @@
+/* Building: the 3 m grid, the ghost that shows where a piece will go, and what campfires, catchers and beds do. */
+'use strict';
+const GRID = 3, FLOOR_T = 0.18, WALL = 2.9;
+const plank = (g, w, h, d, n, cx, cy, cz, along, c = ['#b98a55', '#a97a48', '#c49763']) => { for (let i = 0; i < n; i++) { const o = (i + 0.5) / n - 0.5; if (along === 'x') g.box(w / n - 0.03, h, d, cx + o * w, cy, cz, c[i % c.length]); else g.box(w, h / n - 0.03, d, cx, cy + o * h, cz, c[i % c.length]); } };
+const METAL = ['#7f8f92', '#a4623f', '#6d7d82'];
+const PIECE_GEO = {
+  floor(g, p) { plank(g, 3, FLOOR_T, 3, 6, 0, -FLOOR_T / 2, 0, 'x'); g.box(3, 0.16, 0.16, 0, -0.26, 1.2, '#7d5a37').box(3, 0.16, 0.16, 0, -0.26, -1.2, '#7d5a37'); if (p && !p.roof) for (const x of [-1.3, 1.3]) for (const z of [-1.3, 1.3]) { const y = heightAt(p.x + x, p.z + z) - p.y - 0.4; if (y < -0.3) g.cyl([x, y, z], [x, -0.2, z], 0.11, 0.1, 6, '#8a6540'); } },
+  wall(g) { plank(g, 3, WALL, 0.14, 7, 0, WALL / 2, 0, 'y'); for (const x of [-1.4, 1.4]) g.box(0.16, WALL, 0.22, x, WALL / 2, 0, '#7d5a37'); },
+  metalwall(g) { plank(g, 3, WALL, 0.12, 5, 0, WALL / 2, 0, 'x', METAL); for (const y of [0.4, 2.4]) g.box(3, 0.16, 0.2, 0, y, 0, '#5a4a40'); for (const x of [-1.4, 1.4]) g.box(0.16, WALL, 0.22, x, WALL / 2, 0, '#7d5a37'); },
+  door(g) { for (const x of [-1.05, 1.05]) plank(g, 0.9, WALL, 0.14, 7, x, WALL / 2, 0, 'y'); g.box(1.3, 0.6, 0.14, 0, WALL - 0.3, 0, '#b98a55'); for (const x of [-1.4, -0.62, 0.62, 1.4]) g.box(0.13, WALL, 0.2, x, WALL / 2, 0, '#7d5a37'); },
+  leaf(g) { plank(g, 1.12, 2.24, 0.09, 4, 0.56, 1.12, 0, 'x', ['#c99a5e', '#b98a55']); g.box(1.1, 0.13, 0.13, 0.56, 0.5, 0, '#7d5a37').box(1.1, 0.13, 0.13, 0.56, 1.8, 0, '#7d5a37'); g.blob(0.98, 1.1, 0.09, 0.05, 0.05, 0.05, '#e9b44c', 0, 0); },
+  stairs(g) { for (let i = 0; i < 10; i++) g.box(1.7, 0.1, 0.36, 0, 0.3 * (i + 1) - 0.05, -1.5 + (i + 0.5) * 0.3, i % 2 ? '#b98a55' : '#c49763'); for (const x of [-0.85, 0.85]) g.quad(V(x, -0.1, -1.5), V(x, 2.7, 1.5), V(x, 3, 1.5), V(x, 0.2, -1.5), '#7d5a37').quad(V(x, 0.2, -1.5), V(x, 3, 1.5), V(x, 2.7, 1.5), V(x, -0.1, -1.5), '#7d5a37'); },
+  campfire(g) { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.blob(Math.cos(a) * 0.55, 0.08, Math.sin(a) * 0.55, 0.17, 0.14, 0.17, '#8f9599', 0.2, 0); } for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.cyl([Math.cos(a) * 0.42, 0.05, Math.sin(a) * 0.42], [-Math.cos(a) * 0.05, 0.5, -Math.sin(a) * 0.05], 0.07, 0.05, 5, '#6b4a30'); } },
+  catcher(g) { for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]]) g.cyl([x, 0, z], [x, 1.5, z], 0.06, 0.05, 5, '#8a6540'); const c = '#e6d7b2', m = V(0, 1.02, 0), q = [V(-0.75, 1.5, -0.75), V(0.75, 1.5, -0.75), V(0.75, 1.5, 0.75), V(-0.75, 1.5, 0.75)]; for (let i = 0; i < 4; i++) g.leaf(q[i], q[(i + 1) % 4], m, i % 2 ? c : '#d8c69d'); g.cyl([0, 0, 0], [0, 0.6, 0], 0.32, 0.38, 9, '#4c8893', '#26474e'); },
+  bed(g) { g.box(1.1, 0.24, 2.1, 0, 0.14, 0, '#8a6540').box(1, 0.16, 2, 0, 0.32, 0, '#e6d7b2').box(1.02, 0.12, 1.2, 0, 0.4, 0.36, '#c4533b').box(0.7, 0.14, 0.36, 0, 0.45, -0.75, '#f3ece0'); },
+  spikes(g) { for (let i = 0; i < 6; i++) { const x = -1.1 + i * 0.44; g.cyl([x, -0.1, 0.35], [x + 0.05, 1.15, -0.45], 0.08, 0, 5, '#c49763').cyl([x + 0.2, -0.1, -0.35], [x + 0.2, 1, 0.45], 0.08, 0, 5, '#b98a55'); } g.cyl([-1.3, 0.5, 0], [1.4, 0.5, 0], 0.08, 0.08, 6, '#7d5a37'); }
+};
+const HP = { floor: 160, wall: 140, metalwall: 420, door: 140, stairs: 140, campfire: 60, catcher: 60, bed: 60, spikes: 120 };
+const pieceMesh = (kind, p, mat = MAT.flat) => { const g = new Geo(17); PIECE_GEO[kind](g, p); const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = mat === MAT.flat; return m; };
+const Build = {
+  list: [], ghost: null, kind: null, rot: 0, ok: false, at: null, ghostMat: new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.45, depthWrite: false }),
+  start(kind) { this.stop(); this.kind = kind; this.ghost = pieceMesh(kind, null, this.ghostMat); if (kind === 'door') { const l = pieceMesh('leaf', null, this.ghostMat); l.position.x = -0.56; this.ghost.add(l); } scene.add(this.ghost); UI.build(true); },
+  stop() { if (this.ghost) { scene.remove(this.ghost); this.ghost.traverse(o => o.geometry && o.geometry.dispose()); } this.ghost = null; this.kind = null; UI.build(false); },
+  // where the player is pointing: the first ground or floor along the look ray, or a point 4.5 m ahead
+  // walks along the look ray and returns the first point that joins on to something already built
+  snapRay(kind) {
+    const d = camera.getWorldDirection(V()), p = camera.position.clone(), floors = this.list.filter(q => q.kind === 'floor'), walls = this.list.filter(q => /wall|door/.test(q.kind)); if (!floors.length && !walls.length) return null;
+    for (let t = 0; t < 36; t++) { p.addScaledVector(d, 0.14); if (p.y < heightAt(p.x, p.z) - 0.1) return null; const mx = (Math.floor(p.x / GRID) + 0.5) * GRID, mz = (Math.floor(p.z / GRID) + 0.5) * GRID;
+      if (kind === 'floor') { const ys = floors.filter(q => Math.abs(q.x - mx) + Math.abs(q.z - mz) < 3.1).map(q => q.y).concat(walls.filter(w => Math.abs(w.x - mx) + Math.abs(w.z - mz) < 1.6).map(w => w.y + 3)); if (ys.some(y => Math.abs(y - p.y) < 0.3 && !this.find('floor', mx, y, mz))) return p; }
+      else { const fx = p.x - mx, fz = p.z - mz, onX = Math.abs(fx) > Math.abs(fz); if (Math.max(Math.abs(fx), Math.abs(fz)) < 1.28) continue; const x = onX ? mx + Math.sign(fx) * 1.5 : mx, z = onX ? mz : mz + Math.sign(fz) * 1.5; if (floors.some(q => Math.abs(q.x - x) + Math.abs(q.z - z) < 1.6 && p.y > q.y - 0.5 && p.y < q.y + 3) && !walls.some(w => Math.abs(w.x - x) + Math.abs(w.z - z) < 0.1 && p.y > w.y - 0.5 && p.y < w.y + 3)) return p; } }
+    return null; },
+  aim() { const d = camera.getWorldDirection(V()), p = camera.position.clone(); for (let t = 0; t < 26; t++) { p.addScaledVector(d, 0.2); if (p.y <= heightAt(p.x, p.z)) return p; for (const c of Col.near(p.x, p.z)) if (c.flat && p.y <= c.y1 && p.y >= c.y0) { const [u, v] = Col.local(c, p.x, p.z); if (Math.abs(u) < c.hx && Math.abs(v) < c.hz) return p; } } return p; },
+  find(kind, x, y, z) { return this.list.find(q => (kind === 'any' || q.kind === kind) && Math.abs(q.x - x) < 0.1 && Math.abs(q.y - y) < 0.4 && Math.abs(q.z - z) < 0.1); },
+  place(kind) {   // works out position and turn for the ghost
+    const p = (/floor|wall|door/.test(kind) && this.snapRay(kind)) || this.aim(), cx = Math.floor(p.x / GRID), cz = Math.floor(p.z / GRID), mx = (cx + 0.5) * GRID, mz = (cz + 0.5) * GRID, walls = this.list.filter(q => /wall|door/.test(q.kind)), floors = this.list.filter(q => q.kind === 'floor'), best = (ys, def) => ys.length ? ys.reduce((a, b) => Math.abs(b - p.y) < Math.abs(a - p.y) ? b : a) : def;
+    if (kind === 'floor') { const near = floors.filter(q => Math.abs(q.x - mx) + Math.abs(q.z - mz) < 3.1), ys = near.map(q => q.y); for (const w of walls) if (Math.abs(w.x - mx) + Math.abs(w.z - mz) < 1.6) { ys.push(w.y + 3); } for (const s of this.list) if (s.kind === 'stairs' && Math.abs(s.x + Math.sin(s.ry) * 3 - mx) < 0.2 && Math.abs(s.z + Math.cos(s.ry) * 3 - mz) < 0.2) ys.push(s.y + 3);
+      let hi = -99; for (const a of [-1.4, 0, 1.4]) for (const b of [-1.4, 0, 1.4]) hi = Math.max(hi, heightAt(mx + a, mz + b)); const y = best(ys.filter(v => v > hi - 0.2 && !this.find('floor', mx, v, mz)), Math.round((hi + 0.25) * 2) / 2 + 0.05), roof = walls.some(w => Math.abs(w.x - mx) + Math.abs(w.z - mz) < 1.6 && Math.abs(w.y + 3 - y) < 0.2) || near.some(q => q.roof && Math.abs(q.y - y) < 0.1); return { x: mx, y, z: mz, ry: 0, roof, ok: !this.find('floor', mx, y, mz) && y - heightAt(mx, mz) < 14 }; }
+    if (/wall|door/.test(kind)) { const fx = p.x - mx, fz = p.z - mz, onX = Math.abs(fx) > Math.abs(fz), x = onX ? mx + Math.sign(fx) * 1.5 : mx, z = onX ? mz : mz + Math.sign(fz) * 1.5, ys = floors.filter(q => Math.abs(q.x - x) + Math.abs(q.z - z) < 1.6).map(q => q.y); for (const w of walls) if (Math.abs(w.x - x) + Math.abs(w.z - z) < 0.1) ys.push(w.y + 3); const free = ys.filter(v => !walls.some(w => Math.abs(w.x - x) + Math.abs(w.z - z) < 0.1 && Math.abs(w.y - v) < 0.5)); const y = best(free, heightAt(x, z) - 0.1); return { x, y, z, ry: onX ? Math.PI / 2 : 0, ok: !walls.some(w => Math.abs(w.x - x) + Math.abs(w.z - z) < 0.1 && Math.abs(w.y - y) < 2) }; }
+    if (kind === 'stairs') { const ry = Math.round((P.yaw + Math.PI) / (Math.PI / 2)) * Math.PI / 2 + this.rot * Math.PI / 2, y = best(floors.filter(q => Math.abs(q.x - mx) + Math.abs(q.z - mz) < 3.1).map(q => q.y), heightAt(mx, mz) + 0.05); return { x: mx, y, z: mz, ry, ok: !this.find('stairs', mx, y, mz) }; }
+    const y = Col.ground(p.x, p.z, p.y + 0.3), r = kind === 'spikes' ? 1 : 0.9; return { x: p.x, y, z: p.z, ry: P.yaw + this.rot * Math.PI / 4, ok: slopeAt(p.x, p.z) < 1.1 && !this.list.some(q => !/floor|wall|door|stairs/.test(q.kind) && Math.hypot(q.x - p.x, q.z - p.z) < r && Math.abs(q.y - y) < 1) && Math.hypot(p.x - Beacon.x, p.z - Beacon.z) > 3.4 && Math.hypot(p.x - P.x, p.z - P.z) > 0.9 };
+  },
+  update() { if (!this.kind) return; const rec = RECIPES.find(r => r.id === this.kind), a = this.at = this.place(this.kind); this.ok = a.ok && Inv.can(rec.cost); this.ghost.position.set(a.x, a.y, a.z); this.ghost.rotation.y = a.ry; this.ghostMat.color.set(this.ok ? 0x7dffb0 : 0xff6a55); },
+  commit() { const rec = RECIPES.find(r => r.id === this.kind); if (!this.ok) { Snd.play('deny'); UI.toast(Inv.can(rec.cost) ? 'No room there' : 'Not enough materials'); return; } Inv.pay(rec.cost); const a = this.at; this.add({ kind: this.kind, x: a.x, y: a.y, z: a.z, ry: a.ry, roof: a.roof }); Snd.play('build'); FX.burst(a.x, a.y + 0.3, a.z, 12, { color: '#d9c79a', speed: 2.5, size: 0.25, a: 0.5 }); G.built = (G.built || 0) + 1; if (!Inv.can(rec.cost)) this.stop(); },
+  add(p) {
+    p.hp = p.hp || HP[p.kind]; p.mesh = pieceMesh(p.kind, p); p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.y = p.ry; scene.add(p.mesh); p.cols = []; const own = { owner: p }, box = (w, d, y0, y1, o) => p.cols.push(Col.box(p.x, p.z, w, d, p.ry, p.y + y0, p.y + y1, Object.assign({}, own, o)));
+    switch (p.kind) {
+      case 'floor': box(3, 3, -FLOOR_T, 0, { flat: true }); break; case 'wall': case 'metalwall': box(3, 0.2, 0, WALL); break; case 'stairs': box(1.8, 3, 0, 3, { ramp: true }); break; case 'bed': box(1.1, 2.1, 0, 0.42); break; case 'catcher': box(1.2, 1.2, 0, 1.4); break; case 'spikes': box(2.6, 0.9, 0, 1); break; case 'campfire': p.cols.push(Col.circle(p.x, p.z, 0.35, p.y, p.y + 0.35, own)); break;
+      case 'door': for (const s of [-1.05, 1.05]) p.cols.push(Col.box(p.x + s * Math.cos(p.ry), p.z - s * Math.sin(p.ry), 0.9, 0.2, p.ry, p.y, p.y + WALL, own)); p.leafCol = Col.box(p.x, p.z, 1.2, 0.2, p.ry, p.y, p.y + WALL, own); p.cols.push(p.leafCol); p.leaf = pieceMesh('leaf', null); p.leaf.position.x = -0.56; p.mesh.add(p.leaf); this.swing(p, !!p.open); break;
+    }
+    if (p.kind === 'campfire') { if (p.fuel === undefined) { p.fuel = 130; } p.flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 6), new THREE.MeshBasicMaterial({ color: 0xffb24d, toneMapped: false })); p.flame.position.y = 0.5; p.mesh.add(p.flame); } if (p.kind === 'catcher' && p.water === undefined) p.water = 0.5; this.list.push(p); return p;
+  },
+  swing(p, open) { p.open = open; p.leaf.rotation.y = open ? 1.7 : 0; p.leafCol.off = open; },
+  hurt(p, d) { p.hp -= d; p.shake = 0.25; if (p.hp <= 0) this.remove(p, true); },
+  remove(p, smashed) { const i = this.list.indexOf(p); if (i < 0) return; this.list.splice(i, 1); p.cols.forEach(c => Col.remove(c)); scene.remove(p.mesh); p.mesh.traverse(o => o.geometry && o.geometry.dispose()); if (smashed) { Snd.play('chop'); FX.burst(p.x, p.y + 1, p.z, 22, { color: '#b98a55', speed: 4, size: 0.22, g: 9, life: 0.9 }); } },
+  clear() { this.stop(); while (this.list.length) this.remove(this.list[0]); },
+  lit(p) { return p.kind === 'campfire' && p.fuel > 0; },
+  nearFire(x, z, y) { let b = null, bd = 99; for (const p of this.list) if (this.lit(p)) { const d = Math.hypot(p.x - x, p.z - z) + Math.abs(p.y - y) * 0.6; if (d < bd) { bd = d; b = p; } } return [b, bd]; },
+  step(dt) {
+    for (const p of this.list) {
+      if (p.kind === 'campfire') { if (p.fuel > 0) { p.fuel -= dt; if (G.sea > p.y + 0.15) { p.fuel = 0; Snd.play('douse'); UI.toast('The sea put your fire out'); FX.burst(p.x, p.y + 0.5, p.z, 25, { color: '#dfe8ea', speed: 1.5, up: 4, size: 0.6, grow: 0.5, life: 1.6, a: 0.5 }); } if (p.cook > 0) { p.cook -= dt; if (p.cook <= 0) { Inv.add('cooked', p.cooking); p.cooking = 0; Snd.play('craft'); } }
+          if (Math.random() < dt * 22) FX.add(p.x + (Math.random() - 0.5) * 0.35, p.y + 0.35, p.z + (Math.random() - 0.5) * 0.35, { vy: 1.4 + Math.random(), color: Math.random() < 0.5 ? '#ffb347' : '#ff7a2e', size: 0.32, grow: -0.35, life: 0.7, a: 0.85, glow: 1.6 }); if (Math.random() < dt * 5) FX.add(p.x, p.y + 1.1, p.z, { vy: 1.1, vx: 0.4, color: '#6d6a68', size: 0.3, grow: 0.5, life: 2.4, a: 0.22 }); }
+        const on = p.fuel > 0; p.flame.visible = on; if (on) { const s = clamp(p.fuel / 60, 0.4, 1) * (0.85 + Math.sin(G.clock * 13 + p.x) * 0.12 + Math.random() * 0.1); p.flame.scale.set(s, s * (1 + Math.random() * 0.15), s); } }
+      if (p.kind === 'catcher') p.water = Math.min(4, p.water + dt / (HOUR * 3));
+      if (p.shake > 0) { p.shake -= dt; p.mesh.position.x = p.x + (p.shake > 0 ? (Math.random() - 0.5) * 0.08 : 0); }
+    }
+  }
+};
