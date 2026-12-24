@@ -1,9 +1,11 @@
 /* Fizz Kickers: the game object, teams, saved settings and controls. Everything runs on libs/game2d.
-   Design size 1600 x 900: the whole arena is always on screen, so any number of players can share it. */
+   The screen is 1600 x 900 units; the field is FW wide with its floor at FLOOR, and the camera (match.js) follows play. */
 'use strict';
 const { math, sound, touch, physics: P2, color: Col } = Game2D;
 const { clamp, lerp, damp, approach, angleDiff } = math;
-const W = 1600, H = 900, INK = '#25143a';
+const W = 1600, H = 900;                                  // the screen
+const FW = 3200, CX = FW / 2, CEIL = 92, FLOOR = 1480, FH = FLOOR + 100;   // the field: width, middle, ceiling, floor, picture height
+const INK = '#25143a';
 const TEAMS = [
   { name: 'GRAPE', color: '#a56bff', dark: '#5b2fa8', light: '#d9c2ff' },   // defends the left juicer
   { name: 'LIME', color: '#8ee04e', dark: '#3f8a2c', light: '#dcffb8' },    // defends the right juicer
@@ -60,5 +62,4 @@ sound.define('flip', () => { sound.tone(340, 0.18, { type: 'triangle', to: 880, 
 sound.define('fizz', () => sound.noise(0.12, { freq: 4200, to: 3000, filter: 'highpass', vol: 0.05 }));
 sound.define('burst', () => { sound.noise(0.35, { freq: 2600, to: 250, vol: 0.3 }); sound.tone(120, 0.3, { to: 45, vol: 0.3 }); });
 sound.define('bubble', () => sound.tone(620, 0.1, { to: 1240, vol: 0.12 }));
-sound.define('spring', () => sound.tone(150, 0.3, { type: 'square', to: 620, vol: 0.07, vibrato: { rate: 22, depth: 30 } }));
 sound.define('goal', () => { sound.noise(0.7, { freq: 1500, to: 150, vol: 0.35 }); sound.notes(['C5', 'E5', 'G5', ['C6', 0.5]], { step: 0.11, type: 'triangle' }); });

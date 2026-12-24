@@ -26,7 +26,7 @@ try {
     await step(40); let s = await st(); ok(s.scene === 'match', 'the menu starts a match', s.scene);
     await step(200); s = await st(); ok(s.user.state === 'play', 'the countdown finishes', s.user.state);
     // practice: controls
-    const practice = async a => { await ev(`FK.play({ mode: 'practice', arena: ${a} }), 1`); await step(5); await ev('FK.M.ball.x = 800, FK.M.ball.y = 300, 1'); };
+    const practice = async a => { await ev(`FK.play({ mode: 'practice', arena: ${a} }), 1`); await step(5); await ev('FK.M.ball.x = CX, FK.M.ball.y = 500, 1'); };
     const car = async () => (await st()).user.cars[0];
     await practice(1);
     if (phone) {
@@ -34,18 +34,21 @@ try {
       await ev("Game2D.debug.press('p1', 'a', 0, 0), 1"); await step(6); ok(!(await car()).ground, 'JUMP jumps'); await shot('play');
     } else {
       const k = page.keyboard;
-      await k.down('KeyA'); let top = 900, minX = 900; for (let i = 0; i < 60; i++) { await step(4); const c = await car(); top = Math.min(top, c.y); minX = Math.min(minX, c.x); } await k.up('KeyA');
-      ok(top < 640 && minX < 215, 'holding left drives up the wall', [top, minX]);
+      await k.down('KeyA'); let top = 9999, minX = 9999; for (let i = 0; i < 75; i++) { await step(4); const c = await car(); top = Math.min(top, c.y); minX = Math.min(minX, c.x); } await k.up('KeyA');
+      ok(top < 1000 && minX < 300, 'holding left drives up the wall', [top, minX]);
+      // the camera keeps the player on screen, and the arrow case (ball far away) draws without errors
+      await practice(0); await ev('FK.M.ball.x = FW - 400, 1'); await k.down('KeyA'); let seen = true; for (let i = 0; i < 20; i++) { await step(6); seen = seen && await ev('(()=>{const c=FK.M.cars[0],p=FK.g.camera.toScreen(c.x,c.y),v=FK.g.view;return p.x>v.x+60&&p.x<v.x+v.w-60&&p.y>v.y+60&&p.y<v.y+v.h-20})()'); } await k.up('KeyA');
+      ok(seen, 'the camera keeps you on screen'); await shot('far-ball');
       await practice(0); await step(20); let c0 = await car();
       await k.press('Space'); await step(6); let c = await car(); ok(c.y < c0.y - 25, 'jump', [c0.y, c.y]);
       await k.down('KeyD'); await k.press('Space'); await step(3); c = await car(); ok(c.vx > 420, 'jump again + direction flips', c); await k.up('KeyD');
-      await practice(0); await step(20); await k.press('Space'); await step(3); await k.down('KeyW'); await k.down('KeyK'); await step(50); c = await car(); ok(c.y < 480, 'fizz flies straight up', c); await k.up('KeyW'); await k.up('KeyK');
+      await practice(0); await step(20); await k.press('Space'); await step(3); await k.down('KeyW'); await k.down('KeyK'); await step(50); c = await car(); ok(c.y < c0.y - 340, 'fizz flies straight up', c); await k.up('KeyW'); await k.up('KeyK');
       await practice(0); await step(20); await ev('Object.assign(FK.M.ball, { x: FK.M.cars[0].x + 100, y: FK.M.cars[0].y - 20, vx: 0, vy: 0 }), 1'); await k.press('KeyL'); await step(2); ok((await ev('FK.M.ball.vx')) > 300, 'burst shoves the ball');
       // a driven ball ends up as a goal; overtime; results
       await ev("FK.play({ mode: 'solo', level: 0 }), 1"); await step(260);
-      await ev('Object.assign(FK.M.ball, { x: 1380, y: 560, vx: 900, vy: 0 }), 1'); await step(40); s = await st(); ok(s.user.score[0] === 1 && s.user.state === 'goal', 'a ball in the right juicer scores for Grape', s.user); await shot('goal');
+      await ev('Object.assign(FK.M.ball, { x: FW - 320, y: 890, vx: 900, vy: 0 }), 1'); await step(40); s = await st(); ok(s.user.score[0] === 1 && s.user.state === 'goal', 'a ball in the right juicer scores for Grape', s.user); await shot('goal');
       await step(420); await ev('FK.M.score = [1, 1], FK.M.left = 0.05, 1'); await step(10); ok(await ev('FK.M.overtime'), 'a tie goes to extra time');
-      await step(200); await ev('Object.assign(FK.M.ball, { x: 220, y: 560, vx: -900, vy: 0 }), 1'); await step(400); s = await st(); ok(s.user.state === 'over' && s.user.score[1] === 2, 'the next goal wins', s.user); await shot('over');
+      await step(200); await ev('Object.assign(FK.M.ball, { x: 320, y: 890, vx: -900, vy: 0 }), 1'); await step(400); s = await st(); ok(s.user.state === 'over' && s.user.score[1] === 2, 'the next goal wins', s.user); await shot('over');
       await k.press('Enter'); await step(30); s = await st(); ok(s.scene === 'match' && s.user.score[1] === 0, 'rematch', s.user);
       // two players on one keyboard
       await ev("FK.play({ mode: 'duel' }), 1"); await step(230); await k.down('KeyD'); await k.down('ArrowLeft'); await step(20); s = await st();
@@ -58,7 +61,7 @@ try {
             sim.setupMatch({ mode: 'demo', size: n % 2 + 1, level: 2, arena, minutes: 2, cars: [] }); const flip = n % 2;
             for (const c of M.cars) c.level = c.team === flip ? 2 : 0;
             for (let i = 0; i < 7200; i++) { FK.g.frame = i; sim.updateMatch(1 / 60); const b = M.ball;
-              if (!isFinite(b.x) || b.y > 860 || b.y < 80) bad++;
+              if (!isFinite(b.x) || b.y > FLOOR + 10 || b.y < 80) bad++;
               if (M.state === 'play' && Math.hypot(b.x - px, b.y - py) < 0.4) { if (++still > 600) { stuck++; still = 0; } } else still = 0; px = b.x; py = b.y; }
             tot[0] += M.score[flip]; tot[1] += M.score[1 - flip];
           }

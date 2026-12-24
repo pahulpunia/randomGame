@@ -17,6 +17,9 @@ An original game: its own name, vehicles, arenas, art and sounds.
 | Fizz: boost the way you point | K, X | G · period | B |
 | Burst: shockwave, costs 45 fizz | L, C | H · slash | X |
 
+The field is 3200 units wide, twice the screen. The camera follows you and leans toward the ball (both players and the ball
+with two on one screen); an arrow at the edge points to the ball when it is out of sight.
+
 Fizz refills while the wheels touch anything, and from bubbles (+35).
 
 ## Files
@@ -25,12 +28,12 @@ Fizz refills while the wheels touch anything, and from bubbles (+35).
 
 | File | What it does |
 | --- | --- |
-| `src/core.js` | The game object, teams, saved settings, controls, touch layout, sounds |
+| `src/core.js` | The game object, field size (`FW`, `CEIL`, `FLOOR`), teams, saved settings, controls, touch layout, sounds |
 | `src/arenas.js` | Arena outlines (left half as corners with radii, mirrored), backdrops, drawing |
 | `src/physics.js` | Ball, vehicles (driving on any surface, jump, flip, fizz, burst), collisions. Tuning constants at the top |
 | `src/vehicles.js` | The four vehicles' stats (`KINDS`) and pictures, and the tangerine |
 | `src/cpu.js` | Computer players; `LEVELS` holds the difficulty settings |
-| `src/match.js` | Kick-off, clock, goals, extra time, field and scoreboard drawing, results |
+| `src/match.js` | Kick-off, clock, goals, extra time, the camera (`aimCamera`), field and scoreboard drawing, results |
 | `src/ui.js` | Menu, start-up, and the `FK` test hook |
 
 `node "Fizz Kickers/test.mjs"` tests controls, match flow and computer matches in every arena. In the console:

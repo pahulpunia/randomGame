@@ -1,28 +1,28 @@
-/* The three arenas: open fields with big goals and curved corners you can drive up. Each is the left half of its outline
-   as [x, y, corner radius], from the top middle to the bottom middle; the right half is mirrored. The goal pocket is the
-   part of the outline left of GOAL_X; `goal` is its top and bottom. `bubbles` are fizz pick-ups.
-   Optional: `islands` (solid shapes inside, same corner lists) and `springs` ([x, half width] bouncy floor pads). */
+/* The three arenas: big open fields with tall goals and curved corners you can drive up. Each is the left half of its
+   outline as [x, y, corner radius], from the top middle to the bottom middle; the right half is mirrored. The goal pocket
+   is the part of the outline left of GOAL_X; `goal` is its top and bottom. `bubbles` are fizz pick-ups. */
 'use strict';
-const GOAL_X = 170, GOAL_BACK = 36;
+const GOAL_X = 240, GOAL_BACK = 50;
+const goalHalf = (y0, y1) => [[GOAL_X, y0, 14], [GOAL_BACK, y0, 60], [GOAL_BACK, y1, 60]];
 const ARENAS = [
   {
-    id: 'counter', name: 'Kitchen Stadium', blurb: 'Big raised goals with a ramp up to each',
-    half: [[GOAL_X, 92, 170], [GOAL_X, 375, 12], [GOAL_BACK, 375, 46], [GOAL_BACK, 705, 46], [GOAL_X, 705, 12], [GOAL_X, 850, 230]],
-    goal: [375, 705], bubbles: [[800, 170], [330, 250], [470, 806]], rim: '#ffe3b0', wall: '#4a2545', scene: sceneKitchen,
+    id: 'counter', name: 'Kitchen Stadium', blurb: 'Tall raised goals with a ramp up to each',
+    half: [[GOAL_X, CEIL, 300], ...goalHalf(650, 1130), [GOAL_X, 1130, 14], [GOAL_X, FLOOR, 330]],
+    goal: [650, 1130], bubbles: [[CX, 300], [CX, 1436], [480, 420], [640, 1436], [1080, 860], [1180, 1436]], rim: '#ffe3b0', wall: '#4a2545', scene: sceneKitchen,
   },
   {
     id: 'tub', name: 'Bathhouse Bowl', blurb: 'Huge round corners and high goals',
-    half: [[GOAL_X, 92, 210], [GOAL_X, 300, 12], [GOAL_BACK, 300, 46], [GOAL_BACK, 610, 46], [GOAL_X, 610, 12], [GOAL_X, 850, 400]],
-    goal: [300, 610], bubbles: [[800, 806], [800, 170], [420, 450]], rim: '#ffffff', wall: '#24506b', scene: sceneBath,
+    half: [[GOAL_X, CEIL, 390], ...goalHalf(520, 980), [GOAL_X, 980, 14], [GOAL_X, FLOOR, 460]],
+    goal: [520, 980], bubbles: [[CX, 1436], [CX, 240], [760, 1436], [560, 900], [1100, 560], [1240, 1100]], rim: '#ffffff', wall: '#24506b', scene: sceneBath,
   },
   {
     id: 'attic', name: 'Attic Arena', blurb: 'Floor-level goals under a sloping roof',
-    half: [[800, 92, 500], [GOAL_X, 250, 150], [GOAL_X, 545, 12], [GOAL_BACK, 545, 46], [GOAL_BACK, 850, 60]],
-    goal: [545, 850], bubbles: [[800, 190], [330, 400], [560, 806]], rim: '#e8b878', wall: '#3a2230', scene: sceneAttic,
+    half: [[CX, CEIL, 900], [GOAL_X, 420, 260], [GOAL_X, 1030, 14], [GOAL_BACK, 1030, 60], [GOAL_BACK, FLOOR, 70]],
+    goal: [1030, FLOOR], bubbles: [[CX, 320], [CX, 1000], [480, 760], [700, 1436], [1080, 620], [1240, 1436]], rim: '#e8b878', wall: '#3a2230', scene: sceneAttic,
   },
 ];
 
-const mirrorX = x => W - x;
+const mirrorX = x => FW - x;
 function roundPoly(pts) {              // [x, y, r] corners -> a smooth closed list of [x, y]
   const out = [], n = pts.length;
   for (let i = 0; i < n; i++) {
@@ -52,15 +52,13 @@ function insidePoly(poly, x, y) {
   return c;
 }
 for (const a of ARENAS) {
-  const other = a.half.filter(p => p[0] !== 800).reverse().map(p => [mirrorX(p[0]), p[1], p[2]]);
+  const other = a.half.filter(p => p[0] !== CX).reverse().map(p => [mirrorX(p[0]), p[1], p[2]]);
   a.poly = roundPoly([...a.half, ...other]);
-  a.isles = (a.islands || []).map(roundPoly);
-  a.segs = [a.poly, ...a.isles].flatMap(segments);
-  a.pads = (a.springs || []).flatMap(([x, w]) => [{ x, w, t: 0 }, { x: mirrorX(x), w, t: 0 }]);
-  a.spots = a.bubbles.flatMap(([x, y]) => x === 800 ? [[x, y]] : [[x, y], [mirrorX(x), y]]);
+  a.segs = segments(a.poly);
+  a.spots = a.bubbles.flatMap(([x, y]) => x === CX ? [[x, y]] : [[x, y], [mirrorX(x), y]]);
 }
 
-/* ---------- backdrops (drawn once into a cached layer) ---------- */
+/* ---------- backdrops (drawn once into a cached layer; the scenes are 1600 x 900 pictures, shown at double size) ---------- */
 const flat = (fill, alpha) => ({ fill, stroke: null, alpha });
 function sceneKitchen() {
   d.rect(0, 0, W, H, flat(d.linear(0, 90, 0, 850, '#bfe9e2', '#8fcfd0')));
@@ -100,52 +98,47 @@ function sceneAttic() {
 }
 // The pitch, painted over every backdrop: a crowd along the back, tinted halves, the centre line and circle, goal areas
 function pitch(a) {
-  const r = Game2D.rng(a.id), [y0, y1] = a.goal;
-  for (let row = 0; row < 3; row++) {
-    d.rect(0, 672 + row * 46, W, 60, flat(Col.mix(a.wall, '#ffffff', 0.1 + row * 0.07), 0.92));
-    for (let x = 20 + row * 17; x < W; x += 46) {
-      const cx = x + r() * 10, cy = 672 + row * 46 - r() * 7, c = r() < 0.2 ? '#ffd27a' : TEAMS[x < 800 ? 0 : 1][r() < 0.5 ? 'color' : 'light'];
-      d.circle(cx, cy, 16, flat(Col.mix(c, a.wall, 0.42))); for (const e of [-5, 5]) d.circle(cx + e, cy - 3, 2.6, flat(INK, 0.7));
+  const r = Game2D.rng(a.id), [y0, y1] = a.goal, top = FLOOR - 340, rows = 6;
+  for (let row = 0; row < rows; row++) {
+    d.rect(0, top + row * 48, FW, 60, flat(Col.mix(a.wall, '#ffffff', 0.08 + row * 0.04), 0.94));
+    for (let x = 20 + (row % 3) * 17; x < FW; x += 50) {
+      const cx = x + r() * 12, cy = top + row * 48 - r() * 8, c = r() < 0.2 ? '#ffd27a' : TEAMS[x < CX ? 0 : 1][r() < 0.5 ? 'color' : 'light'];
+      d.circle(cx, cy, 17, flat(Col.mix(c, a.wall, 0.76))); for (const e of [-5, 5]) d.circle(cx + e, cy - 3, 2.6, flat(INK, 0.4));
     }
   }
-  d.rect(0, 796, W, 60, flat(Col.mix(a.wall, INK, 0.35)));
-  d.rect(0, 0, 800, H, flat(d.linear(GOAL_X, 0, 800, 0, Col.alpha(TEAMS[0].color, 0.34), Col.alpha(TEAMS[0].color, 0))));
-  d.rect(800, 0, 800, H, flat(d.linear(800, 0, W - GOAL_X, 0, Col.alpha(TEAMS[1].color, 0), Col.alpha(TEAMS[1].color, 0.34))));
-  const line = { stroke: 'rgba(255,255,255,0.5)', lw: 6 };
-  d.line(800, 80, 800, 850, line.stroke, 6); d.circle(800, 450, 125, line); d.circle(800, 450, 11, flat('#ffffff', 0.7));
-  for (const t of [0, 1]) d.arc(t ? W - GOAL_X : GOAL_X, (y0 + y1) / 2, (y1 - y0) / 2 + 25, t ? Math.PI / 2 : -Math.PI / 2, t ? Math.PI * 1.5 : Math.PI / 2, line);
+  d.rect(0, FLOOR - 60, FW, 160, flat(Col.mix(a.wall, INK, 0.35)));
+  d.rect(0, 0, CX, FH, flat(d.linear(GOAL_X, 0, CX, 0, Col.alpha(TEAMS[0].color, 0.36), Col.alpha(TEAMS[0].color, 0))));
+  d.rect(CX, 0, CX, FH, flat(d.linear(CX, 0, FW - GOAL_X, 0, Col.alpha(TEAMS[1].color, 0), Col.alpha(TEAMS[1].color, 0.36))));
+  const line = { stroke: 'rgba(255,255,255,0.5)', lw: 9 }, my = (CEIL + FLOOR) / 2;
+  d.line(CX, CEIL - 10, CX, FLOOR, line.stroke, 9); d.circle(CX, my, 230, line); d.circle(CX, my, 17, flat('#ffffff', 0.7));
+  // lines a quarter of the way in, so you can tell how fast you are going and where you are
+  for (const x of [CX - 680, CX + 680]) d.line(x, CEIL - 10, x, FLOOR, 'rgba(255,255,255,0.22)', 7);
+  for (const t of [0, 1]) d.arc(t ? FW - GOAL_X : GOAL_X, (y0 + y1) / 2, (y1 - y0) / 2 + 45, t ? Math.PI / 2 : -Math.PI / 2, t ? Math.PI * 1.5 : Math.PI / 2, line);
 }
 function tracePoly(ctx, poly) { ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); }
 function strokePoly(ctx, poly, col, lw) { tracePoly(ctx, poly); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
 
 const arenaLayers = {};
 function arenaLayer(a) {
-  return arenaLayers[a.id] || (arenaLayers[a.id] = g.cache(W, H, (dd, ctx) => {
+  return arenaLayers[a.id] || (arenaLayers[a.id] = Game2D.canvasImage(FW, FH, (dd, ctx) => {
     const keep = d.ctx; d.ctx = ctx;
     ctx.save(); tracePoly(ctx, a.poly); ctx.clip();
-    a.scene(); pitch(a);
+    ctx.save(); ctx.translate(0, -110); ctx.scale(2, 2); a.scene(); ctx.restore();
+    pitch(a);
     for (const t of [0, 1]) {            // juicer pockets
-      const [y0, y1] = a.goal, x = t ? W - GOAL_X : 0;
-      d.rect(x, y0, GOAL_X, y1 - y0, flat(t ? d.linear(W - GOAL_X, 0, W - GOAL_BACK, 0, TEAMS[1].color, TEAMS[1].dark) : d.linear(GOAL_X, 0, GOAL_BACK, 0, TEAMS[0].color, TEAMS[0].dark)));
-      d.rect(t ? W - GOAL_X - 5 : GOAL_X - 5, y0, 10, y1 - y0, flat('#ffffff', 0.85));     // the goal line
-      const cx = t ? W - 44 : 44, s = t ? -1 : 1, cy = (y0 + y1) / 2;      // the ridged cone in the back
-      for (let i = -3; i <= 3; i++) d.poly([[cx, cy + i * 36 - 18], [cx + s * (84 - Math.abs(i) * 17), cy + i * 14], [cx, cy + i * 36 + 18]], flat(i % 2 ? '#ffffff' : TEAMS[t].light, 0.55));
+      const [y0, y1] = a.goal, x = t ? FW - GOAL_X : 0;
+      d.rect(x, y0, GOAL_X, y1 - y0, flat(t ? d.linear(FW - GOAL_X, 0, FW - GOAL_BACK, 0, TEAMS[1].color, TEAMS[1].dark) : d.linear(GOAL_X, 0, GOAL_BACK, 0, TEAMS[0].color, TEAMS[0].dark)));
+      d.rect(t ? FW - GOAL_X - 7 : GOAL_X - 7, y0, 14, y1 - y0, flat('#ffffff', 0.85));     // the goal line
+      const cx = t ? FW - 58 : 58, s = t ? -1 : 1, cy = (y0 + y1) / 2;      // the ridged cone in the back
+      for (let i = -3; i <= 3; i++) d.poly([[cx, cy + i * 54 - 27], [cx + s * (125 - Math.abs(i) * 25), cy + i * 20], [cx, cy + i * 54 + 27]], flat(i % 2 ? '#ffffff' : TEAMS[t].light, 0.55));
     }
     ctx.restore();
-    strokePoly(ctx, a.poly, INK, 22); strokePoly(ctx, a.poly, a.rim, 11);
-    for (const isle of a.isles) {
-      tracePoly(ctx, isle); ctx.fillStyle = '#ffb3cf'; ctx.fill(); strokePoly(ctx, isle, INK, 6);
-    }
+    strokePoly(ctx, a.poly, INK, 30); strokePoly(ctx, a.poly, a.rim, 15);
     d.ctx = keep;
   }));
 }
-function drawArena(a, t) {
-  const v = g.view;
-  d.rect(v.x - 40, v.y - 40, v.w + 80, v.h + 80, flat(a.wall));
-  d.cached(arenaLayer(a), 0, 0);
-  for (const p of a.pads) {
-    const h = 12 + p.t * 34;
-    for (const k of [-0.6, 0, 0.6]) d.lines([[p.x + k * p.w - 9, 850], [p.x + k * p.w + 9, 850 - h * 0.35], [p.x + k * p.w - 9, 850 - h * 0.7], [p.x + k * p.w, 850 - h]], '#d7dbe8', 5);
-    d.rrect(p.x - p.w, 850 - h - 10, p.w * 2, 13, 6, '#ff6f91');
-  }
+function drawArena(a) {                  // inside the camera
+  const v = g.camera.view;
+  d.rect(v.x - 80, v.y - 80, v.w + 160, v.h + 160, flat(a.wall));
+  d.ctx.drawImage(arenaLayer(a), 0, 0, FW, FH);
 }

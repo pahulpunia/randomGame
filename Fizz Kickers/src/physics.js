@@ -2,12 +2,12 @@
    arena's line segments. On any surface (floor, wall, ceiling) the wheels stick, so vehicles drive up the curves.
    Runs 4 small steps per frame so nothing passes through a wall. */
 'use strict';
-const SUB = 4, GRAV = 1050, BALL_R = 37, BALL_GRAV = 640, BALL_MAX = 1500;
+const SUB = 4, GRAV = 1050, BALL_R = 37, BALL_GRAV = 640, BALL_MAX = 1650;
 const HALF_L = 41, HALF_H = 21, INERTIA = 1500;
 const HULL = [{ x: -25, y: 10, r: 13, wheel: true }, { x: 25, y: 10, r: 13, wheel: true }, { x: -26, y: -9, r: 13 }, { x: 26, y: -9, r: 13 }];
 const BURST_COST = 45, BURST_R = 190;
 
-function newBall() { return { x: 800, y: 380, vx: 0, vy: 0, r: BALL_R, rot: 0, w: 0, squash: 0, hidden: false, last: null }; }
+function newBall() { return { x: CX, y: FLOOR - 470, vx: 0, vy: 0, r: BALL_R, rot: 0, w: 0, squash: 0, hidden: false, last: null }; }
 
 // All the segments a circle touches: calls fn(nx, ny, depth)
 function touchSegs(segs, x, y, r, fn) {
@@ -23,10 +23,10 @@ function touchSegs(segs, x, y, r, fn) {
 }
 function keepInside(b, arena) {        // last resort if something is squeezed through a wall
   if (insidePoly(arena.poly, b.x, b.y)) return;
-  let best = 1e9, bx = 800, by = 400;
+  let best = 1e9, bx = CX, by = FLOOR - 450;
   for (const s of arena.segs) { const dx = s.x2 - s.x1, dy = s.y2 - s.y1, k = clamp(((b.x - s.x1) * dx + (b.y - s.y1) * dy) / (dx * dx + dy * dy || 1)), x = s.x1 + dx * k, y = s.y1 + dy * k, q = Math.hypot(b.x - x, b.y - y); if (q < best) { best = q; bx = x; by = y; } }
-  const l = Math.hypot(800 - bx, 450 - by) || 1;
-  b.x = bx + (800 - bx) / l * 40; b.y = by + (450 - by) / l * 40; b.vx *= 0.3; b.vy *= 0.3;
+  const my = (CEIL + FLOOR) / 2, l = Math.hypot(CX - bx, my - by) || 1;
+  b.x = bx + (CX - bx) / l * 40; b.y = by + (my - by) / l * 40; b.vx *= 0.3; b.vy *= 0.3;
 }
 
 function stepBall(b, dt, arena, onHit) {
@@ -44,9 +44,7 @@ function stepBall(b, dt, arena, onHit) {
       if (onHit && vn < -120) onHit(-vn);
     }
   });
-  for (const p of arena.pads) if (b.y + b.r > 838 && Math.abs(b.x - p.x) < p.w + 8 && b.vy > -200) { b.vy = -880; if (onHit) springPop(p); }
 }
-function springPop(p) { p.t = 1; sound.play('spring'); }
 
 /* ---------- vehicles ---------- */
 function newCar(o) {
@@ -86,7 +84,7 @@ function controlCar(c, inp, dt, arena) {
       c.w = damp(c.w, clamp(angleDiff(Math.atan2(n.y, n.x), Math.atan2(inp.y, inp.x)) * 13, -9.5, 9.5), 22, dt);
       // flying upside down: roll over so the wheels point down again (not when reaching for the ceiling)
       const upY = -Math.cos(c.a);
-      c.upsideT = upY > 0.35 && Math.abs(n.x) > 0.35 && !(c.y < 230 && c.vy < 0) ? c.upsideT + dt : 0;
+      c.upsideT = upY > 0.35 && Math.abs(n.x) > 0.35 && !(c.y < CEIL + 220 && c.vy < 0) ? c.upsideT + dt : 0;
       if (c.upsideT > 0.16) { c.a += Math.PI; c.face = -c.face; c.turn = c.face; c.roll = -1; c.upsideT = 0; }
     } else {
       c.w = damp(c.w, 0, 3, dt);
@@ -161,7 +159,6 @@ function stepCar(c, dt, arena) {
       else if (!h.wheel) c.w += angleDiff(c.a, Math.atan2(nx, -ny)) * 40 * dt;       // on its roof: tip back over
     });
   }
-  for (const p of arena.pads) if (c.y > 850 - 42 && Math.abs(c.x - p.x) < p.w && c.vy > -250) { c.vy = -900; c.grounded = false; c.noStick = 0.2; c.touch = 0; c.airLeft = true; springPop(p); }
 }
 
 function hitBall(c, b) {
@@ -226,5 +223,4 @@ function stepWorld(cars, ball, dt, arena) {
   }
   if (!ball.hidden) keepInside(ball, arena);
   ball.squash = damp(ball.squash, 0, 10, dt);
-  for (const p of arena.pads) p.t = damp(p.t, 0, 7, dt);
 }
