@@ -67,6 +67,11 @@ const TOUCH = {
     : [{ type: 'area', action: 'left', label: labels ? labels[0] : '◀', region: [0, 0, 0.5, 1] }, { type: 'area', action: 'right', label: labels ? labels[1] : '▶', region: [0.5, 0, 0.5, 1] }],
   // two halves that are always the player's own left and right (answers, turning)
   two: (labels = ['', '']) => () => [{ type: 'area', action: 'left', label: labels[0], region: [0, 0, 0.5, 1] }, { type: 'area', action: 'right', label: labels[1], region: [0.5, 0, 0.5, 1] }],
+  // four pads on the player's own side: left and right thirds, and the middle split into far (up) and near (down)
+  pads: () => () => [
+    { type: 'area', action: 'left', label: '', region: [0, 0, 0.33, 1] }, { type: 'area', action: 'right', label: '', region: [0.67, 0, 0.33, 1] },
+    { type: 'area', action: 'up', label: '', region: [0.33, 0, 0.34, 0.5] }, { type: 'area', action: 'down', label: '', region: [0.33, 0.5, 0.34, 0.5] },
+  ],
 };
 
 /* ---------------- input: the same for keys, gamepads, touch and the computer ---------------- */
@@ -78,7 +83,8 @@ const SEATS = [null, null];      // null = a person, 0 / 1 / 2 = the computer at
 // Every step each player's input is one of these. x, y: a direction in arena units (-1..1). a / b: held,
 // ap / bp: pressed this step, ar: released this step. lp / rp: the player's own left / right pressed (answers),
 // tl / tr: the touch left / right halves pressed (turning), drag: where the player's finger is, in arena units.
-const blankInput = () => ({ x: 0, y: 0, a: false, ap: false, ar: false, b: false, bp: false, lp: false, rp: false, tl: false, tr: false, any: false, drag: null, keys: false });
+// l / r: the player's own left / right held (steering); upp / dnp: up / down pressed (pads).
+const blankInput = () => ({ x: 0, y: 0, a: false, ap: false, ar: false, b: false, bp: false, lp: false, rp: false, l: false, r: false, upp: false, dnp: false, tl: false, tr: false, any: false, drag: null, keys: false });
 function readHuman(i, cfg = {}) {
   const t = g.controller('touch:p' + (i + 1)), k = g.controller(i ? 'ff2' : 'ff1'), p = g.controller('pad' + i);
   const I = blankInput();
@@ -95,6 +101,8 @@ function readHuman(i, cfg = {}) {
   I.a = all.some(c => c.down('a')); I.ap = all.some(c => c.pressed('a')); I.ar = all.some(c => c.released('a')) && !I.a;
   I.b = all.some(c => c.down('b')); I.bp = all.some(c => c.pressed('b'));
   I.lp = all.some(c => c.pressed('left')); I.rp = all.some(c => c.pressed('right'));
+  I.l = all.some(c => c.down('left')); I.r = all.some(c => c.down('right'));
+  I.upp = all.some(c => c.pressed('up')); I.dnp = all.some(c => c.pressed('down'));
   I.tl = t.pressed('left'); I.tr = t.pressed('right');
   I.any = all.some(c => c.any()); I.tap = t.any();
   I.keys = k.active || p.active;

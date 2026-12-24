@@ -100,7 +100,7 @@ const pick = {
   pausable: false,
   enter() { CUR = 'pick'; setZones(null); UI.focus = Math.max(0, GAMES.findIndex(gm => gm.id === TOUR.last)); },
   layout() {
-    const v = g.view, land = LAYOUT.land, cols = land ? 4 : 3, rows = Math.ceil(GAMES.length / cols);
+    const v = g.view, land = LAYOUT.land, cols = land ? (GAMES.length > 12 ? 6 : 4) : 3, rows = Math.ceil(GAMES.length / cols);
     const top = v.y + (land ? 74 : 120), gap = 12, cw = Math.min(land ? 205 : 160, (v.w - 30 - gap * (cols - 1)) / cols), ch = Math.min(land ? 128 : 170, (v.h - (top - v.y) - 30 - gap * (rows - 1)) / rows);
     const x0 = v.x + (v.w - cols * cw - (cols - 1) * gap) / 2;
     const cards = GAMES.map((gm, k) => ({ x: x0 + (k % cols) * (cw + gap), y: top + ((k / cols) | 0) * (ch + gap), w: cw, h: ch, gm, click: () => startSingle(gm.id) }));
@@ -281,7 +281,8 @@ const cover = {
     d.rect(x0, y0, W, H, { fill: d.linear(x0, y0, x0 + W, y0 + H, '#5aa2ff', '#1c4fb0'), stroke: null });
     d.poly([[top, y0], [x0 + W, y0], [x0 + W, y0 + H], [bot, y0 + H]], { fill: d.linear(x0 + W, y0, mx, y0 + H, '#ff7b88', '#a11d2d'), stroke: null });
     ctx.save(); ctx.globalAlpha = 0.28;
-    GAMES.forEach((gm, k) => { const row = k % 2, col = k >> 1; gm.icon(x0 + W * (0.08 + col * 0.168), y0 + (row ? H * 0.9 : H * 0.11), 30); });
+    const cols = Math.ceil(GAMES.length / 2), gap = 0.84 / Math.max(1, cols - 1), isz = Math.min(30, W * gap * 0.3);
+    GAMES.forEach((gm, k) => { const row = k % 2, col = k >> 1; gm.icon(x0 + W * (0.08 + col * gap), y0 + (row ? H * 0.9 : H * 0.11), isz); });
     ctx.restore();
     // a zigzag spark where the two sides meet
     const zz = []; for (let k = 0; k <= 12; k++) { const t = k / 12; zz.push([lerp(top, bot, t) + (k % 2 ? 16 : -16), y0 + H * t]); }

@@ -2910,6 +2910,11 @@ const TOUCH = {
     : [{ type: 'area', action: 'left', label: labels ? labels[0] : '◀', region: [0, 0, 0.5, 1] }, { type: 'area', action: 'right', label: labels ? labels[1] : '▶', region: [0.5, 0, 0.5, 1] }],
   // two halves that are always the player's own left and right (answers, turning)
   two: (labels = ['', '']) => () => [{ type: 'area', action: 'left', label: labels[0], region: [0, 0, 0.5, 1] }, { type: 'area', action: 'right', label: labels[1], region: [0.5, 0, 0.5, 1] }],
+  // four pads on the player's own side: left and right thirds, and the middle split into far (up) and near (down)
+  pads: () => () => [
+    { type: 'area', action: 'left', label: '', region: [0, 0, 0.33, 1] }, { type: 'area', action: 'right', label: '', region: [0.67, 0, 0.33, 1] },
+    { type: 'area', action: 'up', label: '', region: [0.33, 0, 0.34, 0.5] }, { type: 'area', action: 'down', label: '', region: [0.33, 0.5, 0.34, 0.5] },
+  ],
 };
 
 /* ---------------- input: the same for keys, gamepads, touch and the computer ---------------- */
@@ -2921,7 +2926,8 @@ const SEATS = [null, null];      // null = a person, 0 / 1 / 2 = the computer at
 // Every step each player's input is one of these. x, y: a direction in arena units (-1..1). a / b: held,
 // ap / bp: pressed this step, ar: released this step. lp / rp: the player's own left / right pressed (answers),
 // tl / tr: the touch left / right halves pressed (turning), drag: where the player's finger is, in arena units.
-const blankInput = () => ({ x: 0, y: 0, a: false, ap: false, ar: false, b: false, bp: false, lp: false, rp: false, tl: false, tr: false, any: false, drag: null, keys: false });
+// l / r: the player's own left / right held (steering); upp / dnp: up / down pressed (pads).
+const blankInput = () => ({ x: 0, y: 0, a: false, ap: false, ar: false, b: false, bp: false, lp: false, rp: false, l: false, r: false, upp: false, dnp: false, tl: false, tr: false, any: false, drag: null, keys: false });
 function readHuman(i, cfg = {}) {
   const t = g.controller('touch:p' + (i + 1)), k = g.controller(i ? 'ff2' : 'ff1'), p = g.controller('pad' + i);
   const I = blankInput();
@@ -2938,6 +2944,8 @@ function readHuman(i, cfg = {}) {
   I.a = all.some(c => c.down('a')); I.ap = all.some(c => c.pressed('a')); I.ar = all.some(c => c.released('a')) && !I.a;
   I.b = all.some(c => c.down('b')); I.bp = all.some(c => c.pressed('b'));
   I.lp = all.some(c => c.pressed('left')); I.rp = all.some(c => c.pressed('right'));
+  I.l = all.some(c => c.down('left')); I.r = all.some(c => c.down('right'));
+  I.upp = all.some(c => c.pressed('up')); I.dnp = all.some(c => c.pressed('down'));
   I.tl = t.pressed('left'); I.tr = t.pressed('right');
   I.any = all.some(c => c.any()); I.tap = t.any();
   I.keys = k.active || p.active;
@@ -4483,6 +4491,734 @@ defineGame({
 });
 </script>
 <script>
+/* ===== Face-Off Fiesta/src/games/laps.js ===== */
+'use strict';
+/* TURBO LAPS: two little cars on an oval track. The gas is always on: just steer. First to drive two laps wins the
+   race; best of three, and the cars swap lanes every race. */
+const LP = { cx: AW / 2, top: 290, bot: 670, rIn: 112, rOut: 236, car: 16, max: 560, accel: 620, turn: 3.9, laps: 2 };
+LP.rc = (LP.rIn + LP.rOut) / 2; LP.hs = (LP.bot - LP.top) / 2; LP.mid = (LP.top + LP.bot) / 2;
+LP.len = 4 * LP.hs + TAU * LP.rc;
+// The track is every point between rIn and rOut away from its "spine", the line x = cx from y = top to y = bot.
+// lapS: how far along the centre line a point is (0 = the start line on the left straight, growing clockwise)
+function lapS(x, y) {
+  const { cx, top, bot, rc, hs, mid, len } = LP;
+  if (y < top) return hs + rc * (Math.atan2(y - top, x - cx) + Math.PI);
+  if (y > bot) return 3 * hs + rc * Math.PI + rc * Math.atan2(y - bot, x - cx);
+  return x < cx ? (mid - y + len) % len : hs + rc * Math.PI + (y - top);
+}
+// the point a distance s along the track, r away from the spine (r = rc is the centre line)
+function lapPoint(s, r = LP.rc) {
+  const { cx, top, bot, rc, hs, mid, len } = LP;
+  s = ((s % len) + len) % len;
+  if (s < hs) return { x: cx - r, y: mid - s };
+  s -= hs;
+  if (s < rc * Math.PI) { const f = -Math.PI + s / rc; return { x: cx + r * Math.cos(f), y: top + r * Math.sin(f) }; }
+  s -= rc * Math.PI;
+  if (s < 2 * hs) return { x: cx + r, y: top + s };
+  s -= 2 * hs;
+  if (s < rc * Math.PI) { const f = s / rc; return { x: cx + r * Math.cos(f), y: bot + r * Math.sin(f) }; }
+  return { x: cx - r, y: bot - (s - rc * Math.PI) };
+}
+defineGame({
+  id: 'laps', name: 'Turbo Laps', color: '#ff5d8f', bg: '#4f9a43', first: 2,
+  how: 'The gas is always on: just steer! First to drive two laps wins the race. Best of three.',
+  hint: { touch: 'Hold the left or right side to steer', keys: (i) => 'Steer with ' + KEYS[i].lr },
+  input: { touch: TOUCH.two(['◀', '▶']) },
+  start(M) { M.s = { cars: [], cpu: [{}, {}] }; this.round(M); },
+  round(M) {
+    const s = M.s, swap = (M.sc[0] + M.sc[1]) % 2 === 1;
+    s.cars = [0, 1].map(i => {
+      const outer = (i === 0) !== swap, x = outer ? LP.cx - LP.rOut + 34 : LP.cx - LP.rIn - 34;
+      const y = LP.mid + (outer ? -18 : 40);   // a small head start on the longer outside lane
+      const c = { x, y, a: -Math.PI / 2, v: 0, s: lapS(x, y), prog: 0, bump: 0, flash: 0, note: '' };
+      c.prog = c.s > LP.len / 2 ? c.s - LP.len : c.s;
+      return c;
+    });
+  },
+  update(M, dt) {
+    const s = M.s;
+    s.cars.forEach(c => { c.bump = Math.max(0, c.bump - dt); c.flash = Math.max(0, c.flash - dt); });
+    if (!M.live) return;
+    s.cars.forEach((c, i) => {
+      const I = M.in[i], steer = (I.r ? 1 : 0) - (I.l ? 1 : 0);
+      c.a += steer * LP.turn * dt * clamp(c.v / 260, 0.4, 1);
+      const top = LP.max * (steer ? 0.94 : 1);
+      c.v = c.v < top ? Math.min(top, c.v + LP.accel * dt) : Math.max(top, c.v - LP.accel * dt);
+      c.x += Math.cos(c.a) * c.v * dt; c.y += Math.sin(c.a) * c.v * dt;
+      // the kerbs: slide along them and lose speed, more for a head-on hit
+      const qy = clamp(c.y, LP.top, LP.bot), dx = c.x - LP.cx, dy = c.y - qy, dist = Math.hypot(dx, dy) || 1;
+      const outside = dist > LP.rOut - LP.car, inside = dist < LP.rIn + LP.car;
+      if (outside || inside) {
+        const lim = outside ? LP.rOut - LP.car : LP.rIn + LP.car, nx = dx / dist, ny = dy / dist;
+        c.x = LP.cx + nx * lim; c.y = qy + ny * lim;
+        const into = Math.max(0, (Math.cos(c.a) * nx + Math.sin(c.a) * ny) * (outside ? 1 : -1));
+        let tx = -ny, ty = nx;
+        if (Math.cos(c.a) * tx + Math.sin(c.a) * ty < 0) { tx = -tx; ty = -ty; }
+        c.a += angleDiff(c.a, Math.atan2(ty, tx)) * 0.6;
+        c.v *= (1 - 0.55 * into) * Math.exp(-0.8 * dt);
+        if (c.bump <= 0 && into > 0.15) { sound.play('bump'); c.bump = 0.3; g.fx.emit('dust', c.x, c.y, { count: 6 }); }
+      }
+      // how far round the track: a lap is counted when the car really went all the way round
+      const ns = lapS(c.x, c.y);
+      let ds = ns - c.s;
+      if (ds > LP.len / 2) ds -= LP.len; else if (ds < -LP.len / 2) ds += LP.len;
+      const before = Math.floor(c.prog / LP.len);
+      c.prog += ds; c.s = ns;
+      const lap = Math.floor(c.prog / LP.len);
+      if (lap > before && lap >= 1 && lap < LP.laps) { c.note = LP.laps - lap === 1 ? 'FINAL LAP!' : 'LAP ' + (lap + 1); c.flash = 1.2; sound.play('coin'); }
+    });
+    // cars bump each other
+    const [a, b] = s.cars, dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+    if (dist > 0 && dist < LP.car * 2.1) {
+      const p = (LP.car * 2.1 - dist) / 2, nx = dx / dist, ny = dy / dist;
+      a.x -= nx * p; a.y -= ny * p; b.x += nx * p; b.y += ny * p; a.v *= 0.98; b.v *= 0.98;
+      if (a.bump <= 0) { sound.play('tap'); a.bump = b.bump = 0.25; }
+    }
+    const done = s.cars.map(c => c.prog >= LP.laps * LP.len);
+    if (done[0] || done[1]) {
+      const w = done[0] && done[1] ? (a.prog >= b.prog ? 0 : 1) : done[0] ? 0 : 1;
+      g.fx.emit('confetti', s.cars[w].x, s.cars[w].y, { count: 30, colors: [P[w].color, '#ffd23f', '#ffffff'] });
+      M.roundOver(w, { text: P[w].name + ' WINS THE RACE!' });
+    }
+  },
+  cpu(M, i, dt, lvl) {
+    const s = M.s, c = s.cars[i], k = s.cpu[i];
+    if (!M.live || !c) return {};
+    k.t = (k.t || 0) - dt;
+    if (k.t <= 0) {
+      k.t = lv(lvl, [0.14, 0.07, 0.03]);
+      // aim a little way down the track, on a racing line that hugs the inside more the better the driver
+      const r = lv(lvl, [LP.rc + 20, LP.rc - 10, LP.rIn + 34]) + Math.sin(M.t * 1.3 + i * 2) * lv(lvl, [26, 10, 3]);
+      const t = lapPoint(c.s + lv(lvl, [115, 140, 155]), r);
+      const diff = angleDiff(c.a, Math.atan2(t.y - c.y, t.x - c.x)), dead = lv(lvl, [0.15, 0.07, 0.035]);
+      k.steer = diff > dead ? 1 : diff < -dead ? -1 : 0;
+    }
+    return { l: k.steer < 0, r: k.steer > 0 };
+  },
+  render(M) {
+    const s = M.s, ctx = g.ctx;
+    d.rect(0, 0, AW, AH, { fill: '#4f9a43', stroke: null });
+    for (let y = 0; y < AH; y += 64) d.rect(0, y, AW, 32, { fill: 'rgba(255,255,255,0.05)', stroke: null });
+    const stadium = (r) => { ctx.beginPath(); ctx.arc(LP.cx, LP.top, r, Math.PI, 0); ctx.arc(LP.cx, LP.bot, r, 0, Math.PI); ctx.closePath(); };
+    const kerb = (r, w) => { stadium(r); ctx.lineWidth = w; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ctx.setLineDash([20, 20]); ctx.strokeStyle = '#ff4d5e'; ctx.stroke(); ctx.setLineDash([]); };
+    stadium(LP.rOut + 14); ctx.fillStyle = 'rgba(10,5,25,0.18)'; ctx.fill();
+    stadium(LP.rOut); ctx.fillStyle = '#464b57'; ctx.fill();
+    stadium(LP.rIn); ctx.fillStyle = '#5aa84c'; ctx.fill();
+    kerb(LP.rOut, 12); kerb(LP.rIn, 12);
+    stadium(LP.rc); ctx.setLineDash([26, 30]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.stroke(); ctx.setLineDash([]);
+    // the infield: a few trees and a flag
+    for (const [x, y] of [[LP.cx - 30, LP.top + 40], [LP.cx + 34, LP.mid - 60], [LP.cx - 20, LP.mid + 90], [LP.cx + 26, LP.bot - 30]]) { d.circle(x + 4, y + 5, 22, { fill: 'rgba(10,5,25,0.2)', stroke: null }); d.circle(x, y, 22, { fill: '#2f7d3a', lw: 3 }); d.circle(x - 6, y - 6, 8, { fill: 'rgba(255,255,255,0.18)', stroke: null }); }
+    // start / finish line across the left straight
+    const x0 = LP.cx - LP.rOut + 6, x1 = LP.cx - LP.rIn - 6, n = 8, sq = (x1 - x0) / n;
+    for (let k = 0; k < n; k++) for (let r = 0; r < 2; r++) d.rect(x0 + k * sq, LP.mid - sq + r * sq, sq, sq, { fill: (k + r) % 2 ? '#1d1630' : '#ffffff', stroke: null });
+    s.cars.forEach((c, i) => this.car(c, i));
+  },
+  car(c, i) {
+    const ctx = g.ctx;
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
+    d.rrect(-17, -9, 38, 22, 7, { fill: 'rgba(10,5,25,0.3)', stroke: null });
+    for (const [x, y] of [[-15, -14], [6, -14], [-15, 9], [6, 9]]) d.rrect(x, y, 10, 5, 2, { fill: '#1d1630', stroke: null });
+    d.rrect(-20, -11, 40, 22, 8, { fill: P[i].color, lw: 3 });
+    d.rect(-20, -3, 40, 6, { fill: 'rgba(255,255,255,0.35)', stroke: null });
+    d.rrect(4, -8, 9, 16, 3, { fill: '#cfe8ff', stroke: '#1d1630', lw: 2 });
+    d.circle(-6, 0, 6, { fill: '#ffffff', lw: 2.5 });
+    ctx.restore();
+  },
+  hud(M, i, w, h) {
+    const s = M.s, c = s.cars[i];
+    pips(M.sc[i], 2, w / 2, h - 24, P[i].color, 8);
+    if (!c) return;
+    const lap = clamp(Math.floor(c.prog / LP.len) + 1, 1, LP.laps), ahead = c.prog >= s.cars[1 - i].prog;
+    d.text('LAP ' + lap + '/' + LP.laps + (M.live ? (ahead ? ' · 1ST' : ' · 2ND') : ''), w / 2, h - 58, { size: 20, color: '#ffffff' });
+    if (c.flash > 0) d.text(c.note, w / 2, h * 0.6, { size: 34, color: '#ffd23f', alpha: Math.min(1, c.flash * 2) });
+  },
+  icon(x, y, s) {
+    d.rrect(x - s * 0.95, y - s * 0.62, s * 1.9, s * 1.24, s * 0.6, { fill: '#464b57', stroke: '#ffffff', lw: 3 });
+    d.rrect(x - s * 0.5, y - s * 0.22, s * 1.0, s * 0.44, s * 0.18, { fill: '#ff5d8f', lw: 2.5 });
+    d.rrect(x + s * 0.08, y - s * 0.14, s * 0.22, s * 0.28, 2, { fill: '#cfe8ff', stroke: null });
+  },
+});
+</script>
+<script>
+/* ===== Face-Off Fiesta/src/games/stack.js ===== */
+'use strict';
+/* STACK UP: a block slides back and forth over your tower. Tap to drop it: whatever hangs over the edge is cut off,
+   so the blocks get narrower. First to a tower of ten wins the round; miss the tower completely and you lose it.
+   Best of three. BLUE builds up from the bottom edge, RED down from the top. */
+const ST = { bh: 32, w0: 210, goal: 10, base: 34, edge: 14 };
+defineGame({
+  id: 'stack', name: 'Stack Up', color: '#46c2ff', bg: '#1c2033', first: 2,
+  how: 'Tap to drop the sliding block. Overhangs get cut off! First to a tower of ten wins.',
+  hint: { touch: 'Tap your side to drop the block', keys: (i) => 'Press ' + KEYS[i].a + ' to drop' },
+  input: { touch: TOUCH.tap('DROP') },
+  start(M) { M.s = { t: [], bits: [], cpu: [{}, {}] }; this.round(M); },
+  round(M) {
+    const s = M.s;
+    s.bits = [];
+    s.t = [0, 1].map(() => ({ blocks: [{ x0: AW / 2 - ST.w0 / 2, x1: AW / 2 + ST.w0 / 2 }], mov: null, out: false, flash: 0, perfect: 0 }));
+    s.t.forEach(T => this.next(M, T));
+  },
+  // arena y of block k (0 = the base) of player i's tower
+  yOf(i, k) { return i === 0 ? AH - ST.base - (k + 1) * ST.bh : ST.base + k * ST.bh; },
+  next(M, T) {
+    const last = T.blocks[T.blocks.length - 1], w = last.x1 - last.x0, n = T.blocks.length, left = M.rand() < 0.5;
+    T.mov = { x: left ? ST.edge : AW - ST.edge - w, w, dir: left ? 1 : -1, v: 230 + n * 26 };
+  },
+  update(M, dt) {
+    const s = M.s;
+    s.bits = s.bits.filter(b => { b.vy += 1500 * b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt; return (b.life -= dt) > 0; });
+    s.t.forEach(T => { T.flash = Math.max(0, T.flash - dt); T.perfect = Math.max(0, T.perfect - dt); });
+    if (!M.live) return;
+    for (let i = 0; i < 2; i++) {
+      const T = s.t[i], m = T.mov;
+      if (!m || T.out) continue;
+      m.x += m.dir * m.v * dt;
+      if (m.x < ST.edge) { m.x = ST.edge; m.dir = 1; } else if (m.x + m.w > AW - ST.edge) { m.x = AW - ST.edge - m.w; m.dir = -1; }
+      if (M.in[i].ap) this.drop(M, i);
+      if (!M.live) return;
+    }
+  },
+  drop(M, i) {
+    const s = M.s, T = s.t[i], m = T.mov, last = T.blocks[T.blocks.length - 1], k = T.blocks.length, y = this.yOf(i, k);
+    const fall = i === 0 ? 1 : -1;     // "down" for each tower: toward its own edge
+    let x0 = m.x, x1 = m.x + m.w;
+    if (Math.abs(x0 - last.x0) < 6) {  // close enough: a perfect drop
+      x0 = last.x0; x1 = last.x1; T.perfect = 0.9;
+      sound.play('powerup'); g.fx.emit('stars', (x0 + x1) / 2, y + ST.bh / 2, { count: 8 });
+    }
+    const o0 = Math.max(x0, last.x0), o1 = Math.min(x1, last.x1);
+    if (o1 - o0 <= 0) {
+      s.bits.push({ x: x0, y, w: x1 - x0, i, k, vx: m.dir * 140, vy: 0, g: fall, rot: 0, vr: m.dir * 3, life: 1.6 });
+      T.mov = null; T.out = true;
+      sound.play('lose'); g.shake(0.3);
+      M.roundOver(1 - i, { text: 'MISSED!', sub: P[1 - i].name + ' takes the round' });
+      return;
+    }
+    if (x0 < o0) s.bits.push({ x: x0, y, w: o0 - x0, i, k, vx: -90, vy: 0, g: fall, rot: 0, vr: -2.5, life: 1.3 });
+    if (x1 > o1) s.bits.push({ x: o1, y, w: x1 - o1, i, k, vx: 90, vy: 0, g: fall, rot: 0, vr: 2.5, life: 1.3 });
+    T.blocks.push({ x0: o0, x1: o1 }); T.flash = 0.2; T.mov = null;
+    sound.tone(280 + k * 45, 0.09, { type: 'triangle', vol: 0.08 });
+    g.fx.emit('dust', (o0 + o1) / 2, i === 0 ? y + ST.bh : y, { count: 4 });
+    if (T.blocks.length - 1 >= ST.goal) { M.roundOver(i, { text: P[i].name + ' TOPS OUT!' }); return; }
+    this.next(M, T);
+  },
+  cpu(M, i, dt, lvl) {
+    const s = M.s, T = s.t[i], m = T && T.mov, k = s.cpu[i];
+    if (!M.live || !m) return {};
+    const last = T.blocks[T.blocks.length - 1];
+    if (k.for !== T.blocks.length) {
+      k.for = T.blocks.length;
+      k.err = (M.rand() - 0.5) * 2 * lv(lvl, [24, 12, 5]);
+      k.wait = lv(lvl, [0.55, 0.32, 0.15]) + M.rand() * 0.35;
+    }
+    k.wait -= dt;
+    if (k.wait > 0) return {};
+    const target = clamp(last.x0 + k.err, ST.edge, AW - ST.edge - m.w);
+    return Math.abs(m.x - target) <= m.v * dt * 1.2 ? { ap: true, a: true } : {};
+  },
+  render(M) {
+    const s = M.s, ctx = g.ctx;
+    d.rect(0, MID, AW, MID, { fill: d.linear(0, AH, 0, MID, '#27427e', '#1c2033'), stroke: null });
+    d.rect(0, 0, AW, MID, { fill: d.linear(0, 0, 0, MID, '#6e2537', '#1c2033'), stroke: null });
+    for (let k = 0; k < 26; k++) d.circle((k * 157) % AW, MID + (((k * 97) % 300) - 150), 1.6 + (k % 3), { fill: 'rgba(255,255,255,0.35)', stroke: null });
+    d.line(0, MID, AW, MID, 'rgba(255,255,255,0.18)', 2);
+    for (let i = 0; i < 2; i++) {
+      const gy = i === 0 ? this.yOf(0, ST.goal) : this.yOf(1, ST.goal) + ST.bh;
+      ctx.setLineDash([14, 12]); d.line(20, gy, AW - 20, gy, Game2D.color.alpha(P[i].light, 0.55), 3); ctx.setLineDash([]);
+      d.text('TOP', AW - 34, gy + (i === 0 ? -12 : 12), { size: 14, color: P[i].light, stroke: false, alpha: 0.8 });
+      d.rect(0, i === 0 ? AH - ST.base : 0, AW, ST.base, { fill: '#2b2f45', stroke: null });
+    }
+    s.t.forEach((T, i) => {
+      T.blocks.forEach((b, k) => this.block(b.x0, this.yOf(i, k), b.x1 - b.x0, i, k, k === T.blocks.length - 1 && T.flash > 0));
+      if (T.mov) this.block(T.mov.x, this.yOf(i, T.blocks.length), T.mov.w, i, T.blocks.length, false, true);
+    });
+    for (const b of s.bits) {
+      ctx.save(); ctx.translate(b.x + b.w / 2, b.y + ST.bh / 2); ctx.rotate(b.rot); ctx.globalAlpha = Math.min(1, b.life);
+      this.block(-b.w / 2, -ST.bh / 2, b.w, b.i, b.k, false);
+      ctx.restore();
+    }
+  },
+  block(x, y, w, i, k, flash, moving) {
+    const col = Game2D.color.mix(P[i].dark, P[i].color, Math.min(1, k / ST.goal));
+    if (moving) d.glow(x + w / 2, y + ST.bh / 2, Math.max(40, w * 0.6), P[i].light, 0.25);
+    d.rrect(x, y + 2, w, ST.bh - 3, 6, { fill: flash ? '#ffffff' : moving ? P[i].light : col, lw: 3 });
+    if (w > 14) d.rect(x + 5, y + 6, w - 10, 5, { fill: 'rgba(255,255,255,0.28)', stroke: null });
+  },
+  hud(M, i, w, h) {
+    const T = M.s.t[i];
+    pips(M.sc[i], 2, w / 2, h - 24, P[i].color, 8);
+    if (!T) return;
+    d.text(Math.min(ST.goal, T.blocks.length - 1) + ' / ' + ST.goal, w - 70, h - 64, { size: 22, color: '#ffffff' });
+    if (T.perfect > 0) d.text('PERFECT!', w / 2, h * 0.34, { size: 32, color: '#ffd23f', alpha: Math.min(1, T.perfect * 2) });
+  },
+  icon(x, y, s) {
+    const w = [s * 1.5, s * 1.25, s * 1.0, s * 0.8];
+    w.forEach((bw, k) => d.rrect(x - bw / 2 + (k % 2 ? s * 0.08 : -s * 0.05), y + s * 0.55 - k * s * 0.42, bw, s * 0.36, 4, { fill: Game2D.color.mix('#1c4fb0', '#46c2ff', k / 3), lw: 2.5 }));
+  },
+});
+</script>
+<script>
+/* ===== Face-Off Fiesta/src/games/potato.js ===== */
+'use strict';
+/* HOT POTATO: the potato's fuse burns while someone holds it, and nobody knows how long it is. When it lands on
+   your side an arrow shows which way to throw it back: press that side, fast. Press the wrong side and you fumble it
+   for a moment. Whoever has it when it goes POP loses the round. Best of three. */
+const HP = { fly: 0.42, fumble: 0.7, hot: 1.8, y: [AH - 205, 205] };
+defineGame({
+  id: 'potato', name: 'Hot Potato', color: '#ff9f1c', bg: '#6b4a2f', first: 2,
+  how: 'Throw the potato back before it pops! Press the side the arrow shows. Wrong side and you fumble.',
+  hint: { touch: 'Tap the side the arrow points to', keys: (i) => 'Throw with ' + KEYS[i].lr },
+  input: { touch: TOUCH.two(['◀', '▶']) },
+  start(M) { M.s = { cpu: [{}, {}] }; this.round(M); },
+  round(M) {
+    const s = M.s;
+    Object.assign(s, { h: M.rand() < 0.5 ? 0 : 1, flying: false, fly: 0, from: 0, to: 1, side: 0, fuse: 3.5 + M.rand() * 4.5, burnt: 0,
+      cue: M.rand() < 0.5 ? 0 : 1, fumble: [0, 0], held: 0, popped: false, loser: -1, catchT: 0 });
+  },
+  pos(M) {
+    const s = M.s;
+    if (!s.flying) return { x: AW / 2, y: HP.y[s.h], z: 0 };
+    const k = s.fly, arc = Math.sin(k * Math.PI), dir = (s.side === 0 ? -1 : 1) * (s.from === 0 ? 1 : -1);
+    return { x: AW / 2 + arc * 100 * dir, y: lerp(HP.y[s.from], HP.y[s.to], k), z: arc };
+  },
+  update(M, dt) {
+    const s = M.s;
+    s.fumble = s.fumble.map(f => Math.max(0, f - dt)); s.catchT = Math.max(0, s.catchT - dt);
+    if (!M.live || s.popped) return;
+    s.burnt += dt;
+    if (!s.flying) s.fuse -= dt;          // the fuse only burns in someone's hands
+    if (s.flying) {
+      s.fly += dt / HP.fly;
+      if (s.fly >= 1) {
+        s.flying = false; s.h = s.to; s.held = 0; s.catchT = 0.25; s.cue = M.rand() < 0.5 ? 0 : 1;
+        sound.play('land'); g.fx.emit('dust', AW / 2, HP.y[s.h], { count: 5 });
+      }
+    } else {
+      s.held += dt;
+      const I = M.in[s.h];
+      if (s.fumble[s.h] <= 0 && (I.lp || I.rp)) {
+        const side = I.lp ? 0 : 1;
+        if (side === s.cue) { Object.assign(s, { flying: true, fly: 0, from: s.h, to: 1 - s.h, side }); sound.play('whoosh'); }
+        else { s.fumble[s.h] = HP.fumble; sound.play('error'); g.shake(0.1); }
+      }
+    }
+    if (s.fuse <= 0) {
+      const p = this.pos(M);
+      s.loser = s.h; s.popped = true;
+      sound.play('explode'); g.shake(0.45); g.hitStop(0.08);
+      g.fx.emit('smoke', p.x, p.y, { count: 22 }); g.fx.emit('confetti', p.x, p.y, { count: 26, colors: ['#e3b873', '#fff1c9', '#ff9f1c'] });
+      M.roundOver(1 - s.loser, { text: 'POP!', sub: P[s.loser].name + ' was holding the potato' });
+    }
+  },
+  cpu(M, i, dt, lvl) {
+    const s = M.s, k = s.cpu[i];
+    if (!M.live || s.flying || s.popped || s.h !== i || s.fumble[i] > 0) { k.at = null; return {}; }
+    if (k.at == null) { k.at = s.held + lv(lvl, [0.5, 0.34, 0.24]) + M.rand() * lv(lvl, [0.3, 0.18, 0.1]); k.right = M.rand() < lv(lvl, [0.85, 0.93, 0.98]); }
+    if (s.held < k.at) return {};
+    k.at = null;
+    return (k.right ? s.cue : 1 - s.cue) === 0 ? { lp: true } : { rp: true };
+  },
+  render(M) {
+    const s = M.s;
+    // a picnic: wooden boards and a checked cloth in the middle
+    d.rect(0, 0, AW, AH, { fill: '#8a5f3c', stroke: null });
+    for (let y = 0; y < AH; y += 48) { d.rect(0, y, AW, 46, { fill: (y / 48) % 2 ? '#93663f' : '#7f5636', stroke: null }); d.line(0, y + 47, AW, y + 47, '#5e3f27', 2); }
+    d.rect(60, 150, AW - 120, AH - 300, { fill: '#fff3e3', stroke: '#5e3f27', lw: 4 });
+    const sq = 42;
+    for (let x = 60; x < AW - 60; x += sq) for (let y = 150; y < AH - 150; y += sq) if (((x - 60) / sq + (y - 150) / sq) % 2 < 1) d.rect(x, y, Math.min(sq, AW - 60 - x), Math.min(sq, AH - 150 - y), { fill: 'rgba(255,77,94,0.55)', stroke: null });
+    for (let i = 0; i < 2; i++) {
+      const y = i === 0 ? AH - 95 : 95, hold = !s.flying && s.h === i && !s.popped;
+      blob(AW / 2, y, 52, i, { ouch: s.popped && s.loser === i, happy: s.popped && s.loser === 1 - i, squash: hold ? 0.05 : 0 });
+      // two hands reaching out
+      for (const sd of [-1, 1]) d.circle(AW / 2 + sd * (hold ? 42 : 62), y + fwd(i) * (hold ? 70 : 46), 16, { fill: P[i].light, lw: 3 });
+    }
+    if (!s.popped) this.potato(M);
+  },
+  potato(M) {
+    const s = M.s, p = this.pos(M), hot = clamp((HP.hot - s.fuse) / HP.hot, 0, 1), sc = 1 + p.z * 0.45;
+    const shake = hot * Math.sin(s.burnt * 50) * 4;
+    d.ellipse(p.x + 10 + p.z * 30, p.y + 12 + p.z * 40, 40 * (1 - p.z * 0.3), 26 * (1 - p.z * 0.3), { fill: 'rgba(30,15,5,0.3)', stroke: null });
+    const x = p.x + shake, y = p.y, col = Game2D.color.mix('#c8915a', '#ff5d3a', hot);
+    if (hot > 0) d.glow(x, y, 70 * sc, '#ff7a2a', 0.35 + hot * 0.4);
+    d.ellipse(x, y, 42 * sc, 30 * sc, { fill: col, lw: 3.5 }, 0.35 + s.burnt * 0.4);
+    for (const [ox, oy] of [[-14, -6], [10, 8], [16, -10], [-4, 12]]) d.circle(x + ox * sc, y + oy * sc, 3.5 * sc, { fill: 'rgba(80,45,20,0.55)', stroke: null });
+    // the fuse and its spark
+    const fx = x + 18 * sc, fy = y - 26 * sc;
+    d.lines([[x + 8 * sc, y - 22 * sc], [fx, fy - 8], [fx + 10, fy - 14]], '#3b2a1a', 4);
+    d.star(fx + 10, fy - 14, 9 + Math.sin(s.burnt * 30) * 3, { fill: '#ffd23f', stroke: '#ff7a2a', lw: 2 }, 7, 0.45);
+    if (M.live && Math.random() < 0.3 + hot * 0.6) g.fx.emit('sparks', fx + 10, fy - 14, { count: 1 });
+  },
+  hud(M, i, w, h) {
+    const s = M.s;
+    pips(M.sc[i], 2, w / 2, h - 24, P[i].color, 8);
+    if (!M.live || s.popped) return;
+    if (!s.flying && s.h === i) {
+      if (s.fumble[i] > 0) { d.text('FUMBLE!', w / 2, h * 0.5, { size: 40, color: '#ff4d5e' }); return; }
+      const x = s.cue === 0 ? w * 0.2 : w * 0.8, k = 1 + Math.sin(M.t * 14) * 0.06;
+      d.text(s.cue === 0 ? '◀' : '▶', x, h * 0.5, { size: 96 * k, color: '#ffd23f', strokeWidth: 8 });
+      d.text('THROW!', x, h * 0.5 + 66, { size: 24, color: '#ffffff' });
+      if (!touchy()) d.text(s.cue === 0 ? (i ? '←' : 'A') : (i ? '→' : 'D'), x, h * 0.5 - 70, { size: 22, color: '#fff1c9', stroke: false });
+    } else if (s.flying && s.to === i) d.text('INCOMING!', w / 2, h * 0.5, { size: 30, color: '#ffd23f' });
+  },
+  icon(x, y, s) {
+    d.ellipse(x, y + s * 0.1, s * 0.85, s * 0.6, { fill: '#c8915a', lw: 3 }, 0.35);
+    d.line(x + s * 0.35, y - s * 0.4, x + s * 0.6, y - s * 0.75, '#3b2a1a', 3);
+    d.star(x + s * 0.65, y - s * 0.8, s * 0.28, { fill: '#ffd23f', stroke: '#ff7a2a', lw: 2 }, 7, 0.45);
+  },
+});
+</script>
+<script>
+/* ===== Face-Off Fiesta/src/games/copycat.js ===== */
+'use strict';
+/* COPYCAT: watch the four pads light up, then play the same pattern back on your own pads. The pattern grows by
+   one every round. Slip up while the other player gets it right and you lose; if you both slip, try it again. */
+const CC = { cols: ['#3ddc97', '#ffd23f', '#a66bff', '#ff8a3d'], notes: [523, 392, 659, 330], on: 0.42, gap: 0.2, slow: 4.5 };
+defineGame({
+  id: 'copycat', name: 'Copycat', color: '#3ddc97', bg: '#1b1f3a',
+  how: 'Watch the pads light up, then play the same pattern on yours. It grows every round. Don\'t slip!',
+  hint: { touch: 'Tap the four pads on your side', keys: (i) => 'Pads: ' + (i ? 'the arrow keys' : 'W A S D') },
+  input: { touch: TOUCH.pads() },
+  start(M) { M.s = { seq: [M.rand() * 4 | 0, M.rand() * 4 | 0], cpu: [{}, {}], msg: ['', ''] }; this.begin(M, true); },
+  begin(M, grow) {
+    const s = M.s;
+    if (grow) s.seq.push(M.rand() * 4 | 0);
+    Object.assign(s, { phase: 'show', st: -0.6, at: [0, 0], out: [false, false], done: [false, false], idle: [0, 0], lit: [-1, -1], litT: [0, 0], show: -1, wait: 0 });
+  },
+  update(M, dt) {
+    const s = M.s;
+    s.litT = s.litT.map(t => Math.max(0, t - dt));
+    if (!M.live) return;
+    if (s.phase === 'show') {
+      s.st += dt;
+      const step = CC.on + CC.gap, k = Math.floor(s.st / step), on = s.st >= 0 && s.st - k * step < CC.on;
+      const now = on && k < s.seq.length ? s.seq[k] : -1;
+      if (now >= 0 && (s.show !== now || s.showK !== k)) sound.tone(CC.notes[now], 0.3, { type: 'triangle', vol: 0.1 });
+      s.show = now; s.showK = on ? k : -1;
+      if (s.st > s.seq.length * step) { s.phase = 'play'; s.show = -1; sound.play('go'); }
+      return;
+    }
+    if (s.phase === 'play') {
+      for (let i = 0; i < 2; i++) {
+        if (s.out[i] || s.done[i]) continue;
+        const I = M.in[i], p = I.upp ? 0 : I.lp ? 1 : I.rp ? 2 : I.dnp ? 3 : -1;
+        s.idle[i] += dt;
+        if (p < 0) { if (s.idle[i] > CC.slow) { s.out[i] = true; s.msg[i] = 'TOO SLOW!'; sound.play('error'); } continue; }
+        s.idle[i] = 0; s.lit[i] = p; s.litT[i] = 0.25;
+        if (p === s.seq[s.at[i]]) {
+          sound.tone(CC.notes[p], 0.18, { type: 'triangle', vol: 0.08 });
+          if (++s.at[i] >= s.seq.length) { s.done[i] = true; s.msg[i] = 'GOT IT!'; sound.play('coin'); }
+        } else { s.out[i] = true; s.msg[i] = 'OOPS!'; sound.play('error'); g.shake(0.12); }
+      }
+      if ((s.out[0] || s.done[0]) && (s.out[1] || s.done[1])) { s.phase = 'after'; s.wait = 0.9; }
+      return;
+    }
+    // after a round: both got it (longer next time), one slipped (the other wins), or both slipped (again)
+    s.wait -= dt;
+    if (s.wait > 0) return;
+    if (s.out[0] !== s.out[1]) { const w = s.out[0] ? 1 : 0; M.roundOver(w, { text: P[w].name + ' WINS!', sub: 'Pattern of ' + s.seq.length }); s.phase = 'end'; return; }
+    const both = s.out[0] && s.out[1];
+    if (both) M.say('BOTH SLIPPED!', '#ffffff', 1.1, 'Same pattern again');
+    else M.say('BOTH GOT IT!', '#3ddc97', 1.0, 'One more pad');
+    s.msg = ['', ''];
+    this.begin(M, !both);
+  },
+  cpu(M, i, dt, lvl) {
+    const s = M.s, k = s.cpu[i];
+    if (!M.live || s.phase !== 'play' || s.out[i] || s.done[i]) { k.wait = null; return {}; }
+    if (k.wait == null) k.wait = lv(lvl, [0.75, 0.52, 0.36]) + M.rand() * 0.25;
+    k.wait -= dt;
+    if (k.wait > 0) return {};
+    k.wait = null;
+    const want = s.seq[s.at[i]], slip = M.rand() < lv(lvl, [0.03, 0.015, 0.006]) * s.seq.length;   // longer patterns are harder to remember
+    const p = slip ? (want + 1 + (M.rand() * 3 | 0)) % 4 : want;
+    return [{ upp: true }, { lp: true }, { rp: true }, { dnp: true }][p];
+  },
+  render() {
+    d.rect(0, 0, AW, AH, { fill: '#1b1f3a', stroke: null });
+    for (let k = 0; k < 14; k++) {
+      const x = 40 + (k * 131) % 460, y = 40 + (k * 263) % 880, c = CC.cols[k % 4];
+      d.circle(x, y, 10, { fill: Game2D.color.alpha(c, 0.12), stroke: null });
+      for (let t = 0; t < 3; t++) d.circle(x - 12 + t * 12, y - 14, 5, { fill: Game2D.color.alpha(c, 0.12), stroke: null });
+    }
+    d.line(30, MID, AW - 30, MID, 'rgba(255,255,255,0.18)', 3);
+  },
+  pads(w, h) {
+    const z = Math.min(w * 0.27, h * 0.3);
+    return [[w / 2, h * 0.3], [w * 0.165, h * 0.56], [w * 0.835, h * 0.56], [w / 2, h * 0.8]].map(([x, y]) => ({ x: x - z / 2, y: y - z / 2, w: z, h: z }));
+  },
+  hud(M, i, w, h) {
+    const s = M.s, R = this.pads(w, h), keys = i ? ['↑', '←', '→', '↓'] : ['W', 'A', 'D', 'S'];   // up, left, right, down
+    if (!s.seq) return;
+    for (let p = 0; p < 4; p++) {
+      const r = R[p], lit = s.show === p || (s.lit[i] === p && s.litT[i] > 0), c = CC.cols[p];
+      if (lit) d.glow(r.x + r.w / 2, r.y + r.h / 2, r.w * 0.9, c, 0.55);
+      d.rrect(r.x, r.y, r.w, r.h, 20, { fill: lit ? c : Game2D.color.alpha(c, s.out[i] ? 0.12 : 0.3), stroke: lit ? '#ffffff' : c, lw: lit ? 5 : 3 });
+      if (!touchy()) d.text(keys[p], r.x + r.w / 2, r.y + r.h / 2, { size: 26, color: lit ? '#1d1630' : c, stroke: false });
+    }
+    const top = h * 0.08;
+    if (s.phase === 'show') d.text('WATCH...', w / 2, top, { size: 24, color: '#ffffff' });
+    else if (s.phase === 'play' && !s.out[i] && !s.done[i]) d.text('YOUR TURN  ' + s.at[i] + ' / ' + s.seq.length, w / 2, top, { size: 22, color: '#ffd23f' });
+    else if (s.msg[i]) d.text(s.msg[i], w / 2, top, { size: 26, color: s.out[i] ? '#ff4d5e' : '#3ddc97' });
+    d.text('PATTERN OF ' + s.seq.length, 18, h * 0.08, { size: 13, color: '#c9c2e6', align: 'left', stroke: false });
+  },
+  icon(x, y, s) {
+    const z = s * 0.62;
+    [[0, -0.7], [-0.7, 0], [0.7, 0], [0, 0.7]].forEach(([dx, dy], k) => d.rrect(x + dx * s - z / 2, y + dy * s - z / 2, z, z, 4, { fill: CC.cols[k], lw: 2 }));
+  },
+});
+</script>
+<script>
+/* ===== Face-Off Fiesta/src/games/paint.js ===== */
+'use strict';
+/* PAINT GRAB: roll your color over as much of the floor as you can in 30 seconds. Rolling over the other color
+   paints over it, and a paint bucket makes a big splash. Most floor wins. */
+const PT = { cell: 30, cols: 18, rows: 32, r: 30, speed: 360, time: 30, splash: 105 };
+defineGame({
+  id: 'paint', name: 'Paint Grab', color: '#ff7ad9', bg: '#efe7d8', first: 1,
+  how: 'Roll your color over the floor and paint over theirs. Grab buckets! Most floor after 30 seconds wins.',
+  hint: { touch: 'Drag your roller with a finger', keys: (i) => 'Move with ' + KEYS[i].dirs },
+  input: { touch: TOUCH.none(), drag: true },
+  start(M) { M.s = { cpu: [{}, {}] }; this.round(M); },
+  round(M) {
+    const s = M.s;
+    Object.assign(s, { own: new Int8Array(PT.cols * PT.rows).fill(-1), cnt: [0, 0], bucket: null, nextB: 3.5, splash: [], t: 0, ended: false });
+    s.p = [0, 1].map(i => ({ x: AW / 2, y: i === 0 ? AH - 150 : 150, vx: 0, vy: 0, a: i === 0 ? -Math.PI / 2 : Math.PI / 2 }));
+  },
+  paint(M, x, y, rad, i) {
+    const s = M.s, c0 = Math.max(0, Math.floor((x - rad) / PT.cell)), c1 = Math.min(PT.cols - 1, Math.floor((x + rad) / PT.cell));
+    const r0 = Math.max(0, Math.floor((y - rad) / PT.cell)), r1 = Math.min(PT.rows - 1, Math.floor((y + rad) / PT.cell));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const dx = (c + 0.5) * PT.cell - x, dy = (r + 0.5) * PT.cell - y, k = r * PT.cols + c, o = s.own[k];
+      if (dx * dx + dy * dy > rad * rad || o === i) continue;
+      if (o >= 0) s.cnt[o]--;
+      s.own[k] = i; s.cnt[i]++;
+    }
+  },
+  update(M, dt) {
+    const s = M.s;
+    s.splash = s.splash.filter(k => (k.t += dt) < 0.6);
+    if (!M.live || s.ended) return;
+    s.t += dt;
+    for (let i = 0; i < 2; i++) {
+      const p = s.p[i], I = M.in[i];
+      let tx = I.x, ty = I.y;
+      if (I.drag) {
+        const dx = I.drag.x - p.x, dy = I.drag.y - p.y, dist = Math.hypot(dx, dy), k = Math.min(1, dist / 40) / (dist || 1);
+        tx = dist > 3 ? dx * k : 0; ty = dist > 3 ? dy * k : 0;
+      }
+      const f = Math.min(1, dt * 10);
+      p.vx += (tx * PT.speed - p.vx) * f; p.vy += (ty * PT.speed - p.vy) * f;
+      if (Math.hypot(p.vx, p.vy) > 30) p.a = Math.atan2(p.vy, p.vx);
+      p.x = clamp(p.x + p.vx * dt, PT.r, AW - PT.r); p.y = clamp(p.y + p.vy * dt, PT.r, AH - PT.r);
+      this.paint(M, p.x, p.y, PT.r, i);
+      const b = s.bucket;
+      if (b && Math.hypot(b.x - p.x, b.y - p.y) < PT.r + 24) {
+        this.paint(M, b.x, b.y, PT.splash, i);
+        s.splash.push({ x: b.x, y: b.y, i, t: 0 }); s.bucket = null; s.nextB = s.t + 4 + M.rand() * 3;
+        sound.play('powerup'); g.shake(0.15);
+        g.fx.emit('confetti', b.x, b.y, { count: 26, colors: [P[i].color, P[i].light] });
+      }
+    }
+    // rollers bounce off each other
+    const [a, b] = s.p, dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+    if (dist > 0 && dist < PT.r * 2) {
+      const push = (PT.r * 2 - dist) / 2, nx = dx / dist, ny = dy / dist;
+      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+      a.vx -= nx * 120; a.vy -= ny * 120; b.vx += nx * 120; b.vy += ny * 120;
+    }
+    if (!s.bucket && s.t >= s.nextB && s.t < PT.time - 3) s.bucket = { x: 70 + M.rand() * (AW - 140), y: 170 + M.rand() * (AH - 340) };
+    if (s.t >= PT.time) {
+      s.ended = true;
+      const [n0, n1] = s.cnt, w = n0 === n1 ? -1 : n0 > n1 ? 0 : 1;
+      if (w < 0) M.roundOver(-1, { drawText: 'A TIE!', sub: 'Paint it again' });
+      else M.roundOver(w, { text: P[w].name + ' PAINTED MORE!', sub: Math.round(s.cnt[w] / s.own.length * 100) + '% of the floor' });
+    }
+  },
+  cpu(M, i, dt, lvl) {
+    const s = M.s, p = s.p && s.p[i], k = s.cpu[i];
+    if (!M.live || !p) return {};
+    k.t = (k.t || 0) - dt;
+    if (k.t <= 0 || !k.tgt) {
+      k.t = lv(lvl, [0.9, 0.6, 0.4]) + M.rand() * 0.3;
+      if (s.bucket && M.rand() < lv(lvl, [0.3, 0.6, 0.9])) k.tgt = { x: s.bucket.x, y: s.bucket.y };
+      else {
+        let best = null, bs = -1;
+        for (let n = 0; n < lv(lvl, [6, 12, 24]); n++) {
+          const c = M.rand() * PT.cols | 0, r = M.rand() * PT.rows | 0, o = s.own[r * PT.cols + c];
+          if (o === i) continue;
+          const x = (c + 0.5) * PT.cell, y = (r + 0.5) * PT.cell, sc = (o === 1 - i ? 1.6 : 1) / (1 + Math.hypot(x - p.x, y - p.y) / 160);
+          if (sc > bs) { bs = sc; best = { x, y }; }
+        }
+        k.tgt = best || { x: AW / 2, y: MID };
+      }
+    }
+    const dx = k.tgt.x - p.x, dy = k.tgt.y - p.y, dist = Math.hypot(dx, dy) || 1, sp = lv(lvl, [0.72, 0.86, 1]);
+    if (dist < 14) k.t = 0;
+    return { x: dx / dist * sp, y: dy / dist * sp };
+  },
+  render(M) {
+    const s = M.s;
+    d.rect(0, 0, AW, AH, { fill: '#efe7d8', stroke: null });
+    gridLines(0, 0, AW, AH, PT.cell * 3, 'rgba(120,100,80,0.12)', 2);
+    if (!s.own) return;
+    const cols = [Game2D.color.alpha(P[0].color, 0.8), Game2D.color.alpha(P[1].color, 0.8)];
+    for (let k = 0; k < s.own.length; k++) {
+      const o = s.own[k];
+      if (o < 0) continue;
+      d.rect((k % PT.cols) * PT.cell, Math.floor(k / PT.cols) * PT.cell, PT.cell + 0.5, PT.cell + 0.5, { fill: cols[o], stroke: null });
+    }
+    for (const k of s.splash) d.ring(k.x, k.y, PT.splash * (0.5 + k.t), 10 * (1 - k.t / 0.6), P[k.i].light);
+    if (s.bucket) {
+      const b = s.bucket, bob = Math.sin(s.t * 6) * 4;
+      d.ellipse(b.x + 4, b.y + 20, 24, 9, { fill: 'rgba(40,25,10,0.25)', stroke: null });
+      d.poly([[b.x - 20, b.y - 16 + bob], [b.x + 20, b.y - 16 + bob], [b.x + 15, b.y + 16 + bob], [b.x - 15, b.y + 16 + bob]], { fill: '#d9dde6', lw: 3 });
+      d.ellipse(b.x, b.y - 16 + bob, 20, 7, { fill: '#ffd23f', lw: 3 });
+      d.arc(b.x, b.y - 16 + bob, 22, Math.PI * 1.1, Math.PI * 1.9, { stroke: '#1d1630', lw: 3 });
+    }
+    s.p.forEach((p, i) => {
+      const fx = Math.cos(p.a), fy = Math.sin(p.a), rx = p.x + fx * PT.r * 0.95, ry = p.y + fy * PT.r * 0.95;
+      d.capsule(rx - fy * PT.r * 0.95, ry + fx * PT.r * 0.95, rx + fy * PT.r * 0.95, ry - fx * PT.r * 0.95, 9, { fill: P[i].light, lw: 3 });
+      blob(p.x, p.y, PT.r * 0.8, i, { look: p.a });
+    });
+  },
+  hud(M, i, w, h) {
+    const s = M.s;
+    if (!s.own) return;
+    const left = Math.max(0, Math.ceil(PT.time - s.t)), n = s.own.length;
+    d.text(String(left), w / 2, h * 0.12, { size: 40, color: left <= 5 ? '#ff4d5e' : '#ffffff', strokeWidth: 7 });
+    const bw = Math.min(w * 0.7, 300), x = w / 2 - bw / 2, y = h - 58, a = s.cnt[i] / n, b = s.cnt[1 - i] / n;
+    d.rrect(x, y, bw, 16, 8, { fill: 'rgba(29,22,48,0.35)', stroke: null });
+    if (a > 0) d.rrect(x, y, Math.max(8, bw * a), 16, 8, { fill: P[i].color, stroke: null });
+    if (b > 0) d.rrect(x + bw - Math.max(8, bw * b), y, Math.max(8, bw * b), 16, 8, { fill: P[1 - i].color, stroke: null });
+    d.text(Math.round(a * 100) + '%', x - 10, y + 8, { size: 18, color: P[i].color, align: 'right', strokeWidth: 4 });
+    d.text(Math.round(b * 100) + '%', x + bw + 10, y + 8, { size: 18, color: P[1 - i].color, align: 'left', strokeWidth: 4 });
+  },
+  icon(x, y, s) {
+    d.rect(x - s, y - s * 0.7, s * 2, s * 1.4, { fill: '#efe7d8', lw: 2.5 });
+    d.rect(x - s, y - s * 0.7, s * 1.1, s * 1.4, { fill: '#ff7ad9', stroke: null });
+    d.capsule(x + s * 0.05, y - s * 0.5, x + s * 0.05, y + s * 0.5, s * 0.18, { fill: '#ffffff', lw: 2.5 });
+  },
+});
+</script>
+<script>
+/* ===== Face-Off Fiesta/src/games/snow.js ===== */
+'use strict';
+/* SNOWBALL FIGHT: slide along your end, hide behind your snow walls and throw snowballs straight ahead. Walls
+   crumble as they get hit. First to three hits wins. */
+const SN = { y: [AH - 92, 92], r: 28, speed: 320, ball: 11, bv: 650, cool: 0.5, max: 2, wallY: [AH - 236, 236] };
+defineGame({
+  id: 'snow', name: 'Snowball Fight', color: '#9fe3ff', bg: '#e6f3ff', first: 3,
+  how: 'Slide along your end and throw snowballs straight ahead. Hide behind the walls! Three hits wins.',
+  hint: { touch: 'Stick to slide · button to throw', keys: (i) => KEYS[i].lr + ' to slide · ' + KEYS[i].a + ' to throw' },
+  input: { touch: TOUCH.stickA('THROW') },
+  start(M) {
+    M.s = { p: [0, 1].map(() => ({ x: AW / 2, cool: 0, hit: 0, toss: 0 })), balls: [], walls: [], puffs: [], cpu: [{}, {}], quiet: 0, fast: false };
+    for (const i of [0, 1]) for (const x of [108, 270, 432]) M.s.walls.push({ x, y: SN.wallY[i], hp: 3, i, shake: 0 });
+  },
+  ww(w) { return 34 + w.hp * 18; },
+  // the longer nobody gets hit, the faster snowballs fly (up to +60%), so a match can't stall
+  boost(s) { return 1 + clamp((s.quiet - 12) / 18, 0, 0.6); },
+  update(M, dt) {
+    const s = M.s;
+    s.p.forEach(p => { p.cool = Math.max(0, p.cool - dt); p.hit = Math.max(0, p.hit - dt); p.toss = Math.max(0, p.toss - dt * 4); });
+    s.walls.forEach(w => { w.shake = Math.max(0, w.shake - dt * 3); });
+    s.puffs = s.puffs.filter(k => (k.t += dt) < 0.4);
+    if (!M.live) return;
+    s.quiet += dt;
+    if (!s.fast && s.quiet > 12) { s.fast = true; M.say('SNOWBALLS SPEED UP!', '#ffd23f', 1.2); sound.play('whoosh'); }
+    for (let i = 0; i < 2; i++) {
+      const p = s.p[i], I = M.in[i];
+      p.x = clamp(p.x + I.x * SN.speed * dt, SN.r + 6, AW - SN.r - 6);
+      if (I.ap && p.cool <= 0 && s.balls.filter(b => b.i === i).length < SN.max) {
+        s.balls.push({ i, x: p.x, y: SN.y[i] + fwd(i) * (SN.r + 8), vy: fwd(i) * SN.bv * this.boost(s) });
+        p.cool = SN.cool; p.toss = 1; sound.play('shoot');
+      }
+    }
+    const puff = (x, y) => s.puffs.push({ x, y, t: 0 });
+    for (const b of s.balls) {
+      b.y += b.vy * dt;
+      for (const w of s.walls) if (w.hp > 0 && Math.abs(b.y - w.y) < 15 + SN.ball && Math.abs(b.x - w.x) < this.ww(w) / 2 + SN.ball * 0.6) {
+        b.dead = true; w.hp--; w.shake = 1; puff(b.x, b.y); sound.play('bump'); break;
+      }
+      if (b.dead) continue;
+      const o = 1 - b.i, t = s.p[o];
+      if (t.hit <= 0 && Math.abs(b.y - SN.y[o]) < SN.r + SN.ball && Math.abs(b.x - t.x) < SN.r + SN.ball - 4) {
+        b.dead = true; t.hit = 0.9; puff(b.x, b.y); s.quiet = 0; s.fast = false;
+        sound.play('hit'); g.shake(0.25); g.hitStop(0.06);
+        M.point(b.i, P[b.i].name + ' HITS!');
+        if (!M.live) break;
+      }
+      if (b.y < -30 || b.y > AH + 30) b.dead = true;
+    }
+    // snowballs flying at each other knock each other out
+    for (const a of s.balls) for (const c of s.balls) if (!a.dead && !c.dead && a.i === 0 && c.i === 1 && Math.abs(a.x - c.x) < SN.ball * 2 && Math.abs(a.y - c.y) < SN.ball * 2.5) { a.dead = c.dead = true; puff((a.x + c.x) / 2, (a.y + c.y) / 2); sound.play('pop'); }
+    s.balls = s.balls.filter(b => !b.dead);
+  },
+  // is a snow wall of my own between me and the other end?
+  covered(s, x, i) { return s.walls.some(w => w.hp > 0 && w.i === i && Math.abs(w.x - x) < this.ww(w) / 2 + SN.ball * 0.6); },
+  cpu(M, i, dt, lvl) {
+    const s = M.s, me = s.p[i], op = s.p[1 - i], k = s.cpu[i];
+    if (!M.live) return {};
+    k.t = (k.t || 0) - dt;
+    if (k.t <= 0) {
+      k.t = lv(lvl, [0.34, 0.2, 0.1]);
+      const inc = s.balls.find(b => b.i !== i && Math.abs(b.x - me.x) < SN.r + SN.ball + 8 && (SN.y[i] - b.y) * fwd(i) < 0 && Math.abs(SN.y[i] - b.y) < lv(lvl, [200, 300, 380]));
+      if (inc && M.rand() < lv(lvl, [0.45, 0.72, 0.92])) {
+        const away = Math.sign(me.x - inc.x) || (me.x < AW / 2 ? 1 : -1);
+        k.tx = clamp(me.x + away * 90, SN.r + 6, AW - SN.r - 6);
+        if (Math.abs(k.tx - me.x) < 30) k.tx = clamp(me.x - away * 90, SN.r + 6, AW - SN.r - 6);
+      } else k.tx = op.x + (M.rand() - 0.5) * lv(lvl, [150, 70, 24]);
+      k.fire = Math.abs(op.x - me.x) < lv(lvl, [56, 36, 22]) && !this.covered(s, me.x, i) && M.rand() < lv(lvl, [0.5, 0.75, 0.92]);
+    }
+    const dx = k.tx - me.x;
+    return { x: Math.abs(dx) > 8 ? Math.sign(dx) : 0, ap: k.fire && me.cool <= 0, a: k.fire };
+  },
+  render(M) {
+    const s = M.s;
+    d.rect(0, 0, AW, AH, { fill: '#e6f3ff', stroke: null });
+    // soft dips in the snow, spread evenly (an R2 sequence, so they never line up into streaks)
+    for (let k = 0; k < 42; k++) d.circle(AW * ((0.5 + k * 0.7548776662) % 1), AH * ((0.5 + k * 0.5698402910) % 1), 12 + (k * 7) % 20, { fill: 'rgba(160,200,235,0.15)', stroke: null });
+    d.line(0, MID, AW, MID, 'rgba(110,150,200,0.35)', 3);
+    for (let i = 0; i < 2; i++) d.rect(0, i === 0 ? AH - 30 : 0, AW, 30, { fill: Game2D.color.alpha(P[i].color, 0.14), stroke: null });
+    for (const w of s.walls) {
+      if (w.hp <= 0) continue;
+      const ww = this.ww(w), jx = Math.sin(w.shake * 40) * w.shake * 4;
+      d.ellipse(w.x + jx + 5, w.y + 9, ww / 2, 16, { fill: 'rgba(60,90,130,0.18)', stroke: null });
+      d.rrect(w.x + jx - ww / 2, w.y - 15, ww, 30, 14, { fill: '#ffffff', stroke: '#9cc4e8', lw: 3 });
+      d.ellipse(w.x + jx - ww * 0.18, w.y - 6, ww * 0.2, 5, { fill: 'rgba(190,220,245,0.9)', stroke: null });
+    }
+    for (const b of s.balls) {
+      if (Math.abs(b.vy) > SN.bv * 1.05) d.capsule(b.x, b.y - b.vy * 0.05, b.x, b.y, SN.ball * 0.75, { fill: 'rgba(255,255,255,0.55)', stroke: null });
+      d.circle(b.x + 4, b.y + 6, SN.ball, { fill: 'rgba(60,90,130,0.22)', stroke: null });
+      d.circle(b.x, b.y, SN.ball, { fill: '#ffffff', stroke: '#9cc4e8', lw: 2.5 });
+    }
+    for (const k of s.puffs) {
+      const a = 1 - k.t / 0.4;
+      d.circle(k.x, k.y, 10 + k.t * 70, { fill: 'rgba(255,255,255,' + (0.85 * a) + ')', stroke: 'rgba(156,196,232,' + a + ')', lw: 2 });
+      for (let n = 0; n < 6; n++) { const ang = n * 1.05 + k.x * 0.01; d.circle(k.x + Math.cos(ang) * k.t * 120, k.y + Math.sin(ang) * k.t * 120, 4 * a + 1, { fill: '#ffffff', stroke: 'rgba(156,196,232,' + a + ')', lw: 1.5 }); }
+    }
+    s.p.forEach((p, i) => {
+      const y = SN.y[i];
+      blob(p.x, y, SN.r, i, { ouch: p.hit > 0.4, squash: p.toss * 0.12 });
+      // a woolly hat seen from above: a cap over the back of the head, a folded brim and a pom-pom
+      const r = SN.r, look = i === 0 ? -Math.PI / 2 : Math.PI / 2, b = -fwd(i);
+      d.arc(p.x, y, r - 1, look + Math.PI / 2, look + Math.PI * 1.5, { fill: P[i].dark, lw: 2.5 }, true);
+      d.capsule(p.x - r * 0.78, y + b * r * 0.17, p.x + r * 0.78, y + b * r * 0.17, r * 0.14, { fill: Game2D.color.mix(P[i].color, '#ffffff', 0.5), lw: 2 });
+      d.circle(p.x, y + b * r * 0.6, r * 0.24, { fill: '#ffffff', lw: 2 });
+      if (p.cool <= 0) d.circle(p.x + SN.r * 0.9, y + fwd(i) * SN.r * 0.5, 7, { fill: '#ffffff', stroke: '#9cc4e8', lw: 2 });
+    });
+  },
+  hud(M, i, w, h) {
+    pips(M.sc[i], 3, w / 2, h - 24, P[i].color, 8);
+    if (M.s.p && M.s.p[i].hit > 0.3) d.text('SPLAT!', w / 2, h * 0.62, { size: 32, color: '#9fe3ff' });
+  },
+  icon(x, y, s) {
+    d.rrect(x - s * 0.9, y + s * 0.1, s * 1.8, s * 0.6, s * 0.3, { fill: '#ffffff', stroke: '#9cc4e8', lw: 3 });
+    d.circle(x + s * 0.2, y - s * 0.45, s * 0.38, { fill: '#ffffff', stroke: '#9cc4e8', lw: 3 });
+  },
+});
+</script>
+<script>
 /* ===== Face-Off Fiesta/src/ui.js ===== */
 'use strict';
 /* ---------------- menus, the match flow, the tournament ---------------- */
@@ -4586,7 +5322,7 @@ const pick = {
   pausable: false,
   enter() { CUR = 'pick'; setZones(null); UI.focus = Math.max(0, GAMES.findIndex(gm => gm.id === TOUR.last)); },
   layout() {
-    const v = g.view, land = LAYOUT.land, cols = land ? 4 : 3, rows = Math.ceil(GAMES.length / cols);
+    const v = g.view, land = LAYOUT.land, cols = land ? (GAMES.length > 12 ? 6 : 4) : 3, rows = Math.ceil(GAMES.length / cols);
     const top = v.y + (land ? 74 : 120), gap = 12, cw = Math.min(land ? 205 : 160, (v.w - 30 - gap * (cols - 1)) / cols), ch = Math.min(land ? 128 : 170, (v.h - (top - v.y) - 30 - gap * (rows - 1)) / rows);
     const x0 = v.x + (v.w - cols * cw - (cols - 1) * gap) / 2;
     const cards = GAMES.map((gm, k) => ({ x: x0 + (k % cols) * (cw + gap), y: top + ((k / cols) | 0) * (ch + gap), w: cw, h: ch, gm, click: () => startSingle(gm.id) }));
@@ -4767,7 +5503,8 @@ const cover = {
     d.rect(x0, y0, W, H, { fill: d.linear(x0, y0, x0 + W, y0 + H, '#5aa2ff', '#1c4fb0'), stroke: null });
     d.poly([[top, y0], [x0 + W, y0], [x0 + W, y0 + H], [bot, y0 + H]], { fill: d.linear(x0 + W, y0, mx, y0 + H, '#ff7b88', '#a11d2d'), stroke: null });
     ctx.save(); ctx.globalAlpha = 0.28;
-    GAMES.forEach((gm, k) => { const row = k % 2, col = k >> 1; gm.icon(x0 + W * (0.08 + col * 0.168), y0 + (row ? H * 0.9 : H * 0.11), 30); });
+    const cols = Math.ceil(GAMES.length / 2), gap = 0.84 / Math.max(1, cols - 1), isz = Math.min(30, W * gap * 0.3);
+    GAMES.forEach((gm, k) => { const row = k % 2, col = k >> 1; gm.icon(x0 + W * (0.08 + col * gap), y0 + (row ? H * 0.9 : H * 0.11), isz); });
     ctx.restore();
     // a zigzag spark where the two sides meet
     const zz = []; for (let k = 0; k <= 12; k++) { const t = k / 12; zz.push([lerp(top, bot, t) + (k % 2 ? 16 : -16), y0 + H * t]); }

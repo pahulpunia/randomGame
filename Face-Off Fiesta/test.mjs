@@ -82,6 +82,18 @@ try {
       await ev(() => { Game2D.debug.tapControl('p2', 'left'); Game2D.debug.step(8); });
       const p2 = await ev(() => [MATCH.M.s.p[1].dx, MATCH.M.s.p[1].dy]);
       ok(p2[0] === 1 && p2[1] === 0, 'light trails: player 2 (riding down) turning left goes to the screen\'s right', p2);
+      await go('laps');
+      const a0 = await ev(() => { const c = MATCH.M.s.cars[1]; Object.assign(c, { x: LP.cx - LP.rc, y: LP.mid, a: -Math.PI / 2, v: 300 }); return c.a; });   // mid-straight, away from the kerbs
+      await ev(() => { Game2D.debug.press('p2', 'left'); Game2D.debug.step(8); Game2D.debug.release('p2', 'left'); });
+      ok(await ev(() => MATCH.M.s.cars[1].a) < a0 - 0.2, 'turbo laps: player 2 holding their left steers their car left');
+      await go('potato');
+      const hp = await ev(() => ({ h: MATCH.M.s.h, cue: MATCH.M.s.cue }));
+      await ev(({ h, cue }) => { Game2D.debug.tapControl('p' + (h + 1), cue === 0 ? 'left' : 'right'); Game2D.debug.step(3); }, hp);
+      ok(await ev(() => MATCH.M.s.flying), 'hot potato: tapping the side the arrow shows throws it');
+      await go('copycat'); await step(200);
+      const first = await ev(() => MATCH.M.s.phase === 'play' ? MATCH.M.s.seq[0] : -1);
+      await ev(f => { Game2D.debug.tapControl('p2', ['up', 'left', 'right', 'down'][f]); Game2D.debug.step(3); }, first);
+      ok(first >= 0 && await ev(() => MATCH.M.s.at[1]) === 1, 'copycat: player 2 plays back the first pad on their own pads');
     } else {
       await go('hockey');
       const y0 = await ev(() => MATCH.M.s.m[0].y);
@@ -96,6 +108,17 @@ try {
       const kx0 = await ev(() => MATCH.M.s.kx);
       await page.keyboard.down('ArrowUp'); await step(12); await page.keyboard.up('ArrowUp');
       ok(await ev(() => MATCH.M.s.kx) < kx0 - 10, 'spot kick: RED keeps goal with the arrow keys');
+      await go('laps');
+      const c0 = await ev(() => { const c = MATCH.M.s.cars[0]; Object.assign(c, { x: LP.cx - LP.rc, y: LP.mid, a: -Math.PI / 2, v: 300 }); return c.a; });
+      await page.keyboard.down('KeyD'); await step(8); await page.keyboard.up('KeyD');
+      ok(await ev(() => MATCH.M.s.cars[0].a) > c0 + 0.2, 'turbo laps: BLUE holding D steers right');
+      await go('snow');
+      await page.keyboard.press('Enter'); await step(2);
+      ok(await ev(() => MATCH.M.s.balls.some(b => b.i === 1)), 'snowball fight: RED throws with ENTER');
+      await go('stack');
+      await ev(() => { const T = MATCH.M.s.t[0]; T.mov.x = T.blocks[0].x0; });
+      await page.keyboard.press('Space'); await step(2);
+      ok(await ev(() => MATCH.M.s.t[0].blocks.length) === 2, 'stack up: BLUE drops a block with SPACE');
     }
 
     // result -> next game -> ... -> champion

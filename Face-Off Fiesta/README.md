@@ -1,6 +1,6 @@
 # Face-Off Fiesta
 
-Twelve quick two-player mini-games on one screen. Two people can lay a phone flat between them (each plays on
+Eighteen quick two-player mini-games on one screen. Two people can lay a phone flat between them (each plays on
 their own half; the top half is turned around for the second player), sit side by side at one keyboard, use
 gamepads, or one person can play against the computer (easy / normal / hard). **Tournament** plays random
 mini-games until someone has 3, 5 or 7 wins; **Pick a game** plays one game as often as you like.
@@ -21,6 +21,12 @@ Built on the shared 2D library, `libs/game2d`.
 | Math Clash | First to pick the right answer; a wrong pick freezes you (first to 5) | tap the answer | A D / ← → |
 | Color Snap | Tap when the word matches its ink; wrong taps give the other player a point (first to 5) | tap | SPACE / ENTER |
 | Pop Pump | Hold to blow up your balloon; biggest one that didn't pop wins (best of 3) | hold | hold SPACE / ENTER |
+| Turbo Laps | Kart race, the gas is always on: steer, first to two laps (best of 3) | hold the left / right of your half | A D / ← → |
+| Stack Up | Drop the sliding block; overhangs get cut off; first to a tower of ten (best of 3) | tap | SPACE / ENTER |
+| Hot Potato | Throw it back on the side the arrow shows; wrong side fumbles; don't hold it when it pops (best of 3) | tap the left / right of your half | A D / ← → |
+| Copycat | Repeat the pads' pattern, one longer each time; the first to slip loses | your four pads | W A S D / arrows |
+| Paint Grab | Roll over the floor, grab paint buckets; most floor after 30 s wins | drag your roller | W A S D / arrows |
+| Snowball Fight | Slide, hide behind snow walls that crumble, three hits wins; snowballs speed up when nobody gets hit | stick + THROW | A D + SPACE / ← → + ENTER |
 
 ## How it fits together
 
@@ -73,5 +79,6 @@ The clips are computer vs computer, recorded frame by frame with `libs/game2d/re
 node libs/game2d/record.mjs "Face-Off Fiesta" --setup "FF.play('hockey',{p1:2,p2:1})" --warmup 470 --seconds 6 --out "Face-Off Fiesta/preview-hockey.mp4"
 ```
 
-(sumo: `{p1:2,p2:2}`, warmup 330; tanks: `{p1:2,p2:1}`, warmup 140; trails: `{p1:2,p2:2}`, warmup 3560.) The cover is
+(sumo: `{p1:2,p2:2}`, warmup 330; tanks: `{p1:2,p2:1}`, warmup 140; trails: `{p1:2,p2:2}`, warmup 3560; laps: `{p1:2,p2:1}`,
+warmup 150; snow: `{p1:2,p2:1}`, warmup 2840.) The cover is
 a 640 × 360 screenshot of `FF.cover()`, saved as JPEG.

@@ -1,6 +1,6 @@
 {
   "title": "Face-Off Fiesta",
-  "tagline": "Twelve quick two-player mini-games on one screen: air hockey, bumper sumo, light trails, tanks, penalty kicks and more. Share a phone face to face, a keyboard side by side, or take on the computer.",
+  "tagline": "Eighteen quick two-player mini-games on one screen: air hockey, bumper sumo, kart laps, snowball fights, penalty kicks and more. Share a phone face to face, a keyboard side by side, or take on the computer.",
   "color": "#ff7ad9",
   "tags": [
     "party",
@@ -12,7 +12,9 @@
     "preview-hockey.mp4",
     "preview-sumo.mp4",
     "preview-tanks.mp4",
-    "preview-trails.mp4"
+    "preview-trails.mp4",
+    "preview-laps.mp4",
+    "preview-snow.mp4"
   ],
   "order": 4
 }
