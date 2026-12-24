@@ -1,10 +1,10 @@
 {
   "title": "Last Low Tide",
-  "tagline": "A 3D survival game where the sea drains away every day and comes back higher every night. Loot the wrecks on the seabed, build a base on stilts, and mend the lighthouse before the island is gone.",
+  "tagline": "A 3D survival game where the sea drains away every day and comes back higher every night. Search the wrecks on the seabed, build a base that holds, and light the lighthouse before there is no island left.",
   "color": "#ff7a59",
   "ink": "#0d2a31",
   "tags": ["survival", "3D", "building"],
   "cover": "cover.jpg",
-  "preview": ["preview-1.mp4", "preview-2.mp4"],
+  "preview": ["preview-1.mp4", "preview-2.mp4", "preview-3.mp4"],
   "order": 6
 }
