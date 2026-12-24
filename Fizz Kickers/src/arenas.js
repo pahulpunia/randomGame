@@ -1,24 +1,24 @@
-/* The three arenas. Each is the left half of its outline as [x, y, corner radius], from the top middle to the
-   bottom middle; the right half is mirrored. `islands` are solid shapes inside, `springs` bouncy pads on the floor,
-   `bubbles` fizz pick-ups. The goal pocket is the part of the outline left of GOAL_X. */
+/* The three arenas: open fields with big goals and curved corners you can drive up. Each is the left half of its outline
+   as [x, y, corner radius], from the top middle to the bottom middle; the right half is mirrored. The goal pocket is the
+   part of the outline left of GOAL_X; `goal` is its top and bottom. `bubbles` are fizz pick-ups.
+   Optional: `islands` (solid shapes inside, same corner lists) and `springs` ([x, half width] bouncy floor pads). */
 'use strict';
-const GOAL_X = 150;
+const GOAL_X = 170, GOAL_BACK = 36;
 const ARENAS = [
   {
-    id: 'counter', name: 'Breakfast Counter', blurb: 'Low juicers and a breadboard hump',
-    half: [[150, 96, 130], [150, 655, 7], [56, 655, 26], [56, 850, 26], [500, 850, 200], [660, 796, 160]],
-    goal: [655, 850], bubbles: [[800, 190], [330, 420], [330, 806], [800, 480]], rim: '#ffe3b0', wall: '#4a2545', scene: sceneKitchen,
+    id: 'counter', name: 'Kitchen Stadium', blurb: 'Big raised goals with a ramp up to each',
+    half: [[GOAL_X, 92, 170], [GOAL_X, 375, 12], [GOAL_BACK, 375, 46], [GOAL_BACK, 705, 46], [GOAL_X, 705, 12], [GOAL_X, 850, 230]],
+    goal: [375, 705], bubbles: [[800, 170], [330, 250], [470, 806]], rim: '#ffe3b0', wall: '#4a2545', scene: sceneKitchen,
   },
   {
-    id: 'tub', name: 'Bath Time', blurb: 'Big curves, high juicers, a bar of soap',
-    half: [[150, 96, 100], [150, 285, 7], [56, 285, 26], [56, 525, 26], [150, 525, 7], [150, 850, 250]],
-    islands: [[[640, 598, 18], [800, 574, 60], [960, 598, 18], [960, 636, 18], [640, 636, 18]]],
-    goal: [285, 525], bubbles: [[800, 800], [800, 200], [420, 330], [420, 660]], rim: '#ffffff', wall: '#24506b', scene: sceneBath,
+    id: 'tub', name: 'Bathhouse Bowl', blurb: 'Huge round corners and high goals',
+    half: [[GOAL_X, 92, 210], [GOAL_X, 300, 12], [GOAL_BACK, 300, 46], [GOAL_BACK, 610, 46], [GOAL_X, 610, 12], [GOAL_X, 850, 400]],
+    goal: [300, 610], bubbles: [[800, 806], [800, 170], [420, 450]], rim: '#ffffff', wall: '#24506b', scene: sceneBath,
   },
   {
-    id: 'attic', name: 'Attic Rafters', blurb: 'Peaked roof and mattress springs',
-    half: [[800, 96, 260], [150, 330, 80], [150, 450, 7], [56, 450, 26], [56, 700, 26], [150, 700, 7], [150, 850, 120]],
-    springs: [[460, 62]], goal: [450, 700], bubbles: [[800, 230], [460, 560], [290, 800], [800, 800]], rim: '#e8b878', wall: '#3a2230', scene: sceneAttic,
+    id: 'attic', name: 'Attic Arena', blurb: 'Floor-level goals under a sloping roof',
+    half: [[800, 92, 500], [GOAL_X, 250, 150], [GOAL_X, 545, 12], [GOAL_BACK, 545, 46], [GOAL_BACK, 850, 60]],
+    goal: [545, 850], bubbles: [[800, 190], [330, 400], [560, 806]], rim: '#e8b878', wall: '#3a2230', scene: sceneAttic,
   },
 ];
 
@@ -31,7 +31,7 @@ function roundPoly(pts) {              // [x, y, r] corners -> a smooth closed l
     const ux = ax / la, uy = ay / la, vx = bx / lb, vy = by / lb;
     const half = Math.acos(clamp(ux * vx + uy * vy, -1, 1)) / 2;
     if (!r || half > 1.56) { out.push([x, y]); continue; }
-    const t = Math.min(r / Math.tan(half), la * 0.5, lb * 0.5), rr = t * Math.tan(half);
+    const t = Math.min(r / Math.tan(half), la * (a[2] < 20 ? 0.93 : 0.5), lb * (b[2] < 20 ? 0.93 : 0.5)), rr = t * Math.tan(half);
     const mx = ux + vx, my = uy + vy, ml = Math.hypot(mx, my), cd = rr / Math.sin(half);
     const cx = x + mx / ml * cd, cy = y + my / ml * cd;
     const a0 = Math.atan2(y + uy * t - cy, x + ux * t - cx), da = angleDiff(a0, Math.atan2(y + vy * t - cy, x + vx * t - cx));
@@ -98,6 +98,23 @@ function sceneAttic() {
     d.rrect(800 + s * 270 - 55, 660, 110, 80, 6, flat('#6a61a6')); d.rect(800 + s * 270 - 8, 660, 16, 80, flat('#575092'));
   }
 }
+// The pitch, painted over every backdrop: a crowd along the back, tinted halves, the centre line and circle, goal areas
+function pitch(a) {
+  const r = Game2D.rng(a.id), [y0, y1] = a.goal;
+  for (let row = 0; row < 3; row++) {
+    d.rect(0, 672 + row * 46, W, 60, flat(Col.mix(a.wall, '#ffffff', 0.1 + row * 0.07), 0.92));
+    for (let x = 20 + row * 17; x < W; x += 46) {
+      const cx = x + r() * 10, cy = 672 + row * 46 - r() * 7, c = r() < 0.2 ? '#ffd27a' : TEAMS[x < 800 ? 0 : 1][r() < 0.5 ? 'color' : 'light'];
+      d.circle(cx, cy, 16, flat(Col.mix(c, a.wall, 0.42))); for (const e of [-5, 5]) d.circle(cx + e, cy - 3, 2.6, flat(INK, 0.7));
+    }
+  }
+  d.rect(0, 796, W, 60, flat(Col.mix(a.wall, INK, 0.35)));
+  d.rect(0, 0, 800, H, flat(d.linear(GOAL_X, 0, 800, 0, Col.alpha(TEAMS[0].color, 0.34), Col.alpha(TEAMS[0].color, 0))));
+  d.rect(800, 0, 800, H, flat(d.linear(800, 0, W - GOAL_X, 0, Col.alpha(TEAMS[1].color, 0), Col.alpha(TEAMS[1].color, 0.34))));
+  const line = { stroke: 'rgba(255,255,255,0.5)', lw: 6 };
+  d.line(800, 80, 800, 850, line.stroke, 6); d.circle(800, 450, 125, line); d.circle(800, 450, 11, flat('#ffffff', 0.7));
+  for (const t of [0, 1]) d.arc(t ? W - GOAL_X : GOAL_X, (y0 + y1) / 2, (y1 - y0) / 2 + 25, t ? Math.PI / 2 : -Math.PI / 2, t ? Math.PI * 1.5 : Math.PI / 2, line);
+}
 function tracePoly(ctx, poly) { ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); }
 function strokePoly(ctx, poly, col, lw) { tracePoly(ctx, poly); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
 
@@ -106,18 +123,18 @@ function arenaLayer(a) {
   return arenaLayers[a.id] || (arenaLayers[a.id] = g.cache(W, H, (dd, ctx) => {
     const keep = d.ctx; d.ctx = ctx;
     ctx.save(); tracePoly(ctx, a.poly); ctx.clip();
-    a.scene();
+    a.scene(); pitch(a);
     for (const t of [0, 1]) {            // juicer pockets
       const [y0, y1] = a.goal, x = t ? W - GOAL_X : 0;
-      d.rect(x, y0, GOAL_X, y1 - y0, flat(t ? d.linear(W - 150, 0, W - 50, 0, TEAMS[1].color, TEAMS[1].dark) : d.linear(150, 0, 50, 0, TEAMS[0].color, TEAMS[0].dark)));
-      const cx = t ? W - 60 : 60, s = t ? -1 : 1, cy = (y0 + y1) / 2;      // the ridged cone in the back
-      for (let i = -3; i <= 3; i++) d.poly([[cx, cy + i * 24 - 12], [cx + s * (62 - Math.abs(i) * 13), cy + i * 9], [cx, cy + i * 24 + 12]], flat(i % 2 ? '#ffffff' : TEAMS[t].light, 0.55));
+      d.rect(x, y0, GOAL_X, y1 - y0, flat(t ? d.linear(W - GOAL_X, 0, W - GOAL_BACK, 0, TEAMS[1].color, TEAMS[1].dark) : d.linear(GOAL_X, 0, GOAL_BACK, 0, TEAMS[0].color, TEAMS[0].dark)));
+      d.rect(t ? W - GOAL_X - 5 : GOAL_X - 5, y0, 10, y1 - y0, flat('#ffffff', 0.85));     // the goal line
+      const cx = t ? W - 44 : 44, s = t ? -1 : 1, cy = (y0 + y1) / 2;      // the ridged cone in the back
+      for (let i = -3; i <= 3; i++) d.poly([[cx, cy + i * 36 - 18], [cx + s * (84 - Math.abs(i) * 17), cy + i * 14], [cx, cy + i * 36 + 18]], flat(i % 2 ? '#ffffff' : TEAMS[t].light, 0.55));
     }
     ctx.restore();
     strokePoly(ctx, a.poly, INK, 22); strokePoly(ctx, a.poly, a.rim, 11);
     for (const isle of a.isles) {
       tracePoly(ctx, isle); ctx.fillStyle = '#ffb3cf'; ctx.fill(); strokePoly(ctx, isle, INK, 6);
-      d.line(672, 604, 790, 587, 'rgba(255,255,255,0.65)', 7); d.text('SOAP', 800, 614, { size: 20, color: '#d9739c', stroke: false });
     }
     d.ctx = keep;
   }));

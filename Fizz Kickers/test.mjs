@@ -35,7 +35,7 @@ try {
     } else {
       const k = page.keyboard;
       await k.down('KeyA'); let top = 900, minX = 900; for (let i = 0; i < 60; i++) { await step(4); const c = await car(); top = Math.min(top, c.y); minX = Math.min(minX, c.x); } await k.up('KeyA');
-      ok(top < 600 && minX < 185, 'holding left drives up the wall', [top, minX]);
+      ok(top < 640 && minX < 215, 'holding left drives up the wall', [top, minX]);
       await practice(0); await step(20); let c0 = await car();
       await k.press('Space'); await step(6); let c = await car(); ok(c.y < c0.y - 25, 'jump', [c0.y, c.y]);
       await k.down('KeyD'); await k.press('Space'); await step(3); c = await car(); ok(c.vx > 420, 'jump again + direction flips', c); await k.up('KeyD');
@@ -43,9 +43,9 @@ try {
       await practice(0); await step(20); await ev('Object.assign(FK.M.ball, { x: FK.M.cars[0].x + 100, y: FK.M.cars[0].y - 20, vx: 0, vy: 0 }), 1'); await k.press('KeyL'); await step(2); ok((await ev('FK.M.ball.vx')) > 300, 'burst shoves the ball');
       // a driven ball ends up as a goal; overtime; results
       await ev("FK.play({ mode: 'solo', level: 0 }), 1"); await step(260);
-      await ev('Object.assign(FK.M.ball, { x: 1380, y: 760, vx: 900, vy: 0 }), 1'); await step(40); s = await st(); ok(s.user.score[0] === 1 && s.user.state === 'goal', 'a ball in the right juicer scores for Grape', s.user); await shot('goal');
+      await ev('Object.assign(FK.M.ball, { x: 1380, y: 560, vx: 900, vy: 0 }), 1'); await step(40); s = await st(); ok(s.user.score[0] === 1 && s.user.state === 'goal', 'a ball in the right juicer scores for Grape', s.user); await shot('goal');
       await step(420); await ev('FK.M.score = [1, 1], FK.M.left = 0.05, 1'); await step(10); ok(await ev('FK.M.overtime'), 'a tie goes to extra time');
-      await step(200); await ev('Object.assign(FK.M.ball, { x: 220, y: 760, vx: -900, vy: 0 }), 1'); await step(400); s = await st(); ok(s.user.state === 'over' && s.user.score[1] === 2, 'the next goal wins', s.user); await shot('over');
+      await step(200); await ev('Object.assign(FK.M.ball, { x: 220, y: 560, vx: -900, vy: 0 }), 1'); await step(400); s = await st(); ok(s.user.state === 'over' && s.user.score[1] === 2, 'the next goal wins', s.user); await shot('over');
       await k.press('Enter'); await step(30); s = await st(); ok(s.scene === 'match' && s.user.score[1] === 0, 'rematch', s.user);
       // two players on one keyboard
       await ev("FK.play({ mode: 'duel' }), 1"); await step(230); await k.down('KeyD'); await k.down('ArrowLeft'); await step(20); s = await st();

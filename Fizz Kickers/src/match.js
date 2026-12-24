@@ -2,7 +2,7 @@
    M.opts = { mode: 'solo' | 'duel' | 'coop' | 'practice' | 'demo', size: 1 | 2, level, arena, cars: [kind, kind], minutes } */
 'use strict';
 const M = { state: 'idle', score: [0, 0], left: 0, cars: [], ball: newBall(), bubbles: [], rings: [], path: [], arena: ARENAS[0], opts: null };
-const KICK = [[330, 0], [215, -170]];                     // where each team's cars start: x, and how far above the floor
+const KICK = [[400, 0], [290, 0]];                     // where each team's cars start: x (they are set down on the floor)
 
 function setupMatch(o) {
   M.opts = o; M.arena = ARENAS[o.arena]; M.score = [0, 0]; M.left = o.minutes * 60; M.overtime = false; M.state = 'count'; M.stateT = 0; M.rings = [];
@@ -23,9 +23,9 @@ function setupMatch(o) {
 function kickoff(first) {
   M.ball = newBall(); M.state = 'count'; M.stateT = 0; M.rings = [];
   for (const c of M.cars) {
-    const [x, up] = KICK[c.slot], left = c.team === 0;
+    const [x] = KICK[c.slot], left = c.team === 0;
     let y = 0; for (y = 400; y < 850; y += 2) { let hit = false; touchSegs(M.arena.segs, left ? x : W - x, y, 23, (nx, ny) => { if (ny < 0) hit = true; }); if (hit) break; }
-    Object.assign(c, newCar({ team: c.team, slot: c.slot, kind: c.kind, mass: c.mass, seat: c.seat, level: c.level, tag: c.tag }), { x: left ? x : W - x, y: M.arena.id === 'counter' || !up ? y : y - 40, face: left ? 1 : -1, turn: left ? 1 : -1, ai: null });
+    Object.assign(c, newCar({ team: c.team, slot: c.slot, kind: c.kind, mass: c.mass, seat: c.seat, level: c.level, tag: c.tag }), { x: left ? x : W - x, y, face: left ? 1 : -1, turn: left ? 1 : -1, ai: null });
   }
   M.path = predictBall(M.ball, M.arena);
   if (M.opts.mode === 'practice' || M.opts.mode === 'demo') M.state = 'play';

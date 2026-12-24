@@ -59,7 +59,11 @@ function cpuInput(c, dt) {
     const ahead = (ball.x - c.x) * Math.sign(rx || 1);
     if (!attack && wrongSide && ai.jumpWait <= 0 && ahead > 0 && ahead < 75 + Math.abs(c.vx - ball.vx) * 0.42 && g.rand() < 0.25 + L.boost && c.y - ball.y < 66 && c.y - ball.y > -40) { out.jump = true; ai.jumpWait = 0.5; }
     const up = c.y - p.y;
-    if (attack && !isle && ai.jumpWait <= 0 && up > 62 && up < L.air && Math.abs(p.x - c.x) < 70 + up * 0.75 && (c.fizz > 25 || up < 230)) { out.jump = true; ai.jumpWait = 0.45; }
+    // would a jump now actually meet the ball? work out both heights at the moment we get there
+    const eta = clamp(Math.abs(ball.x - c.x) / Math.max(220, Math.abs(c.vx - ball.vx) + 60), 0.05, 1.2), qb = M.path[Math.min(M.path.length - 1, Math.round(eta * 15))];
+    const low = c.y - 560 * eta + 525 * eta * eta, high = low - (c.fizz > 20 ? 420 * eta * eta : 0) - 60, meets = !L.guard || (qb.y < low + 45 && qb.y > high - 30);
+    if (L.guard && attack && !meets && qb.y < high - 30 && Math.abs(ball.x - c.x) < 330) { out.x *= 0.45; out.boost = false; }      // too early: ease off and let it drop
+    if (attack && !isle && meets && ai.jumpWait <= 0 && up > 62 && up < L.air && Math.abs(p.x - c.x) < 70 + up * 0.75 && (c.fizz > 25 || up < 230)) { out.jump = true; ai.jumpWait = 0.45; }
   } else if (isle) {
     const l = Math.hypot(rx - c.vx * 0.35, ry - c.vy * 0.3) || 1; out.x = (rx - c.vx * 0.35) / l; out.y = Math.min(0.2, (ry - c.vy * 0.3) / l) - 0.25;
     out.boost = c.y > ty && nose(c).y < 0.1;
@@ -74,6 +78,7 @@ function cpuInput(c, dt) {
   } else {
     out.x = Math.sign(rx) * 0.9; out.y = 0.05;            // level out and drift where we want to go
     out.boost = !attack && Math.abs(rx) > 500 && c.fizz > 70 && L.boost > 0.5;
+    if (wrongSide && L.guard && Math.abs(rx) > 160 && nose(c).x * Math.sign(rx) > 0.8) { out.boost = true; out.y = -0.1; }      // overshot: straight back
     if (wrongSide && c.airLeft && ai.jumpWait <= 0.36 && dist < 165 && c.y > ball.y - 75 && c.y - ball.y < 90) { out.jump = true; out.x = out.y = 0; }   // not clear of the ball yet: hop again
   }
   // burst: clear it off our own line, or shove it at theirs from close behind
