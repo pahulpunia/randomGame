@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Wrong Floor</title>
+<meta name="description" content="You leaned on a wall that wasn't there and fell into endless damp yellow rooms. Find the fuses, power the exit and keep heading down, floor by floor, without letting the tall thing that lives here see you.">
+<meta name="theme-color" content="#0c0a05">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- This is the page you edit. libs/tools/build.mjs pastes these files into ../index.html (the page people play). -->
+<canvas id="view"></canvas>
+
+<div id="hud" class="hide">
+  <div id="plate"><span id="floorTag">FLOOR 0</span><span id="objText"></span></div>
+  <div id="phone"><i data-icon="device-mobile"></i><span id="batt">100%</span><span id="lightOn"></span></div>
+  <div id="cross"></div>
+  <div id="prompt"></div>
+  <div id="stam"><b></b></div>
+  <div id="toast"></div>
+</div>
+
+<div id="intro"><div class="lbl"></div><div class="nm"></div></div>
+
+<div id="note" class="hide"><div class="paper"><p id="noteText"></p><div class="close">E or tap to put it down</div></div></div>
+
+<div id="touch" class="hide" aria-hidden="true">
+  <div id="pad"><div id="knob"></div></div>
+  <button class="tb" id="tbUse" data-tap="use"><i data-icon="hand-grab"></i></button>
+  <button class="tb" id="tbLight" data-tap="light"><i data-icon="device-mobile"></i></button>
+  <button class="tb" id="tbCrouch" data-tap="crouch"><i data-icon="arrow-big-down"></i></button>
+  <button class="tb" id="tbPause" data-tap="pause"><i data-icon="player-pause" data-filled></i></button>
+</div>
+
+<div id="menu" class="screen show">
+  <div class="sign"><span class="arrow">▼</span><span class="led" id="titleLed">WRONG FLOOR</span></div>
+  <p class="tag">You leaned on a wall that wasn't there. Now find the way out: it only goes down.</p>
+  <div class="panel" id="menuButtons"></div>
+  <p class="warn">Flickering lights and jump scares. Headphones help.</p>
+  <p class="keys" id="keysHelp"></p>
+</div>
+
+<div id="pause" class="screen">
+  <div class="sign small"><span class="led">PAUSED</span></div>
+  <div class="panel" id="pauseButtons"></div>
+</div>
+
+<div id="settings" class="screen">
+  <div class="sign small"><span class="led">SETTINGS</span></div>
+  <div class="form">
+    <label>Look speed <input type="range" id="sSens" min="0.3" max="2.5" step="0.05"><output id="oSens"></output></label>
+    <label>Volume <input type="range" id="sVol" min="0" max="1" step="0.05"><output id="oVol"></output></label>
+    <label>Picture <span class="seg" id="sQual"></span></label>
+    <label class="check"><input type="checkbox" id="sFlash"> Reduce flashing <small>(slower flicker, no flash on a scare)</small></label>
+    <label class="check"><input type="checkbox" id="sInvert"> Invert looking up and down</label>
+  </div>
+  <div class="panel"><button class="btn" id="setBack"><span class="dot"></span>Back</button></div>
+</div>
+
+<div id="dead" class="screen">
+  <div class="sign small red"><span class="led">IT FOUND YOU</span></div>
+  <p class="stats" id="deadStats"></p>
+  <div class="panel" id="deadButtons"></div>
+</div>
+
+<div id="ending" class="screen">
+  <div id="endLines"></div>
+  <div id="endStats" class="stats"></div>
+  <div class="panel" id="endButtons"></div>
+</div>
+
+<div id="fade"></div>
+<script src="../../libs/three/three.global.min.js"></script>
+<script src="../../libs/icons/icons.js"></script>
+<script src="icon-data.js"></script>
+<script src="core.js"></script>
+<script src="gen.js"></script>
+<script src="gfx.js"></script>
+<script src="audio.js"></script>
+<script src="tenant.js"></script>
+<script src="player.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

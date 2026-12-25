@@ -1,0 +1,18 @@
+{
+  "title": "Wrong Floor",
+  "tagline": "You leaned on a wall that wasn't there and fell into endless damp yellow rooms. Find the fuses, power the exit and keep heading down, floor by floor, without letting the tall thing that lives here see you.",
+  "color": "#d9c25b",
+  "ink": "#1d1a0c",
+  "tags": [
+    "horror",
+    "3D",
+    "escape"
+  ],
+  "order": 7,
+  "cover": "cover.jpg",
+  "preview": [
+    "preview-1.mp4",
+    "preview-2.mp4",
+    "preview-3.mp4"
+  ]
+}
