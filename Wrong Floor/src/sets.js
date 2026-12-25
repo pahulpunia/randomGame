@@ -115,6 +115,8 @@ const SETS = {
     // the glowing and moving things: the city in the windows, your screen, your phone, your chair, the lifts' floor numbers
     dress(L, world) {
       const out = {};
+      // the desks' tops are bright white in their texture: a little greyer at night
+      if (Gfx.MODELS.metal_office_desk) for (const p of Gfx.MODELS.metal_office_desk.parts) p.mat.uniforms.uTint.value.setScalar(0.7);
       // the city: one far picture behind the windows (lit windows, a glow along the horizon, aircraft lights)
       const city = flatMat(canvasPic(1024, 512, (x, w, h) => drawCity(x, w, h, true, 5)), 1.0);
       const cq = new THREE.Mesh(new THREE.PlaneGeometry(80, 26), city); cq.position.set(7, 1, -32); world.add(cq);

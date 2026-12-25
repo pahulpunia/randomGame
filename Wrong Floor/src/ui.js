@@ -135,7 +135,8 @@ const UI = (() => {
   $('note').addEventListener('click', () => Game.closeNote());
   $('note').addEventListener('touchstart', e => { e.preventDefault(); Game.closeNote(); }, { passive: false });
   function touch(on) { set('touch', 'hide', !(on && IS_TOUCH)); }
-  function fade(on, secs) { const f = $('fade'); f.style.transitionDuration = secs != null ? secs + 's' : ''; if (secs === 0) void f.offsetWidth; f.classList.toggle('show', on); }
+  // secs 0 snaps (and commits it, so a fade straight after starts from there)
+  function fade(on, secs) { const f = $('fade'); f.style.transitionDuration = secs != null ? secs + 's' : ''; f.classList.toggle('show', on); if (secs === 0) void getComputedStyle(f).opacity; }
   // scene captions and the Skip button
   let capT = 0;
   function caption(text) {
