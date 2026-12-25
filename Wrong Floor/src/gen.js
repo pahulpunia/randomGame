@@ -99,6 +99,20 @@ function makeFloor(def, seed) {
   const reserved = new Set([idx(start.x, start.z), idx(exit.x, exit.z), idx(fuseBoxCell.x, fuseBoxCell.z)]);
   for (const [dx, dz] of DIRS) { reserved.add(idx(clamp(exit.x + dx, 0, N - 1), clamp(exit.z + dz, 0, N - 1))); reserved.add(idx(clamp(start.x + dx, 0, N - 1), clamp(start.z + dz, 0, N - 1))); }
 
+  // ---- dark zones: whole areas with no working light, and no light in the air either ----
+  const darkZones = [];
+  for (let k = 0; k < (def.darkZones || 0); k++) {
+    for (let tries = 0; tries < 80; tries++) {
+      const r = R.range(def.darkR[0], def.darkR[1]), cx = R.int(N), cz = R.int(N);
+      const far = (a, m) => Math.hypot(a.x - cx, a.z - cz) > r + m;
+      if (!far(start, 2.5) || !far(exit, 1.5) || !far(fuseBoxCell, 1.5)) continue;
+      if (darkZones.some(z => Math.hypot(z.cx - cx, z.cz - cz) < z.rc + r + 1.5)) continue;
+      darkZones.push({ cx, cz, rc: r, x: (cx + 0.5) * C, z: (cz + 0.5) * C, r: r * C });
+      break;
+    }
+  }
+  const inDark = (x, z) => darkZones.some(d => Math.hypot((x + 0.5) * C - d.x, (z + 0.5) * C - d.z) < d.r * 0.85);
+
   // ---- car park: cars in some bays (only where every cell can still be reached) ----
   const cars = [];
   if (def.cars) {
@@ -152,6 +166,11 @@ function makeFloor(def, seed) {
   }
   for (const c of cars) { const hw = 0.9, hl = 1.95; c.box = c.alongX ? addBox(c.x - hl, c.z - hw, c.x + hl, c.z + hw, 0, 1.45, 'car') : addBox(c.x - hw, c.z - hl, c.x + hw, c.z + hl, 0, 1.45, 'car'); }
 
+  // a rotated w x d footprint as an axis-aligned collision box
+  const footprint = (x, z, w, d, rot, h, kind = 'prop') => { const c = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot)), hw = (w * c + d * sn) / 2, hd = (w * sn + d * c) / 2; return addBox(x - hw, z - hd, x + hw, z + hd, 0, h, kind); };
+  const FACE_ROT = [Math.PI / 2, -Math.PI / 2, 0, Math.PI];   // turns a model's front (+z) to face +x, -x, +z, -z
+  const msz = n => { const m = MODEL_SIZES[n]; return { w: m.hi[0] - m.lo[0], h: m.hi[1] - m.lo[1], d: m.hi[2] - m.lo[2] }; };
+
   // ---- things to find ----
   // a spot inside cell (x, z): against one of its walls if it has any (with `gap` metres to spare), else its middle
   const spot = (x, z, gap) => {
@@ -179,7 +198,9 @@ function makeFloor(def, seed) {
   const exitDist = bfs(exit.x, exit.z);
   const items = [];
   // fuses, each on a cardboard box; far from the start, apart from each other, not all next to the exit
-  const fuseCells = take(def.fuses, (x, z, d) => d / maxD * 10 + (openCount(x, z) === 1 ? 4 : 0) + Math.min(exitDist[idx(x, z)], 6), Math.max(3, Math.floor(N / 3.4)));
+  const fuseScore = (x, z, d) => d / maxD * 10 + (openCount(x, z) === 1 ? 4 : 0) + Math.min(exitDist[idx(x, z)], 6);
+  const fuseCells = darkZones.length ? take(1, (x, z, d) => (inDark(x, z) ? 30 : 0) + fuseScore(x, z, d), 1) : [];
+  fuseCells.push(...take(def.fuses - fuseCells.length, (x, z, d) => fuseScore(x, z, d) - (inDark(x, z) ? 3 : 0), Math.max(3, Math.floor(N / 3.4))));
   const decoyCells = take(def.boxes, (x, z, d) => d / maxD * 4 + (openCount(x, z) <= 2 ? 2 : 0), 3);
   for (const c of fuseCells) { const s = spot(c.x, c.z, 0.3); items.push({ type: 'box', x: s.x, z: s.z, face: s.face, size: 0.5, fuse: true }); }
   for (const c of decoyCells) { const s = spot(c.x, c.z, 0.3); items.push({ type: 'box', x: s.x, z: s.z, face: s.face, size: R.range(0.4, 0.55), stack: R.chance(0.35) }); }
@@ -192,7 +213,12 @@ function makeFloor(def, seed) {
     if (host) { host.bank = true; continue; }
     const [c] = take(1, (x, z, d) => d / maxD * 5, 2); if (c) { const s = spot(c.x, c.z, 0.2); items.push({ type: 'bank', x: s.x, z: s.z, y: 0.03 }); }
   }
-  for (const i of items) if (i.type === 'box') { if (i.fuse) items.push({ type: 'fuse', x: i.x, z: i.z, y: i.size + 0.02, box: i }); else if (i.bank) items.push({ type: 'bank', x: i.x, z: i.z, y: i.size * (i.stack ? 1.8 : 1) + 0.02, box: i }); }
+  // cardboard boxes: the model's proportions (0.38 x 0.34 x 0.52 m), scaled by size, turned to their wall
+  const BOX = MODEL_SIZES.cardboard_box_01, BW = BOX.hi[0] - BOX.lo[0], BH = BOX.hi[1] - BOX.lo[1], BD = BOX.hi[2] - BOX.lo[2];
+  for (const i of items) if (i.type === 'box') {
+    i.bs = i.size / 0.4; i.rot = FACE_ROT[i.face] + R.range(-0.25, 0.25); i.top = BH * i.bs * (i.stack ? 1.8 : 1);
+    if (i.fuse) items.push({ type: 'fuse', x: i.x, z: i.z, y: i.top + 0.02, box: i }); else if (i.bank) items.push({ type: 'bank', x: i.x, z: i.z, y: i.top + 0.02, box: i });
+  }
   // notes: the first close to where you start, the others further on
   def.notes.forEach((id, k) => {
     const [c] = k === 0 ? take(1, (x, z, d) => -Math.abs(d - 3) * 3, 1) : take(1, (x, z, d) => d / maxD * 6 - Math.abs(d / maxD - (k === 1 ? 0.5 : 0.85)) * 10, 2);
@@ -211,7 +237,7 @@ function makeFloor(def, seed) {
   items.push({ type: 'fusebox', x: fbAt.x, z: fbAt.z, face: facing, slots: def.fuses, filled: 0 });
   // solid props: boxes, coolers (the fuse box hangs on the wall and needs no box)
   for (const it of items) {
-    if (it.type === 'box') { const s = it.size / 2; addBox(it.x - s, it.z - s, it.x + s, it.z + s, 0, it.size * (it.stack ? 1.8 : 1), 'prop'); }
+    if (it.type === 'box') footprint(it.x, it.z, BW * it.bs, BD * it.bs, it.rot, it.top);
     if (it.type === 'cooler') addBox(it.x - 0.19, it.z - 0.19, it.x + 0.19, it.z + 0.19, 0, 1.25, 'prop');
   }
   // interaction points: where you have to be looking (stand in front of wall things)
@@ -222,15 +248,46 @@ function makeFloor(def, seed) {
     if (it.type === 'exit' || it.type === 'fusebox') { it.ix = it.x + FACE[it.face][0] * 0.12; it.iz = it.z + FACE[it.face][1] * 0.12; it.iy = it.type === 'exit' ? 1.2 : 1.35; }
   }
 
+  // ---- decor: real models (gfx.js draws them; sizes in model-sizes.js). Things on walls face into the room. ----
+  const decor = [], cams = [];
+  const freeCells = (count, score, sep) => take(count, score, sep);
+  const onFloor = (name, c, opts = {}) => { const sp = opts.wall ? spot(c.x, c.z, opts.gap || 0.3) : { x: (c.x + 0.5) * C + R.range(-0.5, 0.5), z: (c.z + 0.5) * C + R.range(-0.5, 0.5), face: R.int(4) }; const rot = opts.wall ? FACE_ROT[sp.face] + (opts.turn || 0) + R.range(-0.15, 0.15) : R() * TAU; const it = Object.assign({ name, x: sp.x, z: sp.z, rot, s: opts.s || 1 }, opts.extra); decor.push(it); if (opts.solid !== false) { const z0 = msz(name); footprint(sp.x, sp.z, z0.w * it.s, z0.d * it.s, rot, z0.h * it.s); } return it; };
+  const onWall = (name, c, y, opts = {}) => { const walls = [0, 1, 2, 3].filter(d => wallAt(c.x, c.z, d) === 1); if (!walls.length) return null; const sp = spot(c.x, c.z, 0.005); const it = { name, x: sp.x, z: sp.z, y, rot: FACE_ROT[sp.face], anchor: 'wall', s: opts.s || 1 }; (opts.list || decor).push(it); return it; };
+  const wallScore = (x, z) => ([0, 1, 2, 3].some(k => wallAt(x, z, k) === 1) ? 4 : -50);
+  if (def.kind === 'rooms') {
+    for (const c of freeCells(4, (x, z) => (hall[idx(x, z)] ? 2 : 0) + R() * 3, 3)) onFloor('WetFloorSign_01', c, { s: 1.15 });
+    for (const c of freeCells(5, () => R() * 3, 3)) onFloor('plastic_monobloc_chair_01', c);
+    for (const c of freeCells(2, wallScore, 4)) onFloor('plastic_broom', c, { wall: true, gap: 0.16, solid: false, extra: { roll: 0.28 } });
+    for (const c of freeCells(4, wallScore, 4)) onWall('fire_alarm', c, 1.35, { s: 1.4 });
+    for (const c of freeCells(2, wallScore, 5)) onWall('wall_clock', c, 2.0);
+  } else if (def.kind === 'carpark') {
+    for (const car of cars) car.covered = R.chance(0.35);
+    for (const c of freeCells(5, wallScore, 3)) onFloor('concrete_road_barrier', c, { wall: true, gap: 0.45, turn: Math.PI / 2 });
+    for (const c of freeCells(4, () => R() * 3, 3)) { const lying = R.chance(0.6), tz = msz('old_tyre'); onFloor('old_tyre', c, { solid: !lying, extra: lying ? { tilt: Math.PI / 2, y: tz.d / 2 } : {} }); }
+    for (const c of freeCells(3, wallScore, 4)) onWall('utility_box_01', c, 0);
+    for (const c of freeCells(4, wallScore, 3)) onFloor(R.chance(0.5) ? 'metal_jerrycan' : 'propane_tank', c, { wall: true, gap: 0.25 });
+  } else if (def.kind === 'pipes') {
+    for (const c of freeCells(5, wallScore, 3)) {
+      const first = onFloor(R.chance(0.5) ? 'Barrel_01' : 'Barrel_02', c, { wall: true, gap: 0.34 });
+      if (R.chance(0.7)) { const a = first.rot + Math.PI / 2, d = 0.58, it = { name: R.chance(0.5) ? 'Barrel_01' : 'Barrel_02', x: first.x + Math.cos(a) * d, z: first.z - Math.sin(a) * d, rot: R() * TAU, s: 1 }; if (!boxes.some(b => b.solid && it.x > b.x0 - 0.3 && it.x < b.x1 + 0.3 && it.z > b.z0 - 0.3 && it.z < b.z1 + 0.3) && it.x > 0.4 && it.z > 0.4 && it.x < W - 0.4 && it.z < W - 0.4) { decor.push(it); footprint(it.x, it.z, 0.56, 0.56, 0, 0.88); } }
+    }
+    for (const c of freeCells(4, wallScore, 3)) { const cr = onFloor('wooden_crate_01', c, { wall: true, gap: 0.25 }); if (R.chance(0.5)) decor.push({ name: 'metal_toolbox', x: cr.x, z: cr.z, y: msz('wooden_crate_01').h, rot: cr.rot + R.range(-0.4, 0.4), s: 1 }); }
+    for (const c of freeCells(2, wallScore, 5)) onFloor('wooden_ladder', c, { wall: true, gap: 0.52, turn: Math.PI / 2 });   // a stepladder, rungs to the room
+  }
+  // security cameras up near the ceiling (they turn to watch you)
+  for (const c of freeCells(def.kind === 'pipes' ? 2 : 4, wallScore, 5)) onWall('security_camera_01', c, H - 0.42, { list: cams });
+
   // ---- lamps ----
   const lamps = [], cellLamp = new Int16Array(N * N).fill(-1);
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const i = idx(x, z), must = i === idx(start.x, start.z) || i === idx(exit.x, exit.z) || i === idx(fuseBoxCell.x, fuseBoxCell.z);
     if (!must && !(hall[i] && def.kind === 'rooms') && !R.chance(def.lit)) continue;
-    const st = must ? 'ok' : R.chance(def.dead) ? 'dead' : R.chance(def.flicker) ? 'flicker' : 'ok';
+    const zone = !must && inDark(x, z);
+    if (zone && R.chance(0.35)) continue;   // some fittings are missing altogether
+    const st = must ? 'ok' : zone ? 'dead' : R.chance(def.dead) ? 'dead' : R.chance(def.flicker) ? 'flicker' : 'ok';
     const lx = (x + 0.5) * C + (def.kind === 'pipes' ? R.range(-0.3, 0.3) : 0), lz = (z + 0.5) * C;
     cellLamp[i] = lamps.length;
-    lamps.push({ x: lx, z: lz, cell: i, base: def.power * R.range(0.85, 1.12), state: st, cur: 0, target: 0, t: R() * 10, alongX: def.kind !== 'carpark', dead: st === 'dead' });
+    lamps.push({ x: lx, z: lz, cell: i, base: def.power * R.range(0.85, 1.12), state: st, cur: 0, target: 0, t: R() * 10, alongX: def.kind !== 'carpark', dead: st === 'dead', zone });
   }
 
   // ---- sight: occupancy grids (tall things, and everything solid for someone crouching) ----
@@ -279,6 +336,15 @@ function makeFloor(def, seed) {
   const setLamp = (L, v) => { const dv = v - L.cur; if (Math.abs(dv) < 1e-4) return false; for (let k = 0; k < L.ids.length; k++) light[L.ids[k]] += dv * L.ws[k]; L.cur = v; return true; };
   for (const L of lamps) setLamp(L, L.state === 'dead' ? 0 : L.base);
   const lightAt = (x, z) => { const tx = clamp(Math.floor(x / LM_RES), 0, LW - 1), tz = clamp(Math.floor(z / LM_RES), 0, LW - 1); return light[tz * LW + tx]; };
+  const amb = new Float32Array(LW * LW).fill(1);
+  for (const d of darkZones) for (let tz = 0; tz < LW; tz++) for (let tx = 0; tx < LW; tx++) {
+    const q = Math.hypot((tx + 0.5) * LM_RES - d.x, (tz + 0.5) * LM_RES - d.z);
+    if (q < d.r * 1.05) amb[tz * LW + tx] = Math.min(amb[tz * LW + tx], smooth(d.r * 0.6, d.r * 1.05, q));
+  }
+  const ambAt = (x, z) => { const tx = clamp(Math.floor(x / LM_RES), 0, LW - 1), tz = clamp(Math.floor(z / LM_RES), 0, LW - 1); return amb[tz * LW + tx]; };
+  const rawLightAt = lightAt;
+  // the light the game uses (how well it sees you, how loud the hum is): a dark zone swallows lamp light too
+  const lightHere = (x, z) => rawLightAt(x, z) * (0.1 + 0.9 * ambAt(x, z));
 
   // ---- car park puddles (walk through one and it splashes) ----
   const puddleSeed = R.int(1e6);
@@ -310,7 +376,7 @@ function makeFloor(def, seed) {
     for (let i = 0; i < N * N; i++) {
       if (blocked[i] || dist[i] < 0) continue;
       const x = i % N, z = (i / N) | 0, sep = tenantCells.reduce((m, c) => Math.min(m, Math.abs(c.x - x) + Math.abs(c.z - z)), 99);
-      const sc = dist[i] / maxD * 10 + Math.min(sep, 8) + Math.min(exitDist[i], 8) + R() * 4;
+      const sc = dist[i] / maxD * 10 + Math.min(sep, 8) + Math.min(exitDist[i], 8) + R() * 4 + (inDark(x, z) ? 6 : 0);
       if (dist[i] > maxD * 0.6 && exitDist[i] >= 5 && sc > bs) { bs = sc; bestC = { x, z }; }
     }
     tenantCells.push(bestC || { x: N - 1 - start.x, z: N - 1 - start.z });
@@ -361,8 +427,8 @@ function makeFloor(def, seed) {
   return {
     def, seed, N, C, H, W, T, K, E, S, blocked, hall, idx, inside, wallAt, passable, bfs, DIRS,
     start: { x: (start.x + 0.5) * C, z: (start.z + 0.5) * C, yaw, cell: start }, exit, fuseBoxCell, dist,
-    boxes, pillars, cars, items, lamps, cellLamp, pipes, vents, tenantCells,
-    occ, occLow, OW, los, light, LW, setLamp, lightAt, puddleAt,
+    boxes, pillars, cars, items, lamps, cellLamp, pipes, vents, tenantCells, decor, cams,
+    occ, occLow, OW, los, light, LW, setLamp, lightAt: lightHere, puddleAt, amb, ambAt, darkZones,
     resolve, solidAt, cellOf, openCellOf, cellBoxes,
     fusesNeeded: def.fuses, fusesHeld: 0, fusesIn: 0, powered: false,
   };

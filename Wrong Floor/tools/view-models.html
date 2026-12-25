@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Every model in src/models, seen from the front (+z, the side the game turns towards the room), the right (+x)
+     and the back. Open it from a local server at the repo root (node libs/tools/serve.mjs).
+     ?only=name,name shows just those; ?size=300 makes the cells bigger. -->
+<meta charset="utf-8"><title>Wrong Floor models</title>
+<style>body{margin:0;background:#222;color:#ddd;font:12px monospace}canvas{display:block}#n{position:absolute;inset:0;pointer-events:none}#n div{position:absolute;padding:2px 4px}</style>
+<canvas id="c"></canvas><div id="n"></div>
+<script src="../../libs/three/three.global.min.js"></script>
+<script src="../src/model-sizes.js"></script>
+<script>
+const Q = new URLSearchParams(location.search), only = Q.get('only'), names = only ? only.split(',') : Object.keys(MODEL_SIZES);
+const CW = +(Q.get('size') || 200), CH = Math.round(CW * 0.85), COLS = Math.min(names.length, Math.floor(1400 / CW)), ROWS = Math.ceil(names.length / COLS), VIEWS = 3;
+const R = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+R.setSize(COLS * CW, ROWS * CH * VIEWS); R.setScissorTest(true); R.outputColorSpace = THREE.SRGBColorSpace;
+const loader = new THREE.GLTFLoader(), scenes = [];
+Promise.all(names.map((n, i) => fetch('../src/models/' + n + '.glb').then(r => r.arrayBuffer()).then(ab => new Promise(res => loader.parse(ab, '', g => res(g), () => res(null)))).then(g => {
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x30302c);
+  s.add(new THREE.AmbientLight(0xffffff, 1.4)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(1, 2, 3); s.add(d);
+  if (g) s.add(g.scene);
+  const sz = MODEL_SIZES[n], lo = new THREE.Vector3(...sz.lo), hi = new THREE.Vector3(...sz.hi), mid = lo.clone().add(hi).multiplyScalar(0.5), size = hi.clone().sub(lo);
+  s.add(new THREE.GridHelper(4, 16, 0x666655, 0x444440));
+  const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.002, 0), Math.max(size.z, 0.3) * 0.9, 0xff4040); s.add(arrow);
+  scenes[i] = { s, mid, r: Math.max(size.x, size.y, size.z) * 0.95 + 0.05, n, size };
+}))).then(() => {
+  scenes.forEach((o, i) => {
+    for (let v = 0; v < VIEWS; v++) {
+      const cam = new THREE.PerspectiveCamera(35, CW / CH, 0.01, 100), dist = o.r / Math.tan(17 * Math.PI / 180) * 0.75;
+      const dir = [new THREE.Vector3(0, 0.35, 1), new THREE.Vector3(1, 0.35, 0), new THREE.Vector3(0, 0.35, -1)][v];
+      cam.position.copy(o.mid).addScaledVector(dir.normalize(), dist); cam.lookAt(o.mid);
+      const x = (i % COLS) * CW, y = (Math.floor(i / COLS) * VIEWS + v) * CH, H = ROWS * CH * VIEWS;
+      R.setViewport(x, H - y - CH, CW, CH); R.setScissor(x, H - y - CH, CW, CH); R.render(o.s, cam);
+      const t = document.createElement('div'); t.style.left = x + 'px'; t.style.top = y + 'px';
+      t.textContent = ['front ', 'right ', 'back '][v] + o.n + (v ? '' : ' ' + o.size.toArray().map(q => q.toFixed(2)).join('×')); n.appendChild(t);
+    }
+  });
+  document.title = 'ready';
+});
+</script>

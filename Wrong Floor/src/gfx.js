@@ -10,7 +10,7 @@ const Gfx = (() => {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(72, 1, 0.04, 48);
+  const camera = new THREE.PerspectiveCamera(72, 1, 0.04, 140);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
   const rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
@@ -20,7 +20,7 @@ const Gfx = (() => {
   const U = {
     uLM: { value: null }, uLMScale: { value: 1 }, uLightCol: { value: v3(1, 1, 1) }, uAmb: { value: 0.05 },
     uCam: { value: v3(0, 0, 0) }, uFlashPos: { value: v3(0, 0, 0) }, uFlashDir: { value: v3(0, 0, -1) }, uFlash: { value: 0 }, uFlashCol: { value: v3(0.92, 0.96, 1.0) },
-    uFogCol: { value: v3(0, 0, 0) }, uFogDen: { value: 0.05 }, uTime: { value: 0 }, uCeil: { value: 2.7 }, uExposure: { value: 1 }, uDark: { value: 0 },
+    uFogCol: { value: v3(0, 0, 0) }, uFogDen: { value: 0.05 }, uCamAmb: { value: 1 }, uTime: { value: 0 }, uCeil: { value: 2.7 }, uExposure: { value: 1 }, uDark: { value: 0 },
   };
   const VERT = `
 varying vec3 vW; varying vec3 vN; varying vec2 vUv;
@@ -47,7 +47,7 @@ void main() {
   const LIT = `
 uniform sampler2D uLM; uniform float uLMScale; uniform vec3 uLightCol; uniform float uAmb;
 uniform vec3 uCam; uniform vec3 uFlashPos; uniform vec3 uFlashDir; uniform float uFlash; uniform vec3 uFlashCol;
-uniform vec3 uFogCol; uniform float uFogDen; uniform float uTime; uniform float uCeil; uniform float uExposure; uniform float uDark;
+uniform vec3 uFogCol; uniform float uFogDen; uniform float uTime; uniform float uCeil; uniform float uExposure; uniform float uDark; uniform float uCamAmb;
 varying vec3 vW; varying vec3 vN; varying vec2 vUv;
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -55,8 +55,10 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 
 float fbm2(vec2 p) { return vn(p) * 0.5 + vn(p * 2.03 + 1.7) * 0.25 + vn(p * 4.1 + 3.1) * 0.125 + vn(p * 8.3 + 5.3) * 0.0625; }
 vec4 lmAt(vec2 xz) { return texture2D(uLM, xz * uLMScale); }
 // albedo lit by the lamps (L from the lightmap, k how much of it this surface gets) and the phone; shine: wet gloss
+float gAmb = 1.0, gL = 0.0;   // ambient here (0 in a dark zone) and the lamp light here, kept for the fog
 vec3 lit(vec3 albedo, vec3 n, float L, float k, float shine) {
-  vec3 c = albedo * (uAmb + L * k) * uLightCol;
+  gAmb = texture2D(uLM, vW.xz * uLMScale).b; L *= mix(0.1, 1.0, gAmb); gL = L;
+  vec3 c = albedo * (uAmb * gAmb + L * k) * uLightCol;
   vec3 d = vW - uFlashPos; float dist = length(d); vec3 dn = d / max(dist, 1e-4);
   float cone = smoothstep(0.78, 0.95, dot(dn, uFlashDir));
   float fall = uFlash / (1.0 + dist * dist * 0.1);
@@ -64,14 +66,16 @@ vec3 lit(vec3 albedo, vec3 n, float L, float k, float shine) {
   c += albedo * uFlashCol * cone * fall * (0.2 + 0.8 * ndl);
   if (shine > 0.0) {
     float graze = pow(1.0 - ndl, 3.0);
-    c += uLightCol * shine * (L * 0.55 * graze + uAmb * graze);
+    c += uLightCol * shine * (L * 0.55 * graze + uAmb * gAmb * graze);
     c += uFlashCol * shine * cone * fall * pow(ndl, 24.0) * 2.0;
   }
   return c;
 }
 vec3 finish(vec3 c) {
   float dist = length(vW - uCam);
-  c = mix(c, uFogCol, 1.0 - exp(-uFogDen * uFogDen * dist * dist));
+  // the haze is only as bright as the light in it: dark zones stay dark however far away they are
+  vec3 fog = uFogCol * (0.2 + 0.8 * clamp(gAmb * 0.6 + gL * 0.6, 0.0, 1.0)) * mix(0.25, 1.0, uCamAmb);
+  c = mix(c, fog, 1.0 - exp(-uFogDen * uFogDen * dist * dist));
   c *= uExposure * (1.0 - uDark);
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
@@ -165,6 +169,7 @@ void main() {
 }`, { uColor: { value: new THREE.Color(color) }, uPower: { value: power }, uMap: { value: null }, uUseMap: { value: 0 } });
   const tenantMat = mat(`
 uniform float uFade;
+varying vec3 vCol;
 void main() {
   vec3 n = normalize(vN);
   float L = lmAt(vW.xz + n.xz * 0.3).r * 2.0;
@@ -174,9 +179,9 @@ void main() {
   vec3 fd = vW - uFlashPos; float fl = length(fd); vec3 fdn = fd / max(fl, 1e-4);
   float cone = smoothstep(0.78, 0.95, dot(fdn, uFlashDir)) * uFlash / (1.0 + fl * fl * 0.1);
   float spec = pow(max(dot(reflect(fdn, n), -dn), 0.0), 18.0);
-  vec3 c = lit(vec3(0.007, 0.0065, 0.006), n, L, 1.0, 0.0) + uLightCol * rim * (0.025 + 0.08 * L) + uFlashCol * (spec * 0.35 + rim * 0.015) * cone;
+  vec3 c = lit(vCol, n, L, 1.0, 0.0) + uLightCol * rim * (0.02 + 0.06 * L) + uFlashCol * (spec * 0.4 + rim * 0.015) * cone;
   gl_FragColor = vec4(finish(c), 1.0);
-}`, { uFade: { value: 1 } });
+}`, { uFade: { value: 1 } }, { vertexColors: true, side: THREE.DoubleSide });
   // the Tenant's eyes: pinpoints that throw your phone's light back at you
   const eyeMat = mat(`
 uniform float uBase;
@@ -187,7 +192,7 @@ void main() {
 }`, { uBase: { value: 0.03 } });
   const mouthMat = mat(`
 uniform float uBase;
-void main() { gl_FragColor = vec4(finish(vec3(0.22, 0.012, 0.01) * uBase), 1.0); }`, { uBase: { value: 0.4 } });
+void main() { gl_FragColor = vec4(finish(vec3(0.22, 0.012, 0.01) * uBase), 1.0); }`, { uBase: { value: 0.25 } });
   const particleMat = new THREE.ShaderMaterial({
     uniforms: Object.assign({}, U, { uSize: { value: 30 }, uTint: { value: v3(1, 1, 1) }, uAlpha: { value: 0.5 }, uGlow: { value: 0 } }),
     vertexShader: `
@@ -199,10 +204,10 @@ uniform vec3 uFogCol; uniform float uFogDen; uniform float uExposure; uniform fl
 varying float vA; varying vec3 vW;
 void main() {
   vec2 q = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(q)) * vA * uAlpha;
-  float L = texture2D(uLM, vW.xz * uLMScale).r * 2.0;
+  vec4 lm = texture2D(uLM, vW.xz * uLMScale); float L = lm.r * 2.0;
   vec3 d = vW - uCam; float dist = length(d); vec3 fd = vW - uFlashPos; float fl = length(fd);
   float cone = smoothstep(0.8, 0.95, dot(fd / max(fl, 1e-4), uFlashDir)) * uFlash / (1.0 + fl * fl * 0.15);
-  vec3 c = uTint * (uLightCol * (uAmb + L * 0.9) + vec3(cone * 0.35)) + uTint * uGlow;
+  vec3 c = uTint * (uLightCol * (uAmb * lm.b + L * 0.9) + vec3(cone * 0.35)) + uTint * uGlow * lm.b;
   a *= exp(-uFogDen * uFogDen * dist * dist);
   c *= uExposure * (1.0 - uDark);
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
@@ -229,13 +234,13 @@ void main() {
   uv += vec2(sin(uv.y * 40.0 + uTime * 30.0), 0.0) * 0.01 * uCaught;
   vec2 c = uv - 0.5; float r2 = dot(c, c);
   uv = 0.5 + c * (1.0 - 0.07 * r2 * uWarp);
-  float ca = (0.0012 + 0.006 * uFear + 0.004 * wob + 0.02 * uCaught) * uWarp;
+  float ca = (0.0012 + 0.006 * uFear + 0.004 * wob + 0.012 * uCaught) * uWarp;
   vec3 col = vec3(texture2D(tScene, uv + c * ca).r, texture2D(tScene, uv).g, texture2D(tScene, uv - c * ca).b);
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(col, vec3(lum), smoothstep(0.3, 1.0, lost) * 0.55);
   col = mix(col, vec3(lum * 1.2, lum * 0.15, lum * 0.1), uHurt * 0.7);
   float g = h(floor(vUv * uRes * 0.5) + fract(uTime * 7.13) * 91.7) - 0.5;
-  col += g * (uGrain + 0.05 * uFear + 0.05 * wob + 0.25 * uCaught);
+  col += g * (uGrain + 0.05 * uFear + 0.05 * wob + 0.08 * uCaught);
   col *= 0.97 + 0.03 * sin(vUv.y * uRes.y * 1.3);
   float vig = smoothstep(0.32, 0.95, length(c * vec2(1.0, 0.82)));
   col *= 1.0 - vig * (0.5 + 0.35 * uFear + 0.25 * lost);
@@ -402,7 +407,7 @@ void main() {
     // the lightmap texture: R light (0..2 stored as 0..255), G puddles
     if (lmTex) lmTex.dispose();
     lmData = new Uint8Array(L.LW * L.LW * 4);
-    for (let tz = 0; tz < L.LW; tz++) for (let tx = 0; tx < L.LW; tx++) lmData[(tz * L.LW + tx) * 4 + 1] = Math.round(L.puddleAt((tx + 0.5) * LM_RES, (tz + 0.5) * LM_RES) * 255);
+    for (let tz = 0; tz < L.LW; tz++) for (let tx = 0; tx < L.LW; tx++) { const i = tz * L.LW + tx; lmData[i * 4 + 1] = Math.round(L.puddleAt((tx + 0.5) * LM_RES, (tz + 0.5) * LM_RES) * 255); lmData[i * 4 + 2] = Math.round((L.amb ? L.amb[i] : 1) * 255); }
     lmTex = new THREE.DataTexture(lmData, L.LW, L.LW, THREE.RGBAFormat, THREE.UnsignedByteType);
     lmTex.magFilter = THREE.LinearFilter; lmTex.minFilter = THREE.LinearFilter; lmTex.wrapS = lmTex.wrapT = THREE.ClampToEdgeWrapping;
     U.uLM.value = lmTex; U.uLMScale.value = 1 / (L.LW * LM_RES);
@@ -430,15 +435,17 @@ void main() {
     lampMesh = new THREE.InstancedMesh(lampGeo, lampMat, Math.max(1, L.lamps.length));
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
     L.lamps.forEach((lp, i) => {
-      const y = st.lamp === 'panel' ? H - 0.015 : st.lamp === 'tube' ? H - 0.12 : H - 0.32;
+      const y = st.lamp === 'panel' ? H - 0.015 : st.lamp === 'tube' ? (MODELS.caged_hanging_light ? H - 0.63 : H - 0.12) : (MODELS.hanging_industrial_lamp ? H - 0.74 : H - 0.32);
       m4.makeRotationY(lp.alongX ? 0 : Math.PI / 2); m4.setPosition(lp.x, y, lp.z); lampMesh.setMatrixAt(i, m4); lampMesh.setColorAt(i, col.setRGB(lp.cur / Math.max(lp.base, 0.01), 0, 0));
     });
     lampMesh.instanceMatrix.needsUpdate = true; if (lampMesh.instanceColor) lampMesh.instanceColor.needsUpdate = true;
     world.add(lampMesh);
     // fixtures that go with the lamps: tube housings, bulb cages and their wires
-    const fx = new Geo();
+    const fx = new Geo(), models = [];
     for (const lp of L.lamps) {
-      if (st.lamp === 'tube') fx.cbox(lp.x, H - 0.06, lp.z, 0.22, 0.05, 1.45, 0x3c4045);
+      if (st.lamp === 'tube' && MODELS.caged_hanging_light) models.push({ name: 'caged_hanging_light', x: lp.x, z: lp.z, y: H - 0.72, rot: lp.alongX ? 0 : Math.PI / 2, s: 1.15 });
+      else if (st.lamp === 'tube') fx.cbox(lp.x, H - 0.06, lp.z, 0.22, 0.05, 1.45, 0x3c4045);
+      if (st.lamp === 'bulb' && MODELS.hanging_industrial_lamp) { models.push({ name: 'hanging_industrial_lamp', x: lp.x, z: lp.z, y: H - 0.8, rot: lp.x * 3, s: 0.6 }); continue; }
       if (st.lamp === 'bulb') { fx.cyl(lp.x, H - 0.16, lp.z, 0.008, 0.32, 0x111111, 'y', 4, false); fx.cyl(lp.x, H - 0.27, lp.z, 0.05, 0.05, 0x1c1a18, 'y', 8); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; fx.cbox(lp.x + Math.cos(a) * 0.12, H - 0.33, lp.z + Math.sin(a) * 0.12, 0.012, 0.2, 0.012, 0x2a2622); } }
     }
     // props with vertex colours (static)
@@ -447,17 +454,17 @@ void main() {
     for (const it of L.items) {
       const r = ROT[it.face] || 0, o = { rot: r, ox: it.x, oz: it.z };
       if (it.type === 'box') {
-        const s = it.size, tan = [0.36, 0.25, 0.12];
-        pr.box(it.x - s / 2, 0, it.z - s / 2, it.x + s / 2, s, it.z + s / 2, tan, { skip: '-y' });
-        pr.box(it.x - 0.04, s, it.z - s / 2 - 0.002, it.x + 0.04, s + 0.002, it.z + s / 2 + 0.002, [0.55, 0.47, 0.3], { skip: '-y' });
-        if (it.stack) { const s2 = s * 0.8; pr.box(it.x - s2 / 2, s, it.z - s2 / 2, it.x + s2 / 2, s + s2, it.z + s2 / 2, [0.3, 0.21, 0.1], { skip: '-y', rot: 1, ox: it.x, oz: it.z }); }
+        const bh = it.top / (it.stack ? 1.8 : 1);
+        if (MODELS.cardboard_box_01) { models.push({ name: 'cardboard_box_01', x: it.x, z: it.z, rot: it.rot, s: it.bs }); if (it.stack) models.push({ name: 'cardboard_box_01', x: it.x, z: it.z, y: bh, rot: it.rot + 1.6, s: it.bs * 0.8 }); }
+        else { const s = it.size; pr.box(it.x - s / 2, 0, it.z - s / 2, it.x + s / 2, bh, it.z + s / 2, [0.36, 0.25, 0.12], { skip: '-y' }); if (it.stack) pr.box(it.x - s * 0.4, bh, it.z - s * 0.4, it.x + s * 0.4, it.top, it.z + s * 0.4, [0.3, 0.21, 0.1], { skip: '-y' }); }
       } else if (it.type === 'cooler') {
         pr.box(it.x - 0.17, 0, it.z - 0.17, it.x + 0.17, 0.95, it.z + 0.17, [0.62, 0.6, 0.55], { skip: '-y' });
         pr.cyl(it.x, 1.15, it.z, 0.15, 0.4, [0.18, 0.3, 0.42], 'y', 12);
         pr.cbox(it.x, 0.75, it.z + 0.18, 0.12, 0.08, 0.03, [0.1, 0.1, 0.1], o);
       } else if (it.type === 'fusebox') {
-        pr.box(it.x - 0.2, 1.08, it.z - 0.02, it.x + 0.2, 1.62, it.z + 0.12, [0.25, 0.26, 0.25], o);
-        pr.box(it.x - 0.008, 0.0, it.z, it.x + 0.008, 1.08, it.z + 0.03, [0.1, 0.1, 0.1], o);   // conduit
+        if (MODELS.power_box_01) models.push({ name: 'power_box_01', x: it.x, z: it.z, y: 1.02, rot: [Math.PI / 2, -Math.PI / 2, 0, Math.PI][it.face], anchor: 'wall', s: [1.0, 1.15, 0.32] });
+        else pr.box(it.x - 0.2, 1.08, it.z - 0.02, it.x + 0.2, 1.62, it.z + 0.12, [0.25, 0.26, 0.25], o);
+        pr.box(it.x - 0.008, 0.0, it.z, it.x + 0.008, 1.04, it.z + 0.03, [0.1, 0.1, 0.1], o);   // conduit
         for (let k = 0; k < it.slots; k++) { const sx = it.x - 0.13 + k * (0.26 / Math.max(1, it.slots - 1)); pr.box(sx - 0.025, 1.2, it.z + 0.12, sx + 0.025, 1.45, it.z + 0.125, [0.04, 0.04, 0.04], { rot: r, ox: it.x, oz: it.z }); }
       } else if (it.type === 'exit') {
         const w = it.w, h = it.h, lift = def.kind !== 'rooms';
@@ -469,6 +476,7 @@ void main() {
     // cars
     const CAR = [[0.42, 0.39, 0.32], [0.3, 0.32, 0.35], [0.14, 0.18, 0.28], [0.3, 0.1, 0.08], [0.55, 0.55, 0.52], [0.2, 0.24, 0.18]];
     for (const c of L.cars) {
+      if (c.covered && MODELS.covered_car) { models.push({ name: 'covered_car', x: c.x, z: c.z, rot: (c.alongX ? Math.PI / 2 : 0) + ((c.seed % 2) ? Math.PI : 0), s: [1.0, 1.02, 0.9] }); continue; }
       const R = rng(c.seed), body = CAR[c.color].map(v => v * R.range(0.7, 1.0)), o = { rot: c.alongX ? 1 : 0, ox: c.x, oz: c.z }, glass = [0.03, 0.035, 0.04];
       pr.box(c.x - 0.88, 0.28, c.z - 1.92, c.x + 0.88, 0.86, c.z + 1.92, body, o);
       pr.box(c.x - 0.78, 0.86, c.z - 0.95, c.x + 0.78, 1.38, c.z + 0.85, glass, o);
@@ -485,6 +493,17 @@ void main() {
     for (const p of L.pipes) { fx.cyl(p.x, p.y, p.z, p.r, p.len, PIPE[p.col], p.alongX ? 'x' : 'z', 8, false); }
     for (const v of L.vents) { fx.cbox(v.x, 0.02, v.z, 0.6, 0.04, 0.6, [0.08, 0.08, 0.08]); for (let k = -2; k <= 2; k++) fx.cbox(v.x + k * 0.1, 0.045, v.z, 0.03, 0.01, 0.5, [0.25, 0.24, 0.22]); }
     const prM = new THREE.Mesh(pr.build(), propMat), fxM = new THREE.Mesh(fx.build(), propMat);
+    placeModels(world, models.concat(L.decor || []));
+    // security cameras: each its own object, so it can turn to follow you
+    dyn.cams = [];
+    for (const c of L.cams || []) {
+      if (!MODELS.security_camera_01) break;
+      const pivot = new THREE.Group(); pivot.position.set(c.x, c.y, c.z); pivot.rotation.y = c.rot;
+      const cam = modelObject('security_camera_01'), M = MODELS.security_camera_01;
+      cam.position.set(-(M.lo.x + M.hi.x) / 2, -(M.lo.y + M.hi.y) / 2, -M.lo.z); pivot.add(cam);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), glowMat(0xff2010, 2.5)); led.position.set(0, 0.06, M.hi.z - M.lo.z - 0.04); led.material.userData.ownMat = true; pivot.add(led);
+      world.add(pivot); dyn.cams.push({ pivot, base: c.rot, led });
+    }
     world.add(prM, fxM);
 
     // things that change: fuses, power banks, notes, the exit sign, the fuse box lamp and its fuses
@@ -590,5 +609,65 @@ void main() {
     for (const k in fx) if (P[k]) P[k].value = fx[k];
     renderer.render(postScene, postCam);
   }
-  return { renderer, scene, camera, U, P, Geo, hexRGB, buildFloor, uploadLight, setLampLook, updateParticles, render, resize, dyn, tenantMat, eyeMat, mouthMat, glowMat, propMat, canvas, get world() { return world; }, get lampMesh() { return lampMesh; } };
+  // ---- real models (Poly Haven, CC0; src/models, packed by tools/make-models.mjs), drawn with our own lit shader ----
+  const MODELS = {};
+  const texMat = tex => mat(`
+uniform sampler2D uMap; uniform vec3 uTint;
+void main() {
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  vec3 a = texture2D(uMap, vUv).rgb * uTint;
+  float L = lmAt(vW.xz + n.xz * 0.2).r * 2.0;
+  float k = n.y > 0.5 ? 1.0 : (n.y < -0.5 ? 0.25 : mix(0.5, 1.02, clamp(vW.y / uCeil, 0.0, 1.0)));
+  gl_FragColor = vec4(finish(lit(a, n, L, k, 0.0)), 1.0);
+}`, { uMap: { value: tex }, uTint: { value: v3(1, 1, 1) } }, { side: THREE.DoubleSide });
+  function loadModels() {
+    const loader = new THREE.GLTFLoader(), names = Object.keys(typeof MODEL_SIZES === 'object' ? MODEL_SIZES : {});
+    return Promise.all(names.map(n => fetch(asset('models/' + n + '.glb')).then(r => r.arrayBuffer()).then(ab => new Promise(res => loader.parse(ab, '', g => res([n, g]), e => { console.warn('model ' + n, e); res([n, null]); }))).catch(() => [n, null])))
+      .then(list => {
+        for (const [n, g] of list) {
+          if (!g) continue;
+          const parts = [], root = g.scene; root.updateMatrixWorld(true);
+          root.traverse(o => { if (!o.isMesh) return; const tex = o.material && o.material.map; if (tex) { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); } parts.push({ geo: o.geometry, mat: texMat(tex || null), m4: o.matrixWorld.clone() }); });
+          const sz = MODEL_SIZES[n]; MODELS[n] = { parts, lo: new THREE.Vector3(...sz.lo), hi: new THREE.Vector3(...sz.hi) };
+        }
+        return MODELS;
+      });
+  }
+  // the matrix that puts a model somewhere: its footprint centred on (x, z), its base at y (or its back against a wall:
+  // anchor 'wall'), turned by rot about y (and tilt about its own x: things knocked over), scaled by s (a number or [x, y, z])
+  function placeMatrix(name, it) {
+    const M = MODELS[name] || { lo: new THREE.Vector3(...MODEL_SIZES[name].lo), hi: new THREE.Vector3(...MODEL_SIZES[name].hi) };
+    const s = Array.isArray(it.s) ? it.s : [it.s || 1, it.s || 1, it.s || 1];
+    const ox = -(M.lo.x + M.hi.x) / 2, oy = -M.lo.y, oz = it.anchor === 'wall' ? -M.lo.z : -(M.lo.z + M.hi.z) / 2;
+    const m = new THREE.Matrix4().makeTranslation(it.x, it.y || 0, it.z);
+    m.multiply(new THREE.Matrix4().makeRotationY(it.rot || 0));
+    if (it.tilt) m.multiply(new THREE.Matrix4().makeRotationX(it.tilt));
+    if (it.roll) m.multiply(new THREE.Matrix4().makeRotationZ(it.roll));
+    m.multiply(new THREE.Matrix4().makeScale(s[0], s[1], s[2]));
+    m.multiply(new THREE.Matrix4().makeTranslation(ox, oy, oz));
+    return m;
+  }
+  // many placements of many models into a group: one InstancedMesh per model part
+  function placeModels(group, list) {
+    const by = {};
+    for (const it of list) if (MODELS[it.name]) (by[it.name] = by[it.name] || []).push(it);
+    const made = {};
+    for (const [name, items] of Object.entries(by)) {
+      const M = MODELS[name];
+      made[name] = M.parts.map(p => {
+        const im = new THREE.InstancedMesh(p.geo, p.mat, items.length); im.userData.shared = true; im.frustumCulled = false;
+        items.forEach((it, i) => im.setMatrixAt(i, placeMatrix(name, it).multiply(p.m4)));
+        im.instanceMatrix.needsUpdate = true; group.add(im); return im;
+      });
+    }
+    return made;
+  }
+  // one placement that can move (the cameras watching you): a group with the model's parts in it
+  function modelObject(name) {
+    const g = new THREE.Group(), M = MODELS[name]; if (!M) return g;
+    for (const p of M.parts) { const m = new THREE.Mesh(p.geo, p.mat); m.userData.shared = true; m.matrixAutoUpdate = false; m.matrix.copy(p.m4); g.add(m); }
+    return g;
+  }
+
+  return { renderer, scene, camera, U, P, Geo, hexRGB, buildFloor, loadModels, placeModels, placeMatrix, modelObject, MODELS, uploadLight, setLampLook, updateParticles, render, resize, dyn, tenantMat, eyeMat, mouthMat, glowMat, propMat, canvas, get world() { return world; }, get lampMesh() { return lampMesh; } };
 })();

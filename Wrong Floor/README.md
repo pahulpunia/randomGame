@@ -4,7 +4,8 @@ First-person 3D horror on [three.js](https://threejs.org) (`libs/three`, the glo
 wasn't there and fell into endless damp yellow rooms. On every floor: find the fuses, fit them in the fuse box by the
 exit, and go through before the Tenant (the tall thing that lives here) gets you. Every exit leads one floor further
 down; the lift at the bottom goes up. Every floor is a new layout each time you play it. An original game: its own
-creature, names, notes, art and sounds (all made in code).
+creature, names, notes and levels. The props are [Poly Haven](https://polyhaven.com) models and the sounds are
+[OpenGameArt](https://opengameart.org) recordings, all CC0: who made them is in [CREDITS.md](CREDITS.md).
 
 | | Computer | Phone |
 | --- | --- | --- |
@@ -28,23 +29,35 @@ calm and battery drain, how many coolers, banks and decoy boxes).
 
 ## How it works
 
-- **The Tenant** (`src/tenant.js`) wanders, *stares* when it notices you (awareness fills while it can see you: faster
+- **The Tenant** (`src/body.js` makes and poses it, `src/tenant.js` decides what it does): too tall and starved, ribs
+  and spine showing, arms past its knees, a pale face like a mask with no eyes and a jaw full of needles that drops far
+  too far. It walks hunched, stands up tall to stare, screams when it spots you and comes on all fours.
+  It wanders, *peeks* out from behind pillars ahead of you (and is gone when you look straight at it), *stares* when it notices you (awareness fills while it can see you: faster
   when you are close, in light or holding your light; crouching in the dark halves how far it sees, and crouching
   behind low things hides you), then **chases** (in lurches, tiring after a few seconds) and loses you after about
   2.5 s out of sight, then **searches** where it last saw you. It hears by walking distance: crouch 1.2 m, walk 5.5 m,
   run 14 m, a splash 11 m (carpet takes a quarter off, steam three quarters). If it is far away too long it relocates
   nearer, out of your sight, and every minute or two it "hears something" near you. Powering the exit is heard by all of
   them. Spotting you gives you a few seconds of adrenaline (stamina back, faster sprint).
+- **Dark patches**: every floor has two or three places where the lamps are dead or missing and even the light from
+  around them dies away (one fuse is always in one). It likes to wait in them.
 - **Lamps** go out near it (flicker within 6.5 m, off within 2.6 m, and now and then they stay dead), so the light and
   the hum dying ahead of you is the warning. The hum's volume follows the light where you stand.
 - **Calm** drains slowly, faster in the dark and while you can see it. Water coolers bring it back. Low calm warps the
   picture, brings whispers and things that aren't there; at zero it always knows roughly where you are.
 - **Lighting** (`src/gen.js`, `src/gfx.js`): no three.js lights. Each floor's lamps are worked out once into a lightmap
-  over the floor plan (one texel per 0.4 m, blocked by walls), updated as lamps change; one shader (`LIT`) reads it
+  over the floor plan (one texel per 0.4 m, blocked by walls; a second channel darkens the dark patches, fog included),
+  updated as lamps change; one shader (`LIT`) reads it
   for every surface, adds the phone's light, fogs and tone-maps. The scene is drawn at the quality setting's scale and a
   last pass adds lens warp, colour fringes, grain, vignette and the fear and calm effects.
-- **Sound** (`src/audio.js`) is all Web Audio synthesis: hum, room tone, per-floor ambience and reverb, footsteps per
-  surface, the Tenant's steps, clicks and screech (positional), heartbeat, breathing, chase music, whispers.
+- **Sound** (`src/audio.js`): recorded sounds (`src/sfx/`, made by `tools/make-sfx.py`) played through Web Audio with
+  HRTF positioning and a reverb per floor: footsteps per surface, the Tenant's thuds, cracking joints, clicks, growls,
+  moans and screams, room tone and ambience beds, rain, chanting, heartbeat and breathing. The lamps' hum and the chase
+  drone are still synthesised.
+- **Props** are Poly Haven models (`src/models/`, made by `tools/make-models.mjs`: one small colour texture each, simplified
+  and quantised, 870 KB for all 27): boxes, chairs, wet-floor signs, fire alarms, clocks, the fuse box, covered cars,
+  tyres, barriers, barrels, crates, lamps. `src/model-sizes.js` has their sizes, so the floor plan places them before
+  they load. Security cameras turn to follow you.
 - The game saves the floor you reached (Carry on), the run's time and catches, notes found, and your best escape.
   Settings: look speed, volume, picture quality, reduce flashing (slower flicker, no flash on a scare), invert look.
 
@@ -58,12 +71,16 @@ calm and battery drain, how many coolers, banks and decoy boxes).
 | `src/gen.js` | `makeFloor(def, seed)`: the plan (maze, knocked-out walls, halls, doorways, pillars), cars, items, lamps, the lightmap, pipes and vents, collision (`resolve`), sight (`los`), walking distances (`bfs`) |
 | `src/gfx.js` | Renderer, the shaders, textures drawn in code, `Geo` (boxes and cylinders with vertex colours), building a floor's meshes, dust and steam, the post pass |
 | `src/audio.js` | Every sound |
-| `src/tenant.js` | The Tenant's body, posing, and what it does |
+| `src/body.js` | The Tenant's body, made in code, and its three postures (stalking, standing tall, galloping) |
+| `src/tenant.js` | What the Tenant does: wander, peek, stare, chase, search, hearing and sight |
 | `src/player.js` | Input (keyboard, mouse, touch) and you: moving, stamina, crouching, the phone light, footsteps and noise, what you can use |
 | `src/ui.js`, `src/style.css` | Screens, HUD, notes, the phone buttons |
 | `src/main.js` | Floors, the step and drawing, lamps, steam, using things, calm and fear, being caught, the ending, the title's walk, preview scenes (`demo`), test hooks (`window.game`) |
 | `src/icon-data.js` | Icons from `libs/icons` (remake: `node libs/icons/pick.mjs --out "Wrong Floor/src/icon-data.js" --scan "Wrong Floor/src"`) |
 | `src/fonts/` | VT323 (SIL OFL) for the LED text, Special Elite (Apache 2.0) for the notes; licences beside them |
+| `src/sfx/`, `src/models/`, `src/model-sizes.js` | The sounds and models (built into `index.html`) |
+| `tools/` | `make-sfx.py` and `make-models.mjs` (remake the sounds and models from the CC0 originals; `npm i --prefix "Wrong Floor/tools"` first), `view-models.html` (every model from three sides) |
+| `CREDITS.md` | Who made the sounds and models |
 | `test.mjs` | See below |
 | `game.json`, `cover.jpg`, `preview-*.mp4` | The home-screen card |
 

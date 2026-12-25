@@ -17,7 +17,7 @@ const Game = (() => {
     Gfx.buildFloor(L); Sound.setRoom(G.def.kind); Tenants.clearFields();
     for (const lp of L.lamps) lp.on = true;
     G.tenants = L.tenantCells.map((c, k) => { const T = Tenants.make(L, c, k); Gfx.world.add(T.model); return T; });
-    G.phantom = Tenants.makeModel(); G.phantom.visible = false; G.phantom.scale.setScalar(Math.min(1, (L.H - 0.14) / 2.6)); Gfx.world.add(G.phantom);
+    G.phantom = Body.make(); G.phantom.visible = false; G.phantom.scale.setScalar(Math.min(1, (L.H - 0.14) / 2.6)); Gfx.world.add(G.phantom);
     G.ph = { on: false, t: 0, look: 0, T: { model: G.phantom, phase: 0, v: 0, age: 0, headT: 0, headTilt: 0, tilt: 0, look: 0, state: 'stare' } };
     Player.reset(L, i > 0 || retry);
     if (retry) { P.calm = Math.max(P.calm, 0.85); P.battery = Math.max(P.battery, 0.5); P.flash = G.def.kind !== 'rooms'; }
@@ -73,7 +73,7 @@ const Game = (() => {
     P.yaw += angDiff(P.yaw, want) * Math.min(1, dt * 0.8);
     P.eye = 1.62 + Math.sin(t.s * 3.2) * 0.012;
     P.light = G.L.lightAt(P.x, P.z);
-    for (const T of G.tenants) { T.v = 0; T.age += dt; Tenants.pose(T, dt); T.model.position.set(T.x, 0, T.z); T.model.rotation.y = Math.atan2(P.x - T.x, P.z - T.z); }
+    for (const T of G.tenants) { T.v = 0; T.age += dt; Body.pose(T, dt); T.model.position.set(T.x, 0, T.z); T.model.rotation.y = Math.atan2(P.x - T.x, P.z - T.z); }
     updateLamps(dt);
   }
 
@@ -176,7 +176,7 @@ const Game = (() => {
       S.t += dt;
       const d = Math.hypot(ph.position.x - P.x, ph.position.z - P.z), looked = inView(ph.position.x, ph.position.z, 1.8, 0.35);
       S.look = looked ? S.look + dt : 0;
-      S.T.age += dt; S.T.v = 0; Tenants.pose(S.T, dt);
+      S.T.age += dt; S.T.v = 0; Body.pose(S.T, dt);
       if (S.t > 3 || S.look > 0.45 || d < 7) { S.on = false; ph.visible = false; if (Math.random() < 0.5) Sound.whisper(); }
       return;
     }
@@ -212,7 +212,7 @@ const Game = (() => {
     G.saveT += dt; if (G.saveT > 5) { G.saveT = 0; saveGame(); }
     for (const t of Input.take()) {
       if (t === 'use') useTarget();
-      else if (t === 'light') { if (P.battery > 0) { P.flash = !P.flash; Sound.pickup('bank'); } else { UI.toast('Your phone is dead.'); Sound.pickup('deny'); } }
+      else if (t === 'light') { if (P.battery > 0) { P.flash = !P.flash; Sound.pickup(P.flash ? 'light_on' : 'light_off'); } else { UI.toast('Your phone is dead.'); Sound.pickup('deny'); } }
       else if (t === 'crouch') P.crouch = !P.crouch;
       else if (t === 'pause') { pause(); return; }
       if (G.state !== 'play') return;
@@ -223,7 +223,8 @@ const Game = (() => {
     const pc = L.cellOf(P.x, P.z), pi = L.idx(pc.x, pc.z);
     if (pi !== G.pfCell) { G.playerField = L.bfs(pc.x, pc.z, G.pfBuf); G.pfCell = pi; }
     const TP = { x: P.x, z: P.z, crouch: P.crouch, light: P.light, flash: P.flash, facingT: P.facingT, vx: P.vx, vz: P.vz, hidden: false, onSpotted };
-    const TG = { grace: G.grace > 0, chase: def.chase, stalk: def.stalk, sight: def.sight, playerField: G.playerField };
+    const TG = { grace: G.grace > 0, chase: def.chase, stalk: def.stalk, sight: def.sight, playerField: G.playerField, seenByPlayer: G.seen > 0,
+      lookingAt: (x, z, y) => Math.hypot(x - P.x, z - P.z) < 20 && inView(x, z, y, 0.45) && L.los(P.x, P.z, x, z) };
     for (const T of G.tenants) { if (Tenants.step(L, T, TP, dt, TG) === 'caught' && !G.god) { caught(T); return; } }
     updateLamps(dt); updateVents(dt);
     // calm and fear
@@ -252,21 +253,22 @@ const Game = (() => {
     P.yaw += angDiff(P.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 16);
     P.pitch += (0.02 - P.pitch) * Math.min(1, dt * 10);
     P.crouch = false; P.eye += (1.6 - P.eye) * Math.min(1, dt * 8);
-    T.v = 0; T.age += dt; T.mouthOpen = clamp(t / 0.35, 0, 1); Tenants.pose(T, dt);
-    B.spine.rotation.x = 0.95; B.neck.rotation.x = 0.55; B.head.rotation.x = -0.9; B.head.rotation.z = Math.sin(t * 29) * (SETTINGS.reduceFlash ? 0.05 : 0.2); B.hips.position.y = 1.18;
-    for (const s of ['L', 'R']) { B[s].sh.rotation.x = -1.35 + Math.sin(t * 23 + (s === 'L' ? 0 : 2)) * 0.12; B[s].sh.rotation.z = (s === 'L' ? -1 : 1) * 0.75; B[s].el.rotation.x = -0.9; }
+    T.v = 0; T.age += dt; T.state = 'caught'; T.jawOpen = 0.35 + clamp(t / 0.3, 0, 1) * 1.05; Body.pose(T, dt);
+    B.spine1.rotation.x = 0.55; B.spine2.rotation.x = 0.45; B.chest.rotation.x = 0.25; B.neck1.rotation.x = -0.45; B.neck2.rotation.x = -0.35;
+    B.head.rotation.x = -0.5 + Math.sin(t * 41) * (SETTINGS.reduceFlash ? 0.01 : 0.05); B.head.rotation.z = Math.sin(t * 29) * (SETTINGS.reduceFlash ? 0.05 : 0.22); B.hips.position.y = 1.0;
+    for (const s of ['L', 'R']) { const J = B[s]; J.sh.rotation.x = -1.6 + Math.sin(t * 23 + (s === 'L' ? 0 : 2)) * 0.12; J.sh.rotation.z = (s === 'L' ? -1 : 1) * 0.65; J.el.rotation.x = -0.8; J.fingers.forEach(([a, b]) => { a.rotation.x = -0.6; b.rotation.x = -0.9; }); }
     T.yaw = Math.atan2(P.x - T.x, P.z - T.z); T.model.rotation.y = T.yaw; T.model.visible = true;
     // put its head where your eyes look, closer and closer
-    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), close = lerp(0.85, 0.36, smooth(0, 0.5, t));
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), close = t < 0.16 ? lerp(0.95, 0.36, smooth(0, 0.16, t)) : lerp(0.36, 0.3, clamp((t - 0.16) / 1.5, 0, 1));
     T.model.position.set(T.x, 0, T.z); T.model.updateMatrixWorld(true);
     const hp = new THREE.Vector3(); B.head.getWorldPosition(hp);
-    const want = new THREE.Vector3(P.x + fx * close, P.eye - 0.12, P.z + fz * close), j = SETTINGS.reduceFlash ? 0 : 0.02;
+    const want = new THREE.Vector3(P.x + fx * close, P.eye - 0.06, P.z + fz * close), j = SETTINGS.reduceFlash ? 0 : 0.02;
     T.model.position.add(want.sub(hp)); T.model.position.x += (Math.random() - 0.5) * j; T.model.position.z += (Math.random() - 0.5) * j;
     T.x = T.model.position.x; T.z = T.model.position.z;
-    Gfx.eyeMat.uniforms.uBase.value = 1.8; Gfx.mouthMat.uniforms.uBase.value = 1.0;
+    Gfx.eyeMat.uniforms.uBase.value = 0.35; Gfx.mouthMat.uniforms.uBase.value = 0.75;
     if (t > 1.7) {
-      G.state = 'dead'; Input.active = false; Input.unlock(); T.mouthOpen = 0;
-      Gfx.eyeMat.uniforms.uBase.value = 0.03; Gfx.mouthMat.uniforms.uBase.value = 0.4;
+      G.state = 'dead'; Input.active = false; Input.unlock(); T.jawOpen = null;
+      Gfx.eyeMat.uniforms.uBase.value = 0.03; Gfx.mouthMat.uniforms.uBase.value = 0.25;
       UI.dead({ floor: G.def.label, floorTime: G.floorTime, deaths: SAVE.deaths });
     }
   }
@@ -290,10 +292,17 @@ const Game = (() => {
     const flashOn = P.flash && (G.state === 'play' || G.state === 'paused' || G.state === 'note') || G.state === 'caught';
     Gfx.U.uFlash.value = flashOn ? (G.def.kind === 'rooms' ? 1.25 : 1.75) * (G.state === 'caught' ? (Math.random() < 0.3 ? 0.4 : 1.2) : P.flashFlicker) : 0;
     Gfx.U.uDark.value = 0;
+    Gfx.U.uCamAmb.value += ((L.ambAt ? L.ambAt(P.x, P.z) : 1) - Gfx.U.uCamAmb.value) * Math.min(1, dt * 3);
+    for (const c of Gfx.dyn.cams || []) {
+      const want = Math.atan2(P.x - c.pivot.position.x, P.z - c.pivot.position.z), d = Math.hypot(P.x - c.pivot.position.x, P.z - c.pivot.position.z);
+      const rel = clamp(angDiff(c.base, want), -1.1, 1.1), target = d < 16 && L.los(c.pivot.position.x, c.pivot.position.z, P.x, P.z) ? c.base + rel : c.base + Math.sin(G.time * 0.3 + c.base) * 0.6;
+      c.pivot.rotation.y += angDiff(c.pivot.rotation.y, target) * Math.min(1, dt * 1.5);
+      c.led.visible = Math.sin(G.time * 3 + c.base) > 0;
+    }
     if (Gfx.dyn.glint) Gfx.dyn.glint.uniforms.uPower.value = 0.25 + 3.5 * Math.pow(Math.max(0, Math.sin(G.time * 2.1)), 24);
     if (Gfx.dyn.sign) Gfx.dyn.sign.uniforms.uPower.value = L.powered ? (G.surge > 0.6 && !SETTINGS.reduceFlash ? (Math.random() < 0.5 ? 0.3 : 2.6) : 2.6) : 0.05;
     Sound.listener(P.x, P.eye, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw));
-    Sound.update(dt, { playing: G.state === 'play' || G.state === 'note', light: P.light, chase: G.chase, fear: G.fear, breath: P.exhausted ? 1 : P.stamina < 0.4 ? (0.4 - P.stamina) * 2.2 : 0, x: P.x, z: P.z });
+    Sound.update(dt, { playing: G.state === 'play' || G.state === 'note', room: G.def ? G.def.kind : 'rooms', light: P.light, chase: G.chase, fear: G.fear, breath: P.exhausted ? 1 : P.stamina < 0.4 ? (0.4 - P.stamina) * 2.2 : 0, x: P.x, z: P.z });
     const rf = SETTINGS.reduceFlash, caughtK = G.state === 'caught' ? clamp(G.caughtT / 0.3, 0, 1) * (rf ? 0.35 : 1) : 0;
     Gfx.render({ uFear: G.state === 'title' ? 0.15 : G.fear, uCalm: G.state === 'title' ? 1 : P.calm, uHurt: caughtK * 0.45, uCaught: caughtK, uGrain: G.demo ? 0.012 : G.def && G.def.kind !== 'rooms' ? 0.075 : 0.06, uWarp: rf ? 0.5 : 1, uWhite: 0, uFade: 0 });
     if (G.state === 'play' && !G.demo) {
@@ -319,8 +328,13 @@ const Game = (() => {
   const api = { noise, steamNear, toast: (t, s) => UI.toast(t, s), get L() { return G.L; } };
   Icons.hydrate();
   addEventListener('keydown', e => { if (G.state === 'title' && UI.current === 'menu' && e.code === 'Enter' && document.activeElement === document.body) { Sound.init(); newRun(SAVE.started && SAVE.floor > 0 ? SAVE.floor : 0, SAVE.started && SAVE.floor > 0); } if (G.state === 'ending' && (e.code === 'Space' || e.code === 'Enter')) UI.skipEnding(); });
-  startTitle(); UI.menu(); draw(0);
-  requestAnimationFrame(frame);
+  // the models load first (they're inside the page, so it's quick), then the title
+  let booted = false;
+  Gfx.loadModels().catch(e => console.warn(e)).finally(() => {
+    booted = true; startTitle(); UI.menu(); draw(0);
+    requestAnimationFrame(frame);
+    window.game = gameApi;
+  });
 
   // ---- scripted scenes for the home screen's preview clips and cover (game.demo('rooms' | 'chase' | 'pipes')) ----
   // a straight run of open cells: [{x, z}...] from (x, z) along k, as long as it lasts
@@ -393,7 +407,7 @@ const Game = (() => {
   }
 
   // ---- for tests and the console ----
-  window.game = {
+  const gameApi = {
     G, P, FLOORS,
     state: () => ({ state: G.state, floor: G.fi, x: P.x, z: P.z, yaw: P.yaw, fuses: P.fuses, fusesIn: G.L ? G.L.fusesIn : 0, powered: G.L ? G.L.powered : false, calm: P.calm, battery: P.battery, stamina: P.stamina,
       tenants: G.tenants.map(T => ({ x: T.x, z: T.z, state: T.state, aware: T.aware })), deaths: SAVE.deaths, best: SAVE.best, escapes: SAVE.escapes, prompt: P.target ? P.target.type : null }),

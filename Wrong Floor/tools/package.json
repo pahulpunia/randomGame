@@ -1,0 +1,13 @@
+{
+  "name": "wrong-floor-tools",
+  "private": true,
+  "description": "Only for tools/make-models.mjs (npm i --prefix \"Wrong Floor/tools\"); the game itself needs nothing installed.",
+  "type": "module",
+  "dependencies": {
+    "@gltf-transform/core": "^4.2.0",
+    "@gltf-transform/extensions": "^4.2.0",
+    "@gltf-transform/functions": "^4.2.0",
+    "meshoptimizer": "^0.22.0",
+    "sharp": "^0.34.0"
+  }
+}

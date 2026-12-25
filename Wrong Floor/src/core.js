@@ -2,6 +2,8 @@
    numbers to tune are in FLOORS), the notes you find, settings and the save. Plain script, loaded first. */
 'use strict';
 const GAME_ID = 'wrong-floor';
+// files the build embeds (sfx/*.mp3, models/*.glb: see <meta name="assets"> in index.html); unbuilt, the real path
+const asset = p => (window.ASSETS && window.ASSETS[p]) || p;
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -31,7 +33,7 @@ function fbm(x, z, s = 0, oct = 4) { let t = 0, amp = 0.5, f = 1, n = 0; for (le
 // ---- the floors. You start on Floor 0 and every exit leads one floor down; the lift on the last one goes up. ----
 // cell: metres per grid cell, size: cells a side, height: ceiling. wallsKept: share of a maze's walls left standing.
 // light: colour of the ceiling lights, amb: light where no lamp reaches, lit: share of cells with a lamp,
-// reach: how far a lamp lights (m). fog: colour and density. tenant: how many, and how fast it chases (m/s; you
+// reach: how far a lamp lights (m). darkZones: areas with no light at all (darkR: their radius in cells). fog: colour and density. tenant: how many, and how fast it chases (m/s; you
 // sprint at 4.6 and walk at 2.4). sight: the furthest it can see you (m). grace: seconds before it starts hunting. calmDrain: calm lost a second anyway.
 const FLOORS = [
   { n: 0, label: 'FLOOR 0', name: 'The Yellow Rooms', kind: 'rooms', cell: 2.4, size: 22, height: 2.7, fuses: 3,
@@ -39,19 +41,19 @@ const FLOORS = [
     light: [1.0, 0.92, 0.66], amb: 0.07, lit: 0.62, reach: 6.5, power: 1.0, dead: 0.06, flicker: 0.07,
     fog: [0.36, 0.31, 0.15], fogDen: 0.05, exposure: 1.15,
     tenants: 1, chase: 3.35, stalk: 1.3, sight: 26, grace: 24, calmDrain: 1 / 700, battery: 1 / 420,
-    coolers: 4, banks: 1, boxes: 7, surface: 'carpet', notes: [0, 1, 2] },
+    coolers: 4, banks: 1, boxes: 7, darkZones: 3, darkR: [2.2, 3.6], surface: 'carpet', notes: [0, 1, 2] },
   { n: -1, label: 'FLOOR −1', name: 'The Lower Car Park', kind: 'carpark', cell: 3.2, size: 15, height: 2.6, fuses: 4,
     wallsKept: 0.12, halls: 0, doorways: 0, pillars: 1,
     light: [0.74, 0.86, 1.0], amb: 0.018, lit: 0.26, reach: 7.5, power: 1.1, dead: 0.3, flicker: 0.14,
     fog: [0.015, 0.018, 0.022], fogDen: 0.085, exposure: 1.3,
     tenants: 1, chase: 3.45, stalk: 1.25, sight: 17, grace: 20, calmDrain: 1 / 520, battery: 1 / 300,
-    coolers: 2, banks: 3, boxes: 3, cars: 0.42, puddles: true, surface: 'concrete', notes: [3, 4, 5] },
+    coolers: 2, banks: 3, boxes: 3, cars: 0.42, puddles: true, darkZones: 2, darkR: [2.2, 3.2], surface: 'concrete', notes: [3, 4, 5] },
   { n: -2, label: 'FLOOR −2', name: 'The Pipeworks', kind: 'pipes', cell: 2.0, size: 21, height: 2.5, fuses: 4,
     wallsKept: 0.8, halls: 2, doorways: 0, pillars: 0,
     light: [1.0, 0.52, 0.26], amb: 0.025, lit: 0.34, reach: 5.0, power: 0.8, dead: 0.12, flicker: 0.22,
     fog: [0.04, 0.018, 0.01], fogDen: 0.09, exposure: 1.1,
     tenants: 2, chase: 3.45, stalk: 1.25, sight: 15, grace: 16, calmDrain: 1 / 480, battery: 1 / 320,
-    coolers: 2, banks: 2, boxes: 4, steam: 7, surface: 'metal', notes: [6, 7, 8] },
+    coolers: 2, banks: 2, boxes: 4, steam: 7, darkZones: 2, darkR: [2.5, 3.5], surface: 'metal', notes: [6, 7, 8] },
 ];
 
 // notes left by someone who came this way before you (each one is also a tip)
