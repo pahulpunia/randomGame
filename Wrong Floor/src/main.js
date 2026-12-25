@@ -1,6 +1,7 @@
 /* Wrong Floor: the game. Floors (enterFloor), the fixed 60 Hz step (tick) and drawing (draw), the lamps (flicker,
    and going out near the Tenant), steam vents, using things, calm and fear, hallucinations when calm runs low, being
-   caught, going down a floor, the ending, the title screen's slow walk, and the test hooks (window.game). */
+   caught, going down a floor, the scenes (scenes.js: the opening, between floors, the ending) and the sets they play
+   in (sets.js), the title screen's slow walk, and the test hooks (window.game). */
 'use strict';
 const Game = (() => {
   const P = Player.P, cam = Gfx.camera;
@@ -10,8 +11,8 @@ const Game = (() => {
   const FACE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   // ---- floors ----
-  function enterFloor(i, seed, retry) {
-    G.demo = null; G.god = false;
+  function enterFloor(i, seed, retry, scene) {
+    G.demo = null; G.god = false; G.roll = 0;
     G.fi = i; G.def = FLOORS[i];
     const L = G.L = makeFloor(G.def, seed == null ? (Date.now() % 1e6) + 1 : seed);
     Gfx.buildFloor(L); Sound.setRoom(G.def.kind); Tenants.clearFields();
@@ -23,20 +24,57 @@ const Game = (() => {
     if (retry) { P.calm = Math.max(P.calm, 0.85); P.battery = Math.max(P.battery, 0.5); P.flash = G.def.kind !== 'rooms'; }
     G.pfBuf = new Int16Array(L.N * L.N); G.pfCell = -1; G.playerField = null;
     Object.assign(G, { floorTime: 0, grace: G.def.grace, fear: 0, chase: 0, seen: 0, surge: 0, phantomT: 25 + Math.random() * 20, whisperT: 15, calmPing: 14, spotted: 0, hurt: 0 });
-    G.state = 'play';
     SAVE.floor = i; SAVE.started = true; saveGame();
+    if (scene) { G.state = 'scene'; UI.show(null); UI.clearMessages(); UI.hud(false); UI.touch(false); UI.closeNote(); Sound.setRoom(G.def.kind); return; }
+    startPlay();
+  }
+  // play begins on this floor: HUD, controls, the floor's title
+  function startPlay() {
+    const L = G.L, i = G.fi;
+    G.state = 'play'; G.roll = 0;
     UI.show(null); UI.clearMessages(); UI.hud(true); UI.touch(true); UI.closeNote(); UI.intro(G.def); UI.fade(false);
     Input.active = true; Input.clear(); Input.lock();
-    Sound.init(); Sound.sting();
+    Sound.init(); Sound.setRoom(G.def.kind); Sound.sting();
     setTimeout(() => { if (G.state === 'play' && G.L === L && !G.demo) UI.toast(i === 0 ? 'Find the fuses. Put them in the fuse box by the exit.' : `${G.def.fuses} fuses this time. Keep quiet.`, 4.5); }, 4200);
+    if (!IS_TOUCH && document.pointerLockElement !== Gfx.canvas) setTimeout(() => { if (G.state === 'play' && G.L === L && document.pointerLockElement !== Gfx.canvas) UI.toast('Click to look around.', 3); }, 900);
   }
-  function newRun(i, carry) {
+  function newRun(i, carry, intro) {
     if (!carry) { SAVE.runTime = 0; SAVE.deaths = 0; SAVE.runNotes = []; }
     SAVE.runNotes = SAVE.runNotes || [];
+    if (intro && i === 0) { Sound.init(); Input.lock(); playScene('intro'); return; }
     enterFloor(i, null, carry);
   }
+
+  // ---- scenes (scenes.js) in hand-built sets (sets.js) ----
+  function loadSet(name) {
+    const L = makeSet(name);
+    G.L = L; G.def = L.def; G.tenants = []; G.phantom = null; G.ph = null; G.demo = null; G.title = null;
+    Gfx.buildFloor(L); L.dressed = SETS[name].dress(L, Gfx.world);
+    for (const lp of L.lamps) lp.on = true;
+    Sound.setRoom(L.def.kind);
+    return L;
+  }
+  const sceneApi = {
+    G, P, loadSet,
+    // a lamp flickers for a while, then goes back to how it was
+    flicker(lp, secs) { if (!lp) return; if (!lp.flickUntil) lp.flickWas = lp.state; lp.state = 'flicker'; lp.dead = false; lp.t = 0; lp.flickUntil = G.time + secs; },
+    afterIntro(skipped) { if (skipped) { enterFloor(0); return; } enterFloor(0, null, false, true); Scenes.start('wake', sceneApi); },
+    play() { startPlay(); },
+    // after the stairs or the lift down: the next floor, with your light as you left it
+    nextFloor(i) { G.sceneRoom = null; enterFloor(i); P.flash = G.flashWas && P.battery > 0; },
+    ending() { G.sceneRoom = null; ending(); },
+  };
+  function playScene(name, opts) {
+    if (G.state === 'play' || G.state === 'transition') G.flashWas = P.flash;
+    G.state = 'scene'; G.roll = 0; G.sceneRoom = null;
+    Object.assign(P, { flash: false, calm: 1, crouch: false, crouchT: 0, shake: 0, bob: 0, moving: 0 });
+    UI.show(null); UI.clearMessages(); UI.hud(false); UI.touch(false); UI.closeNote();
+    Input.active = false; Input.clear();
+    Scenes.start(name, sceneApi, opts);
+  }
+  function skipScene() { if (G.state === 'scene') Scenes.skip(); }
   function restartFloor() { enterFloor(G.fi, null, true); }
-  function toMenu() { G.state = 'title'; Input.active = false; Input.unlock(); UI.fade(false); startTitle(); UI.menu(); }
+  function toMenu() { if (Scenes.on) Scenes.finish(true); G.state = 'title'; Input.active = false; Input.unlock(); UI.fade(false); startTitle(); UI.menu(); }
   function pause() { if (G.state !== 'play') return; G.state = 'paused'; Input.active = false; Input.unlock(); Sound.mute(true); UI.hud(false); UI.touch(false); UI.pause(); }
   function resume() { if (G.state !== 'paused') return; G.state = 'play'; UI.show(null); UI.hud(true); UI.touch(true); Input.active = true; Input.clear(); Input.lock(); Sound.mute(false); }
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !IS_TOUCH && performance.now() - G.lastLock > 400) pause(); if (document.pointerLockElement) G.lastLock = performance.now(); });
@@ -133,6 +171,7 @@ const Game = (() => {
     G.surge = Math.max(0, G.surge - dt * 0.35);
     for (let i = 0; i < L.lamps.length; i++) {
       const lp = L.lamps[i];
+      if (lp.flickUntil && G.time > lp.flickUntil) { lp.state = lp.flickWas; lp.dead = lp.state === 'dead'; lp.flickUntil = 0; lp.on = true; }
       let near = 99;
       for (const T of G.tenants) { const d = Math.hypot(T.x - lp.x, T.z - lp.z); if (d < near) near = d; }
       lp.t -= dt;
@@ -197,14 +236,16 @@ const Game = (() => {
   function tick(dt) {
     G.time += dt;
     Gfx.U.uTime.value = G.time;
-    if (G.L && G.state !== 'ending') Gfx.updateParticles(dt, G.L);
+    if (G.L && (G.state !== 'ending' || G.L.isSet)) Gfx.updateParticles(dt, G.L);
     if (G.state === 'title') { titleTick(dt); return; }
+    if (G.state === 'scene') { for (const t of Input.take()) if (t === 'pause') skipScene(); Scenes.tick(dt); if (G.L && G.state === 'scene') updateLamps(dt); return; }
     if (G.state === 'note') { for (const t of Input.take()) if (t === 'use' || t === 'pause') closeNote(); return; }
     if (G.state === 'transition') {
       G.transT += dt;
-      if (G.transT > 1.6) { if (G.fi < FLOORS.length - 1) enterFloor(G.fi + 1); else ending(); }
+      if (G.transT > 1.1) playScene(['stairs', 'liftDown', 'liftUp'][G.fi] || 'liftUp');
       return;
     }
+    if (G.state === 'ending' && G.L && G.L.isSet) { P.yaw += dt * 0.012; P.pitch += (0.62 - P.pitch) * Math.min(1, dt * 0.2); }
     if (G.state === 'caught') { caughtTick(dt); return; }
     if (G.state !== 'play') return;
     const L = G.L, def = G.def;
@@ -279,7 +320,7 @@ const Game = (() => {
     if (record) SAVE.best = time;
     SAVE.escapes++; const st = { time, deaths: SAVE.deaths, notes: (SAVE.runNotes || []).length, best: SAVE.best, record };
     SAVE.started = false; SAVE.floor = 0; SAVE.runTime = 0; SAVE.deaths = 0; SAVE.runNotes = []; saveGame();
-    UI.fade(false); UI.ending(st);
+    UI.fade(false); UI.ending(st, !!(G.L && G.L.isSet));
   }
 
   // ---- drawing ----
@@ -288,7 +329,7 @@ const Game = (() => {
     const shake = (P.shake = Math.max(0, P.shake - dt)) * 0.04 + G.chase * 0.006;
     cam.position.set(P.x + (Math.random() - 0.5) * shake, P.eye, P.z + (Math.random() - 0.5) * shake);
     const sway = G.state === 'play' ? Math.sin(P.bob) * 0.006 * clamp(P.moving / 2.4, 0, 1) : 0, wobble = (1 - P.calm) > 0.5 ? Math.sin(G.time * 0.7) * 0.02 * ((1 - P.calm) - 0.5) : 0;
-    cam.rotation.set(P.pitch + Math.sin(P.bob * 2) * 0.004, P.yaw, sway + wobble);
+    cam.rotation.set(P.pitch + Math.sin(P.bob * 2) * 0.004, P.yaw, sway + wobble + (G.state === 'scene' ? G.roll || 0 : 0));
     const flashOn = P.flash && (G.state === 'play' || G.state === 'paused' || G.state === 'note') || G.state === 'caught';
     Gfx.U.uFlash.value = flashOn ? (G.def.kind === 'rooms' ? 1.25 : 1.75) * (G.state === 'caught' ? (Math.random() < 0.3 ? 0.4 : 1.2) : P.flashFlicker) : 0;
     Gfx.U.uDark.value = 0;
@@ -302,9 +343,10 @@ const Game = (() => {
     if (Gfx.dyn.glint) Gfx.dyn.glint.uniforms.uPower.value = 0.25 + 3.5 * Math.pow(Math.max(0, Math.sin(G.time * 2.1)), 24);
     if (Gfx.dyn.sign) Gfx.dyn.sign.uniforms.uPower.value = L.powered ? (G.surge > 0.6 && !SETTINGS.reduceFlash ? (Math.random() < 0.5 ? 0.3 : 2.6) : 2.6) : 0.05;
     Sound.listener(P.x, P.eye, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw));
-    Sound.update(dt, { playing: G.state === 'play' || G.state === 'note', room: G.def ? G.def.kind : 'rooms', light: P.light, chase: G.chase, fear: G.fear, breath: P.exhausted ? 1 : P.stamina < 0.4 ? (0.4 - P.stamina) * 2.2 : 0, x: P.x, z: P.z });
+    if (G.state === 'scene') P.light = L.lightAt(P.x, P.z);
+    Sound.update(dt, { playing: G.state === 'play' || G.state === 'note', scene: G.state === 'scene' || (G.state === 'ending' && L.isSet), room: G.state === 'scene' && G.sceneRoom ? G.sceneRoom : G.def ? G.def.kind : 'rooms', light: P.light, chase: G.chase, fear: G.fear, breath: P.exhausted ? 1 : P.stamina < 0.4 ? (0.4 - P.stamina) * 2.2 : 0, x: P.x, z: P.z });
     const rf = SETTINGS.reduceFlash, caughtK = G.state === 'caught' ? clamp(G.caughtT / 0.3, 0, 1) * (rf ? 0.35 : 1) : 0;
-    Gfx.render({ uFear: G.state === 'title' ? 0.15 : G.fear, uCalm: G.state === 'title' ? 1 : P.calm, uHurt: caughtK * 0.45, uCaught: caughtK, uGrain: G.demo ? 0.012 : G.def && G.def.kind !== 'rooms' ? 0.075 : 0.06, uWarp: rf ? 0.5 : 1, uWhite: 0, uFade: 0 });
+    Gfx.render({ uFear: G.state === 'title' ? 0.15 : G.state === 'scene' ? 0 : G.fear, uCalm: G.state === 'title' || G.state === 'scene' ? 1 : P.calm, uHurt: caughtK * 0.45, uCaught: caughtK, uGrain: G.demo ? 0.012 : G.def && G.def.kind !== 'rooms' ? 0.075 : 0.06, uWarp: rf ? 0.5 : 1, uWhite: 0, uFade: 0 });
     if (G.state === 'play' && !G.demo) {
       const L2 = G.L, need = L2.fusesNeeded, have = P.fuses + L2.fusesIn;
       const objective = L2.powered ? `<span class="go">${L2.def.kind === 'rooms' ? 'THE EXIT HAS POWER' : 'THE LIFT HAS POWER'}</span>` : have >= need ? 'FIT THE FUSES' : `FUSES ${have}/${need}`;
@@ -323,11 +365,11 @@ const Game = (() => {
     if (slow > 4 && SETTINGS.quality > 0 && !SETTINGS.qualityChosen) { SETTINGS.quality--; saveSettings(); Gfx.resize(); slow = 0; ema = 1 / 60; UI.toast('Picture lowered to keep things smooth (Settings).', 3); }
     let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; }
     if (acc > 1 / 60) acc = 0;
-    if (G.state !== 'ending') draw(dt);
+    if (G.state !== 'ending' || (G.L && G.L.isSet)) draw(dt);
   }
   const api = { noise, steamNear, toast: (t, s) => UI.toast(t, s), get L() { return G.L; } };
   Icons.hydrate();
-  addEventListener('keydown', e => { if (G.state === 'title' && UI.current === 'menu' && e.code === 'Enter' && document.activeElement === document.body) { Sound.init(); newRun(SAVE.started && SAVE.floor > 0 ? SAVE.floor : 0, SAVE.started && SAVE.floor > 0); } if (G.state === 'ending' && (e.code === 'Space' || e.code === 'Enter')) UI.skipEnding(); });
+  addEventListener('keydown', e => { if (G.state === 'scene' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) { e.preventDefault(); skipScene(); return; } if (G.state === 'title' && UI.current === 'menu' && e.code === 'Enter' && document.activeElement === document.body) { Sound.init(); newRun(SAVE.started && SAVE.floor > 0 ? SAVE.floor : 0, SAVE.started && SAVE.floor > 0); } if (G.state === 'ending' && (e.code === 'Space' || e.code === 'Enter')) UI.skipEnding(); });
   // the models load first (they're inside the page, so it's quick), then the title
   let booted = false;
   Gfx.loadModels().catch(e => console.warn(e)).finally(() => {
@@ -376,7 +418,7 @@ const Game = (() => {
           ok = true; break;
         }
         if (name === 'chase') {
-          const p0 = centre(L, r[3]), t0 = centre(L, r[8]);
+          const p0 = centre(L, r[3]), t0 = centre(L, r[7]);
           if (L.cars.length < 6) break;
           Object.assign(P, { x: p0.x, z: p0.z, yaw: YAW[k], pitch: 0.06, flash: true, battery: 1 });
           P.auto = { f: -1, speed: 1.6 };
@@ -439,6 +481,8 @@ const Game = (() => {
     leave() { if (G.state === 'play') leave(); },
     demo(name, seed) { manual = true; return demo(name, seed); },
     newRun, toMenu, restartFloor, pause, resume,
+    scene(name) { manual = true; Sound.init(); playScene(name); return G.state; },
+    skipScene,
   };
-  return { newRun, restartFloor, toMenu, pause, resume, closeNote, G };
+  return { newRun, restartFloor, toMenu, pause, resume, closeNote, skipScene, G };
 })();

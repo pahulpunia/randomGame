@@ -120,6 +120,8 @@ void main() {
     float oil = smoothstep(0.66, 0.8, fbm2(vW.xz * 0.5 + 31.0));
     a *= 1.0 - oil * 0.5;
     wet = lm.g; a *= 1.0 - wet * 0.55;
+  } else if (uKind > 2.5) {
+    a *= 0.9 + 0.16 * vn(floor(vW.xz * 2.0) * 7.31);
   } else {
     vec2 q = vW.xz * 0.8; vec2 f = fract(q) - 0.5;
     float plate = step(0.485, max(abs(f.x), abs(f.y)));
@@ -317,6 +319,30 @@ void main() {
       speckle(x, r, s, 12000, '12,11,10', 0.08, 0.35, 1.6);
       for (let y = 0; y < s; y += 16) for (let xx = (y / 16) % 2 * 8; xx < s; xx += 16) { x.fillStyle = 'rgba(140,130,115,.35)'; x.save(); x.translate(xx + 4, y + 4); x.rotate((y / 16) % 2 ? 0.8 : -0.8); x.fillRect(-4, -1.2, 8, 2.4); x.restore(); }
     }, { seed: 17 });
+    TEX.paint = canvasTex(256, (x, r, s) => {
+      x.fillStyle = '#b7b3a8'; x.fillRect(0, 0, s, s);
+      speckle(x, r, s, 9000, '120,116,104', 0.03, 0.1, 1.6); speckle(x, r, s, 5000, '230,228,220', 0.03, 0.09, 1.6);
+      for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,250' : '90,88,80'},${0.015 + r() * 0.025})`; x.fillRect(r() * s, 0, 6 + r() * 20, s); }
+    }, { seed: 19 });
+    TEX.officeCarpet = canvasTex(256, (x, r, s) => {
+      for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
+        const v = (tx + ty) % 2 ? 6 : 0; x.fillStyle = `rgb(${54 + v},${61 + v},${72 + v})`; x.fillRect(tx * 128, ty * 128, 128, 128);
+        x.strokeStyle = 'rgba(30,34,40,.35)'; x.lineWidth = 1;
+        for (let k = 0; k < 128; k += 4) { x.beginPath(); if ((tx + ty) % 2) { x.moveTo(tx * 128 + k, ty * 128); x.lineTo(tx * 128 + k, ty * 128 + 128); } else { x.moveTo(tx * 128, ty * 128 + k); x.lineTo(tx * 128 + 128, ty * 128 + k); } x.stroke(); }
+      }
+      speckle(x, r, s, 16000, '28,32,38', 0.08, 0.3, 1.4); speckle(x, r, s, 9000, '110,120,135', 0.05, 0.18, 1.4);
+      x.fillStyle = 'rgba(20,22,26,.5)'; x.fillRect(0, 0, s, 2); x.fillRect(0, 0, 2, s); x.fillRect(0, 127, s, 2); x.fillRect(127, 0, 2, s);
+    }, { seed: 21 });
+    TEX.brushed = canvasTex(256, (x, r, s) => {
+      x.fillStyle = '#8d8f92'; x.fillRect(0, 0, s, s);
+      for (let i = 0; i < 900; i++) { const y = r() * s, v = r() < 0.5 ? 255 : 40; x.fillStyle = `rgba(${v},${v},${v},${0.03 + r() * 0.05})`; x.fillRect(0, y, s, 1); }
+      speckle(x, r, s, 3000, '60,62,66', 0.04, 0.12, 1.2);
+    }, { seed: 25 });
+    TEX.officeCeil = canvasTex(256, (x, r, s) => {
+      x.fillStyle = '#cfcfc9'; x.fillRect(0, 0, s, s);
+      speckle(x, r, s, 7000, '110,110,104', 0.1, 0.32, 1.4);
+      x.fillStyle = '#8f8f8a'; x.fillRect(0, 0, s, 3); x.fillRect(0, 0, 3, s); x.fillRect(0, s / 2 - 1, s, 3); x.fillRect(s / 2 - 1, 0, 3, s);
+    }, { seed: 23 });
     TEX.darkCeil = canvasTex(256, (x, r, s) => { x.fillStyle = '#4a443d'; x.fillRect(0, 0, s, s); speckle(x, r, s, 10000, '15,12,10', 0.08, 0.3, 2.4); x.fillStyle = 'rgba(20,16,12,.5)'; x.fillRect(0, 0, s, 6); }, { seed: 19 });
     return TEX;
   }
@@ -391,11 +417,20 @@ void main() {
       floor: 'asphalt', floorScale: 1 / 1.4, floorKind: 1, ceil: 'concrete', ceilScale: 1 / 2.2, bounce: 0.2, lampGlow: 4, lamp: 'tube' },
     pipes: { wall: 'blocks', wallScale: 1 / 1.1, tint: [1, 0.95, 0.9], baseH: 0.22, baseCol: [0.04, 0.03, 0.02], band: 0, bandCol: [0, 0, 0], hazard: 0, grime: 1.2,
       floor: 'metal', floorScale: 1 / 0.8, floorKind: 2, ceil: 'darkCeil', ceilScale: 1 / 1.5, bounce: 0.16, lampGlow: 2.2, lamp: 'bulb' },
+    // the hand-built sets (sets.js)
+    office: { wall: 'paint', wallScale: 1 / 1.3, tint: [1, 1, 1], baseH: 0.09, baseCol: [0.045, 0.045, 0.05], band: 0, bandCol: [0, 0, 0], hazard: 0, grime: 0.2,
+      floor: 'officeCarpet', floorScale: 1, floorKind: 3, ceil: 'officeCeil', ceilScale: 1 / 1.2, bounce: 0.3, lampGlow: 3.0, lamp: 'panel' },
+    stairs: { wall: 'paint', wallScale: 1 / 1.3, tint: [0.66, 0.76, 0.69], baseH: 0.12, baseCol: [0.05, 0.06, 0.055], band: 1.05, bandCol: [0.16, 0.26, 0.2], hazard: 0, grime: 0.55,
+      floor: 'concrete', floorScale: 1 / 1.6, floorKind: 3, ceil: 'concrete', ceilScale: 1 / 2, bounce: 0.18, lampGlow: 2.6, lamp: 'bulb' },
+    lift: { wall: 'blocks', wallScale: 1 / 1.1, tint: [0.9, 0.85, 0.8], baseH: 0.2, baseCol: [0.04, 0.03, 0.02], band: 0, bandCol: [0, 0, 0], hazard: 0, grime: 1.2,
+      floor: 'metal', floorScale: 1 / 0.8, floorKind: 2, ceil: 'darkCeil', ceilScale: 1 / 1.5, bounce: 0.16, lampGlow: 2.2, lamp: 'bulb' },
+    outside: { wall: 'concrete', wallScale: 1 / 1.6, tint: [0.78, 0.78, 0.8], baseH: 0, baseCol: [0, 0, 0], band: 0, bandCol: [0, 0, 0], hazard: 0, grime: 1.0,
+      floor: 'asphalt', floorScale: 1 / 1.4, floorKind: 1, ceil: 'concrete', ceilScale: 1 / 2, bounce: 0.1, lampGlow: 3.4, lamp: 'pole', noCeil: true },
   };
   function disposeWorld() {
     if (!world) return;
     scene.remove(world);
-    world.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.material && o.userData.ownMat) o.material.dispose(); });
+    world.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.material && (o.userData.ownMat || o.material.userData.ownMat)) o.material.dispose(); });
     world = null;
   }
   function buildFloor(L) {
@@ -422,28 +457,31 @@ void main() {
     // walls and pillars
     const wg = new Geo(), pg = new Geo(), white = [1, 1, 1];
     for (const b of L.boxes) {
-      if (b.kind === 'wall' || b.kind === 'header') wg.box(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, white, { skip: (b.y1 >= H ? '+y' : '') + (b.y0 <= 0 ? '-y' : '') });
+      if (b.kind === 'wall' || b.kind === 'header') wg.box(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, white, { skip: b.only ? ['+x', '-x', '+y', '-y', '+z', '-z'].filter(f => f !== b.only).join('') : (b.y1 >= H ? '+y' : '') + (b.y0 <= 0 ? '-y' : '') });
       else if (b.kind === 'pillar') pg.box(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, white, { skip: '+y-y' });
     }
     world.add(new THREE.Mesh(wg.build(), wallMat), new THREE.Mesh(pg.build(), pillarMat));
     // floor and ceiling: one quad each
-    const fg = new Geo(); fg.quad([0, 0, Wd], [Wd, 0, Wd], [Wd, 0, 0], [0, 0, 0], [0, 1, 0], white);
-    const cg = new Geo(); cg.quad([0, H, 0], [Wd, H, 0], [Wd, H, Wd], [0, H, Wd], [0, -1, 0], white);
+    const fg = new Geo(), cg = new Geo();
+    for (const [x0, z0, x1, z1] of L.floors || [[0, 0, Wd, Wd]]) fg.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [0, 1, 0], white);
+    if (!st.noCeil) for (const [x0, z0, x1, z1] of L.ceils || [[0, 0, Wd, Wd]]) cg.quad([x0, H, z0], [x1, H, z0], [x1, H, z1], [x0, H, z1], [0, -1, 0], white);
     world.add(new THREE.Mesh(fg.build(), floorMat), new THREE.Mesh(cg.build(), ceilMat));
     // lamps
-    const lampGeo = st.lamp === 'panel' ? new THREE.BoxGeometry(1.18, 0.03, 0.58) : st.lamp === 'tube' ? new THREE.BoxGeometry(0.12, 0.07, 1.35) : new THREE.IcosahedronGeometry(0.055, 1);
+    const lampGeo = st.lamp === 'panel' ? new THREE.BoxGeometry(1.18, 0.03, 0.58) : st.lamp === 'tube' ? new THREE.BoxGeometry(0.12, 0.07, 1.35) : st.lamp === 'pole' ? new THREE.BoxGeometry(0.5, 0.06, 0.22) : new THREE.IcosahedronGeometry(0.055, 1);
     lampMesh = new THREE.InstancedMesh(lampGeo, lampMat, Math.max(1, L.lamps.length));
     const m4 = new THREE.Matrix4(), col = new THREE.Color();
     L.lamps.forEach((lp, i) => {
-      const y = st.lamp === 'panel' ? H - 0.015 : st.lamp === 'tube' ? (MODELS.caged_hanging_light ? H - 0.63 : H - 0.12) : (MODELS.hanging_industrial_lamp ? H - 0.74 : H - 0.32);
-      m4.makeRotationY(lp.alongX ? 0 : Math.PI / 2); m4.setPosition(lp.x, y, lp.z); lampMesh.setMatrixAt(i, m4); lampMesh.setColorAt(i, col.setRGB(lp.cur / Math.max(lp.base, 0.01), 0, 0));
+      const y = st.lamp === 'panel' ? H - 0.015 : st.lamp === 'pole' ? H - 0.38 : st.lamp === 'tube' ? (MODELS.caged_hanging_light ? H - 0.41 : H - 0.12) : (MODELS.hanging_industrial_lamp ? H - 0.74 : H - 0.32);
+      m4.makeRotationY(lp.alongX ? 0 : Math.PI / 2); m4.setPosition(lp.x, y, lp.z); if (lp.hidden) m4.makeScale(0, 0, 0); lampMesh.setMatrixAt(i, m4); lampMesh.setColorAt(i, col.setRGB(lp.cur / Math.max(lp.base, 0.01), 0, 0));
     });
     lampMesh.instanceMatrix.needsUpdate = true; if (lampMesh.instanceColor) lampMesh.instanceColor.needsUpdate = true;
     world.add(lampMesh);
     // fixtures that go with the lamps: tube housings, bulb cages and their wires
     const fx = new Geo(), models = [];
     for (const lp of L.lamps) {
-      if (st.lamp === 'tube' && MODELS.caged_hanging_light) models.push({ name: 'caged_hanging_light', x: lp.x, z: lp.z, y: H - 0.72, rot: lp.alongX ? 0 : Math.PI / 2, s: 1.15 });
+      if (lp.hidden) continue;
+      if (st.lamp === 'pole') { const PC = [0.1, 0.1, 0.11]; fx.cyl(lp.x + 0.7, (H - 0.25) / 2, lp.z, 0.07, H - 0.25, PC, 'y', 8); fx.cbox(lp.x + 0.38, H - 0.3, lp.z, 0.7, 0.07, 0.07, PC); fx.cbox(lp.x, H - 0.31, lp.z, 0.56, 0.08, 0.26, [0.08, 0.08, 0.085]); continue; }
+      if (st.lamp === 'tube' && MODELS.caged_hanging_light) models.push({ name: 'caged_hanging_light', x: lp.x, z: lp.z, y: H - 0.5, rot: lp.alongX ? 0 : Math.PI / 2, s: 1.15 });
       else if (st.lamp === 'tube') fx.cbox(lp.x, H - 0.06, lp.z, 0.22, 0.05, 1.45, 0x3c4045);
       if (st.lamp === 'bulb' && MODELS.hanging_industrial_lamp) { models.push({ name: 'hanging_industrial_lamp', x: lp.x, z: lp.z, y: H - 0.8, rot: lp.x * 3, s: 0.6 }); continue; }
       if (st.lamp === 'bulb') { fx.cyl(lp.x, H - 0.16, lp.z, 0.008, 0.32, 0x111111, 'y', 4, false); fx.cyl(lp.x, H - 0.27, lp.z, 0.05, 0.05, 0x1c1a18, 'y', 8); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; fx.cbox(lp.x + Math.cos(a) * 0.12, H - 0.33, lp.z + Math.sin(a) * 0.12, 0.012, 0.2, 0.012, 0x2a2622); } }
@@ -473,6 +511,7 @@ void main() {
         else { pr.box(it.x - w / 2, 0, it.z + 0.04, it.x + w / 2, h, it.z + 0.08, [0.3, 0.21, 0.1], o); pr.box(it.x + w / 2 - 0.16, 0.98, it.z + 0.08, it.x + w / 2 - 0.06, 1.02, it.z + 0.14, [0.5, 0.45, 0.3], o); pr.box(it.x - w / 2 + 0.06, 0.95, it.z + 0.08, it.x + w / 2 - 0.06, 1.0, it.z + 0.1, [0.4, 0.38, 0.3], o); }
       }
     }
+    for (const q of L.props || []) { if (q.t === 'box') pr.box(...q.b, q.col); else pr.cyl(q.c[0], q.c[1], q.c[2], q.r, q.len, q.col, q.axis, q.seg); }
     // cars
     const CAR = [[0.42, 0.39, 0.32], [0.3, 0.32, 0.35], [0.14, 0.18, 0.28], [0.3, 0.1, 0.08], [0.55, 0.55, 0.52], [0.2, 0.24, 0.18]];
     for (const c of L.cars) {
@@ -540,8 +579,8 @@ void main() {
     dyn.glint = glint;
 
     // floating dust (rooms, car park) or steam (pipeworks)
-    dust = makeDust(def.kind === 'pipes' ? 160 : 360, def.kind === 'carpark' ? [0.7, 0.75, 0.8] : [1, 0.95, 0.8]);
-    world.add(dust);
+    dust = def.kind === 'outside' ? null : makeDust(def.kind === 'pipes' ? 160 : 360, def.kind === 'carpark' ? [0.7, 0.75, 0.8] : [1, 0.95, 0.8]);
+    if (dust) world.add(dust);
     steam = def.kind === 'pipes' ? makeSteam(L.vents) : null;
     if (steam) world.add(steam.points);
     scene.add(world);
@@ -669,5 +708,5 @@ void main() {
     return g;
   }
 
-  return { renderer, scene, camera, U, P, Geo, hexRGB, buildFloor, loadModels, placeModels, placeMatrix, modelObject, MODELS, uploadLight, setLampLook, updateParticles, render, resize, dyn, tenantMat, eyeMat, mouthMat, glowMat, propMat, canvas, get world() { return world; }, get lampMesh() { return lampMesh; } };
+  return { renderer, scene, camera, U, P, Geo, hexRGB, texMat, get TEX() { return textures(); }, buildFloor, loadModels, placeModels, placeMatrix, modelObject, MODELS, uploadLight, setLampLook, updateParticles, render, resize, dyn, tenantMat, eyeMat, mouthMat, glowMat, propMat, canvas, get world() { return world; }, get lampMesh() { return lampMesh; } };
 })();

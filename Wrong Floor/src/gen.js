@@ -290,65 +290,9 @@ function makeFloor(def, seed) {
     lamps.push({ x: lx, z: lz, cell: i, base: def.power * R.range(0.85, 1.12), state: st, cur: 0, target: 0, t: R() * 10, alongX: def.kind !== 'carpark', dead: st === 'dead', zone });
   }
 
-  // ---- sight: occupancy grids (tall things, and everything solid for someone crouching) ----
-  const OW = Math.ceil(W / OCC_RES) + 1;
-  const occ = new Uint8Array(OW * OW), occLow = new Uint8Array(OW * OW);
-  for (const b of boxes) {
-    if (!b.solid) continue;
-    const g = b.tall ? occ : occLow;
-    const x0 = clamp(Math.floor(b.x0 / OCC_RES), 0, OW - 1), x1 = clamp(Math.floor(b.x1 / OCC_RES), 0, OW - 1), z0 = clamp(Math.floor(b.z0 / OCC_RES), 0, OW - 1), z1 = clamp(Math.floor(b.z1 / OCC_RES), 0, OW - 1);
-    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) g[z * OW + x] = 1;
-  }
-  for (let i = 0; i < occ.length; i++) if (occ[i]) occLow[i] = 1;
-  // DDA through the grid from a to b: true if nothing is in the way
-  function los(ax, az, bx, bz, low) {
-    const g = low ? occLow : occ;
-    let x = Math.floor(ax / OCC_RES), z = Math.floor(az / OCC_RES);
-    const ex = Math.floor(bx / OCC_RES), ez = Math.floor(bz / OCC_RES), dx = bx - ax, dz = bz - az;
-    if (x < 0 || z < 0 || x >= OW || z >= OW || ex < 0 || ez < 0 || ex >= OW || ez >= OW) return false;
-    const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
-    const tdx = dx !== 0 ? OCC_RES / Math.abs(dx) : Infinity, tdz = dz !== 0 ? OCC_RES / Math.abs(dz) : Infinity;
-    let tmx = dx !== 0 ? (sx > 0 ? (x + 1) * OCC_RES - ax : ax - x * OCC_RES) / Math.abs(dx) : Infinity;
-    let tmz = dz !== 0 ? (sz > 0 ? (z + 1) * OCC_RES - az : az - z * OCC_RES) / Math.abs(dz) : Infinity;
-    for (let n = Math.abs(ex - x) + Math.abs(ez - z); n > 0; n--) {
-      if (tmx < tmz) { x += sx; tmx += tdx; } else { z += sz; tmz += tdz; }
-      if (g[z * OW + x]) return false;
-    }
-    return true;
-  }
-
-  // ---- the lightmap: each lamp's reach on the floor plan, blocked by walls ----
-  const LW = Math.ceil(W / LM_RES), light = new Float32Array(LW * LW), reachT = Math.ceil(def.reach / LM_RES);
-  const f0 = def.kind === 'pipes' ? 1.2 : 1.9;
-  for (const L of lamps) {
-    const tx0 = Math.floor(L.x / LM_RES), tz0 = Math.floor(L.z / LM_RES), ids = [], ws = [];
-    for (let tz = Math.max(0, tz0 - reachT); tz <= Math.min(LW - 1, tz0 + reachT); tz++) for (let tx = Math.max(0, tx0 - reachT); tx <= Math.min(LW - 1, tx0 + reachT); tx++) {
-      const px = (tx + 0.5) * LM_RES, pz = (tz + 0.5) * LM_RES, d = Math.hypot(px - L.x, pz - L.z);
-      if (d > def.reach) continue;
-      if (occ[Math.floor(pz / OCC_RES) * OW + Math.floor(px / OCC_RES)]) continue;
-      if (!los(L.x, L.z, px, pz)) continue;
-      const w = 1 / (1 + (d / f0) * (d / f0)) * (1 - smooth(def.reach * 0.45, def.reach, d));
-      if (w < 0.004) continue;
-      ids.push(tz * LW + tx); ws.push(w);
-    }
-    L.ids = Int32Array.from(ids); L.ws = Float32Array.from(ws);
-  }
-  const setLamp = (L, v) => { const dv = v - L.cur; if (Math.abs(dv) < 1e-4) return false; for (let k = 0; k < L.ids.length; k++) light[L.ids[k]] += dv * L.ws[k]; L.cur = v; return true; };
-  for (const L of lamps) setLamp(L, L.state === 'dead' ? 0 : L.base);
-  const lightAt = (x, z) => { const tx = clamp(Math.floor(x / LM_RES), 0, LW - 1), tz = clamp(Math.floor(z / LM_RES), 0, LW - 1); return light[tz * LW + tx]; };
-  const amb = new Float32Array(LW * LW).fill(1);
-  for (const d of darkZones) for (let tz = 0; tz < LW; tz++) for (let tx = 0; tx < LW; tx++) {
-    const q = Math.hypot((tx + 0.5) * LM_RES - d.x, (tz + 0.5) * LM_RES - d.z);
-    if (q < d.r * 1.05) amb[tz * LW + tx] = Math.min(amb[tz * LW + tx], smooth(d.r * 0.6, d.r * 1.05, q));
-  }
-  const ambAt = (x, z) => { const tx = clamp(Math.floor(x / LM_RES), 0, LW - 1), tz = clamp(Math.floor(z / LM_RES), 0, LW - 1); return amb[tz * LW + tx]; };
-  const rawLightAt = lightAt;
-  // the light the game uses (how well it sees you, how loud the hum is): a dark zone swallows lamp light too
-  const lightHere = (x, z) => rawLightAt(x, z) * (0.1 + 0.9 * ambAt(x, z));
-
-  // ---- car park puddles (walk through one and it splashes) ----
   const puddleSeed = R.int(1e6);
-  const puddleAt = def.puddles ? (x, z) => smooth(0.6, 0.68, fbm(x * 0.33, z * 0.33, puddleSeed, 3)) : () => 0;
+  const core = levelCore({ def, W, C, N, boxes, lamps, darkZones, puddleSeed });
+  const { cellOf } = core;
 
   // ---- pipeworks: pipes along the walls, steam vents in some corridors ----
   const pipes = [], vents = [];
@@ -382,6 +326,91 @@ function makeFloor(def, seed) {
     tenantCells.push(bestC || { x: N - 1 - start.x, z: N - 1 - start.z });
   }
 
+  // the cell you are in, or (if a car stands in it) the nearest free cell next to it
+  const openCellOf = (x, z) => {
+    const c = cellOf(x, z); if (!blocked[idx(c.x, c.z)]) return c;
+    let best = c, bd = 1e9;
+    for (const [dx, dz] of DIRS) { const nx = c.x + dx, nz = c.z + dz; if (!inside(nx, nz) || blocked[idx(nx, nz)]) continue; const d = Math.hypot((nx + 0.5) * C - x, (nz + 0.5) * C - z); if (d < bd) { bd = d; best = { x: nx, z: nz }; } }
+    return best;
+  };
+
+  // which way to face at the start: down the longest open run
+  let face = 0, run = -1;
+  for (let k = 0; k < 4; k++) { let n = 0, x = start.x, z = start.z; while (n < N && passable(x, z, k)) { x += DIRS[k][0]; z += DIRS[k][1]; n++; } if (n > run) { run = n; face = k; } }
+  const yaw = [-Math.PI / 2, Math.PI / 2, Math.PI, 0][face];   // three.js camera yaw that looks along +x, -x, +z, -z
+
+  return Object.assign(core, {
+    def, seed, N, C, H, W, T, K, E, S, blocked, hall, idx, inside, wallAt, passable, bfs, DIRS,
+    start: { x: (start.x + 0.5) * C, z: (start.z + 0.5) * C, yaw, cell: start }, exit, fuseBoxCell, dist,
+    boxes, pillars, cars, items, lamps, cellLamp, pipes, vents, tenantCells, decor, cams, darkZones, openCellOf,
+    fusesNeeded: def.fuses, fusesHeld: 0, fusesIn: 0, powered: false,
+  });
+}
+
+// What every level needs, whether made by makeFloor or built by hand (sets.js): sight (occupancy grids and line of
+// sight), the lightmap (each lamp's light on the floor plan, blocked by walls; a lamp can have its own reach and
+// falloff), the dark patches' ambient, puddles, and collision.
+function levelCore({ def, W, C, N, boxes, lamps, darkZones = [], puddleSeed = 0 }) {
+  const idx = (x, z) => z * N + x;
+  // ---- sight: occupancy grids (tall things, and everything solid for someone crouching) ----
+  const OW = Math.ceil(W / OCC_RES) + 1;
+  const occ = new Uint8Array(OW * OW), occLow = new Uint8Array(OW * OW);
+  for (const b of boxes) {
+    if (!b.solid) continue;
+    const g = b.tall ? occ : occLow;
+    const x0 = clamp(Math.floor(b.x0 / OCC_RES), 0, OW - 1), x1 = clamp(Math.floor(b.x1 / OCC_RES), 0, OW - 1), z0 = clamp(Math.floor(b.z0 / OCC_RES), 0, OW - 1), z1 = clamp(Math.floor(b.z1 / OCC_RES), 0, OW - 1);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) g[z * OW + x] = 1;
+  }
+  for (let i = 0; i < occ.length; i++) if (occ[i]) occLow[i] = 1;
+  // DDA through the grid from a to b: true if nothing is in the way
+  function los(ax, az, bx, bz, low) {
+    const g = low ? occLow : occ;
+    let x = Math.floor(ax / OCC_RES), z = Math.floor(az / OCC_RES);
+    const ex = Math.floor(bx / OCC_RES), ez = Math.floor(bz / OCC_RES), dx = bx - ax, dz = bz - az;
+    if (x < 0 || z < 0 || x >= OW || z >= OW || ex < 0 || ez < 0 || ex >= OW || ez >= OW) return false;
+    const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
+    const tdx = dx !== 0 ? OCC_RES / Math.abs(dx) : Infinity, tdz = dz !== 0 ? OCC_RES / Math.abs(dz) : Infinity;
+    let tmx = dx !== 0 ? (sx > 0 ? (x + 1) * OCC_RES - ax : ax - x * OCC_RES) / Math.abs(dx) : Infinity;
+    let tmz = dz !== 0 ? (sz > 0 ? (z + 1) * OCC_RES - az : az - z * OCC_RES) / Math.abs(dz) : Infinity;
+    for (let n = Math.abs(ex - x) + Math.abs(ez - z); n > 0; n--) {
+      if (tmx < tmz) { x += sx; tmx += tdx; } else { z += sz; tmz += tdz; }
+      if (g[z * OW + x]) return false;
+    }
+    return true;
+  }
+
+  // ---- the lightmap: each lamp's reach on the floor plan, blocked by walls ----
+  const LW = Math.ceil(W / LM_RES), light = new Float32Array(LW * LW);
+  const f0 = def.falloff || (def.kind === 'pipes' ? 1.2 : 1.9);
+  for (const L of lamps) {
+    const tx0 = Math.floor(L.x / LM_RES), tz0 = Math.floor(L.z / LM_RES), ids = [], ws = [], reach = L.reach || def.reach, rT = Math.ceil(reach / LM_RES), fall = L.falloff || f0;
+    for (let tz = Math.max(0, tz0 - rT); tz <= Math.min(LW - 1, tz0 + rT); tz++) for (let tx = Math.max(0, tx0 - rT); tx <= Math.min(LW - 1, tx0 + rT); tx++) {
+      const px = (tx + 0.5) * LM_RES, pz = (tz + 0.5) * LM_RES, d = Math.hypot(px - L.x, pz - L.z);
+      if (d > reach) continue;
+      if (occ[Math.floor(pz / OCC_RES) * OW + Math.floor(px / OCC_RES)]) continue;
+      if (!los(L.x, L.z, px, pz)) continue;
+      const w = 1 / (1 + (d / fall) * (d / fall)) * (1 - smooth(reach * 0.45, reach, d));
+      if (w < 0.004) continue;
+      ids.push(tz * LW + tx); ws.push(w);
+    }
+    L.ids = Int32Array.from(ids); L.ws = Float32Array.from(ws);
+  }
+  const setLamp = (L, v) => { const dv = v - L.cur; if (Math.abs(dv) < 1e-4) return false; for (let k = 0; k < L.ids.length; k++) light[L.ids[k]] += dv * L.ws[k]; L.cur = v; return true; };
+  for (const L of lamps) setLamp(L, L.state === 'dead' ? 0 : L.base);
+  const lightAt = (x, z) => { const tx = clamp(Math.floor(x / LM_RES), 0, LW - 1), tz = clamp(Math.floor(z / LM_RES), 0, LW - 1); return light[tz * LW + tx]; };
+  const amb = new Float32Array(LW * LW).fill(1);
+  for (const d of darkZones) for (let tz = 0; tz < LW; tz++) for (let tx = 0; tx < LW; tx++) {
+    const q = Math.hypot((tx + 0.5) * LM_RES - d.x, (tz + 0.5) * LM_RES - d.z);
+    if (q < d.r * 1.05) amb[tz * LW + tx] = Math.min(amb[tz * LW + tx], smooth(d.r * 0.6, d.r * 1.05, q));
+  }
+  const ambAt = (x, z) => { const tx = clamp(Math.floor(x / LM_RES), 0, LW - 1), tz = clamp(Math.floor(z / LM_RES), 0, LW - 1); return amb[tz * LW + tx]; };
+  const rawLightAt = lightAt;
+  // the light the game uses (how well it sees you, how loud the hum is): a dark zone swallows lamp light too
+  const lightHere = (x, z) => rawLightAt(x, z) * (0.1 + 0.9 * ambAt(x, z));
+
+  // ---- car park puddles (walk through one and it splashes) ----
+  const puddleAt = def.puddles ? (x, z) => smooth(0.6, 0.68, fbm(x * 0.33, z * 0.33, puddleSeed, 3)) : () => 0;
+
   // ---- collision: boxes bucketed into every cell they come near ----
   const cellBoxes = Array.from({ length: N * N }, () => []);
   boxes.forEach((b, i) => {
@@ -411,25 +440,5 @@ function makeFloor(def, seed) {
   }
   const solidAt = (x, z, r = 0) => { const cx = clamp(Math.floor(x / C), 0, N - 1), cz = clamp(Math.floor(z / C), 0, N - 1); return cellBoxes[idx(cx, cz)].some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r); };
   const cellOf = (x, z) => ({ x: clamp(Math.floor(x / C), 0, N - 1), z: clamp(Math.floor(z / C), 0, N - 1) });
-  // the cell you are in, or (if a car stands in it) the nearest free cell next to it
-  const openCellOf = (x, z) => {
-    const c = cellOf(x, z); if (!blocked[idx(c.x, c.z)]) return c;
-    let best = c, bd = 1e9;
-    for (const [dx, dz] of DIRS) { const nx = c.x + dx, nz = c.z + dz; if (!inside(nx, nz) || blocked[idx(nx, nz)]) continue; const d = Math.hypot((nx + 0.5) * C - x, (nz + 0.5) * C - z); if (d < bd) { bd = d; best = { x: nx, z: nz }; } }
-    return best;
-  };
-
-  // which way to face at the start: down the longest open run
-  let face = 0, run = -1;
-  for (let k = 0; k < 4; k++) { let n = 0, x = start.x, z = start.z; while (n < N && passable(x, z, k)) { x += DIRS[k][0]; z += DIRS[k][1]; n++; } if (n > run) { run = n; face = k; } }
-  const yaw = [-Math.PI / 2, Math.PI / 2, Math.PI, 0][face];   // three.js camera yaw that looks along +x, -x, +z, -z
-
-  return {
-    def, seed, N, C, H, W, T, K, E, S, blocked, hall, idx, inside, wallAt, passable, bfs, DIRS,
-    start: { x: (start.x + 0.5) * C, z: (start.z + 0.5) * C, yaw, cell: start }, exit, fuseBoxCell, dist,
-    boxes, pillars, cars, items, lamps, cellLamp, pipes, vents, tenantCells, decor, cams,
-    occ, occLow, OW, los, light, LW, setLamp, lightAt: lightHere, puddleAt, amb, ambAt, darkZones,
-    resolve, solidAt, cellOf, openCellOf, cellBoxes,
-    fusesNeeded: def.fuses, fusesHeld: 0, fusesIn: 0, powered: false,
-  };
+  return { occ, occLow, OW, los, light, LW, setLamp, lightAt: lightHere, rawLightAt, puddleAt, amb, ambAt, resolve, solidAt, cellOf, cellBoxes };
 }

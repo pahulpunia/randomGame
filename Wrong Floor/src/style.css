@@ -81,6 +81,7 @@ html, body { margin: 0; height: 100%; background: #0c0a05; color: var(--text); f
 
 /* ending */
 #ending { background: #050403; }
+#ending.over { background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, .55) 75%); justify-content: flex-end; padding-bottom: max(8vh, 48px); }
 #endLines { display: flex; flex-direction: column; gap: 14px; max-width: 32em; font-size: clamp(24px, 3.6vw, 34px); }
 #endLines div { opacity: 0; transition: opacity 1.6s; }
 #endLines div.show { opacity: 1; }
@@ -89,6 +90,13 @@ html, body { margin: 0; height: 100%; background: #0c0a05; color: var(--text); f
 #endStats.show, #endButtons.show { opacity: 1; }
 
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
+/* ---- scenes: captions, typed, at the bottom; a quiet Skip ---- */
+#caption { position: fixed; left: 50%; bottom: max(13%, calc(env(safe-area-inset-bottom) + 60px)); transform: translateX(-50%); width: min(90vw, 900px); text-align: center; font: clamp(20px, 3.2vw, 30px)/1.3 Typed, Georgia, serif; color: #ece6d6; text-shadow: 0 2px 8px #000, 0 0 3px #000; opacity: 0; transition: opacity .7s; pointer-events: none; z-index: 5; }
+#caption.show { opacity: 1; }
+#skip { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 6px 14px; font: 22px LED, monospace; color: var(--dim); background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; cursor: pointer; z-index: 6; opacity: .75; }
+#skip:hover, #skip:focus-visible { color: var(--text); opacity: 1; outline: none; border-color: var(--edge); }
+#skip kbd { font: inherit; color: var(--amber); opacity: .8; }
+body.touch #skip kbd { display: none; }
 #fade.show { opacity: 1; }
 
 /* ---- phone controls ---- */

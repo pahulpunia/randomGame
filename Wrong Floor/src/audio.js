@@ -209,7 +209,7 @@ const Sound = (() => {
   function update(dt, s) {
     if (!ok()) return;
     const t = now(), on = s.playing ? 1 : 0, room = s.room || kind;
-    const humLevel = on * clamp(s.light, 0, 1.3) * (room === 'rooms' ? 1 : room === 'carpark' ? 0.4 : room === 'office' ? 0.35 : 0.25);
+    const humLevel = (on || s.scene ? 1 : 0) * clamp(s.light, 0, 1.3) * (room === 'rooms' ? 1 : room === 'carpark' ? 0.4 : room === 'office' ? 0.35 : 0.25);
     setLoop('hum', humLevel * 0.85, 0.12);
     setLoop('aircon', (room === 'rooms' ? 0.35 : room === 'office' ? 0.5 : 0) * (s.playing || s.scene ? 1 : 0), 0.8);
     setLoop('rumble', (room === 'pipes' ? 0.7 : room === 'carpark' ? 0.35 : room === 'lift' ? 0.5 : 0) * (s.playing || s.scene ? 1 : 0), 0.8);

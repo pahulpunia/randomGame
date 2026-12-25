@@ -15,6 +15,19 @@ creature, names, notes and levels. The props are [Poly Haven](https://polyhaven.
 | Phone light | F | phone button |
 | Use, read, drink | E (or Space) | hand button |
 | Pause | Esc | pause button |
+| Skip a scene | Space, Enter or Esc | Skip button |
+
+## The story, in scenes
+
+`src/scenes.js` plays them in hand-built places (`src/sets.js`), with typed captions; all can be skipped.
+
+- **The opening** (on *Go in* / *Start again*): Thursday, 11:52 pm, your desk on the fourth floor of an office, the city
+  through the windows. Your phone buzzes; you walk through the dark office to the lifts; the lift is taking its time;
+  you lean back against the wall opposite, and it isn't there. You wake on the wet carpet of Floor 0.
+- **Floor 0 to −1**: the exit opens on a stairwell that only goes down. Look back up it at the bottom.
+- **Floor −1 to −2**: the lift down. Something lands on its roof.
+- **The ending**: the lift up from Floor −2 goes past every floor there is and opens on the roof of a car park at night,
+  in the rain. Your time and best escape come up over the sky.
 
 ## The floors
 
@@ -75,7 +88,9 @@ calm and battery drain, how many coolers, banks and decoy boxes).
 | `src/tenant.js` | What the Tenant does: wander, peek, stare, chase, search, hearing and sight |
 | `src/player.js` | Input (keyboard, mouse, touch) and you: moving, stamina, crouching, the phone light, footsteps and noise, what you can use |
 | `src/ui.js`, `src/style.css` | Screens, HUD, notes, the phone buttons |
-| `src/main.js` | Floors, the step and drawing, lamps, steam, using things, calm and fear, being caught, the ending, the title's walk, preview scenes (`demo`), test hooks (`window.game`) |
+| `src/main.js` | Floors, the step and drawing, lamps, steam, using things, calm and fear, being caught, running scenes, the ending, the title's walk, preview scenes (`demo`), test hooks (`window.game`) |
+| `src/sets.js` | The hand-built places: the office (desks, the city in the windows, the lift lobby), the stairwell, the lift car, the roof car park in the rain (sky, skyline, rain). Each is a level for the same lightmap and drawing: `build(B)` lays it out, `dress()` adds what the scenes move |
+| `src/scenes.js` | The scenes: camera keys (a smooth path), timed events and captions |
 | `src/icon-data.js` | Icons from `libs/icons` (remake: `node libs/icons/pick.mjs --out "Wrong Floor/src/icon-data.js" --scan "Wrong Floor/src"`) |
 | `src/fonts/` | VT323 (SIL OFL) for the LED text, Special Elite (Apache 2.0) for the notes; licences beside them |
 | `src/sfx/`, `src/models/`, `src/model-sizes.js` | The sounds and models (built into `index.html`) |
@@ -91,12 +106,14 @@ node libs/tools/build.mjs "Wrong Floor"      # src/ -> index.html
 node "Wrong Floor/test.mjs"                  # screenshots in /tmp/wrong-floor-test
 ```
 
-The test checks 36 generated floors (everything reachable, fuses, fuse box, exit, a clear start, the Tenant far away),
-then on a computer and a phone: walking without going through walls, water, notes, fuses, the fuse box, the exit, being
-spotted and chased and caught, trying again, hiding behind a car, both lifts and the ending, and no page errors.
+The test checks 36 generated floors (everything reachable, fuses, fuse box, exit, a clear start, the Tenant far away) and
+that every set builds, then on a computer and a phone: the opening (played through and skipped), walking without going
+through walls, water, notes, fuses, the fuse box, the exit and the stairs, being spotted and chased and caught, trying
+again, hiding behind a car, both lifts and the ending, and no page errors.
 
 `window.game` in the console: `game.start(floor, seed)`, `game.step(seconds)`, `game.use('fuse')` (walks to the next one and
-uses it), `game.god()`, `game.tenant(0, x, z, 'chase')`, `game.level()`, `game.state()`.
+uses it), `game.god()`, `game.tenant(0, x, z, 'chase')`, `game.level()`, `game.state()`, `game.scene('intro' | 'wake' |
+'stairs' | 'liftDown' | 'liftUp')`, `game.skipScene()`.
 
 The preview clips are scripted scenes, recorded frame by frame (640 × 360):
 

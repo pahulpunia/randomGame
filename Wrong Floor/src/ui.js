@@ -4,6 +4,7 @@
 'use strict';
 const UI = (() => {
   const $ = id => document.getElementById(id);
+  if (IS_TOUCH) document.body.classList.add('touch');
   const SCREENS = ['menu', 'pause', 'settings', 'dead', 'ending'];
   let current = 'menu', settingsBack = 'menu';
   function show(name) {
@@ -26,7 +27,7 @@ const UI = (() => {
     clearMessages();
     const list = [];
     if (SAVE.started && SAVE.floor > 0) list.push({ label: 'Carry on', note: FLOORS[SAVE.floor].label, go: () => Game.newRun(SAVE.floor, true) });
-    list.push({ label: SAVE.started && SAVE.floor > 0 ? 'Start again' : 'Go in', note: SAVE.started && SAVE.floor > 0 ? 'FLOOR 0' : '', go: () => Game.newRun(0, false) });
+    list.push({ label: SAVE.started && SAVE.floor > 0 ? 'Start again' : 'Go in', note: SAVE.started && SAVE.floor > 0 ? 'FLOOR 0' : '', go: () => Game.newRun(0, false, true) });
     list.push({ label: 'Settings', go: () => settings('menu') });
     buttons($('menuButtons'), list);
     $('keysHelp').textContent = (IS_TOUCH ? 'Left thumb walks (push to the edge to run). Right thumb looks. Buttons: use, phone light, crouch.' : 'Mouse looks. WASD walks, Shift runs, C crouches. F: phone light. E: use. Esc: pause.')
@@ -70,9 +71,11 @@ const UI = (() => {
     buttons($('deadButtons'), [{ label: 'Try again', note: st.floor, go: () => Game.restartFloor() }, { label: 'Main menu', go: () => Game.toMenu() }]);
     show('dead'); hud(false); touch(false);
   }
-  function ending(st) {
+  // over the rain (the scene has already told it), or on black if there's no view
+  function ending(st, overView) {
     clearMessages();
-    const lines = ['The lift goes up for a long time.', 'Longer than three floors.', 'The doors open on a car park at night. Rain on the ramp. Cold air. A real sky.', 'Nothing hums.', '<span class="big">You got out.</span>'];
+    const lines = overView ? ['<span class="big">You got out.</span>'] : ['The lift goes up for a long time.', 'Longer than three floors.', 'The doors open on a car park at night. Rain on the ramp. Cold air. A real sky.', 'Nothing hums.', '<span class="big">You got out.</span>'];
+    $('ending').classList.toggle('over', !!overView);
     $('endLines').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
     $('endStats').innerHTML = `Out in <b>${fmtTime(st.time)}</b> &middot; caught <b>${st.deaths}</b> time${st.deaths === 1 ? '' : 's'} &middot; notes <b>${st.notes}/${NOTES.length}</b>${st.best ? `<br>Best escape <b>${fmtTime(st.best)}</b>${st.record ? ' (new best)' : ''}` : ''}`;
     buttons($('endButtons'), [{ label: 'Go back down', go: () => Game.newRun(0, false) }, { label: 'Main menu', go: () => Game.toMenu() }]);
@@ -117,6 +120,16 @@ const UI = (() => {
   $('note').addEventListener('click', () => Game.closeNote());
   $('note').addEventListener('touchstart', e => { e.preventDefault(); Game.closeNote(); }, { passive: false });
   function touch(on) { set('touch', 'hide', !(on && IS_TOUCH)); }
-  function fade(on) { $('fade').classList.toggle('show', on); }
-  return { clearMessages, show, menu, pause, settings, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, get current() { return current; } };
+  function fade(on, secs) { const f = $('fade'); f.style.transitionDuration = secs != null ? secs + 's' : ''; if (secs === 0) void f.offsetWidth; f.classList.toggle('show', on); }
+  // scene captions and the Skip button
+  let capT = 0;
+  function caption(text) {
+    const c = $('caption'); clearTimeout(capT);
+    if (!text) { c.classList.remove('show'); return; }
+    if (c.classList.contains('show')) { c.classList.remove('show'); capT = setTimeout(() => { c.textContent = text; c.classList.add('show'); }, 380); }
+    else { c.textContent = text; c.classList.add('show'); }
+  }
+  function skip(on) { $('skip').classList.toggle('hide', !on); }
+  $('skip').addEventListener('click', e => { e.stopPropagation(); Game.skipScene(); });
+  return { clearMessages, show, menu, pause, settings, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, caption, skip, get current() { return current; } };
 })();

@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // Tests for Wrong Floor:  node "Wrong Floor/test.mjs"   (screenshots in /tmp/wrong-floor-test)
 // index.html is up to date with src/. Every floor of a few seeds can be finished (every cell reachable, fuses, box and
-// exit placed). Then on a computer and on a phone: the title, starting, walking without going through walls, the fuses,
-// the fuse box, the exit to the next floor, the Tenant spotting you, chasing and catching you, trying again, the last lift
-// and the ending, notes, water, and no page errors.
+// exit placed), and the hand-built sets build. Then on a computer and on a phone: the title, the opening scene (played
+// through, and skipped), walking without going through walls, the fuses, the fuse box, the exit and the stairs down to
+// the next floor, the Tenant spotting you, chasing and catching you, trying again, the lifts and the ending in the rain,
+// notes, water, and no page errors.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { launch, newPage, pageUrl, closeServer, REPO_ROOT } from '../libs/tools/pw.mjs';
 
 const NAME = 'Wrong Floor', SHOTS = '/tmp/wrong-floor-test';
 let fails = 0, count = 0;
+// steps the game (no drawing) until it stops being in a scene or a fade, for at most `max` seconds; says whether a scene played
+const through = (page, max = 40) => page.evaluate(m => { let scene = false, t = 0; while (t < m) { const st = game.state().state; if (st === 'scene') scene = true; else if (st !== 'transition' || t > 3) break; game.step(0.25, { noDraw: true }); t += 0.25; } return Object.assign(game.state(), { scene, waited: t }); }, max);
 const ok = (cond, what, extra) => { count++; console.log((cond ? '  ok   ' : '  FAIL ') + what + (!cond && extra !== undefined ? '  -> ' + JSON.stringify(extra) : '')); if (!cond) fails++; };
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -45,10 +48,25 @@ try {
         return bad;
       });
       ok(gen.length === 0, 'every floor of 12 seeds: all reachable, the right fuses, a box and an exit, a clear start, the Tenant far off', gen.slice(0, 3));
+      const sets = await page.evaluate(() => Object.keys(SETS).map(n => { const L = makeSet(n); return [n, L.boxes.length >= 4 && L.lamps.length > 0 && L.light.some(v => v > 0)]; }).filter(([, good]) => !good).map(([n]) => n));
+      ok(sets.length === 0, 'every hand-built set (office, stairs, lift, outside) builds, with walls and light', sets);
     }
 
+    // ---- the opening: the office, the lift, the wall that isn't there, waking up on Floor 0 ----
+    await page.evaluate(() => game.scene('intro'));
+    let s = await page.evaluate(() => { game.step(7, { noDraw: true }); game.draw(); return Object.assign(game.state(), { set: game.level().def.kind, caption: document.getElementById('caption').textContent }); });
+    ok(s.state === 'scene' && s.set === 'office' && /Fourth floor/.test(s.caption), 'the opening starts at your desk on the fourth floor', s);
+    await shot('intro-desk');
+    s = await page.evaluate(() => { game.step(25.5, { noDraw: true }); return Object.assign(game.state(), { set: game.level().def.kind }); });
+    ok(s.state === 'scene' && s.set === 'rooms', 'you fall through the wall and wake up in the yellow rooms', s);
+    s = await through(page);
+    ok(s.state === 'play' && s.floor === 0, 'then you get up and Floor 0 begins', s);
+    await page.evaluate(() => game.scene('intro'));
+    s = await page.evaluate(() => { game.step(2, { noDraw: true }); game.skipScene(); return game.state(); });
+    ok(s.state === 'play' && s.floor === 0, 'the opening can be skipped', s);
+
     // ---- Floor 0 ----
-    let s = await page.evaluate(() => game.start(0, 42));
+    s = await page.evaluate(() => game.start(0, 42));
     ok(s.state === 'play' && s.floor === 0 && s.fuses === 0, 'Floor 0 starts');
     await page.evaluate(() => game.god(true));
     const moved = await page.evaluate(() => { const a = game.state(); game.press('KeyW'); const b = game.step(1, { noDraw: true }); game.press('KeyW', false); return Math.hypot(b.x - a.x, b.z - a.z); });
@@ -86,8 +104,11 @@ try {
     await shot('f0-powered');
     ok(await page.evaluate(() => game.G.tenants.some(T => T.state === 'investigate' || T.state === 'chase')), 'the Tenant hears the power come on');
     await page.evaluate(() => game.use('exit'));
-    s = await page.evaluate(() => game.step(2, { noDraw: true }));
-    ok(s.state === 'play' && s.floor === 1, 'the exit leads down to Floor -1', s);
+    s = await page.evaluate(() => { game.step(4, { noDraw: true }); game.draw(); return Object.assign(game.state(), { set: game.level().def.kind }); });
+    ok(s.state === 'scene' && s.set === 'stairs', 'the exit opens on a stairwell going down', s);
+    await shot('stairs');
+    s = await through(page);
+    ok(s.state === 'play' && s.floor === 1, 'the stairs lead down to Floor -1', s);
     await page.evaluate(() => game.step(0.2));
     await shot('f1-play');
 
@@ -154,10 +175,13 @@ try {
       ok(s.powered, `Floor -${f}: ${n} fuses power the lift`, s);
       if (f === 2) { await page.evaluate(() => game.step(0.3)); await shot('f2-powered'); }
       await page.evaluate(() => game.use('exit'));
-      s = await page.evaluate(() => game.step(2, { noDraw: true }));
-      if (f === 1) ok(s.state === 'play' && s.floor === 2, 'the lift goes down to Floor -2', s);
+      s = await page.evaluate(() => { game.step(4, { noDraw: true }); game.draw(); return Object.assign(game.state(), { set: game.level().def.kind }); });
+      ok(s.state === 'scene' && s.set === (f === 1 ? 'lift' : 'outside'), f === 1 ? 'the lift on Floor -1 takes you down' : 'the lift on Floor -2 takes you up', s);
+      await shot(f === 1 ? 'lift-down' : 'lift-up');
+      s = await through(page);
+      if (f === 1) ok(s.state === 'play' && s.floor === 2, 'and lets you out on Floor -2', s);
     }
-    ok(s.state === 'ending' && s.escapes === 1 && s.best > 0, 'the lift on Floor -2 goes up and you get out', s);
+    ok(s.state === 'ending' && s.escapes === 1 && s.best > 0 && (await page.evaluate(() => game.level().def.kind)) === 'outside', 'it goes up past every floor and you get out, onto a roof in the rain', s);
     await page.evaluate(() => UI.skipEnding());
     await page.waitForTimeout(1400);
     await shot('ending');
