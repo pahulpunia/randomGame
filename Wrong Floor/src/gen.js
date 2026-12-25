@@ -274,6 +274,23 @@ function makeFloor(def, seed) {
     for (const c of freeCells(4, wallScore, 3)) { const cr = onFloor('wooden_crate_01', c, { wall: true, gap: 0.25 }); if (R.chance(0.5)) decor.push({ name: 'metal_toolbox', x: cr.x, z: cr.z, y: msz('wooden_crate_01').h, rot: cr.rot + R.range(-0.4, 0.4), s: 1 }); }
     for (const c of freeCells(2, wallScore, 5)) onFloor('wooden_ladder', c, { wall: true, gap: 0.52, turn: Math.PI / 2 });   // a stepladder, rungs to the room
   }
+  // writing on the walls: someone was here before you (its own random numbers, so the rest of the floor doesn't change)
+  const WRITING = {
+    rooms: ['DONT RUN', 'IT HEARS\nTHE CARPET', 'WHEN THE LIGHTS GO\nTURN BACK', 'COUNT THE DOORS', 'NOT THIS WAY', 'IIII IIII IIII II', 'WHO KEEPS\nTHE LIGHTS ON', 'KEEP YOUR\nLIGHT OFF', 'IT WAS HERE', 'HELP'],
+    carpark: ['UNDER THE CARS', 'IT SEES\nYOUR LIGHT', 'WALK ROUND\nTHE WATER', 'NO WAY UP', 'CROUCH', 'DONT TOUCH\nTHE CARS', 'IIII IIII I'],
+    pipes: ['THERE ARE TWO', 'MOVE WHEN\nIT STEAMS', 'UP?', 'DONT STOP\nMOVING', 'THE LIFT\nGOES UP', 'IIII IIII IIII IIII', 'IT LEARNS'],
+  };
+  const writing = [], RW = rng((seed | 0) * 7 + 13), pool = (WRITING[def.kind] || []).slice();
+  for (let tries = 0; tries < 300 && writing.length < 6 && pool.length; tries++) {
+    const x = RW.int(N), z = RW.int(N), i = idx(x, z);
+    if (blocked[i] || dist[i] < 0 || i === idx(start.x, start.z)) continue;
+    const walls = [0, 1, 2, 3].filter(d => wallAt(x, z, d) === 1); if (!walls.length) continue;
+    if (writing.some(w => Math.abs(w.cx - x) + Math.abs(w.cz - z) < 4)) continue;
+    const d = walls[RW.int(walls.length)], off = (RW() - 0.5) * C * 0.4, inset = T / 2 + 0.012;
+    const p = d === 0 ? [(x + 1) * C - inset, (z + 0.5) * C + off] : d === 1 ? [x * C + inset, (z + 0.5) * C + off] : d === 2 ? [(x + 0.5) * C + off, (z + 1) * C - inset] : [(x + 0.5) * C + off, z * C + inset];
+    writing.push({ cx: x, cz: z, x: p[0], z: p[1], y: 1.2 + RW() * 0.5, rot: FACE_ROT[[1, 0, 3, 2][d]], tilt: (RW() - 0.5) * 0.16, size: 0.9 + RW() * 0.35, text: pool.splice(RW.int(pool.length), 1)[0] });
+  }
+
   // security cameras up near the ceiling (they turn to watch you)
   for (const c of freeCells(def.kind === 'pipes' ? 2 : 4, wallScore, 5)) onWall('security_camera_01', c, H - 0.42, { list: cams });
 
@@ -342,7 +359,7 @@ function makeFloor(def, seed) {
   return Object.assign(core, {
     def, seed, N, C, H, W, T, K, E, S, blocked, hall, idx, inside, wallAt, passable, bfs, DIRS,
     start: { x: (start.x + 0.5) * C, z: (start.z + 0.5) * C, yaw, cell: start }, exit, fuseBoxCell, dist,
-    boxes, pillars, cars, items, lamps, cellLamp, pipes, vents, tenantCells, decor, cams, darkZones, openCellOf,
+    boxes, pillars, cars, items, lamps, cellLamp, pipes, vents, tenantCells, decor, cams, darkZones, writing, openCellOf,
     fusesNeeded: def.fuses, fusesHeld: 0, fusesIn: 0, powered: false,
   });
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the game's sound files (src/sfx/*.mp3) from CC0 recordings. Needs ffmpeg and numpy.
 
-    python3 "Wrong Floor/tools/make-sfx.py" <folder of originals>
+    python3 "Wrong Floor/tools/make-sfx.py" <folder of originals> [name ...]
 
 The originals are OpenGameArt packs (all CC0) from the zuujis-cc0 GitHub mirrors (github.com/zuujis-cc0/opengameart-*):
 each file is named by its path in the mirror with "/" and " " turned into "_" (README.md, Credits, has the packs).
@@ -26,6 +26,9 @@ SFX = {
   **{f'step_metal_{i}': (f'footsteps-leather-cloth-armor_footsteps_footsteps_step_metal_({i}).ogg', 0, 0, {'peak': -4, 'fo': 0.04}) for i in range(2, 5)},
   'splash_1': ('water-splash-and-sand-footsteps_splash1_0.wav', 0, 0.7, {'peak': -4, 'fo': 0.25}),
   'splash_2': ('100-cc0-sfx_100-CC0-SFX_0_splash_01.ogg', 0, 0.45, {'peak': -4, 'fo': 0.15}),
+  # a chalk mark on the floor
+  'chalk_1': ('drawing-with-chalk_chalk_drawing_01.mp3', 0, 0, {'peak': -5, 'fo': 0.06}),
+  'chalk_2': ('drawing-with-chalk_chalk_drawing_02.mp3', 0, 0, {'peak': -5, 'fo': 0.06}),
   # the Tenant: heavy steps, joints that crack, clicks, its voice
   'thud': ('jump-landing-sound_jumpland.wav', 0, 0, {'peak': -2, 'fo': 0.1}),
   'crack_1': ('deep-bone-crackbreak-sfx_deep_breaks_Deep_Break_1.wav', 0.04, 0.4, {'fo': 0.1}),
@@ -132,7 +135,9 @@ def make(name, spec):
 
 os.makedirs(OUT, exist_ok=True)
 total, meta = 0, {}
+ONLY = sys.argv[2:]   # names to remake (default: all of them)
 for name, spec in SFX.items():
+    if ONLY and name not in ONLY: continue
     d, size = make(name, spec); total += size
     meta[name] = round(d, 3)
     print(f'{name:16s} {d:6.2f} s {size / 1024:6.1f} KB  <- {spec[0][:70]}')

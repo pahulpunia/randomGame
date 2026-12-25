@@ -27,6 +27,7 @@ Recordings from these [OpenGameArt](https://opengameart.org) entries, cut and mi
 | [Deep Bone Crack/Break SFX](https://opengameart.org/content/deep-bone-crackbreak-sfx) | Zane Little Music |
 | [Dog-O SFX](https://opengameart.org/content/dog-o-sfx) | troutsneeze |
 | [Door Lock Sounds](https://opengameart.org/content/door-lock-sounds) | Cough-E |
+| [drawing with chalk](https://opengameart.org/content/drawing-with-chalk) | sinny |
 | [Electricity Game Sound Pack](https://opengameart.org/content/electricity-game-sound-pack) | faxcorp |
 | [Elevator ding](https://opengameart.org/content/elevator-ding) | fvcalderan |
 | [Elevator_Door](https://opengameart.org/content/elevatordoor) | PagDev |
@@ -88,6 +89,6 @@ From [Poly Haven](https://polyhaven.com), shrunk by `tools/make-models.mjs`.
 
 ## Fonts
 
-VT323 by Peter Hull (SIL Open Font License) and Special Elite by Astigmatic (Apache 2.0): licences in `src/fonts/`.
+VT323 by Peter Hull (SIL Open Font License), Special Elite by Astigmatic (Apache 2.0) and Permanent Marker by Font Diner (Apache 2.0): licences in `src/fonts/`.
 
 [three.js](https://threejs.org) (MIT) draws it all. The game itself, its creature, notes, levels and code, is original.

@@ -6,7 +6,7 @@
 'use strict';
 const Input = (() => {
   const keys = {}, look = { dx: 0, dy: 0 }, stick = { id: null, x0: 0, y0: 0, x: 0, y: 0, mag: 0 }, lookTouch = { id: null, x: 0, y: 0 };
-  const taps = [];   // one-off presses: 'use', 'light', 'crouch', 'pause'
+  const taps = [];   // one-off presses: 'use', 'light', 'crouch', 'chalk', 'pause'
   const canvas = Gfx.canvas;
   let active = false;
   addEventListener('keydown', e => {
@@ -14,6 +14,7 @@ const Input = (() => {
     keys[e.code] = true;
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') taps.push('use');
     if (e.code === 'KeyF') taps.push('light');
+    if (e.code === 'KeyG') taps.push('chalk');
     if (e.code === 'KeyC' || e.code === 'ControlLeft') taps.push('crouch');
     if (e.code === 'Escape' || e.code === 'KeyP') taps.push('pause');
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();

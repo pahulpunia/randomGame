@@ -32,6 +32,7 @@
   <button class="tb" id="tbUse" data-tap="use"><i data-icon="hand-grab"></i></button>
   <button class="tb" id="tbLight" data-tap="light"><i data-icon="device-mobile"></i></button>
   <button class="tb" id="tbCrouch" data-tap="crouch"><i data-icon="arrow-big-down"></i></button>
+  <button class="tb" id="tbChalk" data-tap="chalk"><i data-icon="pencil"></i></button>
   <button class="tb" id="tbPause" data-tap="pause"><i data-icon="player-pause" data-filled></i></button>
 </div>
 
@@ -54,10 +55,18 @@
     <label>Look speed <input type="range" id="sSens" min="0.3" max="2.5" step="0.05"><output id="oSens"></output></label>
     <label>Volume <input type="range" id="sVol" min="0" max="1" step="0.05"><output id="oVol"></output></label>
     <label>Picture <span class="seg" id="sQual"></span></label>
+    <label>Difficulty <span class="seg" id="sDiff"></span></label>
+    <small class="note" id="diffNote"></small>
     <label class="check"><input type="checkbox" id="sFlash"> Reduce flashing <small>(slower flicker, no flash on a scare)</small></label>
     <label class="check"><input type="checkbox" id="sInvert"> Invert looking up and down</label>
   </div>
   <div class="panel"><button class="btn" id="setBack"><span class="dot"></span>Back</button></div>
+</div>
+
+<div id="journal" class="screen">
+  <div class="sign small"><span class="led">NOTES</span></div>
+  <div class="list" id="journalList"></div>
+  <div class="panel"><button class="btn" id="journalBack"><span class="dot"></span>Back</button></div>
 </div>
 
 <div id="dead" class="screen">

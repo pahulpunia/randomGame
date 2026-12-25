@@ -75,8 +75,19 @@ const store = {
   set(k, v) { try { localStorage.setItem(GAME_ID + ':' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
 };
 const IS_TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const SETTINGS = Object.assign({ sens: 1, volume: 0.8, quality: IS_TOUCH ? 0 : 1, reduceFlash: false, invertY: false }, store.get('settings', {}));
+const SETTINGS = Object.assign({ sens: 1, volume: 0.8, quality: IS_TOUCH ? 0 : 1, reduceFlash: false, invertY: false, difficulty: 1 }, store.get('settings', {}));
 const QUALITY = [{ name: 'Low', scale: 0.5 }, { name: 'Medium', scale: 0.75 }, { name: 'High', scale: 1 }];
+// how hard: multiplies the Tenant's chase speed, how fast it notices you, how far it sees, the grace period, and how fast
+// calm and battery run down. Applied as each floor starts (floorDef).
+const DIFFICULTY = [
+  { name: 'Easy', note: 'Slower, shorter-sighted, more forgiving. Your phone lasts longer.', chase: 0.88, stalk: 0.7, sight: 0.85, grace: 1.6, calm: 0.6, battery: 0.6 },
+  { name: 'Normal', note: 'How it was meant to be.', chase: 1, stalk: 1, sight: 1, grace: 1, calm: 1, battery: 1 },
+  { name: 'Nightmare', note: 'It is faster, sees further and notices sooner. The light dies quicker.', chase: 1.07, stalk: 1.35, sight: 1.15, grace: 0.6, calm: 1.5, battery: 1.35 },
+];
+function floorDef(i) {
+  const d = DIFFICULTY[SETTINGS.difficulty] || DIFFICULTY[1], f = FLOORS[i];
+  return Object.assign({}, f, { chase: f.chase * d.chase, stalk: f.stalk * d.stalk, sight: f.sight * d.sight, grace: f.grace * d.grace, calmDrain: f.calmDrain * d.calm, battery: f.battery * d.battery });
+}
 function saveSettings() { store.set('settings', SETTINGS); }
 // progress: the floor to continue from, the run's time and catches so far, notes found, the best escape
 const SAVE = Object.assign({ floor: 0, runTime: 0, deaths: 0, started: false, notes: [], best: 0, escapes: 0 }, store.get('save', {}));

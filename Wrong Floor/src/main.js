@@ -13,7 +13,7 @@ const Game = (() => {
   // ---- floors ----
   function enterFloor(i, seed, retry, scene) {
     G.demo = null; G.god = false; G.roll = 0;
-    G.fi = i; G.def = FLOORS[i];
+    G.fi = i; G.def = floorDef(i);
     const L = G.L = makeFloor(G.def, seed == null ? (Date.now() % 1e6) + 1 : seed);
     Gfx.buildFloor(L); Sound.setRoom(G.def.kind); Tenants.clearFields();
     for (const lp of L.lamps) lp.on = true;
@@ -23,7 +23,7 @@ const Game = (() => {
     Player.reset(L, i > 0 || retry);
     if (retry) { P.calm = Math.max(P.calm, 0.85); P.battery = Math.max(P.battery, 0.5); P.flash = G.def.kind !== 'rooms'; }
     G.pfBuf = new Int16Array(L.N * L.N); G.pfCell = -1; G.playerField = null;
-    Object.assign(G, { floorTime: 0, grace: G.def.grace, fear: 0, chase: 0, seen: 0, surge: 0, phantomT: 25 + Math.random() * 20, whisperT: 15, calmPing: 14, spotted: 0, hurt: 0 });
+    Object.assign(G, { floorTime: 0, grace: G.def.grace, fear: 0, chase: 0, seen: 0, surge: 0, phantomT: 25 + Math.random() * 20, whisperT: 15, calmPing: 14, spotted: 0, hurt: 0, chalk: [], alarms: [], blackT: 110 + Math.random() * 90, blackEnd: 0 });
     SAVE.floor = i; SAVE.started = true; saveGame();
     if (scene) { G.state = 'scene'; UI.show(null); UI.clearMessages(); UI.hud(false); UI.touch(false); UI.closeNote(); Sound.setRoom(G.def.kind); return; }
     startPlay();
@@ -148,6 +148,27 @@ const Game = (() => {
       leave();
     }
   }
+  // a chalk arrow on the floor just ahead, pointing the way you face (the last 16 stay)
+  function chalk() {
+    const L = G.L, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), x = P.x + fx * 0.6, z = P.z + fz * 0.6;
+    if (!L || L.isSet || L.solidAt(x, z, 0.12)) { Sound.pickup('deny'); return; }
+    G.chalk.push(Gfx.chalkMark(x, z, P.yaw));
+    if (G.chalk.length > 16) { const o = G.chalk.shift(); if (o.parent) o.parent.remove(o); }
+    Sound.play('chalk', { gain: 0.55, jitter: 0.08 }); noise(P.x, P.z, 1.5);
+    if (!G.chalkTold) { G.chalkTold = true; UI.toast('A chalk arrow. You have plenty of chalk.', 2.5); }
+  }
+  function carAlarm(c) {
+    c.alarmed = true;
+    Sound.carAlarm(c.x, 1.0, c.z, 9); noise(c.x, c.z, 36);
+    G.alarms.push({ c, g: Gfx.carLights(c), t: 9 });
+    if (!G.alarmTold) { G.alarmTold = true; UI.toast('A car alarm. Everything down here heard that.', 4); }
+  }
+  function blackout() {
+    const L = G.L, dur = 4.5 + Math.random() * 2.5;
+    G.blackT = 140 + Math.random() * 120; G.blackEnd = G.time + dur;
+    for (const lp of L.lamps) if (!lp.dead && Math.hypot(lp.x - P.x, lp.z - P.z) < 20) lp.blackUntil = G.time + dur + Math.random() * 0.4;
+    Sound.play('power_off', { gain: 0.75, send: 0.5, jitter: 0 });
+  }
   function powerOn(box) {
     const L = G.L; L.powered = true; G.surge = 1;
     Sound.powerUp(box.x, 1.5, box.z); noise(box.x, box.z, 999);
@@ -190,6 +211,7 @@ const Game = (() => {
           v = lp.base * (lp.on ? 1 : rf ? 0.55 : 0.05);
         } else { v = lp.base; lp.on = true; }
       }
+      if (lp.blackUntil) { if (G.time < lp.blackUntil) v = 0; else { lp.blackUntil = 0; if (!lp.dead) { lp.flickWas = lp.flickUntil ? lp.flickWas : lp.state; lp.state = 'flicker'; lp.flickUntil = G.time + 0.9 + Math.random() * 0.8; } } }
       if (G.surge > 0 && v > 0) v *= 1 + G.surge * 0.6;
       v = Math.round(v * 40) / 40;
       if (Math.abs(v - lp.cur) > 0.012) { L.setLamp(lp, v); Gfx.setLampLook(i, v / Math.max(lp.base, 0.01)); dirty = true; }
@@ -255,11 +277,29 @@ const Game = (() => {
       if (t === 'use') useTarget();
       else if (t === 'light') { if (P.battery > 0) { P.flash = !P.flash; Sound.pickup(P.flash ? 'light_on' : 'light_off'); } else { UI.toast('Your phone is dead.'); Sound.pickup('deny'); } }
       else if (t === 'crouch') P.crouch = !P.crouch;
+      else if (t === 'chalk') chalk();
       else if (t === 'pause') { pause(); return; }
       if (G.state !== 'play') return;
     }
     if (G.demo && G.demo.update) G.demo.update(dt);
     Player.update(dt, api);
+    // running into a car sets its alarm off: everything down here hears it
+    if (P.sprinting && L.cars.length) for (const c of L.cars) {
+      if (c.alarmed || !c.box) continue;
+      const b = c.box, qx = clamp(P.x, b.x0, b.x1), qz = clamp(P.z, b.z0, b.z1);
+      if (Math.hypot(P.x - qx, P.z - qz) < PLAYER_R + 0.06) carAlarm(c);
+    }
+    for (const a of G.alarms) { a.t -= dt; a.g.visible = a.t > 0 && (a.t * 2.4) % 1 < 0.55; if (a.t <= 0 && a.g.parent) a.g.parent.remove(a.g); }
+    // fuses buzz now and then: you can hear one before you see it
+    for (const it of L.items) {
+      if (it.type !== 'fuse' || it.taken) continue;
+      it.buzzT = (it.buzzT == null ? Math.random() * 2 : it.buzzT) - dt;
+      if (it.buzzT <= 0) { it.buzzT = 1.3 + Math.random() * 2.2; if (Math.hypot(it.x - P.x, it.z - P.z) < 10) Sound.buzz(it.x, it.y + 0.05, it.z); }
+    }
+    // now and then the power goes round you for a few seconds
+    G.blackT -= dt;
+    if (G.blackT <= 0 && G.floorTime > 45 && !G.demo) blackout();
+    if (G.blackEnd && G.time > G.blackEnd) { G.blackEnd = 0; Sound.play('power_on', { gain: 0.45, send: 0.5, jitter: 0 }); }
     // the Tenants
     const pc = L.cellOf(P.x, P.z), pi = L.idx(pc.x, pc.z);
     if (pi !== G.pfCell) { G.playerField = L.bfs(pc.x, pc.z, G.pfBuf); G.pfCell = pi; }
@@ -313,7 +353,7 @@ const Game = (() => {
       UI.dead({ floor: G.def.label, floorTime: G.floorTime, deaths: SAVE.deaths });
     }
   }
-  function closeNote() { if (G.state !== 'note') return; UI.closeNote(); G.state = 'play'; Input.clear(); Input.lock(); }
+  function closeNote() { if (G.state === 'title') { UI.closeNote(); return; } if (G.state !== 'note') return; UI.closeNote(); G.state = 'play'; Input.clear(); Input.lock(); }
   function ending() {
     G.state = 'ending'; Input.active = false; Input.unlock();
     const time = SAVE.runTime, record = !SAVE.best || time < SAVE.best;
@@ -372,7 +412,8 @@ const Game = (() => {
   addEventListener('keydown', e => { if (G.state === 'scene' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) { e.preventDefault(); skipScene(); return; } if (G.state === 'title' && UI.current === 'menu' && e.code === 'Enter' && document.activeElement === document.body) { Sound.init(); newRun(SAVE.started && SAVE.floor > 0 ? SAVE.floor : 0, SAVE.started && SAVE.floor > 0); } if (G.state === 'ending' && (e.code === 'Space' || e.code === 'Enter')) UI.skipEnding(); });
   // the models load first (they're inside the page, so it's quick), then the title
   let booted = false;
-  Gfx.loadModels().catch(e => console.warn(e)).finally(() => {
+  const fontsReady = document.fonts && document.fonts.load ? document.fonts.load('120px Marker').catch(() => {}) : Promise.resolve();
+  Promise.all([Gfx.loadModels().catch(e => console.warn(e)), fontsReady]).finally(() => {
     booted = true; startTitle(); UI.menu(); draw(0);
     requestAnimationFrame(frame);
     window.game = gameApi;

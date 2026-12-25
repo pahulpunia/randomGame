@@ -77,6 +77,12 @@ try {
       game.press('KeyW', false); game.press('ShiftLeft', false); return bad;
     });
     ok(inWall === 0, 'running about for 8 seconds never ends up inside a wall', inWall);
+    const extras = await page.evaluate(() => {
+      const L = game.level(), before = game.G.chalk.length; game.P.x = L.start.x; game.P.z = L.start.z; game.P.yaw = L.start.yaw; game.tap('chalk');
+      const easy = (SETTINGS.difficulty = 0, floorDef(1)), hard = (SETTINGS.difficulty = 2, floorDef(1)); SETTINGS.difficulty = 1;
+      return { chalk: game.G.chalk.length - before, writing: L.writing.length, easier: easy.chase < FLOORS[1].chase && easy.grace > FLOORS[1].grace, harder: hard.stalk > FLOORS[1].stalk && hard.battery > FLOORS[1].battery };
+    });
+    ok(extras.chalk === 1 && extras.writing >= 3 && extras.easier && extras.harder, 'G chalks an arrow, there is writing on the walls, and Easy and Nightmare change the floor', extras);
     await page.evaluate(() => game.step(0.2));
     await shot('f0-play');
     // the exit is shut without power
@@ -173,6 +179,17 @@ try {
       await page.evaluate(() => game.use('fusebox'));
       s = await page.evaluate(() => game.state());
       ok(s.powered, `Floor -${f}: ${n} fuses power the lift`, s);
+      if (f === 1) {
+        const alarm = await page.evaluate(() => {
+          const L = game.level(), c = L.cars.find(c => [1, -1].some(k => !L.solidAt(c.x + (c.alongX ? 0 : k * 1.5), c.z + (c.alongX ? k * 1.5 : 0), 0.35)));
+          if (!c) return 'no car with room beside it';
+          const k = [1, -1].find(k => !L.solidAt(c.x + (c.alongX ? 0 : k * 1.5), c.z + (c.alongX ? k * 1.5 : 0), 0.35));
+          game.P.x = c.x + (c.alongX ? 0 : k * 1.5); game.P.z = c.z + (c.alongX ? k * 1.5 : 0); game.lookAt(c.x, c.z);
+          game.press('KeyW'); game.press('ShiftLeft'); game.step(0.6, { noDraw: true }); game.press('KeyW', false); game.press('ShiftLeft', false);
+          return { alarmed: !!c.alarmed, lights: game.G.alarms.length };
+        });
+        ok(alarm.alarmed && alarm.lights === 1, 'running into a car sets its alarm off', alarm);
+      }
       if (f === 2) { await page.evaluate(() => game.step(0.3)); await shot('f2-powered'); }
       await page.evaluate(() => game.use('exit'));
       s = await page.evaluate(() => { game.step(4, { noDraw: true }); game.draw(); return Object.assign(game.state(), { set: game.level().def.kind }); });

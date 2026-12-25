@@ -533,6 +533,12 @@ void main() {
     for (const v of L.vents) { fx.cbox(v.x, 0.02, v.z, 0.6, 0.04, 0.6, [0.08, 0.08, 0.08]); for (let k = -2; k <= 2; k++) fx.cbox(v.x + k * 0.1, 0.045, v.z, 0.03, 0.01, 0.5, [0.25, 0.24, 0.22]); }
     const prM = new THREE.Mesh(pr.build(), propMat), fxM = new THREE.Mesh(fx.build(), propMat);
     placeModels(world, models.concat(L.decor || []));
+    for (const w of L.writing || []) {
+      const { tex, aspect } = writingTex(w.text), ht = 0.32 * w.size * (w.text.split('\n').length * 160 + 60) / 220;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(ht * aspect, ht), decalMat(tex)); m.userData.ownMat = true;
+      m.rotation.order = 'YXZ'; m.rotation.set(0, w.rot, w.tilt); m.position.set(w.x, w.y, w.z); world.add(m);
+    }
+    chalkM = null;
     // security cameras: each its own object, so it can turn to follow you
     dyn.cams = [];
     for (const c of L.cams || []) {
@@ -659,6 +665,55 @@ void main() {
   float k = n.y > 0.5 ? 1.0 : (n.y < -0.5 ? 0.25 : mix(0.5, 1.02, clamp(vW.y / uCeil, 0.0, 1.0)));
   gl_FragColor = vec4(finish(lit(a, n, L, k, 0.0)), 1.0);
 }`, { uMap: { value: tex }, uTint: { value: v3(1, 1, 1) } }, { side: THREE.DoubleSide });
+  const decalMat = (tex, tint = [1, 1, 1]) => mat(`
+uniform sampler2D uMap; uniform vec3 uTint;
+void main() {
+  vec4 t = texture2D(uMap, vUv); if (t.a < 0.4) discard;
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  float L = lmAt(vW.xz + n.xz * 0.2).r * 2.0;
+  gl_FragColor = vec4(finish(lit(t.rgb * uTint, n, L, abs(n.y) > 0.5 ? 1.0 : 0.8, 0.0)), 1.0);
+}`, { uMap: { value: tex }, uTint: { value: v3(...tint) } }, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // writing on a wall in marker: dark red, a little uneven, with drips
+  function writingTex(text) {
+    const lines = text.split('\n'), w = 1024, h = 160 * lines.length + 60, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), r = rng(text.length * 31 + text.charCodeAt(0));
+    x.font = '120px Marker, "Permanent Marker", "Comic Sans MS", cursive'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    lines.forEach((ln, li) => {
+      const y = 90 + li * 160;
+      x.save(); x.translate(w / 2, y); x.rotate((r() - 0.5) * 0.06);
+      x.fillStyle = 'rgba(110,14,8,0.92)'; x.fillText(ln, 0, 0);
+      // drips under some letters
+      const tw = x.measureText(ln).width;
+      for (let k = 0; k < 2 + ln.length / 4; k++) { const dx = (r() - 0.5) * tw * 0.9, len = 14 + r() * 50; x.fillRect(dx, 34, 4 + r() * 3, len); x.beginPath(); x.arc(dx + 3, 34 + len, 4, 0, 7); x.fill(); }
+      x.restore();
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return { tex: t, aspect: w / h };
+  }
+  let chalkM = null;
+  function chalkTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), r = rng(99);
+    x.strokeStyle = 'rgba(235,235,225,0.95)'; x.lineCap = 'round';
+    const stroke = (pts, wdt) => { for (let k = 0; k < 3; k++) { x.lineWidth = wdt * (0.6 + r() * 0.5); x.beginPath(); pts.forEach(([px, py], i) => { const jx = px + (r() - 0.5) * 4, jy = py + (r() - 0.5) * 4; i ? x.lineTo(jx, jy) : x.moveTo(jx, jy); }); x.stroke(); } };
+    stroke([[64, 112], [64, 22]], 9); stroke([[30, 56], [64, 18], [98, 56]], 9);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  // a chalk arrow on the floor at (x, z), pointing the way yaw looks
+  function chalkMark(x, z, yaw) {
+    if (!chalkM) { chalkM = decalMat(chalkTex(), [0.95, 0.95, 0.9]); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), chalkM); m.userData.shared = false;
+    m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, yaw, 0); m.position.set(x, 0.006, z);
+    if (world) world.add(m); return m;
+  }
+  // a car's indicators, flashing while its alarm goes
+  function carLights(c) {
+    const g = new THREE.Group(), m = glowMat(0xffa024, 3.2); m.userData.ownMat = true;
+    for (const [a, b] of [[-0.62, 1.95], [0.62, 1.95], [-0.62, -1.95], [0.62, -1.95]]) {
+      const q = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.04), m), p = c.alongX ? [c.x + b, c.z + a] : [c.x + a, c.z + b];
+      q.position.set(p[0], 0.7, p[1]); if (c.alongX) q.rotation.y = Math.PI / 2; g.add(q);
+    }
+    if (world) world.add(g); return g;
+  }
   function loadModels() {
     const loader = new THREE.GLTFLoader(), names = Object.keys(typeof MODEL_SIZES === 'object' ? MODEL_SIZES : {});
     return Promise.all(names.map(n => fetch(asset('models/' + n + '.glb')).then(r => r.arrayBuffer()).then(ab => new Promise(res => loader.parse(ab, '', g => res([n, g]), e => { console.warn('model ' + n, e); res([n, null]); }))).catch(() => [n, null])))
@@ -708,5 +763,5 @@ void main() {
     return g;
   }
 
-  return { renderer, scene, camera, U, P, Geo, hexRGB, texMat, get TEX() { return textures(); }, buildFloor, loadModels, placeModels, placeMatrix, modelObject, MODELS, uploadLight, setLampLook, updateParticles, render, resize, dyn, tenantMat, eyeMat, mouthMat, glowMat, propMat, canvas, get world() { return world; }, get lampMesh() { return lampMesh; } };
+  return { renderer, scene, camera, U, P, Geo, hexRGB, texMat, decalMat, chalkMark, carLights, get TEX() { return textures(); }, buildFloor, loadModels, placeModels, placeMatrix, modelObject, MODELS, uploadLight, setLampLook, updateParticles, render, resize, dyn, tenantMat, eyeMat, mouthMat, glowMat, propMat, canvas, get world() { return world; }, get lampMesh() { return lampMesh; } };
 })();

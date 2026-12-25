@@ -5,7 +5,7 @@
 const UI = (() => {
   const $ = id => document.getElementById(id);
   if (IS_TOUCH) document.body.classList.add('touch');
-  const SCREENS = ['menu', 'pause', 'settings', 'dead', 'ending'];
+  const SCREENS = ['menu', 'pause', 'settings', 'dead', 'ending', 'journal'];
   let current = 'menu', settingsBack = 'menu';
   function show(name) {
     current = name;
@@ -28,9 +28,10 @@ const UI = (() => {
     const list = [];
     if (SAVE.started && SAVE.floor > 0) list.push({ label: 'Carry on', note: FLOORS[SAVE.floor].label, go: () => Game.newRun(SAVE.floor, true) });
     list.push({ label: SAVE.started && SAVE.floor > 0 ? 'Start again' : 'Go in', note: SAVE.started && SAVE.floor > 0 ? 'FLOOR 0' : '', go: () => Game.newRun(0, false, true) });
+    if (SAVE.notes.length) list.push({ label: 'Notes', note: `${SAVE.notes.length}/${NOTES.length}`, go: () => journal() });
     list.push({ label: 'Settings', go: () => settings('menu') });
     buttons($('menuButtons'), list);
-    $('keysHelp').textContent = (IS_TOUCH ? 'Left thumb walks (push to the edge to run). Right thumb looks. Buttons: use, phone light, crouch.' : 'Mouse looks. WASD walks, Shift runs, C crouches. F: phone light. E: use. Esc: pause.')
+    $('keysHelp').textContent = (IS_TOUCH ? 'Left thumb walks (push to the edge to run). Right thumb looks. Buttons: use, phone light, crouch, chalk.' : 'Mouse looks. WASD walks, Shift runs, C crouches. F: phone light. E: use. G: chalk an arrow on the floor. Esc: pause.')
       + (SAVE.escapes ? `   Got out ${SAVE.escapes} time${SAVE.escapes > 1 ? 's' : ''}, best ${fmtTime(SAVE.best)}.` : '');
     show('menu'); hud(false); touch(false);
   }
@@ -56,6 +57,9 @@ const UI = (() => {
     $('sFlash').checked = SETTINGS.reduceFlash; $('sInvert').checked = SETTINGS.invertY;
     const q = $('sQual'); q.innerHTML = '';
     QUALITY.forEach((Q, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = Q.name; b.className = SETTINGS.quality === i ? 'on' : ''; b.onclick = () => { SETTINGS.quality = i; SETTINGS.qualityChosen = true; saveSettings(); Gfx.resize(); settings(settingsBack); }; q.append(b); });
+    const dq = $('sDiff'); dq.innerHTML = '';
+    DIFFICULTY.forEach((D, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = D.name; b.className = SETTINGS.difficulty === i ? 'on' : ''; b.onclick = () => { SETTINGS.difficulty = i; saveSettings(); settings(settingsBack); }; dq.append(b); });
+    $('diffNote').textContent = (DIFFICULTY[SETTINGS.difficulty] || DIFFICULTY[1]).note + (settingsBack === 'pause' ? ' (From the next floor.)' : '');
     show('settings');
   }
   $('sSens').addEventListener('input', e => { SETTINGS.sens = +e.target.value; $('oSens').textContent = SETTINGS.sens.toFixed(2); saveSettings(); });
@@ -63,6 +67,17 @@ const UI = (() => {
   $('sFlash').addEventListener('change', e => { SETTINGS.reduceFlash = e.target.checked; saveSettings(); });
   $('sInvert').addEventListener('change', e => { SETTINGS.invertY = e.target.checked; saveSettings(); });
   $('setBack').addEventListener('click', () => (settingsBack === 'pause' ? pause() : menu()));
+
+  // ---- the notes you've found, to read again ----
+  function journal() {
+    const el = $('journalList'); el.innerHTML = '';
+    NOTES.forEach((t, i) => {
+      if (SAVE.notes.includes(i)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t.split(' ').slice(0, 9).join(' ') + '...'; b.onclick = () => note(i); el.append(b); }
+      else { const d = document.createElement('div'); d.className = 'lost'; d.textContent = 'Not found yet. ' + ['Floor 0', 'Floor 0', 'Floor 0', 'Floor -1', 'Floor -1', 'Floor -1', 'Floor -2', 'Floor -2', 'Floor -2'][i] + '.'; el.append(d); }
+    });
+    show('journal');
+  }
+  $('journalBack').addEventListener('click', () => menu());
 
   // ---- caught, and the ending ----
   function dead(st) {
@@ -131,5 +146,5 @@ const UI = (() => {
   }
   function skip(on) { $('skip').classList.toggle('hide', !on); }
   $('skip').addEventListener('click', e => { e.stopPropagation(); Game.skipScene(); });
-  return { clearMessages, show, menu, pause, settings, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, caption, skip, get current() { return current; } };
+  return { clearMessages, show, menu, pause, settings, journal, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, caption, skip, get current() { return current; } };
 })();

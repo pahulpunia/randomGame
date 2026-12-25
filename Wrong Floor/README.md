@@ -12,6 +12,7 @@ creature, names, notes and levels. The props are [Poly Haven](https://polyhaven.
 | Look | mouse (click the view if it lets go) | right thumb |
 | Walk, run | WASD or arrows, Shift | left thumb, push to the edge to run |
 | Crouch | C | arrow button |
+| Chalk an arrow on the floor | G | pencil button |
 | Phone light | F | phone button |
 | Use, read, drink | E (or Space) | hand button |
 | Pause | Esc | pause button |
@@ -52,6 +53,13 @@ calm and battery drain, how many coolers, banks and decoy boxes).
   run 14 m, a splash 11 m (carpet takes a quarter off, steam three quarters). If it is far away too long it relocates
   nearer, out of your sight, and every minute or two it "hears something" near you. Powering the exit is heard by all of
   them. Spotting you gives you a few seconds of adrenaline (stamina back, faster sprint).
+- **Finding your way**: chalk arrows on the floor (G; the last 16 stay), and writing on the walls from whoever was here
+  before you, in marker (some of it is good advice). Fuses buzz now and then: you can hear one before you see it.
+- **Car alarms**: run into a car on Floor −1 and its alarm goes off for 9 seconds, lights flashing. Everything hears it.
+- **Blackouts**: every few minutes the power goes round you for a few seconds, then flickers back.
+- **Difficulty** (Settings): Easy, Normal, Nightmare scale the Tenant's speed, how soon it notices you and how far it
+  sees, the grace period, and how fast calm and battery run down (`DIFFICULTY` in `src/core.js`). **Notes** on the title
+  screen reads again the notes you've found.
 - **Dark patches**: every floor has two or three places where the lamps are dead or missing and even the light from
   around them dies away (one fuse is always in one). It likes to wait in them.
 - **Lamps** go out near it (flicker within 6.5 m, off within 2.6 m, and now and then they stay dead), so the light and
@@ -92,7 +100,7 @@ calm and battery drain, how many coolers, banks and decoy boxes).
 | `src/sets.js` | The hand-built places: the office (desks, the city in the windows, the lift lobby), the stairwell, the lift car, the roof car park in the rain (sky, skyline, rain). Each is a level for the same lightmap and drawing: `build(B)` lays it out, `dress()` adds what the scenes move |
 | `src/scenes.js` | The scenes: camera keys (a smooth path), timed events and captions |
 | `src/icon-data.js` | Icons from `libs/icons` (remake: `node libs/icons/pick.mjs --out "Wrong Floor/src/icon-data.js" --scan "Wrong Floor/src"`) |
-| `src/fonts/` | VT323 (SIL OFL) for the LED text, Special Elite (Apache 2.0) for the notes; licences beside them |
+| `src/fonts/` | VT323 (SIL OFL) for the LED text, Special Elite (Apache 2.0) for the notes and captions, Permanent Marker (Apache 2.0) for the writing on the walls; licences beside them |
 | `src/sfx/`, `src/models/`, `src/model-sizes.js` | The sounds and models (built into `index.html`) |
 | `tools/` | `make-sfx.py` and `make-models.mjs` (remake the sounds and models from the CC0 originals; `npm i --prefix "Wrong Floor/tools"` first), `view-models.html` (every model from three sides) |
 | `CREDITS.md` | Who made the sounds and models |

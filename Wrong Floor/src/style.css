@@ -1,6 +1,7 @@
 /* Wrong Floor. Lift-panel look: amber LED text (VT323) on dark plates, round lift buttons; notes are typed (Special Elite). */
 @font-face { font-family: LED; src: url(fonts/vt323.woff2) format("woff2"); font-display: block; }
 @font-face { font-family: Typed; src: url(fonts/special-elite.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Marker; src: url(fonts/permanent-marker.woff2) format("woff2"); font-display: block; }
 :root { --amber: #ffb54a; --amber-glow: rgba(255, 150, 40, .55); --red: #ff5a44; --plate: rgba(12, 10, 6, .72); --edge: rgba(255, 181, 74, .22); --text: #efe6cf; --dim: #a39a85; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #0c0a05; color: var(--text); font: 22px/1.25 LED, ui-monospace, Menlo, Consolas, monospace; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -113,6 +114,14 @@ body.touch #skip kbd { display: none; }
 #tbLight.on { border-color: #cfe6ff; color: #e6f2ff; }
 #tbCrouch { right: max(26px, env(safe-area-inset-right)); bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); width: 58px; height: 58px; }
 #tbCrouch.on { border-color: var(--amber); color: var(--amber); }
+#tbChalk { right: max(118px, calc(env(safe-area-inset-right) + 100px)); bottom: max(124px, calc(env(safe-area-inset-bottom) + 110px)); width: 54px; height: 54px; opacity: .8; }
+#tbChalk svg { width: 24px; height: 24px; }
+/* ---- notes found ---- */
+#journal .list { display: flex; flex-direction: column; gap: 8px; width: min(560px, 92vw); max-height: 58vh; overflow-y: auto; }
+#journal .list button { text-align: left; font: 19px/1.35 Typed, "Courier New", monospace; color: #24201a; background: linear-gradient(170deg, #ece4cd, #d9cfb2); border: 0; border-radius: 4px; padding: 10px 14px; cursor: pointer; }
+#journal .list button:hover, #journal .list button:focus-visible { outline: 2px solid var(--amber); }
+#journal .list .lost { font: 19px LED, monospace; color: var(--dim); padding: 8px 14px; border: 1px dashed #3b352a; border-radius: 4px; }
+.form .note { color: var(--dim); font-size: 18px; margin-top: -8px; }
 #tbPause { right: max(12px, env(safe-area-inset-right)); top: max(64px, calc(env(safe-area-inset-top) + 54px)); width: 46px; height: 46px; }
 #tbPause svg { width: 22px; height: 22px; }
 @media (max-width: 700px) {
