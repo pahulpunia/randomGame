@@ -14,7 +14,7 @@ const KINDS = {
   maw: { n: 'Sandmaw', hp: 50, grow: 4, speed: 0, r: 0.95, h: 0.8, dmg: 18, reach: 1.5, cd: 1.15, turn: 0, smash: 0 },
   under: { n: 'The Undertow', hp: 1300, grow: 0, speed: 2.3, r: 2.4, h: 6.5, dmg: 34, reach: 5.4, cd: 3.2, turn: 1.1, smash: 170 }
 };
-const mobGeo = (fn, seed = 3) => { const g = new Geo(seed); fn(g); return g.build(); };
+const mobGeo = (fn, seed = 3) => { const g = new Geo(seed).tex(3); fn(g); return g.build(); };
 const teeth = (g, n, wide, r, z, y0, y1, w = 0.05) => { for (let i = 0; i < n; i++) { const a = (i / (n - 1) - 0.5) * wide; g.cyl([Math.sin(a) * r, y0, z + Math.cos(a) * r * 0.75], [Math.sin(a) * r * 0.96, y1 + (i % 2) * (y1 - y0) * 0.3, z + 0.03 + Math.cos(a) * r * 0.75], w, 0, 4, '#f4ead2'); } };
 const CGEO = {
   crabBody: () => mobGeo(g => { g.blob(0, 0.24, 0, 0.36, 0.17, 0.28, '#e2653f', 0.08); g.blob(0, 0.32, -0.02, 0.26, 0.12, 0.2, '#f08552', 0.1); for (const s of [-1, 1]) { g.cyl([s * 0.1, 0.34, 0.22], [s * 0.12, 0.48, 0.27], 0.02, 0.02, 4, '#e2653f').blob(s * 0.12, 0.5, 0.27, 0.045, 0.045, 0.045, '#1c1a1c', 0, 0); g.cyl([s * 0.28, 0.22, 0.18], [s * 0.46, 0.28, 0.36], 0.06, 0.05, 5, '#d1552f').blob(s * 0.44, 0.31, 0.46, 0.13, 0.09, 0.16, '#f08552', 0.1, 0); } }),
@@ -42,8 +42,13 @@ const CGEO = {
   underJaw: () => mobGeo(g => { g.blob(0, -0.3, 1.4, 2.05, 0.6, 1.75, '#5c2632', 0.08); g.blob(0, 0, 1.2, 1.6, 0.3, 1.4, '#8c3442', 0.08); teeth(g, 13, 2.6, 1.9, 1.35, 0, 1.05, 0.17); }), underLeg: () => mobGeo(g => g.cyl([0, 0, 0], [2.2, 1.7, 0], 0.42, 0.28, 6, '#1b3a48').cyl([2.2, 1.7, 0], [3.3, -3.4, 0], 0.28, 0.08, 6, '#142a36').blob(2.2, 1.7, 0, 0.4, 0.4, 0.4, '#2c5564', 0.08, 0)),
   lureStalk: () => mobGeo(g => g.path([[0, 0, 0, 0.1], [0, 1.3, 0.5, 0.075], [0, 2.0, 1.5, 0.05], [0, 1.8, 2.4, 0.03]], 5, '#1b3a48', '#2c5564'))
 };
+// what glows on them also lights up the fog (gfx.js): the three nearest, as [x, y, z, how strong, colour]
+const GLOWS = { jaw: [1.95, 1.3, 1.5, new THREE.Color(0x59ffd0)], wader: [4.1, 0.8, 1.6, new THREE.Color(0xff8a3c)], drifter: [0.1, 0, 2.4, new THREE.Color(0x7dffe8)], under: [6.2, 3, 6, new THREE.Color(0x59ffd0)] };
+const lures = () => { const c = camera.position; return Mobs.list.filter(m => GLOWS[m.kind]).map(m => [m, (m.x - c.x) ** 2 + (m.z - c.z) ** 2]).filter(q => q[1] < 4900).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([m]) => { const g = GLOWS[m.kind], p = m.grp.position, y = m.grp.rotation.y; return [p.x + Math.sin(y) * g[1], p.y + g[0], p.z + Math.cos(y) * g[1], g[2], g[3]]; }); };
 const cgeo = {}, cg = k => cgeo[k] || (cgeo[k] = CGEO[k]());
-const glowMat = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+// lamps, eyes and lures: brighter than white where the picture can show it
+const glowing = m => { m.onBeforeCompile = s => { s.uniforms.uEmit = EMIT; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uEmit;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb *= uEmit;'); }; m.customProgramCacheKey = () => 'emit'; return m; };
+const glowMat = c => glowing(new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
 function glowSprite(color, size) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 })); m.scale.setScalar(size); return m; }
 let _gt = null; function glowTex() { if (_gt) return _gt; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return _gt = new THREE.CanvasTexture(c); }
 
@@ -84,7 +89,7 @@ const Shots = {
   arrow(p, v, dmg, from, ghost) { const m = new THREE.Mesh(this.arrowGeo || (this.arrowGeo = mobGeo(g => g.cyl([0, 0, -0.4], [0, 0, 0.4], 0.018, 0.018, 4, '#c49763').cyl([0, 0, 0.4], [0, 0, 0.52], 0.04, 0, 4, '#aab2b8').box(0.1, 0.01, 0.14, 0, 0, -0.36, '#e8d9b8'))), MAT.flat); this.push('arrow', m, p, v, { dmg, from, ghost }); },
   glob(p, v, dmg, smash) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), glowMat(0xc8ff6a)); m.add(glowSprite(0x9dff4a, 1.4)); this.push('glob', m, p, v, { dmg, smash }); },
   thrown(kind, p, v, ghost) { const m = heldMesh(HELD[kind]); m.scale.setScalar(1.5); if (kind === 'flare') m.add(glowSprite(0xff6a4a, 3)); this.push(kind, m, p, v, { spin: 9 }); },
-  patch(kind, x, y, z, r, t) { const m = new THREE.Group(); if (kind === 'fire') for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1, 5), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff8a2e : 0xffc04d, toneMapped: false })), a = i * 2.4, d = Math.sqrt(i / 9) * r * 0.85; c.position.set(Math.cos(a) * d, 0.35, Math.sin(a) * d); m.add(c); } else { m.add(heldMesh(HELD.flare)); m.children[0].scale.setScalar(1.6); m.children[0].rotation.z = 1.4; m.children[0].position.y = 0.05; const s = glowSprite(0xff5a3a, 7); s.position.y = 0.3; m.add(s); } m.position.set(x, y, z); scene.add(m); this.patches.push({ kind, x, y, z, r, t, max: t, m }); },
+  patch(kind, x, y, z, r, t) { const m = new THREE.Group(); if (kind === 'fire') for (let i = 0; i < 9; i++) { const c = fireMesh(0.9 + (i % 3) * 0.15, 1.1 + (i % 2) * 0.4), a = i * 2.4, d = Math.sqrt(i / 9) * r * 0.85; c.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); m.add(c); } else { m.add(heldMesh(HELD.flare)); m.children[0].scale.setScalar(1.6); m.children[0].rotation.z = 1.4; m.children[0].position.y = 0.05; const s = glowSprite(0xff5a3a, 7); s.position.y = 0.3; m.add(s); } m.position.set(x, y, z); scene.add(m); this.patches.push({ kind, x, y, z, r, t, max: t, m }); },
   step(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) { const s = this.list[i], arrow = s.kind === 'arrow'; s.t += dt; let end = false;
       if (!s.stuck) for (let k = 0; k < 3 && !s.stuck && !end; k++) { s.v.y -= (arrow ? 9 : 14) * dt / 3; s.p.addScaledVector(s.v, dt / 3); const gy = heightAt(s.p.x, s.p.z), land = s.p.y < gy, wet = !arrow && s.p.y < G.sea;
@@ -102,7 +107,7 @@ const _sv = V();
 
 // who the creature that is thinking now is after: you, or a friend (crew.js)
 let T = null;
-const hear = (name, v, x, z, range = 48) => { const k = clamp(1.15 - Math.hypot(x - P.x, z - P.z) / range, 0, 1); if (k > 0.02) Snd.play(name, v * k); };
+const hear = (name, v, x, z, range = 48) => { const d = Math.hypot(x - P.x, z - P.z), k = clamp(1.15 - d / range, 0, 1); if (k > 0.02) Snd.play(name, v * k * (P.roofed ? 0.7 : 1), { x, y: Math.max(heightAt(x, z), G.sea) + 1, z, far: clamp(d / 85 + (P.roofed ? 0.2 : 0), 0, 1) }); };
 // a noise out on the island: fainter further off, and friends hear it too
 const cry = (name, v, x, z, range = 48) => { hear(name, v, x, z, range); Net.emit('cry', name, +v.toFixed(2), Math.round(x), Math.round(z), range); };
 const quake = (k, x, z, range) => { P.shake = Math.max(P.shake, clamp(k * (1.1 - Math.hypot(x - P.x, z - P.z) / range), 0, 1.2)); Net.emit('quake', k, Math.round(x), Math.round(z), range); };
@@ -138,7 +143,7 @@ const Mobs = {
   },
   // what it leaves you, if you were anywhere near. Everyone gets their own
   spoils(kind, alpha, x, z) {
-    const d = Math.hypot(x - P.x, z - P.z), near = !P.dead && d < (kind === 'under' ? 60 : alpha ? 32 : 18), give = (id, n, p = 1) => { if (near && Math.random() < p) Inv.add(id, n); }, feat = id => { if (near) Feats.done(id); }; hear('die', kind === 'crab' || kind === 'skitter' ? 0.35 : 1, x, z);
+    const d = Math.hypot(x - P.x, z - P.z), near = !P.dead && d < (kind === 'under' ? 60 : alpha ? 32 : 18), give = (id, n, p = 1) => { if (near && Math.random() < p) Inv.add(id, n); }, feat = id => { if (near) Feats.done(id); }; hear(kind === 'crab' || kind === 'skitter' ? 'squeal' : 'die', kind === 'crab' ? 0.35 : 1, x, z);
     switch (kind) { case 'crab': give('raw', 1); break; case 'skitter': give('shell', 1, 0.4); give('raw', 1, 0.25); break; case 'jaw': give('raw', alpha ? 4 : 1); give('gland', alpha ? 4 : 1, alpha ? 1 : 0.6); if (alpha) give('shell', 3); break; case 'drifter': give('gland', 1); break; case 'wader': give('raw', 3); give('shell', 3); give('gland', 1); feat('wader'); break; case 'gulper': give('raw', 3); give('oil', 1); break; case 'maw': give('raw', 1); give('shell', 2); feat('clam'); break; case 'under': give('oil', 4); give('shell', 8); feat('under'); Snd.play('roar'); UI.toast('She lets go of the shore', true); break; }
   },
   // a point in the sea, about waist deep or more, some way off
@@ -179,7 +184,7 @@ const Mobs = {
   },
   strike(c, dt) {
     if (c.atk <= 0) return; c.atk -= dt; if (c.atk > 0.2 || !c.what) return; let w = c.what; const K = c.K, T = c.who || P; c.what = null; if (w === 'player') w = Build.between(c.x, c.z, T.x, T.z, T.y) || w; c.cd = K.cd * (0.85 + Math.random() * 0.3); c.bold = 0; c.nerve = this.nerve(c.kind); const s = 0.9 + Math.min(G.day, 14) * 0.028;
-    if (w === 'player') { if (Math.hypot(T.x - c.x, T.z - c.z) < (K.reach + 0.55) * c.scale && Math.abs(T.y - c.y) < (c.kind === 'wader' ? 5 : 2.2 * c.scale)) Crew.hurt(T, K.dmg * s * (c.alpha ? 1.45 : 1), `A ${this.name(c)} caught you`, c); } else if (w === 'beacon') hurtBeacon(K.smash * 0.55 * c.scale); else if (Build.list.includes(w)) { Build.hurt(w, K.smash * (0.9 + G.day * 0.02) * c.scale); cry(STEELY.test(w.kind) ? 'metal' : 'chop', 1, c.x, c.z); }
+    if (w === 'player') { if (Math.hypot(T.x - c.x, T.z - c.z) < (K.reach + 0.55) * c.scale && Math.abs(T.y - c.y) < (c.kind === 'wader' ? 5 : 2.2 * c.scale)) Crew.hurt(T, K.dmg * s * (c.alpha ? 1.45 : 1), `A ${this.name(c)} caught you`, c); } else if (w === 'beacon') hurtBeacon(K.smash * 0.55 * c.scale); else if (Build.list.includes(w)) { Build.hurt(w, K.smash * (0.9 + G.day * 0.02) * c.scale); cry(STEELY.test(w.kind) ? 'metal' : 'bash', 1, c.x, c.z); }
   },
   // what a hunter goes for: you, or the lighthouse if it is lit and nearer
   prey(c) { if (G.beacon.lit && (T.dead || Math.hypot(Beacon.px - c.x, Beacon.pz - c.z) < Math.hypot(T.x - c.x, T.z - c.z) * 0.85)) return ['beacon', Beacon.px, Beacon.pz]; return T.dead ? [null, c.x, c.z] : ['player', T.x, T.z]; },
@@ -189,11 +194,11 @@ const Mobs = {
     jaw(c, dt, pd, depth) {
       if (c.asleep) { c.walk = 0; if (pd < (T.crouch ? 4.5 : T.sprint ? 13 : 8) && Math.abs(T.y - c.y) < 7) { c.asleep = false; c.awake = true; cry('growl', 1, c.x, c.z); } return; } if (c.guard) { if (depth > 5) return Mobs.remove(c); if (Math.hypot(c.x - c.guard.x, c.z - c.guard.z) > 34 && pd > 6) return void Mobs.go(c, dt, c.guard.x, c.guard.z, c.K.speed); }
       let [target, tx, tz] = c.guard ? (T.dead ? [null, c.x, c.z] : ['player', T.x, T.z]) : Mobs.prey(c), sp = c.K.speed * (depth > 1 ? 1.3 : 1) * (c.alpha ? 0.92 : 1);
-      if (c.lunge > 0) { c.lunge -= dt; if (c.lunge > 0.42) { c.walk = 0; c.yaw += clamp(wrap(Math.atan2(tx - c.x, tz - c.z) - c.yaw), -3 * dt, 3 * dt); Mobs.go(c, dt, c.x, c.z, 0); } else { if (!c.leapt) { c.leapt = true; cry('swing', 2, c.x, c.z); } c.vx = Math.sin(c.yaw) * 10.5; c.vz = Math.cos(c.yaw) * 10.5; Mobs.go(c, dt, c.x + c.vx, c.z + c.vz, 0); const wall = pd < 3 && Build.between(c.x, c.z, T.x, T.z, T.y); if (wall && pd < 2.4) { c.lunge = 0; Build.hurt(wall, c.K.smash * c.scale); cry(STEELY.test(wall.kind) ? 'metal' : 'chop', 1, c.x, c.z); } else if (!wall && pd < 1.75 * c.scale && Math.abs(T.y - c.y) < 1.9) { c.lunge = 0; Crew.hurt(T, c.K.dmg * (0.95 + Math.min(G.day, 14) * 0.028) * (c.alpha ? 1.45 : 1), `A ${Mobs.name(c)} caught you`, c); } } if (c.lunge <= 0) { c.leapt = false; c.cd = c.K.cd + 0.4; c.vx *= 0.2; c.vz *= 0.2; c.nerve = Mobs.nerve(c.kind); c.bold = 0; } return; }
+      if (c.lunge > 0) { c.lunge -= dt; if (c.lunge > 0.42) { c.walk = 0; c.yaw += clamp(wrap(Math.atan2(tx - c.x, tz - c.z) - c.yaw), -3 * dt, 3 * dt); Mobs.go(c, dt, c.x, c.z, 0); } else { if (!c.leapt) { c.leapt = true; cry('swing', 2, c.x, c.z); } c.vx = Math.sin(c.yaw) * 10.5; c.vz = Math.cos(c.yaw) * 10.5; Mobs.go(c, dt, c.x + c.vx, c.z + c.vz, 0); const wall = pd < 3 && Build.between(c.x, c.z, T.x, T.z, T.y); if (wall && pd < 2.4) { c.lunge = 0; Build.hurt(wall, c.K.smash * c.scale); cry(STEELY.test(wall.kind) ? 'metal' : 'bash', 1, c.x, c.z); } else if (!wall && pd < 1.75 * c.scale && Math.abs(T.y - c.y) < 1.9) { c.lunge = 0; Crew.hurt(T, c.K.dmg * (0.95 + Math.min(G.day, 14) * 0.028) * (c.alpha ? 1.45 : 1), `A ${Mobs.name(c)} caught you`, c); } } if (c.lunge <= 0) { c.leapt = false; c.cd = c.K.cd + 0.4; c.vx *= 0.2; c.vz *= 0.2; c.nerve = Mobs.nerve(c.kind); c.bold = 0; } return; }
       if (c.flee > 0) return void Mobs.go(c, dt, c.x * 2 - T.x, c.z * 2 - T.z, sp * 1.1);
       const f = c.alpha || c.bold > 0 ? null : Mobs.dread(c); if (f && target) { const a = Math.atan2(c.x - f[1], c.z - f[2]) + c.side * 0.45, R = f[0] + 1.2; tx = f[1] + Math.sin(a) * R; tz = f[2] + Math.cos(a) * R; if (!f[3]) c.nerve -= dt; if (c.nerve <= 0) { c.bold = 3.4; cry('growl', 1.2, c.x, c.z); } if (Math.random() < dt * 0.25) c.side *= -1; Mobs.go(c, dt, tx, tz, sp * 0.7); if (pd < 2.2) Mobs.bite(c, 'player', null, pd); return; } c.bold -= dt;
       const lim = Mobs.climb(); if (!c.guard && c.y > lim - 0.4 && heightAt(c.x + Math.sin(c.yaw), c.z + Math.cos(c.yaw)) > lim) { const a = Math.atan2(tx - c.x, tz - c.z) + Math.PI / 2 * c.side; if (Math.random() < dt * 0.3) c.side *= -1; const q = [c.x + Math.sin(a) * 4, c.z + Math.cos(a) * 4]; return void Mobs.go(c, dt, ...(c.y > lim + 0.4 ? [c.x * 2, c.z * 2] : q), sp * 0.4); }
-      const d = Math.hypot(tx - c.x, tz - c.z); if (target === 'player' && c.cd <= 0 && c.atk <= 0 && pd > 3 * c.scale && pd < 6.4 * c.scale && Math.abs(T.y - c.y) < 1.4 && Math.abs(wrap(Math.atan2(T.x - c.x, T.z - c.z) - c.yaw)) < 0.35 && Math.random() < dt * 1.5) { c.lunge = 0.95; cry('growl', 1.3, c.x, c.z); return; }
+      const d = Math.hypot(tx - c.x, tz - c.z); if (target === 'player' && c.cd <= 0 && c.atk <= 0 && pd > 3 * c.scale && pd < 6.4 * c.scale && Math.abs(T.y - c.y) < 1.4 && Math.abs(wrap(Math.atan2(T.x - c.x, T.z - c.z) - c.yaw)) < 0.35 && Math.random() < dt * 1.5) { c.lunge = 0.95; cry('snarl', 1.1, c.x, c.z); return; }
       const hit = Mobs.go(c, dt, tx, tz, c.atk > 0 ? 0 : sp, target ? c.K.reach * 0.75 * c.scale : 0.3); Mobs.bite(c, target, hit, d);
     },
     skitter(c, dt, pd, depth) {
@@ -241,7 +246,7 @@ const Mobs = {
       if (lit && c.beamT <= 0 && !c.asleep0) { const bx = c.x - Beacon.x, bz = c.z - Beacon.z, q = Math.hypot(bx, bz); let e = Math.abs(wrap(Math.atan2(bx, bz) - ang)); e = Math.min(e, Math.PI - e); if (q > 3.4 && q < 128 && e < 0.09) { c.beamT = 2.5; c.stun = c.kind === 'under' ? 0.9 : 1.3; this.hurt(c, c.kind === 'under' ? 42 : 11, null, { quiet: true }); FX.burst(c.x, c.y + K.h * 0.5, c.z, 12, { color: '#ffe3a0', speed: 2, size: 0.35, life: 0.8, a: 0.7, glow: 1.6 }); if (c.dead) continue; } }
       if (c.leave && c.kind !== 'gulper') { this.leave(c, dt, pd, depth); if (!this.list.includes(c)) continue; } else { this.AI[c.kind](c, dt, pd, depth); if (!this.list.includes(c)) continue; if (c.kind === 'jaw' || c.kind === 'wader' || c.kind === 'skitter') this.strike(c, dt); }
       const hit = Col.hit; if (c.kind !== 'crab' && c.kind !== 'gulper' && !K.fly && c.walk > 0 && c.t > (c.spiked || 0)) for (const q of Col.near(c.x, c.z)) if (q.owner && /spikes|razor/.test(q.owner.kind) && Math.hypot(q.x - c.x, q.z - c.z) < 1.5 + K.r * c.scale && Math.abs(q.owner.y - c.y) < 1.5) { const rz = q.owner.kind === 'razor'; c.spiked = c.t + 0.6; this.hurt(c, rz ? 16 : 9, q.owner, { soft: c.kind === 'under' }); Build.hurt(q.owner, rz ? 4 : 7); break; }
-      if (Math.random() < dt * 0.06 && pd < 32 && !c.asleep && /jaw|wader|under/.test(c.kind)) cry(c.kind === 'wader' ? 'wader' : 'growl', 0.8, c.x, c.z, 38); if (!this.list.includes(c)) continue;
+      if (Math.random() < dt * 0.06 && pd < 32 && !c.asleep && /jaw|wader|under/.test(c.kind)) cry(c.kind === 'wader' ? 'wader' : 'rattle', 0.8, c.x, c.z, 38); if (!this.list.includes(c)) continue;
       c.grp.position.set(c.x, c.y, c.z); if (c.kind !== 'maw') c.grp.rotation.y = c.yaw; poseMob(c, c.kind, dt); this.wade(c, dt, depth);
     }
   },
