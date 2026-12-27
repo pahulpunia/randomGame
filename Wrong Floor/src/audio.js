@@ -140,6 +140,12 @@ const Sound = (() => {
     play(surface === 'carpet' ? 'step_carpet' : surface === 'concrete' ? 'step_concrete' : 'step_metal', { gain: g * (surface === 'carpet' ? 0.9 : 0.75), send: kind === 'carpark' ? 0.4 : 0.15, jitter: 0.08 });
     if (splash) play('splash', { gain: 0.6 + loud * 0.4, send: 0.4 });
   }
+  // someone else's footstep, where they are
+  function stepAt(surface, x, z, loud, splash) {
+    if (!ok()) return;
+    play(surface === 'carpet' ? 'step_carpet' : surface === 'concrete' ? 'step_concrete' : 'step_metal', { pos: [x, 0.1, z], gain: (0.35 + loud * 0.65) * 0.8, send: kind === 'carpark' ? 0.4 : 0.15, jitter: 0.08, ref: 1.2, roll: 1.1 });
+    if (splash) play('splash', { pos: [x, 0.05, z], gain: 0.5 + loud * 0.4, send: 0.4 });
+  }
   function tenantStep(x, y, z, hard) {
     if (!ok()) return;
     play('thud', { pos: [x, y, z], gain: 0.55 * hard + 0.15, rate: 0.62, jitter: 0.1, send: 0.35, lp: 1800 });
@@ -236,6 +242,6 @@ const Sound = (() => {
     nextAmb -= dt;
     if (s.playing && nextAmb <= 0) { distant(); nextAmb = 8 + Math.random() * 14; }
   }
-  return { init, setRoom, setVolume, mute, listener, update, play, step, tenantStep, tenantClick, growl, moan, screech, pickup, fuseIn, powerUp, door, whisper, distant, crackle, buzz, steam, carAlarm, scare, sting, duckAll,
+  return { init, setRoom, setVolume, mute, listener, update, play, step, stepAt, tenantStep, tenantClick, growl, moan, screech, pickup, fuseIn, powerUp, door, whisper, distant, crackle, buzz, steam, carAlarm, scare, sting, duckAll,
     get ctx() { return ctx; }, get loaded() { return loaded; }, NAMES };
 })();

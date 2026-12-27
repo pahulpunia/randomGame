@@ -24,6 +24,8 @@
 </div>
 
 <div id="intro"><div class="lbl"></div><div class="nm"></div></div>
+<div id="crew" class="hide"></div>
+<div id="watch"></div>
 
 <div id="note" class="hide"><div class="paper"><p id="noteText"></p><div class="close">E or tap to put it down</div></div></div>
 
@@ -63,6 +65,24 @@
   <div class="panel"><button class="btn" id="setBack"><span class="dot"></span>Back</button></div>
 </div>
 
+<div id="friends" class="screen">
+  <div class="sign small"><span class="led">TOGETHER</span></div>
+  <form class="form" id="friendsForm" autocomplete="off" onsubmit="return false">
+    <label>Your name <input id="myName" maxlength="14" spellcheck="false" placeholder="Night shift"></label>
+    <label>Room code <input id="roomCode" maxlength="8" spellcheck="false" placeholder="from a friend"></label>
+    <small class="note" id="friendsNote">Up to four of you. One makes a room; the others type its code, or open the link they send.</small>
+  </form>
+  <div class="panel" id="friendsButtons"></div>
+</div>
+
+<div id="room" class="screen">
+  <div class="sign small"><span class="led" id="roomLed">ROOM</span></div>
+  <p class="stats" id="roomStatus"></p>
+  <div class="who" id="roomPeople"></div>
+  <p class="keys" id="roomRoute"></p>
+  <div class="panel" id="roomButtons"></div>
+</div>
+
 <div id="journal" class="screen">
   <div class="sign small"><span class="led">NOTES</span></div>
   <div class="list" id="journalList"></div>
@@ -94,10 +114,13 @@
 <script src="gfx.js"></script>
 <script src="audio.js"></script>
 <script src="body.js"></script>
+<script src="people.js"></script>
 <script src="tenant.js"></script>
 <script src="player.js"></script>
 <script src="ui.js"></script>
 <script src="scenes.js"></script>
+<script src="../../libs/netroom/netroom.js"></script>
+<script src="net.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

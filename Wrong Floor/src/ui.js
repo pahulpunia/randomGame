@@ -5,7 +5,7 @@
 const UI = (() => {
   const $ = id => document.getElementById(id);
   if (IS_TOUCH) document.body.classList.add('touch');
-  const SCREENS = ['menu', 'pause', 'settings', 'dead', 'ending', 'journal'];
+  const SCREENS = ['menu', 'pause', 'settings', 'dead', 'ending', 'journal', 'friends', 'room'];
   let current = 'menu', settingsBack = 'menu';
   function show(name) {
     current = name;
@@ -28,6 +28,7 @@ const UI = (() => {
     const list = [];
     if (SAVE.started && SAVE.floor > 0) list.push({ label: 'Carry on', note: FLOORS[SAVE.floor].label, go: () => Game.newRun(SAVE.floor, true) });
     list.push({ label: SAVE.started && SAVE.floor > 0 ? 'Start again' : 'Go in', note: SAVE.started && SAVE.floor > 0 ? 'FLOOR 0' : '', go: () => Game.newRun(0, false, true) });
+    if (typeof NetRoom !== 'undefined') list.push({ label: 'Play together', note: 'UP TO 4', go: () => friends() });
     if (SAVE.notes.length) list.push({ label: 'Notes', note: `${SAVE.notes.length}/${NOTES.length}`, go: () => journal() });
     list.push({ label: 'Settings', go: () => settings('menu') });
     buttons($('menuButtons'), list);
@@ -41,13 +42,19 @@ const UI = (() => {
   setInterval(() => { if (current !== 'menu') return; const s = led.children; for (const c of s) c.classList.remove('flick'); if (Math.random() < (SETTINGS.reduceFlash ? 0.15 : 0.5)) s[Math.floor(Math.random() * s.length)].classList.add('flick'); }, 180);
 
   // ---- pause and settings ----
-  function pause() {
-    buttons($('pauseButtons'), [
+  // together: the world doesn't stop while this is open
+  function pause(together) {
+    buttons($('pauseButtons'), together ? [
+      { label: 'Back to it', go: () => Game.resume() },
+      { label: 'Settings', go: () => settings('pause') },
+      { label: 'Leave the room', go: () => Game.toMenu() },
+    ] : [
       { label: 'Back to it', go: () => Game.resume() },
       { label: 'Settings', go: () => settings('pause') },
       { label: 'Start this floor again', go: () => Game.restartFloor() },
       { label: 'Main menu', go: () => Game.toMenu() },
     ]);
+    $('pause').querySelector('.led').textContent = together ? 'STILL GOING' : 'PAUSED';
     show('pause');
   }
   function settings(back) {
@@ -68,6 +75,50 @@ const UI = (() => {
   $('sInvert').addEventListener('change', e => { SETTINGS.invertY = e.target.checked; saveSettings(); });
   $('setBack').addEventListener('click', () => (settingsBack === 'pause' ? pause() : menu()));
 
+  // ---- playing together: making or joining a room, and its lobby ----
+  function friends(code) {
+    clearMessages();
+    $('myName').value = SETTINGS.name || ''; if (code) $('roomCode').value = code;
+    const keep = () => { SETTINGS.name = $('myName').value.trim().slice(0, 14); saveSettings(); };
+    const say = t => { $('friendsNote').textContent = t; };
+    say(code ? 'A friend\'s room. Put in your name, then Join.' : 'Up to four of you. One makes a room; the others type its code, or open the link they send.');
+    const make = { label: 'Make a room', go: () => { keep(); if (!Net.create()) return say('This page can\'t go online here.'); room(Net.lobbyInfo()); } };
+    const join = { label: 'Join', go: () => { keep(); const c = $('roomCode').value.replace(/[^a-z0-9]/gi, ''); if (c.length < 4) { say('Type the room code your friend sent you.'); $('roomCode').focus(); return; } Net.join(c); room(Net.lobbyInfo()); } };
+    buttons($('friendsButtons'), [...(code ? [join, make] : [make, join]), { label: 'Back', go: () => menu() }]);   // (from a friend's link: Join first)
+    show('friends');
+    if (!IS_TOUCH) setTimeout(() => ($('myName').value ? $('roomCode') : $('myName')).focus(), 40);
+  }
+  const friendsBtn = re => [...$('friendsButtons').children].find(b => re.test(b.textContent));
+  $('roomCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); friendsBtn(/Join/).click(); } });
+  $('myName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); friendsBtn($('roomCode').value ? /Join/ : /Make a room/).click(); } });
+  let picker = null;
+  function room(info) {
+    if (current !== 'room' && current !== 'friends' && current !== 'menu') return;
+    $('roomLed').textContent = 'ROOM ' + info.code;
+    $('roomStatus').textContent = !info.connected ? 'Connecting...' : info.full ? 'This room is full: four can play at once. You\'ll get in if someone leaves.'
+      : info.phase === 'lobby' ? (info.host ? 'Send your friends the code, or the link. Start when you\'re all here.' : 'You\'re in. Waiting for the host to start.')
+      : info.phase === 'play' ? 'They\'re already in there. You\'ll join them.' : info.phase === 'over' ? 'They\'re just getting out. You\'ll go in with them next time.' : 'Connecting...';
+    const el = $('roomPeople'); el.innerHTML = '';
+    for (const p of info.people) { const d = document.createElement('div'); d.textContent = p.name; if (p.host || p.me) { const s = document.createElement('small'); s.textContent = [p.host ? 'host' : '', p.me ? 'you' : ''].filter(Boolean).join(', '); d.append(s); } el.append(d); }
+    if (!picker && typeof NetRoom !== 'undefined' && Net.room) { picker = NetRoom.picker(Net.room); const r = $('roomRoute'); r.textContent = 'Connection '; r.append(picker); }
+    const list = [];
+    if (info.host && info.phase === 'lobby') list.push({ label: 'Start', note: (DIFFICULTY[SETTINGS.difficulty] || DIFFICULTY[1]).name.toUpperCase(), go: () => { Sound.init(); Net.start(); } });
+    list.push({ label: 'Copy the link', go: () => { const u = location.origin + location.pathname + '?room=' + info.code; try { navigator.clipboard.writeText(u); toast('Link copied.', 2); } catch (e) { prompt('The link to this room:', u); } } });
+    list.push({ label: 'Leave', go: () => { Net.leave(); picker = null; $('roomRoute').textContent = ''; menu(); } });
+    const sig = JSON.stringify(list.map(b => b.label + (b.note || '')));
+    if ($('roomButtons').dataset.sig !== sig) { buttons($('roomButtons'), list); $('roomButtons').dataset.sig = sig; }
+    if (current !== 'room') show('room');
+  }
+  function roomLinks() { if (picker && picker.refresh) picker.refresh(); }
+  function crew(list) {
+    const el = $('crew');
+    if (!list) { el.classList.add('hide'); el.innerHTML = ''; return; }
+    const sig = JSON.stringify(list); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+    el.classList.remove('hide'); el.innerHTML = '';
+    for (const p of list) { const d = document.createElement('div'); d.textContent = p.name + (p.me ? ' (you)' : ''); d.className = (p.down ? 'down ' : '') + (p.out ? 'out ' : '') + (p.me ? 'me' : ''); el.append(d); }
+  }
+  function watch(text) { const w = $('watch'); if (!text) { w.classList.remove('show'); return; } if (w.textContent !== text) w.textContent = text; w.classList.add('show'); }
+
   // ---- the notes you've found, to read again ----
   function journal() {
     const el = $('journalList'); el.innerHTML = '';
@@ -82,13 +133,16 @@ const UI = (() => {
   // ---- caught, and the ending ----
   function dead(st) {
     clearMessages();
-    $('deadStats').innerHTML = `${st.floor} &middot; <b>${fmtTime(st.floorTime)}</b> on this floor<br>Caught <b>${st.deaths}</b> time${st.deaths === 1 ? '' : 's'} so far`;
-    buttons($('deadButtons'), [{ label: 'Try again', note: st.floor, go: () => Game.restartFloor() }, { label: 'Main menu', go: () => Game.toMenu() }]);
+    $('dead').querySelector('.led').textContent = st.together ? 'IT TOOK ALL OF YOU' : 'IT FOUND YOU';
+    $('deadStats').innerHTML = st.together ? `${st.floor} &middot; <b>${fmtTime(st.floorTime)}</b> on this floor<br>The floor starts again in a moment.`
+      : `${st.floor} &middot; <b>${fmtTime(st.floorTime)}</b> on this floor<br>Caught <b>${st.deaths}</b> time${st.deaths === 1 ? '' : 's'} so far`;
+    buttons($('deadButtons'), st.together ? [{ label: 'Leave the room', go: () => Game.toMenu() }] : [{ label: 'Try again', note: st.floor, go: () => Game.restartFloor() }, { label: 'Main menu', go: () => Game.toMenu() }]);
     show('dead'); hud(false); touch(false);
   }
   // over the rain (the scene has already told it), or on black if there's no view
   function ending(st, overView) {
     clearMessages();
+    if (st.together) return endingTogether(st, overView);
     const lines = overView ? ['<span class="big">You got out.</span>'] : ['The lift goes up for a long time.', 'Longer than three floors.', 'The doors open on a car park at night. Rain on the ramp. Cold air. A real sky.', 'Nothing hums.', '<span class="big">You got out.</span>'];
     $('ending').classList.toggle('over', !!overView);
     $('endLines').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
@@ -99,6 +153,21 @@ const UI = (() => {
     const els = [...$('endLines').children];
     els.forEach((e, i) => setTimeout(() => e.classList.add('show'), 900 + i * 2100));
     setTimeout(() => { $('endStats').classList.add('show'); $('endButtons').classList.add('show'); }, 900 + els.length * 2100 + 600);
+  }
+  function endingTogether(st, overView) {
+    $('ending').classList.toggle('over', !!overView);
+    const lines = $('endLines'); lines.innerHTML = '<div class="big">You got out.</div>';
+    const s = $('endStats'); s.textContent = '';
+    const a = document.createElement('div'); a.textContent = st.together.join(', '); s.append(a);
+    const b = document.createElement('div'); b.innerHTML = `<b>${fmtTime(st.time)}</b> from the fourth floor to the roof &middot; taken <b>${st.deaths}</b> time${st.deaths === 1 ? '' : 's'}`; s.append(b);
+    buttons($('endButtons'), [
+      { label: 'Go again', go: () => Net.again() },
+      ...(Net.isHost ? [{ label: 'Back to the room', go: () => Net.toLobby() }] : []),
+      { label: 'Leave', go: () => Game.toMenu() },
+    ]);
+    show('ending');
+    for (const e of lines.children) setTimeout(() => e.classList.add('show'), 900);
+    setTimeout(() => { $('endStats').classList.add('show'); $('endButtons').classList.add('show'); }, 2200);
   }
   function skipEnding() { for (const e of $('endLines').children) e.classList.add('show'); $('endStats').classList.add('show'); $('endButtons').classList.add('show'); }
 
@@ -147,5 +216,5 @@ const UI = (() => {
   }
   function skip(on) { $('skip').classList.toggle('hide', !on); }
   $('skip').addEventListener('click', e => { e.stopPropagation(); Game.skipScene(); });
-  return { clearMessages, show, menu, pause, settings, journal, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, caption, skip, get current() { return current; } };
+  return { clearMessages, show, menu, pause, settings, journal, friends, room, roomLinks, crew, watch, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, caption, skip, get current() { return current; } };
 })();

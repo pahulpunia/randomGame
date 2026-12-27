@@ -70,6 +70,8 @@ const Scenes = (() => {
     if (S.end) S.end(S, skipped);
   }
   function skip() { if (cur && cur.t > 0.4) { Sound.duckAll(1, 0.01); finish(true); } }
+  // jump ahead to t seconds in (playing together: this screen heard about the scene a moment late)
+  function seek(t) { while (cur && cur.t < t && cur.t < cur.len) { cur.t += 0.05; apply(0.05); } }
 
   // ---- the scripts ----
   const SCRIPTS = {
@@ -299,5 +301,5 @@ const Scenes = (() => {
     },
   });
 
-  return { start, tick, skip, finish, get on() { return !!cur; }, get name() { return cur ? cur.name : null; }, get t() { return cur ? cur.t : 0; } };
+  return { start, tick, skip, seek, finish, get on() { return !!cur; }, get name() { return cur ? cur.name : null; }, get t() { return cur ? cur.t : 0; } };
 })();

@@ -244,6 +244,42 @@ const Tenants = (() => {
       else if (T.state !== 'stare') { T.state = T.state === 'search' ? 'search' : 'investigate'; T.goal = { x: x + (Math.random() - 0.5) * 1.2, z: z + (Math.random() - 0.5) * 1.2 }; T.pause = 0; if (T.state === 'search') T.searchT = Math.max(T.searchT, 6); }
     }
   }
+  // playing together, on every screen but the host's: the host says where it is and what it's doing (s); here it only
+  // moves its body, makes its sounds and twitches. s null: nothing heard yet, it just stands.
+  function puppet(L, T, dt, s, P) {
+    T.age += dt;
+    const was = T.state, d = Math.hypot(P.x - T.x, P.z - T.z);
+    if (s) { T.state = s.state; T.v = s.v; T.spotT = s.spotT; T.look = s.look; T.aware = s.aware; if (s.glitch && !(T.glitch > 0)) T.glitch = 0.08; }
+    else T.v = 0;
+    if (T.state === 'chase' && was !== 'chase') { T.glitch = 0.15; T.voiceT = 1.2; Sound.screech(T.x, 2.3 * T.scale, T.z); }
+    if (T.state === 'stare' && was !== 'stare' && d < 16) Sound.tenantClick(T.x, 2.2 * T.scale, T.z);
+    if (T.state === 'peek' && s) {
+      if (s.out && !T.peekOut) { T.peekOut = true; Sound.tenantClick(T.x, 2, T.z); }
+      if (!s.out) T.peekOut = false;
+      T.v = 0; T.look = 0; Body.pose(T, dt);
+      const B = T.model.userData.B, lean = smooth(0, 1, s.lean);
+      B.spine1.rotation.z = -s.side * 0.25 * lean; B.spine2.rotation.z = -s.side * 0.3 * lean; B.neck1.rotation.z = -s.side * 0.35 * lean; B.head.rotation.z = -s.side * 0.9 * lean;
+      T.model.position.set(T.x + s.sx * lean * 0.18, 0, T.z + s.sz * lean * 0.18); T.model.rotation.set(0, T.yaw, 0); T.model.visible = true;
+      return;
+    }
+    if (was === 'peek') { const B = T.model.userData.B; for (const k of ['spine1', 'spine2', 'neck1']) B[k].rotation.z = 0; }
+    const stride = T.state === 'chase' ? 0.85 : 0.8;
+    T.stepT += T.v * dt;
+    if (T.stepT > stride) { T.stepT -= stride; Sound.tenantStep(T.x, 0.1, T.z, T.state === 'chase' ? 1 : 0.6); }
+    T.clickT -= dt;
+    if (T.clickT <= 0) { T.clickT = 2 + Math.random() * 6; if (d < 18) Sound.tenantClick(T.x, 2.2 * T.scale, T.z); }
+    T.voiceT -= dt;
+    if (T.voiceT <= 0) {
+      if (T.state === 'chase' && T.spotT <= 0) { T.voiceT = 1.6 + Math.random() * 2.2; Sound.growl(T.x, 1.4, T.z, Math.random() < 0.25); }
+      else { T.voiceT = 7 + Math.random() * 9; if (d < 20) Sound.moan(T.x, 2.1 * T.scale, T.z); }
+    }
+    if (T.glitch > 0) T.glitch -= dt;
+    Body.pose(T, dt);
+    const j = T.glitch > 0 ? 0.07 : 0;
+    T.model.position.set(T.x + (Math.random() - 0.5) * j, 0, T.z + (Math.random() - 0.5) * j);
+    T.model.rotation.set(0, T.yaw + (j ? (Math.random() - 0.5) * 0.4 : 0), 0);
+    T.model.visible = !(T.glitch > 0 && Math.random() < 0.3);
+  }
   function clearFields() { fields.clear(); }
-  return { make, step, noise, startChase, relocate, clearFields, randomCell, findPeek };
+  return { make, step, puppet, noise, startChase, relocate, clearFields, randomCell, findPeek };
 })();

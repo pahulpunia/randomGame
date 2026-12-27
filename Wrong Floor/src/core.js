@@ -84,8 +84,8 @@ const DIFFICULTY = [
   { name: 'Normal', note: 'How it was meant to be.', chase: 1, stalk: 1, sight: 1, grace: 1, calm: 1, battery: 1 },
   { name: 'Nightmare', note: 'It is faster, sees further and notices sooner. The light dies quicker.', chase: 1.07, stalk: 1.35, sight: 1.15, grace: 0.6, calm: 1.5, battery: 1.35 },
 ];
-function floorDef(i) {
-  const d = DIFFICULTY[SETTINGS.difficulty] || DIFFICULTY[1], f = FLOORS[i];
+function floorDef(i, diff = SETTINGS.difficulty) {
+  const d = DIFFICULTY[diff] || DIFFICULTY[1], f = FLOORS[i];
   return Object.assign({}, f, { chase: f.chase * d.chase, stalk: f.stalk * d.stalk, sight: f.sight * d.sight, grace: f.grace * d.grace, calmDrain: f.calmDrain * d.calm, battery: f.battery * d.battery });
 }
 function saveSettings() { store.set('settings', SETTINGS); }

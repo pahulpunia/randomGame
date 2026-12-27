@@ -20,6 +20,8 @@ const Gfx = (() => {
   const U = {
     uLM: { value: null }, uLMScale: { value: 1 }, uLightCol: { value: v3(1, 1, 1) }, uAmb: { value: 0.05 },
     uCam: { value: v3(0, 0, 0) }, uFlashPos: { value: v3(0, 0, 0) }, uFlashDir: { value: v3(0, 0, -1) }, uFlash: { value: 0 }, uFlashCol: { value: v3(0.92, 0.96, 1.0) },
+    // other people's phone lights (playing together): up to three
+    uOPos: { value: [v3(0, -9, 0), v3(0, -9, 0), v3(0, -9, 0)] }, uODir: { value: [v3(0, 0, -1), v3(0, 0, -1), v3(0, 0, -1)] }, uOOn: { value: [0, 0, 0] },
     uFogCol: { value: v3(0, 0, 0) }, uFogDen: { value: 0.05 }, uCamAmb: { value: 1 }, uTime: { value: 0 }, uCeil: { value: 2.7 }, uExposure: { value: 1 }, uDark: { value: 0 },
   };
   const VERT = `
@@ -47,6 +49,7 @@ void main() {
   const LIT = `
 uniform sampler2D uLM; uniform float uLMScale; uniform vec3 uLightCol; uniform float uAmb;
 uniform vec3 uCam; uniform vec3 uFlashPos; uniform vec3 uFlashDir; uniform float uFlash; uniform vec3 uFlashCol;
+uniform vec3 uOPos[3]; uniform vec3 uODir[3]; uniform float uOOn[3];
 uniform vec3 uFogCol; uniform float uFogDen; uniform float uTime; uniform float uCeil; uniform float uExposure; uniform float uDark; uniform float uCamAmb;
 varying vec3 vW; varying vec3 vN; varying vec2 vUv;
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -64,6 +67,11 @@ vec3 lit(vec3 albedo, vec3 n, float L, float k, float shine) {
   float fall = uFlash / (1.0 + dist * dist * 0.1);
   float ndl = max(dot(n, -dn), 0.0);
   c += albedo * uFlashCol * cone * fall * (0.2 + 0.8 * ndl);
+  for (int i = 0; i < 3; i++) {
+    if (uOOn[i] <= 0.0) continue;
+    vec3 od = vW - uOPos[i]; float ol = length(od); vec3 odn = od / max(ol, 1e-4);
+    c += albedo * uFlashCol * smoothstep(0.78, 0.95, dot(odn, uODir[i])) * uOOn[i] / (1.0 + ol * ol * 0.1) * (0.2 + 0.8 * max(dot(n, -odn), 0.0));
+  }
   if (shine > 0.0) {
     float graze = pow(1.0 - ndl, 3.0);
     c += uLightCol * shine * (L * 0.55 * graze + uAmb * gAmb * graze);

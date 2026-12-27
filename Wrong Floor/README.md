@@ -3,7 +3,8 @@
 First-person 3D horror on [three.js](https://threejs.org) (`libs/three`, the global build). You leaned on a wall that
 wasn't there and fell into endless damp yellow rooms. On every floor: find the fuses, fit them in the fuse box by the
 exit, and go through before the Tenant (the tall thing that lives here) gets you. Every exit leads one floor further
-down; the lift at the bottom goes up. Every floor is a new layout each time you play it. An original game: its own
+down; the lift at the bottom goes up. Every floor is a new layout each time you play it. Play it alone or with up to
+three friends online (*Play together*, below). An original game: its own
 creature, names, notes and levels. The props are [Poly Haven](https://polyhaven.com) models and the sounds are
 [OpenGameArt](https://opengameart.org) recordings, all CC0: who made them is in [CREDITS.md](CREDITS.md).
 
@@ -17,6 +18,7 @@ creature, names, notes and levels. The props are [Poly Haven](https://polyhaven.
 | Use, read, drink | E (or Space) | hand button |
 | Pause | Esc | pause button |
 | Skip a scene | Space, Enter or Esc | Skip button |
+| Watch someone else (playing together, once you're taken or through) | click or E | tap |
 
 ## The story, in scenes
 
@@ -40,6 +42,34 @@ creature, names, notes and levels. The props are [Poly Haven](https://polyhaven.
 
 All the numbers per floor are in `FLOORS` in `src/core.js` (size, lights, fog, how fast it chases, grace period, how fast
 calm and battery drain, how many coolers, banks and decoy boxes).
+
+## Playing together
+
+*Play together* on the title screen: put in your name, then **Make a room** (you get a four-letter code and a link to
+send) or type a friend's code and **Join** (opening the link does the same). Up to four. Whoever made the room is the
+host: they press **Start** when everyone's in, and their difficulty setting is the one used.
+
+- Everyone is on the same floor (the same layout), starting side by side. You see each other (a body, a name tag, the
+  phone's light, which lights the walls for everyone near it) and hear each other's footsteps where they are. The crew
+  list at the top left shows who's still going.
+- **Fuses are the team's**: one picked up is gone for everyone, and whoever reaches the fuse box fits every fuse any
+  of you is carrying. Power banks go to whoever picks them up. Chalk arrows, car alarms, dead lamps and blackouts are
+  shared too; notes and water coolers are your own.
+- **The Tenant hunts all of you**. It goes after whoever it sees or hears, and a chase stays on one of you until it
+  loses them. If it takes you, you watch through the eyes of whoever's still going (click, E or tap for someone else)
+  and you're back on your feet on the next floor. If it takes all of you, the floor starts again, on a new layout,
+  a few seconds later.
+- **The exit**: once it's powered, go through, and you wait (watching the others) until everyone still on their feet
+  is through. Then the scene for the next floor plays for everyone at once. Only the host can skip a scene.
+- Pausing doesn't stop the game in a room. If the host leaves or loses their connection for 11 seconds, the next
+  player becomes host and the game carries on from there; someone who joins during a run comes in on the floor
+  everyone's on. Runs together aren't saved (no *Carry on*); the ending shows who got out with you, and *Go again*
+  takes the same group back down.
+- The connection is `libs/netroom`: public relays (MQTT brokers, Nostr relays) or direct WebRTC links, no server of
+  our own (*Connection* in the room picks one by hand). The host's game runs the Tenants and the shared state (the run:
+  floor, layout seed, what's been taken, fuses carried and fitted, who's taken and who's through); everyone sends
+  their position 12 times a second and the host sends the Tenants' 10 times a second, drawn a little behind (0.13 s)
+  so they move smoothly. All of it is in `src/net.js`.
 
 ## How it works
 
@@ -99,12 +129,14 @@ calm and battery drain, how many coolers, banks and decoy boxes).
 | `src/main.js` | Floors, the step and drawing, lamps, steam, using things, calm and fear, being caught, running scenes, the ending, the title's walk, preview scenes (`demo`), test hooks (`window.game`) |
 | `src/sets.js` | The hand-built places: the office (desks, the city in the windows, the lift lobby), the stairwell, the lift car, the roof car park in the rain (sky, skyline, rain). Each is a level for the same lightmap and drawing: `build(B)` lays it out, `dress()` adds what the scenes move |
 | `src/scenes.js` | The scenes: camera keys (a smooth path), timed events and captions |
+| `src/net.js` | Playing together: the room (`libs/netroom`), the shared run and its rules (`Def.reduce`), positions and events, the Tenants run by the host for everyone and shown everywhere else, watching once you're taken or through |
+| `src/people.js` | The other players: bodies made in code (four outfits), walking, running, crouching, holding up a phone, falling when taken; name tags |
 | `src/icon-data.js` | Icons from `libs/icons` (remake: `node libs/icons/pick.mjs --out "Wrong Floor/src/icon-data.js" --scan "Wrong Floor/src"`) |
 | `src/fonts/` | VT323 (SIL OFL) for the LED text, Special Elite (Apache 2.0) for the notes and captions, Permanent Marker (Apache 2.0) for the writing on the walls; licences beside them |
 | `src/sfx/`, `src/models/`, `src/model-sizes.js` | The sounds and models (built into `index.html`) |
 | `tools/` | `make-sfx.py` and `make-models.mjs` (remake the sounds and models from the CC0 originals; `npm i --prefix "Wrong Floor/tools"` first), `view-models.html` (every model from three sides) |
 | `CREDITS.md` | Who made the sounds and models |
-| `test.mjs` | See below |
+| `test.mjs`, `test-coop.mjs` | See below |
 | `game.json`, `cover.jpg`, `preview-*.mp4` | The home-screen card |
 
 ## Build and test
@@ -112,6 +144,8 @@ calm and battery drain, how many coolers, banks and decoy boxes).
 ```sh
 node libs/tools/build.mjs "Wrong Floor"      # src/ -> index.html
 node "Wrong Floor/test.mjs"                  # screenshots in /tmp/wrong-floor-test
+cd libs/netroom/test && npm install && cd -  # once per session, for the next one (its local relays)
+node "Wrong Floor/test-coop.mjs"             # playing together; screenshots in /tmp/wrong-floor-coop
 ```
 
 The test checks 36 generated floors (everything reachable, fuses, fuse box, exit, a clear start, the Tenant far away) and
@@ -119,9 +153,16 @@ that every set builds, then on a computer and a phone: the opening (played throu
 through walls, water, notes, fuses, the fuse box, the exit and the stairs, being spotted and chased and caught, trying
 again, hiding behind a car, both lifts and the ending, and no page errors.
 
+`test-coop.mjs` plays a whole run together in two to three browsers over a local relay (the sandbox can't reach the
+public ones): making and joining a room (by code and by link), names shown as text, only the host starting and
+skipping, the same floor and Tenant on every screen, seeing each other move, shared fuses and power, chalk, a friend's
+phone light, being taken and watching, the last one through taking everyone down, everyone taken and the retry, a
+third player joining on a phone halfway, the host leaving (the next one takes over), both lifts, the ending and *Go
+again*, and no page errors.
+
 `window.game` in the console: `game.start(floor, seed)`, `game.step(seconds)`, `game.use('fuse')` (walks to the next one and
 uses it), `game.god()`, `game.tenant(0, x, z, 'chase')`, `game.level()`, `game.state()`, `game.scene('intro' | 'wake' |
-'stairs' | 'liftDown' | 'liftUp')`, `game.skipScene()`.
+'stairs' | 'liftDown' | 'liftUp')`, `game.skipScene()`, `game.Net` (the room: `state`, `others`, `isHost`).
 
 The preview clips are scripted scenes, recorded frame by frame (640 × 360):
 

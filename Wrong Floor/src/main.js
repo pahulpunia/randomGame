@@ -1,7 +1,8 @@
 /* Wrong Floor: the game. Floors (enterFloor), the fixed 60 Hz step (tick) and drawing (draw), the lamps (flicker,
    and going out near the Tenant), steam vents, using things, calm and fear, hallucinations when calm runs low, being
    caught, going down a floor, the scenes (scenes.js: the opening, between floors, the ending) and the sets they play
-   in (sets.js), the title screen's slow walk, and the test hooks (window.game). */
+   in (sets.js), playing together (net.js: watching the others once you're taken or through), the title screen's slow
+   walk, and the test hooks (window.game). */
 'use strict';
 const Game = (() => {
   const P = Player.P, cam = Gfx.camera;
@@ -13,18 +14,21 @@ const Game = (() => {
   // ---- floors ----
   function enterFloor(i, seed, retry, scene) {
     G.demo = null; G.god = false; G.roll = 0;
-    G.fi = i; G.def = floorDef(i);
+    G.fi = i; G.def = floorDef(i, Net.on ? Net.diff() : undefined); G.menu = false;
     const L = G.L = makeFloor(G.def, seed == null ? (Date.now() % 1e6) + 1 : seed);
+    if (Net.on) { const sp = Net.spawn(L); L.start = Object.assign({}, L.start, sp); }
     Gfx.buildFloor(L); Sound.setRoom(G.def.kind); Tenants.clearFields();
     for (const lp of L.lamps) lp.on = true;
     G.tenants = L.tenantCells.map((c, k) => { const T = Tenants.make(L, c, k); Gfx.world.add(T.model); return T; });
+    if (Net.on) Net.newWorld();
     G.phantom = Body.make(); G.phantom.visible = false; G.phantom.scale.setScalar(Math.min(1, (L.H - 0.14) / 2.6)); Gfx.world.add(G.phantom);
     G.ph = { on: false, t: 0, look: 0, T: { model: G.phantom, phase: 0, v: 0, age: 0, headT: 0, headTilt: 0, tilt: 0, look: 0, state: 'stare' } };
     Player.reset(L, i > 0 || retry);
     if (retry) { P.calm = Math.max(P.calm, 0.85); P.battery = Math.max(P.battery, 0.5); P.flash = G.def.kind !== 'rooms'; }
     G.pfBuf = new Int16Array(L.N * L.N); G.pfCell = -1; G.playerField = null;
     Object.assign(G, { floorTime: 0, grace: G.def.grace, fear: 0, chase: 0, seen: 0, surge: 0, phantomT: 25 + Math.random() * 20, whisperT: 15, calmPing: 14, spotted: 0, hurt: 0, chalk: [], alarms: [], blackT: 110 + Math.random() * 90, blackEnd: 0 });
-    SAVE.floor = i; SAVE.started = true; saveGame();
+    if (!Net.on) { SAVE.floor = i; SAVE.started = true; saveGame(); }
+    if (Net.on) Net.sync();
     if (scene) { G.state = 'scene'; UI.show(null); UI.clearMessages(); UI.hud(false); UI.touch(false); UI.closeNote(); Sound.setRoom(G.def.kind); return; }
     startPlay();
   }
@@ -58,10 +62,14 @@ const Game = (() => {
     G, P, loadSet,
     // a lamp flickers for a while, then goes back to how it was
     flicker(lp, secs) { if (!lp) return; if (!lp.flickUntil) lp.flickWas = lp.state; lp.state = 'flicker'; lp.dead = false; lp.t = 0; lp.flickUntil = G.time + secs; },
-    afterIntro(skipped) { if (skipped) { enterFloor(0); return; } enterFloor(0, null, false, true); Scenes.start('wake', sceneApi); },
+    afterIntro(skipped) {
+      const f = Net.on ? Net.floorNow() : null;
+      if (skipped) { enterFloor(f ? f.floor : 0, f ? f.seed : null); return; }
+      enterFloor(f ? f.floor : 0, f ? f.seed : null, false, true); Scenes.start('wake', sceneApi);
+    },
     play() { startPlay(); },
     // after the stairs or the lift down: the next floor, with your light as you left it
-    nextFloor(i) { G.sceneRoom = null; enterFloor(i); P.flash = G.flashWas && P.battery > 0; },
+    nextFloor(i) { G.sceneRoom = null; const f = Net.on ? Net.floorNow() : null; enterFloor(f ? f.floor : i, f ? f.seed : null); P.flash = G.flashWas && P.battery > 0; },
     ending() { G.sceneRoom = null; ending(); },
   };
   function playScene(name, opts) {
@@ -72,14 +80,27 @@ const Game = (() => {
     Input.active = false; Input.clear();
     Scenes.start(name, sceneApi, opts);
   }
-  function skipScene() { if (G.state === 'scene') Scenes.skip(); }
+  function skipScene() {
+    if (G.state !== 'scene') return;
+    if (Net.on && Scenes.name !== 'wake') { if (Net.isHost) Net.skip(); else if (!G.skipTold || G.time - G.skipTold > 4) { G.skipTold = G.time; UI.caption('Only the host can skip this.'); } return; }
+    Scenes.skip();
+  }
   function restartFloor() { enterFloor(G.fi, null, true); }
-  function toMenu() { if (Scenes.on) Scenes.finish(true); G.state = 'title'; Input.active = false; Input.unlock(); UI.fade(false); startTitle(); UI.menu(); }
-  function pause() { if (G.state !== 'play') return; G.state = 'paused'; Input.active = false; Input.unlock(); Sound.mute(true); UI.hud(false); UI.touch(false); UI.pause(); }
-  function resume() { if (G.state !== 'paused') return; G.state = 'play'; UI.show(null); UI.hud(true); UI.touch(true); Input.active = true; Input.clear(); Input.lock(); Sound.mute(false); }
+  function toMenu() { if (Net.room) Net.leave(); if (Scenes.on) Scenes.finish(true); G.state = 'title'; UI.crew(null); UI.watch(null); Input.active = false; Input.unlock(); UI.fade(false); startTitle(); UI.menu(); }
+  // playing together the world goes on while your menu is open (you stand still in it)
+  function pause() {
+    if (Net.on) { if ((G.state !== 'play' && G.state !== 'watch') || G.menu) return; G.menu = true; Input.active = false; Input.unlock(); UI.touch(false); UI.pause(true); return; }
+    if (G.state !== 'play') return; G.state = 'paused'; Input.active = false; Input.unlock(); Sound.mute(true); UI.hud(false); UI.touch(false); UI.pause();
+  }
+  function resume() {
+    if (G.menu) { G.menu = false; UI.show(null); if (G.state === 'play') { UI.touch(true); Input.active = true; Input.clear(); Input.lock(); } else Input.active = true; return; }
+    if (G.state !== 'paused') return; G.state = 'play'; UI.show(null); UI.hud(true); UI.touch(true); Input.active = true; Input.clear(); Input.lock(); Sound.mute(false);
+  }
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !IS_TOUCH && performance.now() - G.lastLock > 400) pause(); if (document.pointerLockElement) G.lastLock = performance.now(); });
   G.lastLock = 0;
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  // a hidden tab gets no frames: playing together the host still has to run the Tenants (browsers allow ~1 timer a second)
+  setInterval(() => { if (!document.hidden || !Net.on || manual) return; const now = performance.now(), d = Math.min(1.5, (now - last) / 1000); last = now; for (let k = 0; k < Math.round(d * 60); k++) tick(1 / 60); }, 500);
 
   // ---- the title: a slow walk through Floor 0, something standing far off ----
   function startTitle() {
@@ -116,10 +137,15 @@ const Game = (() => {
   }
 
   // ---- things the player does ----
-  function noise(x, z, r) { if (G.L) Tenants.noise(G.L, G.tenants, x, z, r, P); }
+  function noise(x, z, r) { if (!G.L) return; if (Net.on && !Net.isHost) { Net.noise(x, z, r); return; } Tenants.noise(G.L, G.tenants, x, z, r, P); }
   function steamNear(x, z) { return !!(G.L && G.L.vents.some(v => v.on > 0 && Math.hypot(v.x - x, v.z - z) < 5.5)); }
   function useTarget() {
     const L = G.L, it = P.target; if (!it) return;
+    if (Net.on) {
+      if (it.type === 'fuse' || it.type === 'bank') { it.taken = true; it.mesh.visible = false; Sound.pickup(it.type); noise(P.x, P.z, 2); Net.take(it); return; }
+      if (it.type === 'fusebox') { if (L.powered) return; if (!P.fuses) { Sound.pickup('deny'); UI.toast(`It needs ${L.fusesNeeded - L.fusesIn} more fuse${L.fusesNeeded - L.fusesIn > 1 ? 's' : ''}.`); return; } Net.fit(); noise(it.x, it.z, 9); return; }
+      if (it.type === 'exit') { if (!L.powered) { Sound.pickup('deny'); UI.toast(`No power. The fuse box has ${L.fusesIn} of ${L.fusesNeeded} fuses.`); return; } Sound.door(G.def.kind !== 'rooms'); toWatch(2); Net.out(); return; }   // (the host's own act can start the next scene at once)
+    }
     if (it.type === 'fuse') {
       it.taken = true; it.mesh.visible = false; P.fuses++; Sound.pickup('fuse'); noise(P.x, P.z, 2);
       const got = P.fuses + L.fusesIn;
@@ -152,26 +178,38 @@ const Game = (() => {
   function chalk() {
     const L = G.L, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), x = P.x + fx * 0.6, z = P.z + fz * 0.6;
     if (!L || L.isSet || L.solidAt(x, z, 0.12)) { Sound.pickup('deny'); return; }
-    G.chalk.push(Gfx.chalkMark(x, z, P.yaw));
-    if (G.chalk.length > 16) { const o = G.chalk.shift(); if (o.parent) o.parent.remove(o); }
+    chalkMark(x, z, P.yaw); if (Net.on) Net.chalk(x, z, P.yaw);
     Sound.play('chalk', { gain: 0.55, jitter: 0.08 }); noise(P.x, P.z, 1.5);
     if (!G.chalkTold) { G.chalkTold = true; UI.toast('A chalk arrow. You have plenty of chalk.', 2.5); }
   }
-  function carAlarm(c) {
+  function chalkMark(x, z, yaw) {
+    G.chalk.push(Gfx.chalkMark(x, z, yaw));
+    if (G.chalk.length > 24) { const o = G.chalk.shift(); if (o.parent) o.parent.remove(o); }
+  }
+  // remote: someone else set it off (their screen told everyone; the host has already made the noise)
+  function carAlarm(c, remote) {
     c.alarmed = true;
-    Sound.carAlarm(c.x, 1.0, c.z, 9); noise(c.x, c.z, 36);
+    Sound.carAlarm(c.x, 1.0, c.z, 9);
+    if (!remote) { if (Net.on) Net.alarm(c); noise(c.x, c.z, 36); }
     G.alarms.push({ c, g: Gfx.carLights(c), t: 9 });
     if (!G.alarmTold) { G.alarmTold = true; UI.toast('A car alarm. Everything down here heard that.', 4); }
   }
+  // together the host picks whose part of the floor goes dark, and tells everyone which lamps
   function blackout() {
     const L = G.L, dur = 4.5 + Math.random() * 2.5;
-    G.blackT = 140 + Math.random() * 120; G.blackEnd = G.time + dur;
-    for (const lp of L.lamps) if (!lp.dead && Math.hypot(lp.x - P.x, lp.z - P.z) < 20) lp.blackUntil = G.time + dur + Math.random() * 0.4;
-    Sound.play('power_off', { gain: 0.75, send: 0.5, jitter: 0 });
+    G.blackT = 140 + Math.random() * 120;
+    const by = Net.on ? [{ x: P.x, z: P.z }, ...Net.living()][Math.floor(Math.random() * (1 + Net.living().length))] : P;
+    const idx = []; L.lamps.forEach((lp, i) => { if (!lp.dead && Math.hypot(lp.x - by.x, lp.z - by.z) < 20) idx.push(i); });
+    applyBlackout(idx, dur); if (Net.on) Net.blackout(idx, dur);
+  }
+  function applyBlackout(idx, dur) {
+    const L = G.L; G.blackEnd = G.time + dur;
+    for (const i of idx) { const lp = L.lamps[i]; if (lp) lp.blackUntil = G.time + dur + Math.random() * 0.4; }
+    if (idx.some(i => L.lamps[i] && Math.hypot(L.lamps[i].x - P.x, L.lamps[i].z - P.z) < 24)) Sound.play('power_off', { gain: 0.75, send: 0.5, jitter: 0 }); else G.blackEnd = 0;
   }
   function powerOn(box) {
     const L = G.L; L.powered = true; G.surge = 1;
-    Sound.powerUp(box.x, 1.5, box.z); noise(box.x, box.z, 999);
+    Sound.powerUp(box.x, 1.5, box.z); if (!Net.on || Net.isHost) noise(box.x, box.z, 999);
     if (Gfx.dyn.fuseLamp) Gfx.dyn.fuseLamp.uniforms.uColor.value.set(0x40ff60);
     if (Gfx.dyn.liftBtn) Gfx.dyn.liftBtn.uniforms.uColor.value.set(0xffd080);
     // dead lamps come back for a moment
@@ -182,8 +220,9 @@ const Game = (() => {
     G.state = 'transition'; G.transT = 0; Sound.door(G.def.kind !== 'rooms'); UI.fade(true); UI.hud(false); UI.touch(false);
   }
   function caught(T) {
-    G.state = 'caught'; G.caughtT = 0; G.catcher = T; T.state = 'chase';
-    Sound.scare(); SAVE.deaths++; saveGame(); UI.hud(false); UI.touch(false);
+    if (!T) return;
+    G.state = 'caught'; G.caughtT = 0; G.catcher = T; T.state = 'chase'; G.menu = false; UI.show(null);
+    Sound.scare(); if (!Net.on) { SAVE.deaths++; saveGame(); } else Net.down(); UI.hud(false); UI.touch(false);
   }
 
   // ---- lamps: flicker, go out near the Tenant, sometimes for good ----
@@ -204,7 +243,7 @@ const Game = (() => {
         if (lp.t <= 0) { lp.t = rf ? 0.35 + Math.random() * 0.3 : 0.04 + Math.random() * 0.12; lp.on = Math.random() > (6.5 - near) / 4.2 * 0.75; }
         v = lp.base * (lp.on ? 1 : rf ? 0.45 : 0.03);
       } else {
-        if (lp.took) { lp.took = false; if (Math.random() < 0.12) { lp.dead = true; if (Math.hypot(lp.x - P.x, lp.z - P.z) < 14) Sound.crackle(lp.x, L.H, lp.z, true); } }
+        if (lp.took) { lp.took = false; if ((!Net.on || Net.isHost) && Math.random() < 0.12) { lp.dead = true; if (Net.on) Net.lampDied(i); if (Math.hypot(lp.x - P.x, lp.z - P.z) < 14) Sound.crackle(lp.x, L.H, lp.z, true); } }
         if (lp.dead) v = 0;
         else if (lp.state === 'flicker') {
           if (lp.t <= 0) { lp.on = !lp.on; lp.t = lp.on ? 0.3 + Math.random() * 3.5 : rf ? 0.5 : 0.03 + Math.random() * 0.2; if (!lp.on && Math.hypot(lp.x - P.x, lp.z - P.z) < 9) Sound.crackle(lp.x, L.H - 0.05, lp.z, false); }
@@ -258,6 +297,7 @@ const Game = (() => {
   function tick(dt) {
     G.time += dt;
     Gfx.U.uTime.value = G.time;
+    if (Net.room) Net.tick(dt);
     if (G.L && (G.state !== 'ending' || G.L.isSet)) Gfx.updateParticles(dt, G.L);
     if (G.state === 'title') { titleTick(dt); return; }
     if (G.state === 'scene') { for (const t of Input.take()) if (t === 'pause') skipScene(); Scenes.tick(dt); if (G.L && G.state === 'scene') updateLamps(dt); return; }
@@ -269,10 +309,11 @@ const Game = (() => {
     }
     if (G.state === 'ending' && G.L && G.L.isSet) { P.yaw += dt * 0.012; P.pitch += (0.62 - P.pitch) * Math.min(1, dt * 0.2); }
     if (G.state === 'caught') { caughtTick(dt); return; }
+    if (G.state === 'watch') { watchTick(dt); return; }
     if (G.state !== 'play') return;
     const L = G.L, def = G.def;
-    G.floorTime += dt; SAVE.runTime += dt; if (G.grace > 0) G.grace -= dt;
-    G.saveT += dt; if (G.saveT > 5) { G.saveT = 0; saveGame(); }
+    G.floorTime += dt; if (!Net.on) SAVE.runTime += dt; if (G.grace > 0) G.grace -= dt;
+    G.saveT += dt; if (G.saveT > 5 && !Net.on) { G.saveT = 0; saveGame(); }
     for (const t of Input.take()) {
       if (t === 'use') useTarget();
       else if (t === 'light') { if (P.battery > 0) { P.flash = !P.flash; Sound.pickup(P.flash ? 'light_on' : 'light_off'); } else { UI.toast('Your phone is dead.'); Sound.pickup('deny'); } }
@@ -281,6 +322,7 @@ const Game = (() => {
       else if (t === 'pause') { pause(); return; }
       if (G.state !== 'play') return;
     }
+    if (G.menu) Input.clear();
     if (G.demo && G.demo.update) G.demo.update(dt);
     Player.update(dt, api);
     // running into a car sets its alarm off: everything down here hears it
@@ -298,7 +340,7 @@ const Game = (() => {
     }
     // now and then the power goes round you for a few seconds
     G.blackT -= dt;
-    if (G.blackT <= 0 && G.floorTime > 45 && !G.demo) blackout();
+    if (G.blackT <= 0 && G.floorTime > 45 && !G.demo && (!Net.on || Net.isHost)) blackout();
     if (G.blackEnd && G.time > G.blackEnd) { G.blackEnd = 0; Sound.play('power_on', { gain: 0.45, send: 0.5, jitter: 0 }); }
     // the Tenants
     const pc = L.cellOf(P.x, P.z), pi = L.idx(pc.x, pc.z);
@@ -306,7 +348,8 @@ const Game = (() => {
     const TP = { x: P.x, z: P.z, crouch: P.crouch, light: P.light, flash: P.flash, facingT: P.facingT, vx: P.vx, vz: P.vz, hidden: false, onSpotted };
     const TG = { grace: G.grace > 0, chase: def.chase, stalk: def.stalk, sight: def.sight, playerField: G.playerField, seenByPlayer: G.seen > 0,
       lookingAt: (x, z, y) => Math.hypot(x - P.x, z - P.z) < 20 && inView(x, z, y, 0.45) && L.los(P.x, P.z, x, z) };
-    for (const T of G.tenants) { if (Tenants.step(L, T, TP, dt, TG) === 'caught' && !G.god) { caught(T); return; } }
+    if (Net.on) { const got = Net.runTenants(L, dt, TG, TP, true); if (got) { caught(got); return; } }
+    else for (const T of G.tenants) { if (Tenants.step(L, T, TP, dt, TG) === 'caught' && !G.god) { caught(T); return; } }
     updateLamps(dt); updateVents(dt);
     // calm and fear
     let seen = 0, near = 99, chasing = false, staring = false;
@@ -348,14 +391,48 @@ const Game = (() => {
     T.x = T.model.position.x; T.z = T.model.position.z;
     Gfx.eyeMat.uniforms.uBase.value = 0.35; Gfx.mouthMat.uniforms.uBase.value = 0.75;
     if (t > 1.7) {
-      G.state = 'dead'; Input.active = false; Input.unlock(); T.jawOpen = null;
-      Gfx.eyeMat.uniforms.uBase.value = 0.03; Gfx.mouthMat.uniforms.uBase.value = 0.25;
+      T.jawOpen = null; Gfx.eyeMat.uniforms.uBase.value = 0.03; Gfx.mouthMat.uniforms.uBase.value = 0.25;
+      if (Net.on) { T.state = 'wander'; T.goal = null; T.pause = 3; T.target = null; if (Net.state && Net.state.wiped) wiped(true); else toWatch(1); return; }
+      G.state = 'dead'; Input.active = false; Input.unlock();
       UI.dead({ floor: G.def.label, floorTime: G.floorTime, deaths: SAVE.deaths });
     }
   }
+  // ---- playing together: once you're taken (kind 1) or through the exit (2), you watch whoever's still going ----
+  function toWatch(kind) {
+    G.state = 'watch'; G.watchKind = kind; G.menu = false;
+    P.flash = false; P.crouch = false; P.target = null;
+    Input.active = true; Input.clear(); UI.hud(false); UI.touch(false); UI.show(null); UI.closeNote();
+    Net.watchNext(); watchBanner();
+  }
+  function watchBanner() {
+    const o = Net.watching, s = Net.state;
+    const wait = s ? s.players.filter(p => !s.down.includes(p.id) && !s.out.includes(p.id) && Net.room.present(p.id) && p.id !== Net.room.me).map(p => p.name) : [];
+    const head = G.watchKind === 2 ? (G.def.kind === 'rooms' ? 'You\'re through the door.' : 'You\'re in the lift.') + (wait.length ? ' Waiting for ' + wait.join(' and ') + '.' : '') : 'It took you.';
+    UI.watch(head + (o ? ` Watching ${o.name}` + (Net.living().length > 1 ? (IS_TOUCH ? ' (tap for someone else).' : ' (click or E for someone else).') : '.') : ''));
+  }
+  function watchTick(dt) {
+    for (const t of Input.take()) { if (t === 'use' || t === 'look') { Net.watchNext(); watchBanner(); } else if (t === 'pause') { pause(); return; } }
+    const L = G.L, o = Net.watchView();
+    if (o) { P.x = o.x; P.z = o.z; P.eye = o.eye; P.yaw = o.yaw; P.pitch = o.pitch; P.flash = o.flash; P.calm = 1; P.light = L.lightAt(o.x, o.z); }
+    if ((G.watchT = (G.watchT || 0) - dt) <= 0) { G.watchT = 0.5; watchBanner(); }
+    G.floorTime += dt; if (G.grace > 0) G.grace -= dt;
+    const TG = { grace: G.grace > 0, chase: G.def.chase, stalk: G.def.stalk, sight: G.def.sight, playerField: null, seenByPlayer: false, lookingAt: () => false };
+    Net.runTenants(L, dt, TG, null, false);
+    updateLamps(dt); updateVents(dt);
+    for (const a of G.alarms) { a.t -= dt; a.g.visible = a.t > 0 && (a.t * 2.4) % 1 < 0.55; if (a.t <= 0 && a.g.parent) a.g.parent.remove(a.g); }
+    if (Net.isHost) { G.blackT -= dt; if (G.blackT <= 0 && G.floorTime > 45) blackout(); }
+    if (G.blackEnd && G.time > G.blackEnd) { G.blackEnd = 0; Sound.play('power_on', { gain: 0.45, send: 0.5, jitter: 0 }); }
+  }
+  // the Tenant took every one of you: the host starts the floor again in a moment
+  function wiped(now) {
+    if (G.state === 'caught' && !now) return;   // (it shows once the Tenant lets go)
+    G.state = 'dead'; Input.active = false; Input.unlock(); UI.watch(null);
+    UI.dead({ floor: G.def.label, floorTime: G.floorTime, deaths: Net.state ? Net.state.deaths : 0, together: true });
+  }
   function closeNote() { if (G.state === 'title') { UI.closeNote(); return; } if (G.state !== 'note') return; UI.closeNote(); G.state = 'play'; Input.clear(); Input.lock(); }
   function ending() {
-    G.state = 'ending'; Input.active = false; Input.unlock();
+    G.state = 'ending'; Input.active = false; Input.unlock(); UI.crew(null); UI.watch(null);
+    if (Net.room) { const n = Net.stats() || { time: 0, deaths: 0, players: [] }; UI.fade(false); UI.ending({ time: n.time, deaths: n.deaths, notes: (SAVE.runNotes || []).length, best: SAVE.best, record: false, together: n.players }, !!(G.L && G.L.isSet)); return; }
     const time = SAVE.runTime, record = !SAVE.best || time < SAVE.best;
     if (record) SAVE.best = time;
     SAVE.escapes++; const st = { time, deaths: SAVE.deaths, notes: (SAVE.runNotes || []).length, best: SAVE.best, record };
@@ -408,6 +485,18 @@ const Game = (() => {
     if (G.state !== 'ending' || (G.L && G.L.isSet)) draw(dt);
   }
   const api = { noise, steamNear, toast: (t, s) => UI.toast(t, s), get L() { return G.L; } };
+  Net.hooks({
+    G, P,
+    scene(name, late) { playScene(name); if (late > 0.05) Scenes.seek(late); },
+    skipScene() { if (G.state === 'scene' && Scenes.name !== 'wake') Scenes.finish(true); },
+    floor(i, seed, retry) { if (Scenes.on) Scenes.finish(true); if (G.state === 'title' || G.state === 'dead') UI.show(null); enterFloor(i, seed, retry || G.state === 'dead'); UI.watch(null); },
+    ending() { ending(); },
+    toLobby() { if (Scenes.on) Scenes.finish(true); G.state = 'title'; Input.active = false; Input.unlock(); UI.crew(null); UI.watch(null); UI.fade(false); startTitle(); UI.room(Net.lobbyInfo()); },
+    powerOn, carAlarm, chalkMark, wiped,
+    caughtByHost(T) { if (G.state === 'play') caught(T); },
+    spotted() { onSpotted(); },
+    blackout(idx, dur) { applyBlackout(idx, dur); },
+  });
   Icons.hydrate();
   addEventListener('keydown', e => { if (G.state === 'scene' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) { e.preventDefault(); skipScene(); return; } if (G.state === 'title' && UI.current === 'menu' && e.code === 'Enter' && document.activeElement === document.body) { Sound.init(); newRun(SAVE.started && SAVE.floor > 0 ? SAVE.floor : 0, SAVE.started && SAVE.floor > 0); } if (G.state === 'ending' && (e.code === 'Space' || e.code === 'Enter')) UI.skipEnding(); });
   // the models load first (they're inside the page, so it's quick), then the title
@@ -415,6 +504,8 @@ const Game = (() => {
   const fontsReady = document.fonts && document.fonts.load ? document.fonts.load('120px Marker').catch(() => {}) : Promise.resolve();
   Promise.all([Gfx.loadModels().catch(e => console.warn(e)), fontsReady]).finally(() => {
     booted = true; startTitle(); UI.menu(); draw(0);
+    // a friend's link: ?room=CODE opens the join screen with the code in
+    const rc = new URLSearchParams(location.search).get('room'); if (rc && typeof NetRoom !== 'undefined') UI.friends(rc.replace(/[^a-z0-9]/gi, '').toUpperCase());
     requestAnimationFrame(frame);
     window.game = gameApi;
   });
@@ -521,7 +612,7 @@ const Game = (() => {
     god(on = true) { G.god = on; },
     leave() { if (G.state === 'play') leave(); },
     demo(name, seed) { manual = true; return demo(name, seed); },
-    newRun, toMenu, restartFloor, pause, resume,
+    newRun, toMenu, restartFloor, pause, resume, Net,
     scene(name) { manual = true; Sound.init(); playScene(name); return G.state; },
     skipScene,
   };

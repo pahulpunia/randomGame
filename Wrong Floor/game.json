@@ -1,12 +1,13 @@
 {
   "title": "Wrong Floor",
-  "tagline": "You leaned on a wall that wasn't there and fell into endless damp yellow rooms. Find the fuses, power the exit and keep heading down, floor by floor, without letting the tall thing that lives here see you.",
+  "tagline": "You leaned on a wall that wasn't there and fell into endless damp yellow rooms. Find the fuses, power the exit and keep heading down, floor by floor, without letting the tall thing that lives here see you. Alone, or with up to three friends.",
   "color": "#d9c25b",
   "ink": "#1d1a0c",
   "tags": [
     "horror",
     "3D",
-    "escape"
+    "escape",
+    "co-op"
   ],
   "order": 7,
   "cover": "cover.jpg",
