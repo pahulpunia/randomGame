@@ -15,7 +15,7 @@ const Input = (() => {
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') taps.push('use');
     if (e.code === 'KeyF') taps.push('light');
     if (e.code === 'KeyG') taps.push('chalk');
-    if (e.code === 'KeyC' || e.code === 'ControlLeft') taps.push('crouch');
+    if (e.code === 'KeyC') taps.push('crouch');
     if (e.code === 'Escape' || e.code === 'KeyP') taps.push('pause');
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   });

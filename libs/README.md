@@ -79,3 +79,5 @@ Screenshots go to `/tmp/pagetest/<view>_<name>.png` (open them with the Read too
 ```sh
 CLAUDE_MODEL="Claude Opus 5.5" CLAUDE_SESSION="https://claude.ai/code/session_..." libs/tools/push.sh "Puzzle Hub: fix Domino Logic" "Puzzle Hub"
 ```
+
+- `shell/`: loading screen + Ctrl+W check added by every build (shell/README.md)

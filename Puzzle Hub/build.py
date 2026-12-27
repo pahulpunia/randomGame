@@ -89,4 +89,10 @@ html = f'''<!DOCTYPE html>
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'index.html')
 os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
 open(out, 'w').write(html)
+# the shared loading screen with a back arrow and the Ctrl+W check (libs/shell; needs node)
+import subprocess
+try:
+    subprocess.run(['node', os.path.join(HERE, '..', 'libs', 'shell', 'shell.mjs'), 'Puzzle Hub', out], check=True, stdout=subprocess.DEVNULL)
+except Exception as e:
+    print('loading screen not added (node libs/shell/shell.mjs failed: %s)' % e)
 print('wrote', out, len(html.encode()) // 1024, 'KB')

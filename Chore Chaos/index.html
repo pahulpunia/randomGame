@@ -48,6 +48,44 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:#1b1530;bor
 </style>
 </head>
 <body>
+<!-- game-shell (libs/shell, added by the build: a loading screen with a back arrow, and the Ctrl+W check) -->
+<style>
+#gs-load{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 38%,#ccad3e,#6b5b20);color:#2b1d4a;font:600 15px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;animation:gs-in .25s .15s both;transition:opacity .3s}
+#gs-load.gs-out{opacity:0;pointer-events:none}
+@keyframes gs-in{from{opacity:0}}
+#gs-back{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:inherit;background:#2b1d4a1f;text-decoration:none;transition:background .15s}
+#gs-back:hover,#gs-back:focus-visible{background:#2b1d4a38;outline:none}
+#gs-load .gs-mid{width:min(340px,76vw);text-align:center}
+#gs-load .gs-name{font-weight:800;font-size:clamp(24px,6vw,40px);letter-spacing:-.01em;margin-bottom:22px;text-wrap:balance}
+#gs-load .gs-bar{height:6px;border-radius:3px;background:#2b1d4a26;overflow:hidden}
+#gs-load .gs-bar i{display:block;height:100%;width:100%;background:#2b1d4a;border-radius:3px;transform-origin:left;transform:scaleX(0)}
+#gs-load .gs-pct{margin-top:10px;font-size:13px;opacity:.7;font-variant-numeric:tabular-nums}
+</style>
+<div id="gs-load" role="progressbar" aria-label="Loading Chore Chaos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+<a id="gs-back" href="../" title="All games" aria-label="Back to all games"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg>
+</a>
+<div class="gs-mid"><div class="gs-name">Chore Chaos</div><div class="gs-bar"><i></i></div><div class="gs-pct">Loading</div></div>
+</div>
+<script>
+// GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
+// it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
+// off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
+window.GameShell=(function(){var M=[0.0631,0.1172,0.1453,0.2513,0.295,0.3383,0.3805,0.4286,0.5264,0.6868,0.8342,0.9469],N=130069,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
+function cap(){return k+1<M.length?M[k+1]:0.97}
+function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
+ bar.style.transform='scaleX('+shown.toFixed(4)+')';var p=Math.round(shown*100);pct.textContent='Loading '+p+'%';el.setAttribute('aria-valuenow',p);requestAnimationFrame(draw)}
+function finish(){if(gone||holds)return;end=1;el.style.pointerEvents='none';setTimeout(function(){el.classList.add('gs-out');setTimeout(function(){gone=1;el.remove()},320)},120)}
+requestAnimationFrame(draw);
+addEventListener('load',function(){loaded=1;finish()});
+['keydown','pointerdown'].forEach(function(e){addEventListener(e,function(){if(gone)armed=1},true)});
+addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a){leaving=1;setTimeout(function(){leaving=0},1500)}},true);
+addEventListener('beforeunload',function(e){if(armed&&guard&&!leaving){e.preventDefault();e.returnValue=''}});
+return{at:function(i){var t=performance.now(),f=M[i],b=(f-f0)*N,dt=t-t0;if(k>=0&&b>200000&&dt>40)rate=rate*0.4+b/dt*0.6;k=i;f0=f;t0=t},
+ hold:function(){holds++;var once=0;return function(){if(once)return;once=1;holds--;if(loaded)finish()}},
+ guard:function(on){guard=on?1:0}}})();
+</script>
+<!-- /game-shell -->
 <canvas id="c"></canvas>
 
 <div id="menu" class="ov">
@@ -99,7 +137,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:#1b1530;bor
 <button id="pauseBtn" class="hide" title="Pause">II</button>
 
 <!-- the game, in this order (libs/tools/build.mjs pastes them into ../index.html) -->
-<script>
+<script>GameShell.at(0)</script><script>
 /* ===== Chore Chaos/src/core.js ===== */
 'use strict';
 /* CHORE CHAOS: a local party game in the style of a "do your chores while your friends wreck the house" game.
@@ -226,7 +264,7 @@ const G = {
 };
 const TURN_LIMIT = 90;
 </script>
-<script>
+<script>GameShell.at(1)</script><script>
 /* ===== Chore Chaos/src/world.js ===== */
 'use strict';
 /* ---------------- the map ---------------- */
@@ -286,7 +324,7 @@ const CHORES = {
 const CAR = { area: 'garage', x: 806, w: 70 };
 const SPAWN = { area: 'up', x: 905 };
 </script>
-<script>
+<script>GameShell.at(2)</script><script>
 /* ===== Chore Chaos/src/hazards.js ===== */
 'use strict';
 /* ---------------- traps ---------------- */
@@ -531,7 +569,7 @@ function visibleHazards() {
   return G.hazards.filter(h => h.area === r.area && h.hx > a + 14 && h.hx < b - 14).sort((p, q) => p.hx - q.hx || p.hy - q.hy);
 }
 </script>
-<script>
+<script>GameShell.at(3)</script><script>
 /* ===== Chore Chaos/src/body.js ===== */
 'use strict';
 /* ---------------- bodies: always-on ragdolls ---------------- */
@@ -620,7 +658,7 @@ function knock(p, kx, pow, h) {
   if (p === G.runner && G.mode === 'play') endTurn({ ko: true, by: h && h.by });
 }
 </script>
-<script>
+<script>GameShell.at(4)</script><script>
 /* ===== Chore Chaos/src/runner.js ===== */
 'use strict';
 /* ---------------- players ---------------- */
@@ -723,7 +761,7 @@ function updateTrapper(p, dt) {
 }
 function puff(p, n) { for (let k = 0; k < n; k++) G.parts.push({ area: p.area, x: p.x + rnd(-10, 10), y: p.y - 4, vx: rnd(-60, 60), vy: rnd(-60, -10), life: .4, max: .4, c: 'rgba(255,255,255,.75)', s: rnd(3, 6), g: -200 }); }
 </script>
-<script>
+<script>GameShell.at(5)</script><script>
 /* ===== Chore Chaos/src/cpu.js ===== */
 'use strict';
 /* ---------------- CPU players ---------------- */
@@ -837,7 +875,7 @@ function botTrapper(p, dt) {
   if (b.seen > sk.react && !busy && !gap && b.trigT <= 0) { b.trigT = .1; if (Math.random() < sk.trig) inp.act = 1; }
 }
 </script>
-<script>
+<script>GameShell.at(6)</script><script>
 /* ===== Chore Chaos/src/flow.js ===== */
 'use strict';
 /* ---------------- turn flow ---------------- */
@@ -987,7 +1025,7 @@ function step(dt) {
   G.shake = Math.max(0, G.shake - dt * 30);
 }
 </script>
-<script>
+<script>GameShell.at(7)</script><script>
 /* ===== Chore Chaos/src/gfx.js ===== */
 'use strict';
 /* ---------------- drawing helpers ---------------- */
@@ -1165,7 +1203,7 @@ function plant(x, y, s = 1) {
 }
 function picture(x, y, w, h, art) { box3(x, y, w, h, .04, '#ffffff', '#eee', '#ddd', 2.5, 2); rr(x + 5, y + 5, w - 10, h - 10, 1, art, null); poly([[x + 6, y + h - 6], [x + w * .35, y + h * .45], [x + w * .55, y + h * .7], [x + w * .75, y + h * .38], [x + w - 6, y + h - 6]], 'rgba(255,255,255,.5)', null); }
 </script>
-<script>
+<script>GameShell.at(8)</script><script>
 /* ===== Chore Chaos/src/areas.js ===== */
 'use strict';
 /* ---------------- the five areas ---------------- */
@@ -1444,7 +1482,7 @@ const FORE = {
   front() { layer(1.18, () => { for (const x of [480, 900, 1300]) for (let k = 0; k < 4; k++) circ(x + k * 22, 318 - (k % 2) * 8, 20, k % 2 ? '#4f9a45' : '#5aa64f', INK, 2); for (let x = -20; x < 1500; x += 120) { circ(x, 300, 7, '#ff8a65', INK, 1.5); circ(x + 14, 304, 6, '#fff176', INK, 1.5); } }); },
 };
 </script>
-<script>
+<script>GameShell.at(9)</script><script>
 /* ===== Chore Chaos/src/hazart.js ===== */
 'use strict';
 /* ---------------- trap art ---------------- */
@@ -1745,7 +1783,7 @@ function drawApple(x, y, s) {
   ctx.restore();
 }
 </script>
-<script>
+<script>GameShell.at(10)</script><script>
 /* ===== Chore Chaos/src/draw.js ===== */
 'use strict';
 /* ---------------- characters, props, markers, HUD ---------------- */
@@ -1990,7 +2028,7 @@ function render() {
   drawHUD(cv.width / hs, cv.height / hs);
 }
 </script>
-<script>
+<script>GameShell.at(11)</script><script>
 /* ===== Chore Chaos/src/ui.js ===== */
 'use strict';
 /* ---------------- menu + UI ---------------- */

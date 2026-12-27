@@ -87,6 +87,8 @@ function build() {
   if (!shell.includes('/*@@GAME@@*/')) throw new Error('src/shell.html is missing the /*@@GAME@@*/ marker');
   const html = shell.replace('/*@@GAME@@*/', () => lib + libNet + js);
   fs.writeFileSync(OUT, html);
+  // the shared loading screen with a back arrow and the Ctrl+W check (libs/shell)
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'libs', 'shell', 'shell.mjs'), 'Grinwells', OUT], { stdio: 'ignore' });
   console.log(`index.html  ${(html.length / 1024).toFixed(1)} KB  (${files.length} modules)`);
   try {
     const gone = require('./tools/voice-lines.js').missing();

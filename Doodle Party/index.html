@@ -307,8 +307,46 @@ canvas.board.editable[data-tool=fill]{cursor:cell}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<!-- game-shell (libs/shell, added by the build: a loading screen with a back arrow, and the Ctrl+W check) -->
+<style>
+#gs-load{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 38%,#c6a026,#685414);color:#1d1b26;font:600 15px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;animation:gs-in .25s .15s both;transition:opacity .3s}
+#gs-load.gs-out{opacity:0;pointer-events:none}
+@keyframes gs-in{from{opacity:0}}
+#gs-back{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:inherit;background:#1d1b261f;text-decoration:none;transition:background .15s}
+#gs-back:hover,#gs-back:focus-visible{background:#1d1b2638;outline:none}
+#gs-load .gs-mid{width:min(340px,76vw);text-align:center}
+#gs-load .gs-name{font-weight:800;font-size:clamp(24px,6vw,40px);letter-spacing:-.01em;margin-bottom:22px;text-wrap:balance}
+#gs-load .gs-bar{height:6px;border-radius:3px;background:#1d1b2626;overflow:hidden}
+#gs-load .gs-bar i{display:block;height:100%;width:100%;background:#1d1b26;border-radius:3px;transform-origin:left;transform:scaleX(0)}
+#gs-load .gs-pct{margin-top:10px;font-size:13px;opacity:.7;font-variant-numeric:tabular-nums}
+</style>
+<div id="gs-load" role="progressbar" aria-label="Loading Doodle Party" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+<a id="gs-back" href="../" title="All games" aria-label="Back to all games"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg>
+</a>
+<div class="gs-mid"><div class="gs-name">Doodle Party</div><div class="gs-bar"><i></i></div><div class="gs-pct">Loading</div></div>
+</div>
 <script>
+// GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
+// it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
+// off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
+window.GameShell=(function(){var M=[0.1443,0.4583,0.4958,0.5992,0.7431,0.8701,0.9997],N=151525,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
+function cap(){return k+1<M.length?M[k+1]:0.97}
+function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
+ bar.style.transform='scaleX('+shown.toFixed(4)+')';var p=Math.round(shown*100);pct.textContent='Loading '+p+'%';el.setAttribute('aria-valuenow',p);requestAnimationFrame(draw)}
+function finish(){if(gone||holds)return;end=1;el.style.pointerEvents='none';setTimeout(function(){el.classList.add('gs-out');setTimeout(function(){gone=1;el.remove()},320)},120)}
+requestAnimationFrame(draw);
+addEventListener('load',function(){loaded=1;finish()});
+['keydown','pointerdown'].forEach(function(e){addEventListener(e,function(){if(gone)armed=1},true)});
+addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a){leaving=1;setTimeout(function(){leaving=0},1500)}},true);
+addEventListener('beforeunload',function(e){if(armed&&guard&&!leaving){e.preventDefault();e.returnValue=''}});
+return{at:function(i){var t=performance.now(),f=M[i],b=(f-f0)*N,dt=t-t0;if(k>=0&&b>200000&&dt>40)rate=rate*0.4+b/dt*0.6;k=i;f0=f;t0=t},
+ hold:function(){holds++;var once=0;return function(){if(once)return;once=1;holds--;if(loaded)finish()}},
+ guard:function(on){guard=on?1:0}}})();
+</script>
+<!-- /game-shell -->
+<div id="app"></div>
+<script>GameShell.at(0)</script><script>
 /* ===== libs/netroom/netroom.js ===== */
 /* NetRoom: free, serverless multiplayer for the games in this repo (one <script> tag, no build step).
 
@@ -357,7 +395,8 @@ canvas.board.editable[data-tool=fill]{cursor:cell}
     probeMax: 4000,                         // ...but no longer than this for a route listed earlier that is still connecting
     search: 12000,                          // while alone in a room, look for it on the other routes this often
     peer: {},                               // options passed to new Peer() (host, port, path, secure... for a custom PeerJS server)
-    peerLib: [here + 'peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
+    // the copy next to this file (pasted into a built page, that's the repo's copy as seen from a game folder), then CDNs
+    peerLib: [here ? here + 'peerjs.min.js' : '../libs/netroom/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
     ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }],   // for WebRTC links
     hostTimeout: 11000,                     // a player silent this long no longer counts as present (so can't be host)
     tick: 2500                              // how often everyone says hello and the host re-sends the state
@@ -930,8 +969,12 @@ canvas.board.editable[data-tool=fill]{cursor:cell}
   function picker(room, o = {}) {
     const sel = document.createElement('select');
     sel.className = o.className || 'netroom-picker'; sel.title = o.title || 'How to connect (Auto picks one that works)';
+    let shown = '';
     const fill = () => {
       const net = room && room.net, cur = net ? net.route : null, auto = !(net ? net.forced() : preferred());
+      const key = [auto, cur, net ? net.forced() : preferred(), ...routeOrder().map(r => r.name)].join('|');
+      if (key === shown) return;           // unchanged: leave the options alone (an open drop-down stays open)
+      shown = key;
       const opt = (v, t) => { const e = document.createElement('option'); e.value = v; e.textContent = t; return e; };
       sel.replaceChildren(opt('auto', 'Auto' + (auto && cur ? ' (' + cur + ')' : '')),
         ...routeOrder().filter(r => LINKS[r.type]).map(r => opt(r.name, r.name + (!auto && cur === r.name ? ' \u2713' : ''))));
@@ -1098,12 +1141,14 @@ canvas.board.editable[data-tool=fill]{cursor:cell}
     };
   }
 
-  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng, MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
+  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng,
+    myId: (app = 'randomgame') => myId(app),   // this tab's player id for an app (kept across reloads)
+    MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
   root.NetRoom = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>
+<script>GameShell.at(1)</script><script>
 /* ===== Doodle Party/src/words.js ===== */
 /* Doodle Party word lists. WORDS: things to draw in Guess the Doodle. IDEAS: starter sentences for Doodle Telephone. */
 window.WORDS = (
@@ -1198,7 +1243,7 @@ window.IDEAS = [
   'A detective looking for his own glasses'
 ];
 </script>
-<script>
+<script>GameShell.at(2)</script><script>
 /* ===== Doodle Party/src/board.js ===== */
 /* Doodle Party: the drawing board shared by both games.
    Every drawing is a list of small "ops" on a fixed 800x600 canvas, so it looks the same on every screen
@@ -1491,7 +1536,7 @@ window.IDEAS = [
   window.Doodle = { Board, toolbar, visible, PALETTE, SIZES, W, H };
 })();
 </script>
-<script>
+<script>GameShell.at(3)</script><script>
 /* ===== Doodle Party/src/app.js ===== */
 /* Doodle Party: room, lobby and the pieces both games share.
    One NetRoom session per room. The host picks a game in the lobby; its state carries `mode` ('guess' or
@@ -1822,7 +1867,7 @@ const ICONS = {
   dice: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>'
 };
 </script>
-<script>
+<script>GameShell.at(4)</script><script>
 /* ===== Doodle Party/src/guess.js ===== */
 /* Guess the Doodle: players take turns drawing a secret word; everyone else guesses in the chat.
    Game logic (init/reduce/advance/join) runs on the host only. Strokes don't go through the state: the artist
@@ -2159,7 +2204,7 @@ const ICONS = {
   MODES.guess = Guess;
 })();
 </script>
-<script>
+<script>GameShell.at(5)</script><script>
 /* ===== Doodle Party/src/phone.js ===== */
 /* Doodle Telephone: everyone writes a sentence, then the "books" go round: draw the sentence you get,
    describe the drawing you get, and so on. At the end the host flips through every book for everyone.
@@ -2520,6 +2565,6 @@ const ICONS = {
   MODES.phone = Phone;
 })();
 </script>
-<script>App.boot();</script>
+<script>GameShell.at(6)</script><script>App.boot();</script>
 </body>
 </html>

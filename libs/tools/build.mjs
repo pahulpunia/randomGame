@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addShell } from '../shell/shell.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MIME = {
@@ -238,8 +239,12 @@ export function build(game, o = {}) {
   html = /^\s*<!doctype[^>]*>/i.test(html) ? html.replace(/^(\s*<!doctype[^>]*>)\r?\n?/i, `$1\n${banner}\n`) : banner + '\n' + html;
   if (report.assets.length) {
     const tag = '<script>window.ASSETS = ' + JSON.stringify(assets).replace(/<\//g, '<\\/') + ';</script>';
-    html = /<head[^>]*>/i.test(html) ? html.replace(/(<head[^>]*>)/i, `$1\n${tag}`) : html.replace(/(<script)/i, `${tag}\n$1`);
+    // at the start of <body> (after the loading screen, libs/shell), unless a script in <head> could need it
+    const head = (html.match(/<head[^>]*>([\s\S]*?)<\/head>/i) || [, ''])[1];
+    if (/<body[^>]*>/i.test(html) && !/<script/i.test(head)) html = html.replace(/<body[^>]*>/i, m => `${m}\n${tag}`);
+    else html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => `${m}\n${tag}`) : html.replace(/<script/i, m => `${tag}\n${m}`);
   }
+  html = addShell(html, gameDir);   // loading screen with a back arrow, Ctrl+W guard (libs/shell)
   report.kept = [...new Set(report.kept)];
   report.embedded = [...new Set(report.embedded)];
   return { html, out, page, inputs: [...inputs], report };
