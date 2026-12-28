@@ -6,6 +6,15 @@
 <title>Random Games</title>
 <meta name="description" content="A shelf of small browser games. Pick one and play.">
 <meta name="theme-color" content="#101114">
+<script>
+// Theme before the first paint (Settings → Theme; same key as the settings code at the bottom)
+(function () { try {
+  var s = JSON.parse(localStorage.getItem('rg-home-settings') || '{}') || {};
+  var t = s.theme === 'light' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  if (t === 'light') document.querySelector('meta[name=theme-color]').content = '#f3f4f7';
+} catch (e) {} })();
+</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -32,14 +41,23 @@
                                  // the game folder), so the game still finds them when opened from the zip.
                                  // false hides the button.
     }
+  The gear button opens Settings (theme, preview clips, NEW badges, and Online play: a test of every NetRoom
+  route from this network, and the route every game uses on this device). The person button is the account
+  (libs/account: one Firebase sign-in for every page on this site). Test: node assets/test.mjs
 */
 :root{
-  --bg:#101114;
-  --panel:#17191e;
-  --line:#2a2d35;
-  --fg:#eef0f3;
-  --muted:#8b919c;
-  --accent:#ffd34d;
+  --bg:#101114; --panel:#17191e; --panel2:#1d2026; --line:#2a2d35; --line2:#3a3e48;
+  --fg:#eef0f3; --fg2:#c4c8d0; --muted:#8b919c; --accent:#ffd34d; --focus:#ffd34d;
+  --btn:#22252c; --btn-h:#2b2f37; --tile:#2a2d35; --skel1:#1c1f25; --skel2:#252830;
+  --ok:#3dd68c; --bad:#ff6b6e; --shadow:rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+:root[data-theme=light]{
+  --bg:#f3f4f7; --panel:#ffffff; --panel2:#f6f7f9; --line:#e0e3e9; --line2:#c9ced8;
+  --fg:#16181d; --fg2:#3b404a; --muted:#646a76; --accent:#ffd34d; --focus:#2563eb;
+  --btn:#eef0f4; --btn-h:#e2e5eb; --tile:#cfd3db; --skel1:#e7e9ee; --skel2:#f3f4f7;
+  --ok:#178a50; --bad:#d23c40; --shadow:rgba(20,24,33,.22);
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -49,7 +67,7 @@ body{min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:36px}
 .brand{display:flex;align-items:center;gap:16px}
 .logo{width:52px;height:52px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;transform:rotate(-6deg)}
-.logo i{border-radius:3px;background:var(--line)}
+.logo i{border-radius:3px;background:var(--tile)}
 .logo i:nth-child(1),.logo i:nth-child(5),.logo i:nth-child(9){background:var(--accent)}
 .logo i:nth-child(3){background:#e5484d}
 .logo i:nth-child(7){background:#4f8ef7}
@@ -68,7 +86,7 @@ h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1;letter-spacing:-.03em;f
 .slot:hover,.slot:focus-within{transform:translateY(-4px)}
 .card{position:relative;flex:1;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--panel);border:1px solid var(--line);color:inherit;text-decoration:none;transition:border-color .18s ease,box-shadow .18s ease;outline:none}
 .slot:hover .card,.card:focus-visible{border-color:color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--c) 60%,transparent)}
-.card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.card:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 
 .cover{position:relative;aspect-ratio:16/9;background:var(--c);color:var(--ink);overflow:hidden;display:flex;align-items:flex-end;padding:18px}
 .cover::before{content:"";position:absolute;inset:0;background:
@@ -84,24 +102,134 @@ h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1;letter-spacing:-.03em;f
 .card:hover .play,.card:focus-visible .play{opacity:1;transform:none}
 
 .meta{padding:14px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
-.tagline{margin:0;color:#c4c8d0;font-size:14.5px;line-height:1.45}
+.tagline{margin:0;color:var(--fg2);font-size:14.5px;line-height:1.45}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
 .slot.has-dl .meta{padding-bottom:62px}
-.dl{position:absolute;right:14px;bottom:14px;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13.5px;font-weight:600;color:var(--fg);background:#22252c;border:1px solid var(--line);border-radius:999px;padding:7px 13px 7px 11px;cursor:pointer;transition:background .15s,border-color .15s}
-.dl:hover{background:#2b2f37;border-color:#3a3e48}
-.dl:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dl{position:absolute;right:14px;bottom:14px;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13.5px;font-weight:600;color:var(--fg);background:var(--btn);border:1px solid var(--line);border-radius:999px;padding:7px 13px 7px 11px;cursor:pointer;transition:background .15s,border-color .15s}
+.dl:hover{background:var(--btn-h);border-color:var(--line2)}
+.dl:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .dl[disabled]{cursor:progress;opacity:.8}
-.dl.err{border-color:#e5484d;color:#ffb3b5}
+.dl.err{border-color:var(--bad);color:var(--bad)}
 .new{position:absolute;top:14px;left:14px;z-index:1;font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--accent);color:#111;border-radius:6px;padding:3px 7px}
 
-.skel .cover{background:linear-gradient(90deg,#1c1f25 0%,#252830 50%,#1c1f25 100%);background-size:200% 100%;animation:sh 1.2s linear infinite}
-.skel .meta div{height:12px;border-radius:6px;background:#1f2228;margin:4px 0}
+.skel .cover{background:linear-gradient(90deg,var(--skel1) 0%,var(--skel2) 50%,var(--skel1) 100%);background-size:200% 100%;animation:sh 1.2s linear infinite}
+.skel .meta div{height:12px;border-radius:6px;background:var(--skel1);margin:4px 0}
 @keyframes sh{to{background-position:-200% 0}}
 
 .empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:48px 0}
 footer{margin-top:48px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 footer a{color:inherit}
+footer .links{display:flex;gap:18px;flex-wrap:wrap}
+
+/* ---- header buttons ---- */
+.tools{display:flex;align-items:center;gap:10px}
+.iconbtn{flex:none;width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--fg);cursor:pointer;transition:background .15s,border-color .15s}
+.iconbtn:hover{background:var(--btn-h);border-color:var(--line2)}
+.iconbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.iconbtn svg{width:20px;height:20px}
+.iconbtn.sm{width:34px;height:34px;background:transparent;border-color:transparent}
+.iconbtn.sm:hover{background:var(--btn)}
+.iconbtn.signed{border-color:transparent;background:transparent}
+.av{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--avc,#4f8ef7);color:#fff;font-weight:800;font-size:16px;line-height:1;box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
+.av.big{width:54px;height:54px;flex:none;font-size:23px}
+
+/* ---- settings / account panels ---- */
+html:has(dialog[open]){overflow:hidden}
+dialog.sheet{width:min(460px,calc(100vw - 32px));max-height:min(760px,calc(100vh - 48px));padding:0;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--fg);box-shadow:0 30px 80px -20px var(--shadow)}
+dialog.sheet[open]{display:flex;flex-direction:column;animation:pop .16s ease-out}
+dialog.sheet::backdrop{background:rgba(5,6,9,.55)}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 14px 6px 22px}
+.sheet-head h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.015em}
+.sheet-body{padding:4px 22px 22px;overflow:auto;overscroll-behavior:contain}
+@media (max-width:640px){
+  dialog.sheet{width:100vw;max-width:100vw;max-height:88vh;margin:auto 0 0;border-radius:20px 20px 0 0;border-bottom:0}
+  dialog.sheet[open]{animation:up .2s ease-out}
+  .sheet-body{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}}
+}
+.sec{padding:16px 0;border-top:1px solid var(--line)}
+.sec:first-child{border-top:0;padding-top:6px}
+.sec h3{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;min-height:46px;padding:3px 0;font-size:15px}
+label.row{cursor:pointer}
+.hint{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.45}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg label svg{width:15px;height:15px}
+.seg input:checked+label{background:var(--btn-h);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.seg input:focus-visible+label{outline:2px solid var(--focus);outline-offset:1px}
+.sw{position:relative;flex:none;width:44px;height:26px}
+.sw input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:999px;background:var(--line2);transition:background .15s;pointer-events:none}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.sw input:checked+i{background:#30a46c}
+.sw input:checked+i::after{transform:translateX(18px)}
+.sw input:focus-visible+i{outline:2px solid var(--focus);outline-offset:2px}
+
+.routes{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.rt{position:relative;display:grid;grid-template-columns:18px auto 1fr auto;align-items:center;gap:10px;padding:10px 13px;border-top:1px solid var(--line);cursor:pointer;font-size:14.5px}
+.rt:first-child{border-top:0}
+.rt:hover{background:var(--panel2)}
+.rt input{position:absolute;opacity:0;pointer-events:none}
+.rt-dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center}
+.rt input:checked+.rt-dot{border-color:var(--focus)}
+.rt input:checked+.rt-dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--focus)}
+.rt input:focus-visible+.rt-dot{outline:2px solid var(--focus);outline-offset:2px}
+.rt-name{font-weight:600;white-space:nowrap}
+.rt-kind{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-res{justify-self:end;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rt-res svg{width:14px;height:14px}
+.rt-res.ok{color:var(--ok)} .rt-res.bad{color:var(--bad)} .rt-res.wait{color:var(--muted)}
+.netbar{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.netsum{font-size:13.5px;color:var(--muted)}
+.netsum.ok{color:var(--ok)} .netsum.bad{color:var(--bad)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:14px;font-weight:600;color:var(--fg);background:var(--btn);border:1px solid var(--line2);border-radius:999px;padding:9px 16px;cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--btn-h)}
+.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn[disabled]{opacity:.65;cursor:progress}
+.btn svg{width:17px;height:17px}
+.btn.primary{background:var(--fg);color:var(--bg);border-color:transparent}
+.btn.primary:hover{opacity:.9}
+.btn.danger{background:#d6363c;color:#fff;border-color:transparent}
+.link{all:unset;cursor:pointer;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.link:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+.link.danger{color:var(--bad);font-size:13.5px}
+
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px;margin:4px 0 16px}
+.tabs button{all:unset;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+.tabs button svg{width:16px;height:16px}
+.tabs button.on{background:var(--btn-h);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.form{display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.field input{font:inherit;font-size:16px;font-weight:400;color:var(--fg);background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:11px 13px;outline:none;min-width:0}
+.field input:focus{border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 25%,transparent)}
+.form .btn{align-self:flex-start}
+.err,.okmsg{margin:0;font-size:13.5px;line-height:1.4}
+.okmsg{margin:0 0 12px}
+.err{color:var(--bad)} .okmsg{color:var(--ok)}
+.err:empty,.okmsg:empty{display:none}
+.me{display:flex;align-items:center;gap:14px;margin:6px 0 18px}
+.me-name{font-size:21px;font-weight:800;letter-spacing:-.015em;word-break:break-all}
+.me .hint{margin:2px 0 0}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.subform{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+.subform .field input{background:var(--panel)}
+.danger-zone{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.acc-msg{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 0 18px;color:var(--muted);text-align:center;font-size:15px}
+.acc-msg svg{width:40px;height:40px;opacity:.55}
+.acc-msg p{margin:0}
+
+@media (max-width:640px){
+  .wrap{padding-top:36px}
+  header{align-items:stretch}
+  .tools{width:100%}
+  .search{flex:1;min-width:0}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -115,10 +243,16 @@ footer a{color:inherit}
         <p class="sub">Pick one and play. <span class="count" id="count"></span></p>
       </div>
     </div>
-    <label class="search"><!-- icons on this page: libs/icons (Tabler: search, filled player-play, download) -->
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
-      <input id="q" type="search" placeholder="Find a game" autocomplete="off" aria-label="Find a game">
-    </label>
+    <div class="tools">
+      <label class="search"><!-- icons on this page: libs/icons (Tabler: search, settings, user, x, filled player-play, download, ...) -->
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+        <input id="q" type="search" placeholder="Find a game" autocomplete="off" aria-label="Find a game">
+      </label>
+      <button class="iconbtn" id="setBtn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg>
+      </button>
+      <button class="iconbtn" id="accBtn" type="button" aria-label="Account" title="Account" aria-haspopup="dialog"></button>
+    </div>
   </header>
 
   <main class="grid" id="grid" aria-live="polite">
@@ -128,9 +262,50 @@ footer a{color:inherit}
 
   <footer>
     <span id="status"></span>
-    <a id="src" href="#" target="_blank" rel="noopener">Source on GitHub</a>
+    <span class="links">
+      <button class="link" id="netLink" type="button">Check online play</button>
+      <a id="src" href="#" target="_blank" rel="noopener">Source on GitHub</a>
+    </span>
   </footer>
 </div>
+
+<dialog class="sheet" id="setDlg" aria-labelledby="setTitle">
+  <div class="sheet-head"><h2 id="setTitle">Settings</h2><button class="iconbtn sm" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
+  <div class="sheet-body">
+    <section class="sec">
+      <h3>Home screen</h3>
+      <div class="row"><span id="thL">Theme</span>
+        <div class="seg" role="radiogroup" aria-labelledby="thL">
+          <input type="radio" name="theme" id="th-dark" value="dark"><label for="th-dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></svg>Dark</label>
+          <input type="radio" name="theme" id="th-light" value="light"><label for="th-light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>Light</label>
+          <input type="radio" name="theme" id="th-auto" value="auto"><label for="th-auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10"/><path d="M7 20h10"/><path d="M9 16v4"/><path d="M15 16v4"/></svg>Auto</label>
+        </div>
+      </div>
+      <div class="row"><span id="clL">Preview clips</span>
+        <div class="seg" role="radiogroup" aria-labelledby="clL">
+          <input type="radio" name="clips" id="cl-auto" value="auto"><label for="cl-auto">Play</label>
+          <input type="radio" name="clips" id="cl-hover" value="hover"><label for="cl-hover">On hover</label>
+          <input type="radio" name="clips" id="cl-off" value="off"><label for="cl-off">Off</label>
+        </div>
+      </div>
+      <label class="row" for="badges"><span>Mark new games</span><span class="sw"><input type="checkbox" id="badges" role="switch"><i></i></span></label>
+    </section>
+    <section class="sec" id="netSec">
+      <h3>Online play</h3>
+      <p class="hint">How multiplayer games connect. Your pick is used by every game on this device.</p>
+      <div class="routes" id="routes" role="radiogroup" aria-label="Connection"><p class="hint" style="margin:12px">Loading…</p></div>
+      <div class="netbar">
+        <button class="btn" id="netTest" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg><span>Test connections</span></button>
+        <span class="netsum" id="netSum" aria-live="polite"></span>
+      </div>
+    </section>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="accDlg" aria-labelledby="accTitle">
+  <div class="sheet-head"><h2 id="accTitle">Account</h2><button class="iconbtn sm" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
+  <div class="sheet-body" id="accBody" aria-live="polite"></div>
+</dialog>
 
 <script>
 (() => {
@@ -167,6 +342,18 @@ footer a{color:inherit}
     get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   };
+
+  // ---- Settings (the gear button; saved on this device only)
+  const SET_KEY = 'rg-home-settings';
+  const S = Object.assign({ theme: 'dark', clips: 'auto', badges: true }, store.get(SET_KEY) || {});
+  const saveSettings = () => store.set(SET_KEY, S);
+  const lightMQ = matchMedia('(prefers-color-scheme: light)');
+  function applyTheme(){
+    const t = S.theme === 'light' || (S.theme === 'auto' && lightMQ.matches) ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f3f4f7' : '#101114';
+  }
+  if (lightMQ.addEventListener) lightMQ.addEventListener('change', () => { if (S.theme === 'auto') applyTheme(); });
 
   const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
   const pretty = name => name.replace(/[-_]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\s+/g,' ').trim()
@@ -286,17 +473,18 @@ footer a{color:inherit}
     }
     $grid.innerHTML = list.map(g => {
       const pat = PATTERNS[hash(g.folder) % PATTERNS.length];
-      const isNew = !firstVisit && !seen.has(g.folder);
+      const isNew = S.badges && !firstVisit && !seen.has(g.folder);
+      const clips = S.clips === 'off' || saveData ? [] : g.previews;
       return `
       <div class="slot${g.download.length ? ' has-dl' : ''}">
       <a class="card" href="${folderUrl(g.folder)}" style="--c:${esc(g.color)};--ink:${esc(g.ink)}">
         ${isNew ? '<span class="new">NEW</span>' : ''}
         <div class="cover">
-          ${g.cover || g.previews.length ? '' : `<div class="pat" style="--pat:${pat};color:${esc(g.ink)}"></div>`}
+          ${g.cover || clips.length ? '' : `<div class="pat" style="--pat:${pat};color:${esc(g.ink)}"></div>`}
           ${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-          ${g.previews.length ? `<video data-clips="${esc(JSON.stringify(g.previews))}" muted ${g.previews.length === 1 ? 'loop' : ''} playsinline preload="none" aria-hidden="true"></video>` : ''}
-          ${g.cover || g.previews.length ? '<div class="shade"></div>' : ''}
-          <div class="big" ${g.cover || g.previews.length ? 'style="color:#fff"' : ''}>${esc(g.title)}</div>
+          ${clips.length ? `<video data-clips="${esc(JSON.stringify(clips))}" muted ${clips.length === 1 ? 'loop' : ''} playsinline preload="none" aria-hidden="true"></video>` : ''}
+          ${g.cover || clips.length ? '<div class="shade"></div>' : ''}
+          <div class="big" ${g.cover || clips.length ? 'style="color:#fff"' : ''}>${esc(g.title)}</div>
           <div class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"/></svg></div>
         </div>
         <div class="meta">
@@ -319,7 +507,7 @@ footer a{color:inherit}
   // Data-saver visitors keep the still cover.
   const saveData = navigator.connection && navigator.connection.saveData;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let autoplayOK = !reduced;
+  let autoplayOK = !reduced && S.clips === 'auto';
   // Clips play in a shuffled order that never repeats the same clip twice in a row
   function nextClip(v){
     if (!v._queue || !v._queue.length) {
@@ -358,6 +546,7 @@ footer a{color:inherit}
   }, { threshold: 0.25 }) : null;
   function watchVideos(){
     onScreen.clear();
+    if (io) io.disconnect();   // the old cards are gone
     $grid.querySelectorAll('video[data-clips]').forEach(v => {
       if (saveData) { v.remove(); return; }
       const card = v.closest('.card');
@@ -370,7 +559,7 @@ footer a{color:inherit}
   }
   // After the first interaction most browsers allow playback: start everything that's on screen
   const unlock = () => {
-    if (reduced) return;
+    if (reduced || S.clips !== 'auto') return;
     autoplayOK = true; onScreen.forEach(tryPlay);
     removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock);
   };
@@ -499,7 +688,237 @@ footer a{color:inherit}
       $status.textContent = cached ? 'Showing the saved list (couldn’t reach GitHub just now).' : 'Couldn’t reach GitHub, showing the built-in list.';
     }
   }
-  load();
+  // ---- Panels: small helpers
+  const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const ICON = {   // libs/icons (Tabler)
+    user: icon('<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/>'),
+    check: icon('<path d="M5 12l5 5l10 -10"/>'),
+    login: icon('<path d="M15 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M21 12h-13l3 -3"/><path d="M11 15l-3 -3"/>'),
+    userPlus: icon('<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/>'),
+    logout: icon('<path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/>'),
+    key: icon('<path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0"/><path d="M15 9h.01"/>'),
+    trash: icon('<path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>')
+  };
+  const scripts = {};
+  function loadScript(src){
+    return scripts[src] || (scripts[src] = new Promise((res, rej) => {
+      const el = document.createElement('script'); el.src = src;
+      el.onload = () => res();
+      el.onerror = () => { delete scripts[src]; el.remove(); rej(new Error('Could not load ' + src)); };
+      document.head.appendChild(el);
+    }));
+  }
+  function openSheet(d){ if (d.open) return; if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+  function closeSheet(d){ if (d.close) d.close(); else d.removeAttribute('open'); }
+  document.querySelectorAll('dialog.sheet').forEach(d => {
+    let down = null;   // a click that starts in a text box and ends on the backdrop doesn't close it
+    d.addEventListener('pointerdown', e => { down = e.target; });
+    d.addEventListener('click', e => { if (e.target.closest('[data-close]') || (e.target === d && down === d)) closeSheet(d); });
+  });
+
+  // ---- Online play: test every NetRoom route from this network, and pick the one every game uses here
+  const Net = (() => {
+    const KIND = { mqtt: 'relay', nostr: 'relay', peer: 'direct', torrent: 'direct' };
+    const $routes = document.getElementById('routes'), $sum = document.getElementById('netSum'), $btn = document.getElementById('netTest');
+    let lib = null, results = {}, testing = false;
+    const load = () => lib ? Promise.resolve(lib) : loadScript('libs/netroom/netroom.js').then(() => (lib = window.NetRoom));
+    function paint(){
+      const cur = lib.preferred() || 'auto', list = lib.routes();
+      const tested = list.every(r => results[r.name] && !results[r.name].wait);
+      const firstOk = list.find(r => results[r.name] && results[r.name].ok);
+      const res = r => {
+        const x = results[r.name];
+        if (!x) return ['', ''];
+        if (x.wait) return ['wait', 'testing…'];
+        return x.ok ? ['ok', ICON.check + x.ms + ' ms'] : ['bad', esc(x.why)];
+      };
+      const row = (value, name, kind, [cls, html]) => `<label class="rt"><input type="radio" name="route" value="${esc(value)}"${cur === value ? ' checked' : ''}><span class="rt-dot" aria-hidden="true"></span><span class="rt-name">${esc(name)}</span><span class="rt-kind">${esc(kind)}</span><span class="rt-res ${cls}">${html}</span></label>`;
+      const auto = testing ? ['wait', 'testing…'] : !tested ? ['', ''] : firstOk ? ['ok', 'uses ' + esc(firstOk.name)] : ['bad', 'nothing works'];
+      $routes.innerHTML = row('auto', 'Auto', 'the first one that works', auto) + list.map(r => row(r.name, r.name, KIND[r.type] || r.type, res(r))).join('');
+    }
+    function show(){
+      load().then(paint, () => { $routes.innerHTML = '<p class="hint" style="margin:12px">Couldn’t load the list of connections. Check your internet.</p>'; });
+    }
+    function choose(v){ if (lib) { lib.prefer(v); paint(); } }
+    // Like libs/netroom/check.html: open each route on a throwaway room and time it until it's ready (10 s each, all at once)
+    async function test(){
+      if (testing) return;
+      try { await load(); } catch (e) { show(); return; }
+      testing = true; results = {};
+      const list = lib.routes();
+      list.forEach(r => { results[r.name] = { wait: true }; });
+      $btn.disabled = true; $sum.className = 'netsum'; $sum.textContent = 'Testing…'; paint();
+      const topic = 'netroom-check/v1/' + lib.randId(10);
+      await Promise.all(list.map(r => new Promise(done => {
+        const t0 = performance.now(); let link = null, over = false;
+        const finish = (ok, why) => {
+          if (over) return; over = true; clearTimeout(timer);
+          try { link && link.close(); } catch (e) {}
+          results[r.name] = { ok, why, ms: Math.round(performance.now() - t0) };
+          paint(); done();
+        };
+        const timer = setTimeout(() => finish(false, 'no answer'), 10000);
+        const check = () => { if (!link) return; if (link.ready) finish(true); else if (link.failed) finish(false, 'blocked'); };
+        try { link = lib.LINKS[r.type](r, { topic, hub: 'nrcheck-' + lib.randId(12), onMsg(){}, onChange: check }); check(); }
+        catch (e) { finish(false, 'not supported'); }
+      })));
+      testing = false; $btn.disabled = false;
+      const good = list.filter(r => results[r.name].ok).sort((a, b) => results[a.name].ms - results[b.name].ms);
+      $sum.className = 'netsum ' + (good.length ? 'ok' : 'bad');
+      $sum.textContent = good.length ? `${good.length} of ${list.length} work here. Fastest: ${good[0].name}.` : 'Nothing got through from this network. Try another one, or mobile data.';
+      paint();
+    }
+    $btn.addEventListener('click', test);
+    return { show, choose, test };
+  })();
+
+  // ---- Settings panel
+  const $setDlg = document.getElementById('setDlg');
+  function openSettings(){
+    for (const [n, v] of [['theme', S.theme], ['clips', S.clips]]) { const el = $setDlg.querySelector(`input[name="${n}"][value="${v}"]`); if (el) el.checked = true; }
+    document.getElementById('badges').checked = !!S.badges;
+    openSheet($setDlg);
+    Net.show();
+  }
+  document.getElementById('setBtn').addEventListener('click', openSettings);
+  $setDlg.addEventListener('change', e => {
+    const t = e.target;
+    if (t.name === 'theme') { S.theme = t.value; saveSettings(); applyTheme(); }
+    else if (t.name === 'clips') { S.clips = t.value; saveSettings(); autoplayOK = !reduced && S.clips === 'auto'; if (games.length) render(); }
+    else if (t.id === 'badges') { S.badges = t.checked; saveSettings(); if (games.length) render(); }
+    else if (t.name === 'route') Net.choose(t.value);
+  });
+  document.getElementById('netLink').addEventListener('click', () => {
+    openSettings();
+    document.getElementById('netSec').scrollIntoView({ block: 'start' });
+    Net.test();
+  });
+
+  // ---- Account (libs/account: one Firebase sign-in shared by every page on this site)
+  const Acc = (() => {
+    const $btn = document.getElementById('accBtn'), $dlg = document.getElementById('accDlg'), $body = document.getElementById('accBody');
+    let lib = null, status = 'idle', lastErr = '', tab = 'in', panel = '', note = '', busy = false;
+    const cachedUser = () => { try { const v = JSON.parse(localStorage.getItem('rg-account')); return v && v.uid && v.name ? v : null; } catch (e) { return null; } };
+    const avatar = (u, big) => `<span class="av${big ? ' big' : ''}" style="--avc:${PALETTE[hash(u.uid) % PALETTE.length]}" aria-hidden="true">${esc((u.name[0] || '?').toUpperCase())}</span>`;
+    function paintButton(u){
+      $btn.classList.toggle('signed', !!u);
+      $btn.innerHTML = u ? avatar(u) : ICON.user;
+      $btn.title = u ? u.name : 'Account';
+      $btn.setAttribute('aria-label', u ? 'Account: ' + u.name : 'Account');
+    }
+    function getLib(){
+      if (lib) return Promise.resolve(lib);
+      return loadScript('libs/account/config.js').then(() => loadScript('libs/account/account.js')).then(() => {
+        lib = window.RGAccount;
+        lib.onChange(u => { paintButton(u); if ($dlg.open && !busy) { panel = ''; render(); } });
+        return lib;
+      });
+    }
+    const field = (label, name, type, ac, extra = '') =>
+      `<label class="field"><span>${label}</span><input name="${name}" type="${type}" autocomplete="${ac}" ${extra} required></label>`;
+    const msg = (html) => `<div class="acc-msg">${html}</div>`;
+    function render(){
+      if (!lib) { $body.innerHTML = msg('<p>Loading…</p>'); return; }
+      if (!lib.configured()) { $body.innerHTML = msg(ICON.user + '<p>Accounts are coming soon.</p>'); return; }
+      if (status === 'connecting') { $body.innerHTML = msg('<p>Connecting…</p>'); return; }
+      if (status === 'error') { $body.innerHTML = msg(`<p class="err">${esc(lastErr)}</p><button class="btn" type="button" data-act="retry">Try again</button>`); return; }
+      const u = lib.current();
+      if (u) {
+        $body.innerHTML = `
+          <div class="me">${avatar(u, true)}<div><div class="me-name">${esc(u.name)}</div><p class="hint">Signed in on this device</p></div></div>
+          <p class="okmsg" role="status">${esc(note)}</p>
+          <div class="acts">
+            <button class="btn" type="button" data-act="pass">${ICON.key}<span>Change password</span></button>
+            <button class="btn" type="button" data-act="out">${ICON.logout}<span>Sign out</span></button>
+          </div>
+          ${panel === 'pass' ? `<form class="form subform" data-form="pass">
+            <input type="text" name="username" autocomplete="username" value="${esc(u.name)}" hidden>
+            ${field('Current password', 'old', 'password', 'current-password')}
+            ${field('New password', 'pass', 'password', 'new-password', 'minlength="6"')}
+            ${field('New password again', 'pass2', 'password', 'new-password', 'minlength="6"')}
+            <p class="err" role="alert"></p>
+            <button class="btn primary" type="submit"><span>Save new password</span></button>
+          </form>` : ''}
+          <div class="danger-zone">${panel === 'delete' ? `<form class="form" data-form="delete">
+            <p class="hint" style="margin:0">Deleting your account can’t be undone.</p>
+            <input type="text" name="username" autocomplete="username" value="${esc(u.name)}" hidden>
+            ${field('Password', 'pass', 'password', 'current-password')}
+            <p class="err" role="alert"></p>
+            <div class="acts"><button class="btn danger" type="submit">${ICON.trash}<span>Delete my account</span></button><button class="btn" type="button" data-act="cancel">Cancel</button></div>
+          </form>` : '<button class="link danger" type="button" data-act="delete">Delete account</button>'}</div>`;
+      } else {
+        const up = tab === 'up';
+        $body.innerHTML = `
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" data-tab="in">${ICON.login}<span>Sign in</span></button>
+            <button type="button" role="tab" aria-selected="${up}" class="${up ? 'on' : ''}" data-tab="up">${ICON.userPlus}<span>Create account</span></button>
+          </div>
+          <p class="okmsg" role="status">${esc(note)}</p>
+          <form class="form" data-form="${up ? 'up' : 'in'}">
+            ${field('Username', 'user', 'text', 'username', 'autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16"')}
+            ${field('Password', 'pass', 'password', up ? 'new-password' : 'current-password', up ? 'minlength="6"' : '')}
+            ${up ? field('Password again', 'pass2', 'password', 'new-password', 'minlength="6"') : ''}
+            <p class="err" role="alert"></p>
+            <button class="btn primary" type="submit">${up ? ICON.userPlus + '<span>Create account</span>' : ICON.login + '<span>Sign in</span>'}</button>
+            ${up ? '<p class="hint" style="margin:0">3–16 letters, numbers or _. A forgotten password can’t be reset, so keep it somewhere safe.</p>' : ''}
+          </form>`;
+      }
+    }
+    function open(){
+      note = ''; panel = '';
+      openSheet($dlg); render();
+      getLib().then(l => {
+        if (!l.configured() || status === 'ready') { render(); return; }
+        status = 'connecting'; render();
+        return l.ready().then(() => { status = 'ready'; render(); }, err => { status = 'error'; lastErr = l.niceError(err); render(); });
+      }, () => { $body.innerHTML = msg('<p class="err">Can’t reach the account server. Check your internet.</p><button class="btn" type="button" data-act="retry">Try again</button>'); });
+    }
+    $body.addEventListener('click', async e => {
+      const t = e.target.closest('[data-tab],[data-act]');
+      if (!t || busy) return;
+      if (t.dataset.tab) { tab = t.dataset.tab; note = ''; render(); const f = $body.querySelector('input[name=user]'); if (f) f.focus(); return; }
+      const act = t.dataset.act;
+      if (act === 'retry') { status = 'idle'; open(); return; }
+      if (act === 'pass' || act === 'delete') {
+        panel = panel === act ? '' : act; note = ''; render();
+        const f = $body.querySelector(`form[data-form="${act}"] input:not([hidden])`); if (f) f.focus();
+        return;
+      }
+      if (act === 'cancel') { panel = ''; render(); return; }
+      if (act === 'out') {
+        busy = true; t.disabled = true;
+        try { await lib.signOut(); } catch (err) {}
+        busy = false; panel = ''; note = ''; tab = 'in'; render();
+      }
+    });
+    $body.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (busy) return;
+      const f = e.target, kind = f.dataset.form, btn = f.querySelector('button[type=submit]'), $err = f.querySelector('.err');
+      const v = n => (f.elements[n] ? f.elements[n].value : '');
+      $err.textContent = '';
+      if ((kind === 'up' || kind === 'pass') && v('pass') !== v('pass2')) { $err.textContent = lib.niceError({ code: 'rg/mismatch' }); return; }
+      busy = true; btn.disabled = true;
+      const label = btn.innerHTML; btn.innerHTML = '<span>One sec…</span>';
+      try {
+        if (kind === 'in') { await lib.signIn(v('user'), v('pass')); note = ''; }
+        else if (kind === 'up') { const u = await lib.signUp(v('user'), v('pass')); note = 'Welcome, ' + u.name + '!'; }
+        else if (kind === 'pass') { await lib.changePassword(v('old'), v('pass')); note = 'Password changed.'; }
+        else if (kind === 'delete') { await lib.deleteAccount(v('pass')); note = 'Your account was deleted.'; tab = 'in'; }
+        busy = false; panel = ''; render();
+      } catch (err) {
+        busy = false; btn.disabled = false; btn.innerHTML = label;
+        $err.textContent = lib.niceError(err, kind === 'pass' || kind === 'delete' ? 'pass' : '');
+      }
+    });
+    $btn.addEventListener('click', open);
+    paintButton(cachedUser());
+    addEventListener('storage', e => { if (e.key === 'rg-account' && !lib) paintButton(cachedUser()); });   // signed in or out in another tab
+    // someone is signed in on this device: check with Firebase in the background that they still are
+    return { boot(){ if (cachedUser()) getLib().then(l => l.configured() && l.ready()).catch(() => {}); } };
+  })();
+
+  load().finally(() => Acc.boot());
 })();
 </script>
 </body>

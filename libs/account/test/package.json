@@ -1,0 +1,10 @@
+{
+  "name": "account-test",
+  "private": true,
+  "description": "Firebase's Auth emulator and SDK, for testing libs/account and the home screen's account panel without the real project. Run npm install here once.",
+  "type": "module",
+  "dependencies": {
+    "firebase": "13.5.1",
+    "firebase-tools": "16.0.1"
+  }
+}
