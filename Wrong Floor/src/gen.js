@@ -114,20 +114,27 @@ function makeFloor(def, seed) {
   const inDark = (x, z) => darkZones.some(d => Math.hypot((x + 0.5) * C - d.x, (z + 0.5) * C - d.z) < d.r * 0.85);
 
   // ---- car park: cars in some bays (only where every cell can still be reached) ----
-  const cars = [];
+  // A car (3.9 m) is longer than a bay (3.2 m): its ends stick out into the cells in front and behind, so those sides
+  // must be open (no wall to poke through) and the cells there must hold no car parked the same way (nose to tail they'd
+  // overlap). Side by side, or one across the end of another, they fit.
+  const cars = [], carAt = new Map();
   if (def.cars) {
     const order = R.shuffle([...Array(N * N).keys()]);
     const total = () => { const d = bfs(start.x, start.z, bfsBuf); let n = 0; for (let i = 0; i < N * N; i++) if (!blocked[i] && d[i] >= 0) n++; return n; };
+    const fits = (x, z, ax) => !(ax ? [0, 1] : [2, 3]).some(d => wallAt(x, z, d) === 1) && !(ax ? [[x - 1, z], [x + 1, z]] : [[x, z - 1], [x, z + 1]]).some(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && carAt.get(idx(a, b)) === ax);
     let free = N * N;
     for (const i of order) {
       if (reserved.has(i) || !R.chance(def.cars)) continue;
+      const x = i % N, z = (i / N) | 0, pref = R.chance(0.5);
+      const alongX = fits(x, z, pref) ? pref : fits(x, z, !pref) ? !pref : null;
+      if (alongX === null) continue;
       blocked[i] = 1;
       if (total() !== free - 1) { blocked[i] = 0; continue; }
       free--;
-      const x = i % N, z = (i / N) | 0;
-      // park along the walls if there are any, else either way
-      const alongX = wallAt(x, z, 2) === 1 || wallAt(x, z, 3) === 1 ? R.chance(0.2) : wallAt(x, z, 0) === 1 || wallAt(x, z, 1) === 1 ? R.chance(0.8) : R.chance(0.5);
-      cars.push({ x: (x + 0.5) * C + R.range(-0.12, 0.12), z: (z + 0.5) * C + R.range(-0.12, 0.12), alongX, color: R.int(6), seed: R.int(1e9), cell: i });
+      carAt.set(i, alongX);
+      // a little off the middle of the bay: less along its length (that's where it's tight)
+      const j = R.range(-0.12, 0.12), k = R.range(-0.05, 0.05);
+      cars.push({ x: (x + 0.5) * C + (alongX ? k : j), z: (z + 0.5) * C + (alongX ? j : k), alongX, color: R.int(6), seed: R.int(1e9), cell: i });
     }
     dist = bfs(start.x, start.z);
   }
@@ -263,7 +270,14 @@ function makeFloor(def, seed) {
   } else if (def.kind === 'carpark') {
     for (const car of cars) car.covered = R.chance(0.35);
     for (const c of freeCells(5, wallScore, 3)) onFloor('concrete_road_barrier', c, { wall: true, gap: 0.45, turn: Math.PI / 2 });
-    for (const c of freeCells(4, () => R() * 3, 3)) { const lying = R.chance(0.6), tz = msz('old_tyre'); onFloor('old_tyre', c, { solid: !lying, extra: lying ? { tilt: Math.PI / 2, y: tz.d / 2 } : {} }); }
+    // old tyres lying flat, alone or in a pile of two or three (tipped onto its side a tyre's middle is half its
+    // height along its own z from where it's placed, so the pile is placed that far back)
+    for (const c of freeCells(4, () => R() * 3, 3)) {
+      const tz = msz('old_tyre'), n = R.pick([1, 1, 2, 3]), rot = R() * TAU;
+      const cx = (c.x + 0.5) * C + R.range(-0.5, 0.5), cz = (c.z + 0.5) * C + R.range(-0.5, 0.5), x = cx - Math.sin(rot) * tz.h / 2, z = cz - Math.cos(rot) * tz.h / 2;
+      for (let k = 0; k < n; k++) decor.push({ name: 'old_tyre', x: x + R.range(-0.03, 0.03), z: z + R.range(-0.03, 0.03), y: tz.d / 2 + k * tz.d * 0.96, rot, tilt: Math.PI / 2, s: 1 });
+      if (n > 1) addBox(cx - tz.w / 2, cz - tz.w / 2, cx + tz.w / 2, cz + tz.w / 2, 0, n * tz.d, 'prop');
+    }
     for (const c of freeCells(3, wallScore, 4)) onWall('utility_box_01', c, 0);
     for (const c of freeCells(4, wallScore, 3)) onFloor(R.chance(0.5) ? 'metal_jerrycan' : 'propane_tank', c, { wall: true, gap: 0.25 });
   } else if (def.kind === 'pipes') {

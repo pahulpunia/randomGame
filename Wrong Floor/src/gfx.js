@@ -520,10 +520,14 @@ void main() {
       }
     }
     for (const q of L.props || []) { if (q.t === 'box') pr.box(...q.b, q.col); else pr.cyl(q.c[0], q.c[1], q.c[2], q.r, q.len, q.col, q.axis, q.seg); }
-    // cars
+    // cars: covered, or one of three models in a dull paint, each fitted to a 1.8 x 3.9 m bay (gen.js's collision box)
     const CAR = [[0.42, 0.39, 0.32], [0.3, 0.32, 0.35], [0.14, 0.18, 0.28], [0.3, 0.1, 0.08], [0.55, 0.55, 0.52], [0.2, 0.24, 0.18]];
+    const CARS = [['car_skipjack', [0.9, 0.92, 0.917]], ['car_quickstep', [0.88, 0.95, 0.886]], ['car_broadside', [0.83, 0.88, 0.768]]];
     for (const c of L.cars) {
-      if (c.covered && MODELS.covered_car) { models.push({ name: 'covered_car', x: c.x, z: c.z, rot: (c.alongX ? Math.PI / 2 : 0) + ((c.seed % 2) ? Math.PI : 0), s: [1.0, 1.02, 0.9] }); continue; }
+      const rot = (c.alongX ? Math.PI / 2 : 0) + ((c.seed % 2) ? Math.PI : 0);
+      if (c.covered && MODELS.covered_car) { models.push({ name: 'covered_car', x: c.x, z: c.z, rot, s: [1.0, 1.02, 0.9] }); continue; }
+      const [name, s] = CARS[(c.seed >> 3) % CARS.length];
+      if (MODELS[name]) { const R = rng(c.seed); models.push({ name, x: c.x, z: c.z, rot, s, paint: CAR[c.color].map(v => v * R.range(0.75, 1.0) * 1.15) }); continue; }
       const R = rng(c.seed), body = CAR[c.color].map(v => v * R.range(0.7, 1.0)), o = { rot: c.alongX ? 1 : 0, ox: c.x, oz: c.z }, glass = [0.03, 0.035, 0.04];
       pr.box(c.x - 0.88, 0.28, c.z - 1.92, c.x + 0.88, 0.86, c.z + 1.92, body, o);
       pr.box(c.x - 0.78, 0.86, c.z - 0.95, c.x + 0.78, 1.38, c.z + 0.85, glass, o);
@@ -564,11 +568,12 @@ void main() {
     const fuseGeo = new Geo().cyl(0, 0, 0, 0.028, 0.08, [0.85, 0.83, 0.78], 'x', 10).cyl(-0.05, 0, 0, 0.032, 0.022, [0.55, 0.4, 0.12], 'x', 10).cyl(0.05, 0, 0, 0.032, 0.022, [0.55, 0.4, 0.12], 'x', 10).build();
     const bankGeo = new Geo().cbox(0, 0.012, 0, 0.075, 0.024, 0.15, [0.03, 0.03, 0.035]).cbox(0, 0.025, 0.055, 0.02, 0.003, 0.01, [0.1, 0.4, 1.0]).build();
     const noteGeo = new Geo().cbox(0, 0.002, 0, 0.21, 0.003, 0.29, [0.72, 0.7, 0.62]).build();
-    const glint = glowMat(0xffd08a, 0); glint.userData = {};
     for (const it of L.items) {
       if (it.type === 'fuse') {
         const g = new THREE.Group(), m = new THREE.Mesh(fuseGeo, propMat); m.userData.shared = true; g.add(m);
-        const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.018), glint); g.add(s); s.position.y = 0.05;
+        // its glint: each fuse its own, so it can spark on its own when it crackles (main.js)
+        const gm = glowMat(0xffd08a, 0); gm.userData.ownMat = true; it.glint = gm;
+        const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.018), gm); s.userData.ownMat = true; g.add(s); s.position.y = 0.05;
         g.position.set(it.x, it.y + 0.03, it.z); g.rotation.y = (it.x * 7.3) % 3; world.add(g); it.mesh = g; dyn.fuses.push(it);
       } else if (it.type === 'bank') { const m = new THREE.Mesh(bankGeo, propMat); m.userData.shared = true; m.position.set(it.x, it.y, it.z); m.rotation.y = (it.z * 3.1) % 3; world.add(m); it.mesh = m; dyn.banks.push(it); }
       else if (it.type === 'note') { const m = new THREE.Mesh(noteGeo, propMat); m.userData.shared = true; m.position.set(it.x, it.y, it.z); m.rotation.y = it.rot; world.add(m); it.mesh = m; dyn.notes.push(it); }
@@ -590,7 +595,6 @@ void main() {
         }
       }
     }
-    dyn.glint = glint;
 
     // floating dust (rooms, car park) or steam (pipeworks)
     dust = def.kind === 'outside' ? null : makeDust(def.kind === 'pipes' ? 160 : 360, def.kind === 'carpark' ? [0.7, 0.75, 0.8] : [1, 0.95, 0.8]);
@@ -673,6 +677,18 @@ void main() {
   float k = n.y > 0.5 ? 1.0 : (n.y < -0.5 ? 0.25 : mix(0.5, 1.02, clamp(vW.y / uCeil, 0.0, 1.0)));
   gl_FragColor = vec4(finish(lit(a, n, L, k, 0.0)), 1.0);
 }`, { uMap: { value: tex }, uTint: { value: v3(1, 1, 1) } }, { side: THREE.DoubleSide });
+  // the same, coloured per placement (a car's paint): only on instanced meshes that have their own colours
+  const paintMat = tint => mat(`
+uniform vec3 uTint;
+varying vec3 vICol;
+void main() {
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  vec3 a = uTint * vICol;
+  float L = lmAt(vW.xz + n.xz * 0.2).r * 2.0;
+  float k = n.y > 0.5 ? 1.0 : (n.y < -0.5 ? 0.25 : mix(0.5, 1.02, clamp(vW.y / uCeil, 0.0, 1.0)));
+  gl_FragColor = vec4(finish(lit(a, n, L, k, 0.0)), 1.0);
+}`, { uTint: { value: v3(...tint) } }, { side: THREE.DoubleSide });
+  let white = null;   // the colour map of a model that has none (its material's colour tints it)
   const decalMat = (tex, tint = [1, 1, 1]) => mat(`
 uniform sampler2D uMap; uniform vec3 uTint;
 void main() {
@@ -724,12 +740,21 @@ void main() {
   }
   function loadModels() {
     const loader = new THREE.GLTFLoader(), names = Object.keys(typeof MODEL_SIZES === 'object' ? MODEL_SIZES : {});
+    if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);   // (the models are meshopt-compressed)
+    if (!white) { white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; }
     return Promise.all(names.map(n => fetch(asset('models/' + n + '.glb')).then(r => r.arrayBuffer()).then(ab => new Promise(res => loader.parse(ab, '', g => res([n, g]), e => { console.warn('model ' + n, e); res([n, null]); }))).catch(() => [n, null])))
       .then(list => {
         for (const [n, g] of list) {
           if (!g) continue;
           const parts = [], root = g.scene; root.updateMatrixWorld(true);
-          root.traverse(o => { if (!o.isMesh) return; const tex = o.material && o.material.map; if (tex) { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); } parts.push({ geo: o.geometry, mat: texMat(tex || null), m4: o.matrixWorld.clone() }); });
+          root.traverse(o => {
+            if (!o.isMesh) return;
+            const tex = o.material && o.material.map, col = o.material && o.material.color, m = texMat(tex || white);
+            if (tex) { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); }
+            else if (col) m.uniforms.uTint.value.set(col.r, col.g, col.b);   // no map: its colour
+            const paint = o.material && o.material.name === 'paint';
+            parts.push({ geo: o.geometry, mat: m, m4: o.matrixWorld.clone(), paint: paint ? paintMat(col ? [col.r, col.g, col.b] : [1, 1, 1]) : null });
+          });
           const sz = MODEL_SIZES[n]; MODELS[n] = { parts, lo: new THREE.Vector3(...sz.lo), hi: new THREE.Vector3(...sz.hi) };
         }
         return MODELS;
@@ -757,9 +782,11 @@ void main() {
     for (const [name, items] of Object.entries(by)) {
       const M = MODELS[name];
       made[name] = M.parts.map(p => {
-        const im = new THREE.InstancedMesh(p.geo, p.mat, items.length); im.userData.shared = true; im.frustumCulled = false;
-        items.forEach((it, i) => im.setMatrixAt(i, placeMatrix(name, it).multiply(p.m4)));
-        im.instanceMatrix.needsUpdate = true; group.add(im); return im;
+        // a car's paint: each placement its own colour (it.paint, [r, g, b])
+        const own = p.paint && items.some(it => it.paint), im = new THREE.InstancedMesh(p.geo, own ? p.paint : p.mat, items.length); im.userData.shared = true; im.frustumCulled = false;
+        const c = new THREE.Color();
+        items.forEach((it, i) => { im.setMatrixAt(i, placeMatrix(name, it).multiply(p.m4)); if (own) im.setColorAt(i, c.setRGB(...(it.paint || [1, 1, 1]))); });
+        im.instanceMatrix.needsUpdate = true; if (own) im.instanceColor.needsUpdate = true; group.add(im); return im;
       });
     }
     return made;

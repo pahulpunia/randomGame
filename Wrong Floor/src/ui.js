@@ -5,7 +5,7 @@
 const UI = (() => {
   const $ = id => document.getElementById(id);
   if (IS_TOUCH) document.body.classList.add('touch');
-  const SCREENS = ['menu', 'pause', 'settings', 'dead', 'ending', 'journal', 'friends', 'room'];
+  const SCREENS = ['menu', 'pause', 'settings', 'controls', 'dead', 'ending', 'journal', 'friends', 'room'];
   let current = 'menu', settingsBack = 'menu';
   function show(name) {
     current = name;
@@ -31,8 +31,9 @@ const UI = (() => {
     if (typeof NetRoom !== 'undefined') list.push({ label: 'Play together', note: 'UP TO 4', go: () => friends() });
     if (SAVE.notes.length) list.push({ label: 'Notes', note: `${SAVE.notes.length}/${NOTES.length}`, go: () => journal() });
     list.push({ label: 'Settings', go: () => settings('menu') });
+    list.push({ label: 'Controls', go: () => controls('menu') });
     buttons($('menuButtons'), list);
-    $('keysHelp').textContent = (IS_TOUCH ? 'Left thumb walks (push to the edge to run). Right thumb looks. Buttons: use, phone light, crouch, chalk.' : 'Mouse looks. WASD walks, Shift runs, C crouches. F: phone light. E: use. G: chalk an arrow on the floor. Esc: pause.')
+    $('keysHelp').textContent = (IS_TOUCH ? 'Left thumb walks (push to the edge to run). Right thumb looks. Buttons: use, phone light, crouch, chalk, and hold the arrows to peek.' : 'Mouse looks. WASD walks, Shift runs, C crouches. Hold Q / E to peek round a corner. F: phone light. E: use. G: chalk. Esc: pause.')
       + (SAVE.escapes ? `   Got out ${SAVE.escapes} time${SAVE.escapes > 1 ? 's' : ''}, best ${fmtTime(SAVE.best)}.` : '');
     show('menu'); hud(false); touch(false);
   }
@@ -47,15 +48,33 @@ const UI = (() => {
     buttons($('pauseButtons'), together ? [
       { label: 'Back to it', go: () => Game.resume() },
       { label: 'Settings', go: () => settings('pause') },
+      { label: 'Controls', go: () => controls('pause', true) },
       { label: 'Leave the room', go: () => Game.toMenu() },
     ] : [
       { label: 'Back to it', go: () => Game.resume() },
       { label: 'Settings', go: () => settings('pause') },
+      { label: 'Controls', go: () => controls('pause') },
       { label: 'Start this floor again', go: () => Game.restartFloor() },
       { label: 'Main menu', go: () => Game.toMenu() },
     ]);
     $('pause').querySelector('.led').textContent = together ? 'STILL GOING' : 'PAUSED';
     show('pause');
+  }
+  // every control, for a computer or a phone (back: the screen to go back to)
+  function controls(back, together) {
+    const rows = IS_TOUCH ? [
+      ['Walk', 'left thumb, anywhere on the left'], ['Run', 'push the stick right to the edge'], ['Look', 'right thumb'],
+      ['Peek round a corner', 'hold ◀ or ▶ (above the hand)'], ['Use, pick up', 'the hand'], ['Phone light', 'the phone'], ['Crouch', 'the arrow down'],
+      ['Chalk an arrow', 'the pencil'], ['Pause', 'top right'], ['Skip a scene', 'Skip'], ['Watch someone else', 'tap (together, once you\'re out)'],
+    ] : [
+      ['Look', 'mouse (click the view if it lets go)'], ['Walk', 'W A S D or the arrows'], ['Run', 'Shift'], ['Crouch', 'C'],
+      ['Peek round a corner', 'hold Q (left) or E (right)'], ['Use, pick up', 'E, Space or Enter'], ['Phone light', 'F'], ['Chalk an arrow', 'G'],
+      ['Pause', 'Esc or P'], ['Skip a scene', 'Space, Enter or Esc'], ['Watch someone else', 'click or E (together, once you\'re out)'],
+    ];
+    const t = $('ctlList'); t.textContent = '';
+    for (const [what, how] of rows) { const tr = document.createElement('tr'); for (const v of [what, how]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); } t.append(tr); }
+    buttons($('ctlButtons'), [{ label: 'Back', go: () => (back === 'pause' ? pause(together) : menu()) }]);
+    show('controls');
   }
   function settings(back) {
     settingsBack = back;
@@ -63,23 +82,24 @@ const UI = (() => {
     sens.value = SETTINGS.sens; vol.value = SETTINGS.volume; $('oSens').textContent = (+SETTINGS.sens).toFixed(2); $('oVol').textContent = Math.round(SETTINGS.volume * 100) + '%';
     $('sFlash').checked = SETTINGS.reduceFlash; $('sInvert').checked = SETTINGS.invertY;
     const q = $('sQual'); q.innerHTML = '';
-    QUALITY.forEach((Q, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = Q.name; b.className = SETTINGS.quality === i ? 'on' : ''; b.onclick = () => { SETTINGS.quality = i; SETTINGS.qualityChosen = true; saveSettings(); Gfx.resize(); settings(settingsBack); }; q.append(b); });
+    QUALITY.forEach((Q, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = Q.name; b.className = SETTINGS.quality === i ? 'on' : ''; b.onclick = () => { SETTINGS.quality = i; SETTINGS.qualityChosen = true; saveSettings(); shareSetting('quality', i); Gfx.resize(); settings(settingsBack); }; q.append(b); });
     const dq = $('sDiff'); dq.innerHTML = '';
     DIFFICULTY.forEach((D, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = D.name; b.className = SETTINGS.difficulty === i ? 'on' : ''; b.onclick = () => { SETTINGS.difficulty = i; saveSettings(); settings(settingsBack); }; dq.append(b); });
     $('diffNote').textContent = (DIFFICULTY[SETTINGS.difficulty] || DIFFICULTY[1]).note + (settingsBack === 'pause' ? ' (From the next floor.)' : '');
     show('settings');
   }
-  $('sSens').addEventListener('input', e => { SETTINGS.sens = +e.target.value; $('oSens').textContent = SETTINGS.sens.toFixed(2); saveSettings(); });
-  $('sVol').addEventListener('input', e => { SETTINGS.volume = +e.target.value; $('oVol').textContent = Math.round(SETTINGS.volume * 100) + '%'; Sound.setVolume(SETTINGS.volume); saveSettings(); });
-  $('sFlash').addEventListener('change', e => { SETTINGS.reduceFlash = e.target.checked; saveSettings(); });
-  $('sInvert').addEventListener('change', e => { SETTINGS.invertY = e.target.checked; saveSettings(); });
-  $('setBack').addEventListener('click', () => (settingsBack === 'pause' ? pause() : menu()));
+  // (each also goes to the site's shared settings, for every game: shareSetting in core.js)
+  $('sSens').addEventListener('input', e => { SETTINGS.sens = +e.target.value; $('oSens').textContent = SETTINGS.sens.toFixed(2); saveSettings(); shareSetting('sens', SETTINGS.sens); });
+  $('sVol').addEventListener('input', e => { SETTINGS.volume = +e.target.value; SETTINGS.muted = false; $('oVol').textContent = Math.round(SETTINGS.volume * 100) + '%'; Sound.setVolume(SETTINGS.volume); saveSettings(); shareSetting('volume', SETTINGS.volume); shareSetting('muted', false); });
+  $('sFlash').addEventListener('change', e => { SETTINGS.reduceFlash = e.target.checked; saveSettings(); shareSetting('reduceFlash', SETTINGS.reduceFlash); });
+  $('sInvert').addEventListener('change', e => { SETTINGS.invertY = e.target.checked; saveSettings(); shareSetting('invertY', SETTINGS.invertY); });
+  $('setBack').addEventListener('click', () => (settingsBack === 'pause' ? pause(typeof Net !== 'undefined' && Net.on) : menu()));
 
   // ---- playing together: making or joining a room, and its lobby ----
   function friends(code) {
     clearMessages();
     $('myName').value = SETTINGS.name || ''; if (code) $('roomCode').value = code;
-    const keep = () => { SETTINGS.name = $('myName').value.trim().slice(0, 14); saveSettings(); };
+    const keep = () => { SETTINGS.name = $('myName').value.trim().slice(0, 14); saveSettings(); shareSetting('name', SETTINGS.name); };
     const say = t => { $('friendsNote').textContent = t; };
     say(code ? 'A friend\'s room. Put in your name, then Join.' : 'Up to four of you. One makes a room; the others type its code, or open the link they send.');
     const make = { label: 'Make a room', go: () => { keep(); if (!Net.create()) return say('This page can\'t go online here.'); room(Net.lobbyInfo()); } };
@@ -216,5 +236,5 @@ const UI = (() => {
   }
   function skip(on) { $('skip').classList.toggle('hide', !on); }
   $('skip').addEventListener('click', e => { e.stopPropagation(); Game.skipScene(); });
-  return { clearMessages, show, menu, pause, settings, journal, friends, room, roomLinks, crew, watch, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, caption, skip, get current() { return current; } };
+  return { clearMessages, show, menu, pause, settings, controls, journal, friends, room, roomLinks, crew, watch, dead, ending, skipEnding, hud, toast, intro, note, closeNote, touch, fade, caption, skip, get current() { return current; } };
 })();

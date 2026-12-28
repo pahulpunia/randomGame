@@ -298,6 +298,8 @@ const Game = (() => {
     G.time += dt;
     Gfx.U.uTime.value = G.time;
     if (Net.room) Net.tick(dt);
+    // the loose fuses' fizz, while you're on the floor (or watching it)
+    Sound.fizz(G.L && !G.L.isSet && (G.state === 'play' || G.state === 'note' || G.state === 'watch') ? G.L.items.filter(it => it.type === 'fuse' && !it.taken) : []);
     if (G.L && (G.state !== 'ending' || G.L.isSet)) Gfx.updateParticles(dt, G.L);
     if (G.state === 'title') { titleTick(dt); return; }
     if (G.state === 'scene') { for (const t of Input.take()) if (t === 'pause') skipScene(); Scenes.tick(dt); if (G.L && G.state === 'scene') updateLamps(dt); return; }
@@ -315,7 +317,7 @@ const Game = (() => {
     G.floorTime += dt; if (!Net.on) SAVE.runTime += dt; if (G.grace > 0) G.grace -= dt;
     G.saveT += dt; if (G.saveT > 5 && !Net.on) { G.saveT = 0; saveGame(); }
     for (const t of Input.take()) {
-      if (t === 'use') useTarget();
+      if (t === 'use') { if (P.target) Input.keys.KeyE = false; useTarget(); }   // (E used something: no peeking till it's pressed again)
       else if (t === 'light') { if (P.battery > 0) { P.flash = !P.flash; Sound.pickup(P.flash ? 'light_on' : 'light_off'); } else { UI.toast('Your phone is dead.'); Sound.pickup('deny'); } }
       else if (t === 'crouch') P.crouch = !P.crouch;
       else if (t === 'chalk') chalk();
@@ -332,11 +334,12 @@ const Game = (() => {
       if (Math.hypot(P.x - qx, P.z - qz) < PLAYER_R + 0.06) carAlarm(c);
     }
     for (const a of G.alarms) { a.t -= dt; a.g.visible = a.t > 0 && (a.t * 2.4) % 1 < 0.55; if (a.t <= 0 && a.g.parent) a.g.parent.remove(a.g); }
-    // fuses buzz now and then: you can hear one before you see it
+    // loose fuses fizz (Sound.fizz in tick: a buzz you can follow from about 16 m) and now and then crackle with a spark
     for (const it of L.items) {
       if (it.type !== 'fuse' || it.taken) continue;
       it.buzzT = (it.buzzT == null ? Math.random() * 2 : it.buzzT) - dt;
-      if (it.buzzT <= 0) { it.buzzT = 1.3 + Math.random() * 2.2; if (Math.hypot(it.x - P.x, it.z - P.z) < 10) Sound.buzz(it.x, it.y + 0.05, it.z); }
+      if (it.buzzT <= 0) { it.buzzT = 1.2 + Math.random() * 2.4; it.spark = 0.14; if (Math.hypot(it.x - P.x, it.z - P.z) < 16) Sound.buzz(it.x, it.y + 0.05, it.z); }
+      if (it.spark > 0) it.spark -= dt;
     }
     // now and then the power goes round you for a few seconds
     G.blackT -= dt;
@@ -413,7 +416,7 @@ const Game = (() => {
   function watchTick(dt) {
     for (const t of Input.take()) { if (t === 'use' || t === 'look') { Net.watchNext(); watchBanner(); } else if (t === 'pause') { pause(); return; } }
     const L = G.L, o = Net.watchView();
-    if (o) { P.x = o.x; P.z = o.z; P.eye = o.eye; P.yaw = o.yaw; P.pitch = o.pitch; P.flash = o.flash; P.calm = 1; P.light = L.lightAt(o.x, o.z); }
+    if (o) { P.x = o.x; P.z = o.z; P.eye = o.eye; P.yaw = o.yaw; P.pitch = o.pitch; P.flash = o.flash; P.calm = 1; P.light = L.lightAt(o.x, o.z); P.leanK = o.lean || 0; P.leanX = Math.cos(o.yaw) * P.leanK * Player.LEAN; P.leanZ = -Math.sin(o.yaw) * P.leanK * Player.LEAN; P.roll = -P.leanK * 0.17; }
     if ((G.watchT = (G.watchT || 0) - dt) <= 0) { G.watchT = 0.5; watchBanner(); }
     G.floorTime += dt; if (G.grace > 0) G.grace -= dt;
     const TG = { grace: G.grace > 0, chase: G.def.chase, stalk: G.def.stalk, sight: G.def.sight, playerField: null, seenByPlayer: false, lookingAt: () => false };
@@ -444,9 +447,10 @@ const Game = (() => {
   function draw(dt) {
     const L = G.L; if (!L) return;
     const shake = (P.shake = Math.max(0, P.shake - dt)) * 0.04 + G.chase * 0.006;
-    cam.position.set(P.x + (Math.random() - 0.5) * shake, P.eye, P.z + (Math.random() - 0.5) * shake);
+    const peek = G.state === 'play' || G.state === 'paused' || G.state === 'note' || G.state === 'watch', hx = P.x + (peek ? P.leanX : 0), hz = P.z + (peek ? P.leanZ : 0);   // your head, out to the side if you peek
+    cam.position.set(hx + (Math.random() - 0.5) * shake, P.eye, hz + (Math.random() - 0.5) * shake);
     const sway = G.state === 'play' ? Math.sin(P.bob) * 0.006 * clamp(P.moving / 2.4, 0, 1) : 0, wobble = (1 - P.calm) > 0.5 ? Math.sin(G.time * 0.7) * 0.02 * ((1 - P.calm) - 0.5) : 0;
-    cam.rotation.set(P.pitch + Math.sin(P.bob * 2) * 0.004, P.yaw, sway + wobble + (G.state === 'scene' ? G.roll || 0 : 0));
+    cam.rotation.set(P.pitch + Math.sin(P.bob * 2) * 0.004, P.yaw, sway + wobble + (G.state === 'scene' ? G.roll || 0 : 0) + (peek ? P.roll : 0));
     const flashOn = P.flash && (G.state === 'play' || G.state === 'paused' || G.state === 'note') || G.state === 'caught';
     Gfx.U.uFlash.value = flashOn ? (G.def.kind === 'rooms' ? 1.25 : 1.75) * (G.state === 'caught' ? (Math.random() < 0.3 ? 0.4 : 1.2) : P.flashFlicker) : 0;
     Gfx.U.uDark.value = 0;
@@ -457,9 +461,9 @@ const Game = (() => {
       c.pivot.rotation.y += angDiff(c.pivot.rotation.y, target) * Math.min(1, dt * 1.5);
       c.led.visible = Math.sin(G.time * 3 + c.base) > 0;
     }
-    if (Gfx.dyn.glint) Gfx.dyn.glint.uniforms.uPower.value = 0.25 + 3.5 * Math.pow(Math.max(0, Math.sin(G.time * 2.1)), 24);
+    for (const it of Gfx.dyn.fuses || []) if (it.glint) it.glint.uniforms.uPower.value = 0.25 + 3.5 * Math.pow(Math.max(0, Math.sin(G.time * 2.1 + it.x)), 24) + (it.spark > 0 && !SETTINGS.reduceFlash ? 5 : 0);
     if (Gfx.dyn.sign) Gfx.dyn.sign.uniforms.uPower.value = L.powered ? (G.surge > 0.6 && !SETTINGS.reduceFlash ? (Math.random() < 0.5 ? 0.3 : 2.6) : 2.6) : 0.05;
-    Sound.listener(P.x, P.eye, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw));
+    Sound.listener(hx, P.eye, hz, -Math.sin(P.yaw), -Math.cos(P.yaw));
     if (G.state === 'scene') P.light = L.lightAt(P.x, P.z);
     Sound.update(dt, { playing: G.state === 'play' || G.state === 'note', scene: G.state === 'scene' || (G.state === 'ending' && L.isSet), room: G.state === 'scene' && G.sceneRoom ? G.sceneRoom : G.def ? G.def.kind : 'rooms', light: P.light, chase: G.chase, fear: G.fear, breath: P.exhausted ? 1 : P.stamina < 0.4 ? (0.4 - P.stamina) * 2.2 : 0, x: P.x, z: P.z });
     const rf = SETTINGS.reduceFlash, caughtK = G.state === 'caught' ? clamp(G.caughtT / 0.3, 0, 1) * (rf ? 0.35 : 1) : 0;
@@ -485,6 +489,14 @@ const Game = (() => {
     if (G.state !== 'ending' || (G.L && G.L.isSet)) draw(dt);
   }
   const api = { noise, steamNear, toast: (t, s) => UI.toast(t, s), get L() { return G.L; } };
+  // the site's shared settings, changed on the home screen or in another game while this one is open
+  if (RG) for (const k of ['volume', 'muted', 'sens', 'invertY', 'reduceFlash', 'quality', 'name']) RG.on(k, () => {
+    const q = SETTINGS.quality;
+    if (!fromShared(k)) return;
+    saveSettings();
+    if (k === 'volume' || k === 'muted') Sound.setVolume(SETTINGS.volume);
+    if (k === 'quality' && SETTINGS.quality !== q) Gfx.resize();
+  });
   Net.hooks({
     G, P,
     scene(name, late) { playScene(name); if (late > 0.05) Scenes.seek(late); },

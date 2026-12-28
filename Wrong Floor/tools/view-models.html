@@ -7,12 +7,13 @@
 <canvas id="c"></canvas><div id="n"></div>
 <script src="../../libs/three/three.global.min.js"></script>
 <script src="../src/model-sizes.js"></script>
+<script src="../src/meshopt-decoder.js"></script>
 <script>
 const Q = new URLSearchParams(location.search), only = Q.get('only'), names = only ? only.split(',') : Object.keys(MODEL_SIZES);
 const CW = +(Q.get('size') || 200), CH = Math.round(CW * 0.85), COLS = Math.min(names.length, Math.floor(1400 / CW)), ROWS = Math.ceil(names.length / COLS), VIEWS = 3;
 const R = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
 R.setSize(COLS * CW, ROWS * CH * VIEWS); R.setScissorTest(true); R.outputColorSpace = THREE.SRGBColorSpace;
-const loader = new THREE.GLTFLoader(), scenes = [];
+const loader = new THREE.GLTFLoader(), scenes = []; loader.setMeshoptDecoder(window.MeshoptDecoder);
 Promise.all(names.map((n, i) => fetch('../src/models/' + n + '.glb').then(r => r.arrayBuffer()).then(ab => new Promise(res => loader.parse(ab, '', g => res(g), () => res(null)))).then(g => {
   const s = new THREE.Scene(); s.background = new THREE.Color(0x30302c);
   s.add(new THREE.AmbientLight(0xffffff, 1.4)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(1, 2, 3); s.add(d);

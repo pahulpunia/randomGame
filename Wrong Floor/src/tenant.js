@@ -98,10 +98,13 @@ const Tenants = (() => {
       if (P.flash && P.facingT(T) > 0.75) range += 6;   // looking straight down its light
       range = Math.min(range, G.sight || 24);
       if (T.state === 'chase') range = Math.max(range, 16);
-      T.seen = !P.hidden && (ang < fov || d < 2.0) && d < range && L.los(T.x, T.z, P.x, P.z, P.crouch);
+      // peeking round a corner, only your head shows: it can see that, but it takes it longer to be sure
+      const body = L.los(T.x, T.z, P.x, P.z, P.crouch), head = !body && !!(P.leanX || P.leanZ) && L.los(T.x, T.z, P.x + P.leanX, P.z + P.leanZ, P.crouch);
+      T.seen = !P.hidden && (ang < fov || d < 2.0) && d < range && (body || head);
+      T.headOnly = T.seen && !body;
     }
     if (T.seen) { T.lastSeen = { x: P.x, z: P.z }; T.seenAgo = 0; } else T.seenAgo += dt;
-    if (T.seen && T.state !== 'chase') T.aware = Math.min(G.grace ? 0.7 : 1.2, T.aware + dt * (0.3 + 2.4 * clamp(1 - d / 14, 0, 1)) * G.stalk);
+    if (T.seen && T.state !== 'chase') T.aware = Math.min(G.grace ? 0.7 : 1.2, T.aware + dt * (0.3 + 2.4 * clamp(1 - d / 14, 0, 1)) * G.stalk * (T.headOnly ? 0.4 : 1));
     else if (!T.seen) T.aware = Math.max(0, T.aware - dt * 0.22);
     // state changes
     if (T.state !== 'chase') {
@@ -213,28 +216,24 @@ const Tenants = (() => {
     return null;
   }
   // its voice, the same on every screen (playing together, the host only says where it is and what it's doing, and each
-  // screen picks the sounds for its own ears): growls and now and then a shriek as it runs, a roar when it loses you;
-  // while it doesn't know where you are, slow breathing and a hum close by, moans and wails further off, and from far
-  // away a scream it copies. Away from a chase, one of them at a time.
+  // screen picks the sounds for its own ears): it screams once when it sees you (startChase), growls as it runs, roars
+  // when it loses you; while it doesn't know where you are, a low snort now and then close by, moans further off, and
+  // once in a long while from far away a scream it copies. Away from a chase, one of them at a time.
   function voice(T, dt) {
     if (T.vState !== T.state) {
-      if (T.vState === 'chase' && T.state === 'search') { Sound.roar(T.x, 2 * T.scale, T.z); T.voiceT = Math.max(T.voiceT, 4); }
-      if (T.state === 'stare') T.voiceT = Math.min(T.voiceT, 0.8);
+      if (T.vState === 'chase' && T.state === 'search') { Sound.roar(T.x, 2 * T.scale, T.z); T.voiceT = Math.max(T.voiceT, 6); }
+      if (T.state === 'stare') T.voiceT = Math.min(T.voiceT, 1.2);
       T.vState = T.state;
     }
     T.voiceT -= dt;
     if (T.voiceT > 0) return;
     const d = Sound.dist(T.x, T.z), r = Math.random(), y = 2.1 * T.scale;
-    if (T.state === 'chase') {
-      T.voiceT = 1.6 + Math.random() * 2.2;
-      if (T.spotT <= 0) { if (r < 0.22) Sound.scream(T.x, y, T.z, true); else Sound.growl(T.x, 1.4, T.z, r > 0.82); }
-      return;
-    }
-    if (T.state === 'stare') { T.voiceT = 2.2 + Math.random() * 2; if (d < 12) Sound.huff(T.x, y, T.z); return; }
-    if (!Sound.quiet(2.5)) { T.voiceT = 0.7; return; }
-    if (d < 9) { T.voiceT = 3.5 + Math.random() * 4; if (r < 0.2) Sound.hum(T.x, y, T.z); else Sound.huff(T.x, y, T.z); }
-    else if (d < 22) { T.voiceT = 7 + Math.random() * 8; if (r < 0.12) Sound.hum(T.x, y, T.z); else if (r < 0.55) Sound.moan(T.x, y, T.z); else Sound.wail(T.x, y, T.z); }
-    else { T.voiceT = 16 + Math.random() * 22; if (r < 0.45) Sound.mimic(T.x, y, T.z); else Sound.wail(T.x, y, T.z, true); }
+    if (T.state === 'chase') { T.voiceT = 1.8 + Math.random() * 2.4; if (T.spotT <= 0) Sound.growl(T.x, 1.4, T.z, r > 0.8); return; }
+    if (T.state === 'stare') { T.voiceT = 3 + Math.random() * 3; if (d < 10 && r < 0.6) Sound.huff(T.x, y, T.z); return; }
+    if (!Sound.quiet(4)) { T.voiceT = 1; return; }
+    if (d < 9) { T.voiceT = 7 + Math.random() * 7; Sound.huff(T.x, y, T.z); }
+    else if (d < 24) { T.voiceT = 12 + Math.random() * 12; if (r < 0.55) Sound.moan(T.x, y, T.z); else Sound.wail(T.x, y, T.z); }
+    else { T.voiceT = 45 + Math.random() * 45; if (r < 0.3) Sound.mimic(T.x, y, T.z); else Sound.wail(T.x, y, T.z, true); }
   }
   function startChase(T, P) {
     if (T.state === 'chase') return;

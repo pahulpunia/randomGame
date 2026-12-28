@@ -53,6 +53,13 @@ html, body { margin: 0; height: 100%; background: #0c0a05; color: var(--text); f
 .tag { margin: 0; max-width: 30em; font-size: 26px; color: var(--text); text-shadow: 0 2px 6px #000; }
 .warn { margin: 0; font-size: 20px; color: var(--dim); }
 .keys { margin: 0; font-size: 19px; color: var(--dim); max-width: 40em; }
+/* the controls list: what it does, then the keys (or buttons) for it */
+.ctl { border-collapse: collapse; margin: 0 auto 14px; font-size: 20px; max-width: 34em; background: var(--plate); border: 1px solid var(--edge); border-radius: 10px; }
+.ctl td { padding: 3px 14px; vertical-align: top; }
+.ctl td:first-child { color: var(--dim); text-align: right; white-space: nowrap; }
+.ctl td:last-child { color: var(--amber); text-align: left; }
+.ctl tr:first-child td { padding-top: 10px; } .ctl tr:last-child td { padding-bottom: 10px; }
+@media (max-height: 520px) { .ctl { font-size: 16px; } .ctl td { padding: 1px 10px; } }
 .panel { display: flex; flex-direction: column; gap: 10px; min-width: min(360px, 88vw); }
 .btn { display: flex; align-items: center; gap: 16px; padding: 9px 18px 10px 12px; font: 28px/1 LED, monospace; color: var(--text); text-align: left; background: linear-gradient(#26221b, #17140f); border: 1px solid #3b352a; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 0 #0a0805; }
 .btn small { color: var(--dim); font-size: 21px; margin-left: auto; padding-left: 12px; }
@@ -140,6 +147,12 @@ body.touch #skip kbd { display: none; }
 .form .note { color: var(--dim); font-size: 18px; margin-top: -8px; }
 #tbPause { right: max(12px, env(safe-area-inset-right)); top: max(64px, calc(env(safe-area-inset-top) + 54px)); width: 46px; height: 46px; }
 #tbPause svg { width: 22px; height: 22px; }
+/* peeking: hold either to lean round a corner */
+#tbPeekL, #tbPeekR { bottom: max(204px, calc(env(safe-area-inset-bottom) + 190px)); width: 50px; height: 50px; opacity: .7; }
+#tbPeekL { right: max(120px, calc(env(safe-area-inset-right) + 102px)); }
+#tbPeekR { right: max(40px, calc(env(safe-area-inset-right) + 28px)); }
+#tbPeekL svg, #tbPeekR svg { width: 22px; height: 22px; }
+#tbPeekL.on, #tbPeekR.on { opacity: 1; border-color: var(--amber); color: var(--amber); }
 @media (max-width: 700px) {
   html, body { font-size: 19px; }
   #floorTag { font-size: 21px; } #objText { font-size: 20px; }

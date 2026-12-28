@@ -170,7 +170,7 @@ const Net = (() => {
     if (d.r !== s.run) return;
     o.heard = performance.now();
     if (o.av.root.parent !== Gfx.world && Gfx.world) Gfx.world.add(o.av.root);
-    o.snaps.push({ at: G0().time, x: d.x, z: d.z, e: d.e, y: d.y, p: d.p, f: !!d.f, c: d.c || 0, s: d.s || 0, sp: !!d.sp });
+    o.snaps.push({ at: G0().time, x: d.x, z: d.z, e: d.e, y: d.y, p: d.p, f: !!d.f, c: d.c || 0, s: d.s || 0, sp: !!d.sp, l: d.l || 0 });
     if (o.snaps.length > 8) o.snaps.shift();
   }
   // a new floor: everyone's body goes into the new world
@@ -188,7 +188,7 @@ const Net = (() => {
     if (sendT <= 0) {
       sendT = SEND;
       const me = myStatus ? (mine || { x: P.x, z: P.z, e: P.eye, y: P.yaw, p: P.pitch }) : { x: P.x, z: P.z, e: P.eye, y: P.yaw, p: P.pitch };
-      emit({ t: 'p', x: r2(me.x), z: r2(me.z), e: r2(me.e), y: r2(me.y), p: r2(me.p), f: myStatus ? 0 : P.flash ? 1 : 0, c: myStatus ? 0 : r2(P.crouchT), s: myStatus, sp: P.sprinting ? 1 : 0 });
+      emit({ t: 'p', x: r2(me.x), z: r2(me.z), e: r2(me.e), y: r2(me.y), p: r2(me.p), f: myStatus ? 0 : P.flash ? 1 : 0, c: myStatus ? 0 : r2(P.crouchT), s: myStatus, sp: P.sprinting ? 1 : 0, l: myStatus ? 0 : r2(P.leanK) });
     }
     people(dt);
     // the host: tell everyone where the Tenants are; now and then check whether the floor is done
@@ -216,7 +216,7 @@ const Net = (() => {
       for (let i = 0; i < sn.length - 1; i++) if (sn[i].at <= now && sn[i + 1].at >= now) { a = sn[i]; b = sn[i + 1]; break; }
       const k = b.at > a.at ? clamp((now - a.at) / (b.at - a.at), 0, 1) : 1;
       const ox = o.x, oz = o.z;
-      o.x = lerp(a.x, b.x, k); o.z = lerp(a.z, b.z, k); o.eye = lerp(a.e, b.e, k); o.yaw = a.y + angDiff(a.y, b.y) * k; o.pitch = lerp(a.p, b.p, k);
+      o.x = lerp(a.x, b.x, k); o.z = lerp(a.z, b.z, k); o.eye = lerp(a.e, b.e, k); o.yaw = a.y + angDiff(a.y, b.y) * k; o.pitch = lerp(a.p, b.p, k); o.lean = lerp(a.l, b.l, k);
       o.flash = b.f; o.crouch = b.c; o.st = b.s; o.sprint = b.sp;
       const moved = Math.hypot(o.x - ox, o.z - oz);
       o.speed += (moved / Math.max(dt, 1e-3) - o.speed) * Math.min(1, dt * 8); o.vx = (o.x - ox) / Math.max(dt, 1e-3); o.vz = (o.z - oz) / Math.max(dt, 1e-3);
@@ -224,7 +224,7 @@ const Net = (() => {
       if (down && !o.downAt) o.downAt = G.time;
       const av = o.av;
       av.root.position.set(o.x, 0, o.z); av.root.rotation.y = o.yaw + Math.PI;
-      People.pose(av, dt, { speed: o.speed, crouch: o.crouch, flash: o.flash, pitch: o.pitch, sprint: o.sprint, down: o.downAt ? G.time - o.downAt : 0 });
+      People.pose(av, dt, { speed: o.speed, crouch: o.crouch, flash: o.flash, pitch: o.pitch, sprint: o.sprint, lean: o.lean || 0, down: o.downAt ? G.time - o.downAt : 0 });
       if (out || o.st === 2 || (watching === o && G.state === 'watch')) av.root.visible = false;   // (and not the one whose eyes you're looking through)
       // their steps, where they are
       if (!down && !out) {
@@ -247,6 +247,7 @@ const Net = (() => {
   function proxyOf(o, L) {
     return {
       id: o.id, x: o.x, z: o.z, yaw: o.yaw, crouch: o.crouch > 0.5, light: L.lightAt(o.x, o.z), flash: o.flash, vx: o.vx, vz: o.vz, hidden: false,
+      leanX: Math.cos(o.yaw) * (o.lean || 0) * Player.LEAN, leanZ: -Math.sin(o.yaw) * (o.lean || 0) * Player.LEAN,   // (their head, if they peek)
       facingT: T => { const dx = T.x - o.x, dz = T.z - o.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(o.yaw) * dx - Math.cos(o.yaw) * dz) / d; },
       onSpotted: () => emit({ t: 's', id: o.id }),
     };

@@ -38,9 +38,8 @@ SFX = {
   'crack_4': ('fleshy-bone-breaksnap-sfx_wet_breaks_Wet_Break_2.wav', 0.04, 0.55, {'fo': 0.12}),
   'click_1': ('bones-rattle_bones_rattle_2.ogg', 0, 0, {'peak': -4}),
   'click_2': ('bones-rattle_bones_rattle_5.ogg', 0, 0, {'peak': -4}),
-  # its voice: the screams when it sees you (and now and then as it runs), a roar under them, the scream when it gets
-  # you; up close and not knowing where you are, breathing and humming; further off, moans; far away, screams it
-  # copies (a woman's)
+  # its voice: the screams when it sees you, a roar under them, the scream when it gets you; up close and not knowing
+  # where you are, a snort; further off, moans; far away, now and then, a scream it copies (a woman's)
   **{f'scream_{i + 1}': ('evil-screech-1_evil_screech_1.ogg', a, b, {'fo': 0.2, 'fi': 0.01, 'hp': 120}) for i, (a, b) in enumerate([(0.38, 0.8), (1.9, 1.0), (3.82, 0.95), (5.6, 0.95)])},
   'scream_5': ('80-cc0-creature-sfx_80-CC0-creature-SFX_0_scream_01.ogg', 0, 0.85, {'fo': 0.2}),
   'scream_6': ('80-cc0-creature-sfx_80-CC0-creature-SFX_0_scream_02.ogg', 0, 0.85, {'fo': 0.2}),
@@ -51,12 +50,10 @@ SFX = {
   'mimic_6': ('peacock-scream_peacockscream.flac', 0, 0.86, {'fo': 0.2, 'hp': 200}),
   'wail_1': ('zombie-moans_darsycho__zombie-moans_0.ogg', 0.3, 2.3, {'fo': 0.6, 'fi': 0.05}),
   'wail_2': ('zombie-moans_darsycho__zombie-moans_0.ogg', 3.6, 2.5, {'fo': 0.7, 'fi': 0.05}),
-  'wail_3': ('high-pitch-scream-sounds2_high_pitch_scream.mp3', 0, 2.5, {'fo': 0.7, 'fi': 0.05}),
-  'wail_4': ('monster-or-beast-sounds_monsters_or_beasts_Monsters_or_Beasts_Dieing_pixie.wav', 0, 1.36, {'fo': 0.45}),
-  'huff_1': ('breathing-tired_breathing_tired.wav', 0, 3.16, {'fo': 0.4, 'fi': 0.05, 'hp': 350}),   # (a mains hum under it)
-  'huff_2': ('80-cc0-creature-sfx_80-CC0-creature-SFX_0_breath.ogg', 0, 0.6, {'fo': 0.25}),
-  'huff_3': ('80-cc0-creture-sfx-2_80-CC0-creature-sfx-2_breath_02.ogg', 0, 0, {'fo': 0.12}),
-  **{f'hum_{i + 1}': ('ghostly-humming_ghostly_humming.ogg', a, b, {'peak': -4, 'fo': 0.8, 'fi': 0.3}) for i, (a, b) in enumerate([(0.55, 4.1), (5.4, 4.2), (19.65, 2.6)])},
+  'huff_1': ('80-cc0-creature-sfx_80-CC0-creature-SFX_0_breath.ogg', 0, 0.6, {'fo': 0.25}),
+  'huff_2': ('80-cc0-creture-sfx-2_80-CC0-creature-sfx-2_breath_02.ogg', 0, 0, {'fo': 0.12}),
+  # a loose fuse fizzing (looped)
+  'fizz': ('electric-buzz_buzz_0.ogg', 0, 1.09, {'peak': -6, 'loop': 0.25}),
   'growl_1': ('monster-snarls_monster-snarl-attack.ogg', 8.74, 0.95, {'fo': 0.2, 'fi': 0.02}),
   'growl_2': ('monster-snarls_monster-snarl-attack.ogg', 10.6, 1.2, {'fo': 0.25, 'fi': 0.02}),
   'growl_3': ('monster-snarls_monster-snarl-attack.ogg', 12.6, 1.3, {'fo': 0.25, 'fi': 0.02}),

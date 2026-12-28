@@ -21,7 +21,6 @@ Recordings from these [OpenGameArt](https://opengameart.org) entries, cut and mi
 | [80 CC0 creture SFX #2](https://opengameart.org/content/80-cc0-creture-sfx-2) | rubberduck |
 | [Air whoosh](https://opengameart.org/content/air-whoosh) | pyranostudios |
 | [Bones rattle](https://opengameart.org/content/bones-rattle) | congusbongus |
-| [Breathing Tired](https://opengameart.org/content/breathing-tired) | mikeask |
 | [Car Sound Effects Pack (Low Quality)](https://opengameart.org/content/car-sound-effects-pack-low-quality) | GGBotNet |
 | [CC0 Deep Monster Roar](https://opengameart.org/content/cc0-deep-monster-roar) | trazzz123 |
 | [Creepy Incoherent Chanting](https://opengameart.org/content/creepy-incoherent-chanting) | OwlishMedia |
@@ -31,6 +30,7 @@ Recordings from these [OpenGameArt](https://opengameart.org) entries, cut and mi
 | [Door Lock Sounds](https://opengameart.org/content/door-lock-sounds) | Cough-E |
 | [drawing with chalk](https://opengameart.org/content/drawing-with-chalk) | sinny |
 | [Electricity Game Sound Pack](https://opengameart.org/content/electricity-game-sound-pack) | faxcorp |
+| [Electric Buzz](https://opengameart.org/content/electric-buzz) | themightyglider |
 | [Elevator ding](https://opengameart.org/content/elevator-ding) | fvcalderan |
 | [Elevator_Door](https://opengameart.org/content/elevatordoor) | PagDev |
 | [Evil Screech 1](https://opengameart.org/content/evil-screech-1) | Nocturnal_Vanguard |
@@ -40,16 +40,13 @@ Recordings from these [OpenGameArt](https://opengameart.org) entries, cut and mi
 | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) | HaelDB |
 | [Frequency Static Sound Effects](https://opengameart.org/content/frequency-static-sound-effects) | bretbernhoft |
 | [General Household Sound Effects](https://opengameart.org/content/general-household-sound-effects) | bretbernhoft |
-| [Ghostly Humming](https://opengameart.org/content/ghostly-humming) | Nocturnal_Vanguard |
 | [Heartbeat sounds](https://opengameart.org/content/heartbeat-sounds) | bart |
-| [High pitch scream sounds(2)](https://opengameart.org/content/high-pitch-scream-sounds2) | pauliuw |
 | [Horror scream1](https://opengameart.org/content/horror-scream1) | Vinrax |
 | [Horror SFX](https://opengameart.org/content/horror-sfx) | TinyWorlds |
 | [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney |
 | [Jump Landing Sound](https://opengameart.org/content/jump-landing-sound) | qubodup |
 | [Keyboard Soundpack #1 [Typing and Single Keystrokes]](https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes) | unicaegames |
 | [Light Switch Turn On And Off SFX](https://opengameart.org/content/light-switch-turn-on-and-off-sfx-0) | FunnyDude |
-| [Monster or beast sounds](https://opengameart.org/content/monster-or-beast-sounds) | pauliuw |
 | [Monster snarls](https://opengameart.org/content/monster-snarls) | Darsycho |
 | [old elevator door](https://opengameart.org/content/old-elevator-door) | sinny |
 | [Peacock scream](https://opengameart.org/content/peacock-scream) | qubodup |
@@ -97,6 +94,9 @@ From [Poly Haven](https://polyhaven.com), shrunk by `tools/make-models.mjs`.
 | [Wet Floor Sign 01](https://polyhaven.com/a/WetFloorSign_01) | Fran Calvente |
 | [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) | James Ray Cock |
 | [Wooden Ladder](https://polyhaven.com/a/wooden_ladder) | Miroslav Turura |
+
+The parked cars (Skipjack, Quickstep and Broadside) are from the [Zuujis cars and vehicles](https://github.com/zuujis-cc0/free-game-assets-cars)
+pack (CC0), repainted by the game.
 
 ## Fonts
 

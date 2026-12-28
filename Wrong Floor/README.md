@@ -13,12 +13,15 @@ creature, names, notes and levels. The props are [Poly Haven](https://polyhaven.
 | Look | mouse (click the view if it lets go) | right thumb |
 | Walk, run | WASD or arrows, Shift | left thumb, push to the edge to run |
 | Crouch | C | arrow button |
+| Peek round a corner | hold Q (left) or E (right) | hold the ◀ / ▶ buttons |
 | Chalk an arrow on the floor | G | pencil button |
 | Phone light | F | phone button |
-| Use, read, drink | E (or Space) | hand button |
-| Pause | Esc | pause button |
+| Use, read, drink | E (or Space): E uses what's in front of you rather than peeking | hand button |
+| Pause | Esc or P | pause button |
 | Skip a scene | Space, Enter or Esc | Skip button |
 | Watch someone else (playing together, once you're taken or through) | click or E | tap |
+
+*Controls* on the title screen and in the pause menu lists them all in the game.
 
 ## The story, in scenes
 
@@ -83,13 +86,20 @@ host: they press **Start** when everyone's in, and their difficulty setting is t
   run 14 m, a splash 11 m (carpet takes a quarter off, steam three quarters). If it is far away too long it relocates
   nearer, out of your sight, and every minute or two it "hears something" near you. Powering the exit is heard by all of
   them. Spotting you gives you a few seconds of adrenaline (stamina back, faster sprint).
-- **Its voice** tells you where it is: it screams when it spots you (a roar under it) and shrieks and growls as it runs,
-  roars when it loses you, and its scream is the one sound left loud when it gets you (everything else ducks). While it
-  doesn't know where you are you hear it breathe, slow and wet, and sometimes hum, when it's within about 9 m; moans and
-  wails further off; and from far away, now and then, a woman's scream: it copies them. Several Tenants take turns.
+- **Its voice** tells you where it is: it screams once when it spots you (a roar under it) and growls as it runs, roars
+  when it loses you, and its scream is the one sound left loud when it gets you (everything else ducks). While it
+  doesn't know where you are you hear a low snort now and then within about 9 m, moans further off, and once in a long
+  while from far away a woman's scream: it copies them. Several Tenants take turns, at least 4 s apart.
+- **Peeking** (Q / E held): your head goes out up to 0.42 m to the side (as far as the walls let it) and the view tilts.
+  It sees a head poking round a corner, but becomes sure of you at 40% of the speed. The sound you hear moves with your
+  head; playing together, the others see you lean.
 - **Finding your way**: chalk arrows on the floor (G; the last 16 stay), and writing on the walls from whoever was here
-  before you, in marker (some of it is good advice). Fuses buzz now and then: you can hear one before you see it.
+  before you, in marker (some of it is good advice). **Loose fuses fizz** where they lie, a buzz you can follow from
+  about 16 m (louder as you get close, and which side it's on), and every couple of seconds they crackle and spark.
 - **Car alarms**: run into a car on Floor −1 and its alarm goes off for 9 seconds, lights flashing. Everything hears it.
+  The cars are three models from the [Zuujis CC0 car pack](https://github.com/zuujis-cc0/free-game-assets-cars), each
+  in a dull paint of its own, or under a cover. A car (3.9 m) is longer than a bay (3.2 m), so cars never park nose to
+  tail or nose into a wall; old tyres lie flat, alone or in piles.
 - **Blackouts**: every few minutes the power goes round you for a few seconds, then flickers back.
 - **Difficulty** (Settings): Easy, Normal, Nightmare scale the Tenant's speed, how soon it notices you and how far it
   sees, the grace period, and how fast calm and battery run down (`DIFFICULTY` in `src/core.js`). **Notes** on the title
@@ -109,12 +119,17 @@ host: they press **Start** when everyone's in, and their difficulty setting is t
   HRTF positioning and a reverb per floor: footsteps per surface, the Tenant's thuds, cracking joints, clicks, its voice
   (above), room tone and ambience beds, rain, chanting, heartbeat and breathing. The lamps' hum and the chase drone are
   still synthesised.
-- **Props** are Poly Haven models (`src/models/`, made by `tools/make-models.mjs`: one colour texture each, 512 px for
-  most, with the ambient occlusion baked in; meshes simplified only as far as keeps their shape, 1,500 to 6,000
-  triangles, and quantised; 2.2 MB for all 27): boxes, chairs, wet-floor signs, fire alarms, clocks, the fuse box, covered cars,
+- **Props** are Poly Haven models and the three cars (`src/models/`, made by `tools/make-models.mjs`: one colour texture
+  each, 512 px for most, with the ambient occlusion baked in; the cars a colour per material instead; meshes simplified
+  only as far as keeps their shape, 1,500 to 6,000 triangles, quantised and meshopt-compressed, which
+  `src/meshopt-decoder.js` unpacks; 1.6 MB for all 30): boxes, chairs, wet-floor signs, fire alarms, clocks, the fuse box, covered cars,
   tyres, barriers, barrels, crates, lamps. `src/model-sizes.js` has their sizes, so the floor plan places them before
   they load. Security cameras turn to follow you.
 - The game saves the floor you reached (Carry on), the run's time and catches, notes found, and your best escape.
+- **Settings** follow the site-wide ones (`libs/settings`, set on the home screen and synced to your account): volume and
+  mute, look speed, invert, picture (low / medium / high, or auto), fewer flashes and your name for playing together.
+  Where you've set one there it's used here, and changing one in this game's Settings changes it for every game
+  (`fromShared` and `shareSetting` in `src/core.js`). Difficulty stays this game's own.
   Settings: look speed, volume, picture quality, reduce flashing (slower flicker, no flash on a scare), invert look.
 
 ## Files
@@ -139,6 +154,7 @@ host: they press **Start** when everyone's in, and their difficulty setting is t
 | `src/icon-data.js` | Icons from `libs/icons` (remake: `node libs/icons/pick.mjs --out "Wrong Floor/src/icon-data.js" --scan "Wrong Floor/src"`) |
 | `src/fonts/` | VT323 (SIL OFL) for the LED text, Special Elite (Apache 2.0) for the notes and captions, Permanent Marker (Apache 2.0) for the writing on the walls; licences beside them |
 | `src/sfx/`, `src/models/`, `src/model-sizes.js` | The sounds and models (built into `index.html`) |
+| `src/meshopt-decoder.js` | Unpacks the models (made by `tools/make-models.mjs` from libs/three's copy, MIT) |
 | `tools/` | `make-sfx.py` and `make-models.mjs` (remake the sounds and models from the CC0 originals; `npm i --prefix "Wrong Floor/tools"` first), `view-models.html` (every model from three sides) |
 | `CREDITS.md` | Who made the sounds and models |
 | `test.mjs`, `test-coop.mjs` | See below |
@@ -155,7 +171,9 @@ node "Wrong Floor/test-coop.mjs"             # playing together; screenshots in 
 
 The test checks 36 generated floors (everything reachable, fuses, fuse box, exit, a clear start, the Tenant far away) and
 that every set builds, then on a computer and a phone: the opening (played through and skipped), walking without going
-through walls, water, notes, fuses, the fuse box, the exit and the stairs, being spotted and chased and caught, its
+through walls, peeking (and stopping at a wall), fuses fizzing until they're taken, the Controls screen, the site-wide
+settings both ways, the car park (no car in another, a wall or a pillar over 40 layouts, tyres flat), water, notes,
+fuses, the fuse box, the exit and the stairs, being spotted and chased and caught, its
 voice (every sound loads; breathing or humming close by, wails or a woman's scream far off, the scream when it sees you
 and when it gets you), trying again, hiding behind a car, both lifts and the ending, and no page errors.
 

@@ -36,6 +36,8 @@
   <button class="tb" id="tbCrouch" data-tap="crouch"><i data-icon="arrow-big-down"></i></button>
   <button class="tb" id="tbChalk" data-tap="chalk"><i data-icon="pencil"></i></button>
   <button class="tb" id="tbPause" data-tap="pause"><i data-icon="player-pause" data-filled></i></button>
+  <button class="tb" id="tbPeekL" data-hold="PeekL" aria-label="Peek left"><i data-icon="arrow-bar-left"></i></button>
+  <button class="tb" id="tbPeekR" data-hold="PeekR" aria-label="Peek right"><i data-icon="arrow-bar-right"></i></button>
 </div>
 
 <div id="menu" class="screen show">
@@ -49,6 +51,12 @@
 <div id="pause" class="screen">
   <div class="sign small"><span class="led">PAUSED</span></div>
   <div class="panel" id="pauseButtons"></div>
+</div>
+
+<div id="controls" class="screen">
+  <div class="sign small"><span class="led">CONTROLS</span></div>
+  <table class="ctl" id="ctlList"></table>
+  <div class="panel" id="ctlButtons"></div>
 </div>
 
 <div id="settings" class="screen">
@@ -111,6 +119,7 @@
 <script src="model-sizes.js"></script>
 <script src="gen.js"></script>
 <script src="sets.js"></script>
+<script src="meshopt-decoder.js"></script>
 <script src="gfx.js"></script>
 <script src="audio.js"></script>
 <script src="body.js"></script>

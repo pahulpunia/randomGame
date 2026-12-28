@@ -89,6 +89,22 @@ function floorDef(i, diff = SETTINGS.difficulty) {
   return Object.assign({}, f, { chase: f.chase * d.chase, stalk: f.stalk * d.stalk, sight: f.sight * d.sight, grace: f.grace * d.grace, calmDrain: f.calmDrain * d.calm, battery: f.battery * d.battery });
 }
 function saveSettings() { store.set('settings', SETTINGS); }
+// The settings every game on the site shares (libs/settings: set on the home screen, synced to the player's account).
+// Where the player has chosen one there, it wins over this game's own; changing one in this game's Settings changes it
+// for every game (shareSetting). main.js listens for changes made elsewhere while the game is open.
+const RG = typeof RGSettings === 'object' && RGSettings ? RGSettings : null;
+const RG_QUALITY = ['low', 'medium', 'high'];
+function fromShared(k) {
+  if (!RG || !RG.isSet(k)) return false;
+  const v = RG.get(k);
+  if (k === 'quality') { const q = RG_QUALITY.indexOf(v); if (q >= 0) { SETTINGS.quality = q; SETTINGS.qualityChosen = true; } else { SETTINGS.quality = IS_TOUCH ? 0 : 1; SETTINGS.qualityChosen = false; } }
+  else if (k === 'name') SETTINGS.name = String(v || '').trim().slice(0, 14);
+  else SETTINGS[k] = v;
+  return true;
+}
+for (const k of ['volume', 'muted', 'sens', 'invertY', 'reduceFlash', 'quality', 'name']) fromShared(k);
+if (RG && !SETTINGS.name && RG.playerName()) SETTINGS.name = RG.playerName().slice(0, 14);   // (the signed-in account's name)
+function shareSetting(k, v) { if (RG) try { RG.set(k, k === 'quality' ? RG_QUALITY[v] : v); } catch (e) { /* not for us */ } }
 // progress: the floor to continue from, the run's time and catches so far, notes found, the best escape
 const SAVE = Object.assign({ floor: 0, runTime: 0, deaths: 0, started: false, notes: [], best: 0, escapes: 0 }, store.get('save', {}));
 function saveGame() { store.set('save', SAVE); }

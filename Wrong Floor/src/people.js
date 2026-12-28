@@ -58,6 +58,7 @@ const People = (() => {
     const sw = Math.sin(av.walk), amp = (o.sprint ? 0.75 : 0.5) * Math.min(1, sp), cr = o.crouch || 0;
     B.hips.position.y = lerp(0.95, 0.58, cr) + Math.abs(Math.cos(av.walk)) * 0.03 * sp;
     B.spine.rotation.x = lerp(0.05, 0.42, cr) + (o.sprint ? 0.16 : 0.04 * sp);
+    B.spine.rotation.z = (o.lean || 0) * 0.55;   // peeking (+: to their right)
     B.head.rotation.x = clamp(-o.pitch, -0.6, 0.6) - B.spine.rotation.x * 0.8;
     for (const [s, k] of [['L', 1], ['R', -1]]) {
       const J = B[s], ph = sw * k;

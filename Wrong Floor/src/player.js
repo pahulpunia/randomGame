@@ -1,6 +1,8 @@
 /* Wrong Floor: you. Input (keyboard and mouse with pointer lock; on a phone a stick on the left, look on the right and
-   buttons), walking, sprinting (stamina), crouching, the phone's light (battery), footsteps and the noise they make,
-   calm, and using things (the nearest thing in front of you within reach: `target`).
+   buttons), walking, sprinting (stamina), crouching, peeking round corners (Q / E held: the head goes out sideways up to
+   LEAN m, as far as the walls let it, and the view tilts; leanX / leanZ is how far it really is), the phone's light
+   (battery), footsteps and the noise they make, calm, and using things (the nearest thing in front of you within
+   reach: `target`).
    Noise radii (metres of walking): crouch 1.2, walk 5.5, sprint 14, a splash 11; carpet takes a quarter off, nearby
    steam three quarters. */
 'use strict';
@@ -54,16 +56,22 @@ const Input = (() => {
     const fire = e => { e.preventDefault(); e.stopPropagation(); taps.push(b.dataset.tap); };
     b.addEventListener('touchstart', fire, { passive: false }); b.addEventListener('mousedown', e => { if (!IS_TOUCH) fire(e); });
   }
+  // buttons held down (peeking): a key of their own while a finger is on them
+  for (const b of document.querySelectorAll('[data-hold]')) {
+    const on = v => e => { e.preventDefault(); e.stopPropagation(); keys[b.dataset.hold] = v; b.classList.toggle('on', v); };
+    b.addEventListener('touchstart', on(true), { passive: false }); b.addEventListener('touchend', on(false)); b.addEventListener('touchcancel', on(false));
+  }
   return { keys, look, stick, taps, lock, unlock, get active() { return active; }, set active(v) { active = v; if (!v) { stick.id = null; stick.x = stick.y = stick.mag = 0; pad.classList.remove('on', 'run'); lookTouch.id = null; } }, take() { return taps.splice(0); }, clear() { taps.length = 0; look.dx = look.dy = 0; } };
 })();
 
 const Player = (() => {
   const P = { x: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, crouchT: 0, stamina: 1, exhausted: false, restT: 0, calm: 1, battery: 1, flash: false,
-    fuses: 0, stepAcc: 0, bob: 0, moving: 0, sprinting: false, light: 0, hidden: false, adrenaline: 0, target: null, eye: 1.62, auto: null, shake: 0, flashFlicker: 0 };
-  const EYE = 1.62, EYE_LOW = 0.98;
+    fuses: 0, stepAcc: 0, bob: 0, moving: 0, sprinting: false, light: 0, hidden: false, adrenaline: 0, target: null, eye: 1.62, auto: null, shake: 0, flashFlicker: 0,
+    lean: 0, leanK: 0, leanX: 0, leanZ: 0, roll: 0 };
+  const EYE = 1.62, EYE_LOW = 0.98, LEAN = 0.42;
   P.facingT = T => { const dx = T.x - P.x, dz = T.z - P.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / d; };
   function reset(L, keep) {
-    Object.assign(P, { x: L.start.x, z: L.start.z, yaw: L.start.yaw, pitch: 0, vx: 0, vz: 0, crouch: false, crouchT: 0, stamina: 1, exhausted: false, fuses: 0, stepAcc: 0, adrenaline: 0, target: null, auto: null, shake: 0 });
+    Object.assign(P, { x: L.start.x, z: L.start.z, yaw: L.start.yaw, pitch: 0, vx: 0, vz: 0, crouch: false, crouchT: 0, stamina: 1, exhausted: false, fuses: 0, stepAcc: 0, adrenaline: 0, target: null, auto: null, shake: 0, lean: 0, leanK: 0, leanX: 0, leanZ: 0, roll: 0 });
     if (!keep) { P.calm = 1; P.battery = 1; }
     P.calm = Math.max(P.calm, 0.75); P.flash = L.def.kind !== 'rooms' && P.battery > 0.05;
   }
@@ -74,7 +82,6 @@ const Player = (() => {
     const sens = 0.0023 * SETTINGS.sens;
     P.yaw -= Input.look.dx * sens; P.pitch = clamp(P.pitch - Input.look.dy * sens * (SETTINGS.invertY ? -1 : 1), -1.35, 1.35); Input.look.dx = Input.look.dy = 0;
     const locked = document.pointerLockElement === Gfx.canvas;
-    if (k.KeyQ) P.yaw += 2.2 * dt; if (k.KeyR) P.yaw -= 2.2 * dt;
     if (!locked) { if (k.ArrowLeft) P.yaw += 2.2 * dt; if (k.ArrowRight) P.yaw -= 2.2 * dt; }
     // wanting to move
     let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - s.y, st = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + s.x;
@@ -113,7 +120,16 @@ const Player = (() => {
       if (G.steamNear(P.x, P.z)) r *= 0.25;
       G.noise(P.x, P.z, r, 'step');
     }
-    P.eye = lerp(EYE, EYE_LOW, P.crouchT) + Math.sin(P.bob * 2) * (P.sprinting ? 0.045 : 0.025) * clamp(P.moving / 2.4, 0, 1);
+    // peeking: Q / E (E stops peeking when it uses something, main.js), the phone's two buttons; not while running
+    const want = P.auto || P.sprinting ? 0 : (k.KeyQ || k.PeekL ? -1 : 0) + (k.KeyE || k.PeekR ? 1 : 0);
+    P.lean += (want - P.lean) * Math.min(1, dt * 7); if (Math.abs(P.lean) < 0.003) P.lean = 0;
+    // the head goes out to the side as far as it can without going into a wall
+    const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), out = P.lean * LEAN;
+    let got = 0;
+    for (let i = 1; i <= 6; i++) { const t = out * i / 6; if (L.solidAt(P.x + rx * t, P.z + rz * t, 0.14)) break; got = t; }
+    P.leanX = rx * got; P.leanZ = rz * got; P.leanK = got / LEAN;
+    P.roll = -(0.35 * P.lean + 0.65 * P.leanK) * 0.17;
+    P.eye = lerp(EYE, EYE_LOW, P.crouchT) - Math.abs(P.leanK) * 0.06 + Math.sin(P.bob * 2) * (P.sprinting ? 0.045 : 0.025) * clamp(P.moving / 2.4, 0, 1);
     // phone light and battery
     if (P.flash) {
       P.battery = Math.max(0, P.battery - dt * def.battery);
@@ -145,5 +161,5 @@ const Player = (() => {
     P.target = best;
     return best ? LABEL[best.type](best, L) : '';
   }
-  return { P, reset, update, findTarget };
+  return { P, LEAN, reset, update, findTarget };
 })();

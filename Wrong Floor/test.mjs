@@ -3,8 +3,8 @@
 // index.html is up to date with src/. Every floor of a few seeds can be finished (every cell reachable, fuses, box and
 // exit placed), and the hand-built sets build. Then on a computer and on a phone: the title, the opening scene (played
 // through, and skipped), walking without going through walls, the fuses, the fuse box, the exit and the stairs down to
-// the next floor, the Tenant spotting you, chasing and catching you (and its voice: every sound loads; it breathes or
-// hums close by, wails or screams like a woman far off, screams when it sees you and when it gets you), trying again,
+// the next floor, the Tenant spotting you, chasing and catching you (and its voice: every sound loads; it snorts close
+// by, wails or screams like a woman far off, screams when it sees you and when it gets you), trying again,
 // the lifts and the ending in the rain, notes, water, and no page errors.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,6 +31,18 @@ try {
     const shot = async n => fs.writeFileSync(`${SHOTS}/${view}-${n}.png`, await page.screenshot());
     await shot('title');
     ok((await page.evaluate(() => game.state().state)) === 'title', 'the title shows');
+    // the controls are written out (title and pause menus), peeking included
+    const ctl = await page.evaluate(() => { const has = [...document.querySelectorAll('#menuButtons .btn')].some(b => /Controls/.test(b.textContent)); UI.controls('menu'); const t = document.getElementById('ctlList').textContent, on = document.getElementById('controls').classList.contains('show'); UI.menu(); return { has, on, peek: /Peek/.test(t) && (IS_TOUCH ? /hold/.test(t) : /Q \(left\) or E \(right\)/.test(t)) }; });
+    ok(ctl.has && ctl.on && ctl.peek, 'a Controls screen lists every control, peeking too', ctl);
+    if (view === 'desktop') {
+      // the site's shared settings: one set on the home screen is used here, and one changed here goes back
+      const sh = await page.evaluate(() => {
+        RGSettings.set('sens', 1.7); const a = SETTINGS.sens;
+        UI.settings('menu'); const el = document.getElementById('sSens'); el.value = '0.9'; el.dispatchEvent(new Event('input')); const b = RGSettings.get('sens');
+        RGSettings.set('quality', 'high'); const q = SETTINGS.quality; RGSettings.set('quality', 'auto'); RGSettings.set('sens', 1); UI.menu(); return { a, b, q };
+      });
+      ok(sh.a === 1.7 && sh.b === 0.9 && sh.q === 2, 'look speed and picture follow the site-wide settings, both ways', sh);
+    }
 
     if (view === 'desktop') {
       // generation: many seeds, every floor
@@ -45,6 +57,13 @@ try {
           const startFree = !L.solidAt(L.start.x, L.start.z, PLAYER_R);
           const tenantsFar = L.tenantCells.every(c => L.dist[L.idx(c.x, c.z)] >= 4);
           if (reach !== free || fuses !== FLOORS[f].fuses || !exit || !box || !reachable || !startFree || !tenantsFar) bad.push({ f, seed, reach, free, fuses, exit: !!exit, box: !!box, reachable, startFree, tenantsFar });
+        }
+        // the car park: no car in another, or in a wall or a pillar; every tyre lies flat
+        const ov = (a, b) => a.x0 < b.x1 - 0.02 && b.x0 < a.x1 - 0.02 && a.z0 < b.z1 - 0.02 && b.z0 < a.z1 - 0.02;
+        for (let seed = 1; seed <= 40; seed++) {
+          const L = makeFloor(FLOORS[1], seed * 104729), cb = L.cars.map(c => c.box);
+          cb.forEach((a, i) => { if (cb.some((b, j) => j > i && ov(a, b)) || L.boxes.some(b => (b.kind === 'wall' || b.kind === 'pillar') && ov(a, b))) bad.push({ car: i, seed }); });
+          if (L.decor.some(d => d.name === 'old_tyre' && Math.abs((d.tilt || 0) - Math.PI / 2) > 0.01)) bad.push({ tyreUp: seed });
         }
         return bad;
       });
@@ -84,6 +103,26 @@ try {
       return { chalk: game.G.chalk.length - before, writing: L.writing.length, easier: easy.chase < FLOORS[1].chase && easy.grace > FLOORS[1].grace, harder: hard.stalk > FLOORS[1].stalk && hard.battery > FLOORS[1].battery };
     });
     ok(extras.chalk === 1 && extras.writing >= 3 && extras.easier && extras.harder, 'G chalks an arrow, there is writing on the walls, and Easy and Nightmare change the floor', extras);
+    // peeking: hold Q or E and your head goes out to that side (not into a wall), and comes back
+    const peek = await page.evaluate(() => {
+      const L = game.level(), P = game.P, hold = (k, s) => { game.press(k); game.step(s, { noDraw: true }); const r = { k: P.leanK, x: P.leanX, z: P.leanZ, roll: P.roll }; game.press(k, false); return r; };
+      P.x = L.start.x; P.z = L.start.z; P.yaw = 0;
+      const left = hold('KeyQ', 0.6); game.step(0.8, { noDraw: true }); const back = Math.hypot(P.leanX, P.leanZ);
+      const right = hold('KeyE', 0.6); game.step(0.8, { noDraw: true });
+      // right up against a wall on your right (+x when yaw is 0)
+      let x = L.start.x; while (!L.solidAt(x + 0.05, L.start.z, PLAYER_R + 0.02) && x < L.W) x += 0.05;
+      P.x = x; P.z = L.start.z; const wall = hold('KeyE', 0.6); game.step(0.8, { noDraw: true });
+      P.x = L.start.x; P.z = L.start.z; P.yaw = L.start.yaw;
+      return { left: left.k, leftX: left.x, roll: left.roll, back, right: right.k, wall: wall.k };
+    });
+    ok(peek.left < -0.8 && peek.leftX < -0.3 && peek.roll > 0.05 && peek.right > 0.8 && peek.back < 0.01, 'holding Q or E peeks round to the left or right, and back when you let go', peek);
+    ok(peek.wall < 0.5, 'and your head stops at a wall', peek);
+    // the fuses fizz where they lie, and the fizz stops when one's taken
+    if (view === 'desktop') {
+      await page.waitForFunction(() => Sound.loaded, null, { timeout: 30000 }).catch(() => {});
+      const fz = await page.evaluate(() => { game.step(0.1, { noDraw: true }); return { n: Sound.fizzing, fuses: game.level().items.filter(i => i.type === 'fuse' && !i.taken).length }; });
+      ok(fz.n === fz.fuses && fz.n > 0, 'every loose fuse fizzes, so you can follow the sound to it', fz);
+    }
     await page.evaluate(() => game.step(0.2));
     await shot('f0-play');
     // the exit is shut without power
@@ -104,6 +143,7 @@ try {
     for (let k = 0; k < 3; k++) await page.evaluate(() => game.use('fuse'));
     s = await page.evaluate(() => game.state());
     ok(s.fuses === 3, 'all three fuses picked up', s);
+    if (view === 'desktop') ok((await page.evaluate(() => { game.step(0.1, { noDraw: true }); return Sound.fizzing; })) === 0, 'and none of them fizz any more');
     used = await page.evaluate(() => game.use('fusebox'));
     s = await page.evaluate(() => game.state());
     ok(used === 'fusebox' && s.fusesIn === 3 && s.powered, 'the fuse box takes them and the exit has power', [used, s]);
@@ -126,7 +166,7 @@ try {
       ok(!missing.length, 'every sound loads and decodes', missing.slice(0, 6));
       // put it somewhere open about `d` metres from you, not knowing where you are, with something to say
       const say = (near) => page.evaluate(async near => {
-        await new Promise(r => setTimeout(r, 2700));   // (they take turns: one voice every 2.5 s of real time)
+        await new Promise(r => setTimeout(r, 4200));   // (they take turns: one voice every 4 s of real time)
         const L = game.level(), T = game.G.tenants[0], P = game.P; game.G.grace = 999; game.step(0.05);
         let best = null;
         for (let i = 0; i < 600; i++) {
@@ -142,7 +182,7 @@ try {
         return Sound.heard.slice();
       }, near);
       let h = await say(true);
-      ok(Array.isArray(h) && (h.includes('huff') || h.includes('hum')), 'close by, not knowing where you are, it breathes or hums', h);
+      ok(Array.isArray(h) && h.includes('huff') && !h.includes('scream'), 'close by, not knowing where you are, it snorts (no screaming)', h);
       h = await say(false);
       ok(Array.isArray(h) && (h.includes('mimic') || h.includes('wail')), 'far off it wails, or screams like a woman', h);
     }
