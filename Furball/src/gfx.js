@@ -40,21 +40,31 @@ function fsDraw(mat, target) { fsQuad.m.material = mat; renderer.setRenderTarget
 const Gfx = {
   q: null, name: '', scale: 1, w: 0, h: 0, exposure: 1, eyes: { black: 0, red: 0, hurt: 0, flash: 0, blur: 0, warp: 0 },
   async start() {
-    const asked = (/[?&](webgl|webgpu)\b/.exec(location.search) || [])[1], no = store.get('nogpu', null); this.pick = settings.engine; this.asked = asked; this.why = no && (no.at === document.lastModified || Math.abs(Date.now() - no.t) < 6e5) ? String(no.why) : ''; const pick = asked || (this.why ? 'webgl' : settings.engine); if (pick !== 'webgl') renderer = await GPU3.create({ canvas, software: asked === 'webgpu' });
-    if (!renderer) { try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { document.body.classList.add('nogl'); throw e; } renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; }
-    renderer.autoClear = false; this.gpu = !!renderer.isWebGPU; if (this.gpu) { renderer.onLost = () => this.lost(); renderer.onError = m => this.trouble(m); }
+    const asked = (/[?&](webgl|webgpu)\b/.exec(location.search) || [])[1], no = store.get('nogpu', null); this.pick = settings.engine; this.asked = asked; this.soft = asked === 'webgpu'; this.why = no && (no.crash ? Date.now() - no.t < 2.6e9 : no.at === document.lastModified || Math.abs(Date.now() - no.t) < 6e5) ? String(no.why) : ''; const pick = asked || (this.why ? 'webgl' : settings.engine); if (pick !== 'webgl') renderer = await GPU3.create({ canvas, software: this.soft });
+    if (!renderer) { try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { document.body.classList.add('nogl'); if (no && Math.abs(Date.now() - no.t) < 18e4) this.wait(); throw e; } renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; }
+    renderer.autoClear = false; this.gpu = !!renderer.isWebGPU; this.born = performance.now(); if (this.gpu) { renderer.onLost = () => this.lost(); renderer.onError = m => this.trouble(m); }
   },
-  /* The graphics driver won't take something, or keeps restarting. First do without the sparks that the card works out itself, then without
-     WebGPU (until there is a newer page, or somebody presses "Try WebGPU again"). */
-  trouble(m, k = 1) {
-    const t = performance.now(); this.bad = (t - (this.badT || 0) < 6e4 ? this.bad || 0 : 0) + k; this.badT = t; if (this.bad === 1) { Sparks.off = true; Sparks.setSize(0); return; }
-    if (this.bad < 9 || this.asked || this.gone) return; this.gone = true; store.put('nogpu', { at: document.lastModified, t: Date.now(), why: String(m).slice(0, 300) }); location.reload();
+  /* The graphics driver won't take something, or crashes. First do without the sparks that the card works out itself, then without WebGPU: until
+     there is a newer page if it refused something, for a month if it crashed, or until somebody presses "Try WebGPU again". */
+  trouble(m, k = 1, crash = false) {
+    const t = performance.now(); this.bad = (t - (this.badT || 0) < (crash ? 3e5 : 6e4) ? this.bad || 0 : 0) + k; this.badT = t; if (!Sparks.off) { Sparks.off = true; Sparks.setSize(0); }
+    if (this.bad < 9 || this.asked || this.gone) return; this.gone = true; store.put('nogpu', { at: document.lastModified, t: Date.now(), crash, why: String(m).slice(0, 300) }); location.reload();
   },
-  // the graphics driver restarted: everything on the card is gone, so send it all again
-  async lost() { this.trouble('the graphics driver restarted three times', 3); for (let i = 0; i < 5; i++) { await new Promise(r => setTimeout(r, 400 * (i + 1))); const a = await GPU3.open().catch(() => null); if (a) { renderer.adapter = a.adapter; renderer.use(a.device); Clouds.keep = 0; return; } } location.reload(); },
+  /* The driver crashed: everything on the card is gone, so send it all again. Browsers put up with that once: after a second crash within two
+     minutes they refuse to draw any 3D for a while. So one crash right after the start, or two later on, and it's WebGL from then on. */
+  async lost() {
+    const why = 'The graphics driver crashed.'; this.trouble(why, performance.now() - this.born < 45e3 ? 9 : 5, true);
+    for (let i = 0; i < 5 && !this.gone; i++) { await new Promise(r => setTimeout(r, 400 * (i + 1))); const a = await GPU3.open(this.soft).catch(() => null); if (a) { renderer.adapter = a.adapter; renderer.use(a.device); Clouds.keep = 0; return; } }
+    if (!this.gone) { this.trouble(why, 9, true); if (!this.gone) location.reload(); }
+  },
+  // the browser has switched 3D off after two crashes: say so, look every few seconds whether it's back, and start by itself
+  wait() {
+    document.querySelector('#nogl p').textContent = 'Your graphics driver crashed twice, so the browser has switched 3D off for about two minutes. The game starts by itself after that.';
+    const t = setInterval(() => { if (document.createElement('canvas').getContext('webgl2')) { clearInterval(t); location.reload(); } }, 5000);
+  },
   // get every shader ready while something is loading, so that the first explosion doesn't hold up a fight
   async warm() {
-    if (!this.gpu) return; const all = [], on = (t, s, c) => { renderer.setRenderTarget(t); all.push(renderer.warm(s, c)); }, full = (m, t) => { fsQuad.m.material = m; on(t, fsQuad.s, fsQuad.c); }; UC.tDepth.value = Clouds.uM.tDepth.value = this.main.depthTexture;
+    const all = [], on = (t, s, c) => { renderer.setRenderTarget(t); all.push(this.gpu ? renderer.warm(s, c) : renderer.compileAsync(s, c)); }, full = (m, t) => { fsQuad.m.material = m; on(t, fsQuad.s, fsQuad.c); }; UC.tDepth.value = Clouds.uM.tDepth.value = this.main.depthTexture;
     on(this.main, scene, camera); on(this.hdr, fxScene, camera); if (Gfx.q.haze) { if (!Haze.mA) Haze.make(); on(this.haze, Haze.scene, camera); } if (Shade.rt) { scene.overrideMaterial = Shade.mat; Shade.cam.layers.set(3); on(Shade.rt, scene, Shade.cam); scene.overrideMaterial = null; } full(this.mComp, this.hdr); full(this.mDown, this.glow[0]); full(this.mUp, this.glow[0]); full(this.mShaft, this.shaft); full(this.mFinal, null); full(Clouds.mat, Clouds.cur); full(Clouds.mRes, Clouds.a); await Promise.all(all);
   },
   setQuality(name) {

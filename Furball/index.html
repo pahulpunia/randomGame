@@ -547,7 +547,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0095,0.8451,0.9363,0.9404,0.944,0.9506,0.9509,0.9515,0.9533,0.9537,0.9573,0.9597,0.9603,0.9612,0.9634,0.9651,0.9668,0.968,0.9724,0.9768,0.9776,0.9781,0.979,0.9813,0.9823,0.9834,0.9863,0.9864,0.9883,0.9889,0.9899,0.9903,0.9914,0.9943,0.9944,0.9973,1],N=9111587,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0095,0.845,0.9362,0.9403,0.9439,0.9505,0.9508,0.9514,0.9532,0.9536,0.9572,0.9596,0.9602,0.9611,0.9635,0.9651,0.9668,0.9681,0.9724,0.9768,0.9776,0.9781,0.9791,0.9813,0.9823,0.9834,0.9863,0.9864,0.9883,0.9889,0.9899,0.9903,0.9914,0.9943,0.9944,0.9973,1],N=9112633,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -7095,21 +7095,31 @@ function fsDraw(mat, target) { fsQuad.m.material = mat; renderer.setRenderTarget
 const Gfx = {
   q: null, name: '', scale: 1, w: 0, h: 0, exposure: 1, eyes: { black: 0, red: 0, hurt: 0, flash: 0, blur: 0, warp: 0 },
   async start() {
-    const asked = (/[?&](webgl|webgpu)\b/.exec(location.search) || [])[1], no = store.get('nogpu', null); this.pick = settings.engine; this.asked = asked; this.why = no && (no.at === document.lastModified || Math.abs(Date.now() - no.t) < 6e5) ? String(no.why) : ''; const pick = asked || (this.why ? 'webgl' : settings.engine); if (pick !== 'webgl') renderer = await GPU3.create({ canvas, software: asked === 'webgpu' });
-    if (!renderer) { try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { document.body.classList.add('nogl'); throw e; } renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; }
-    renderer.autoClear = false; this.gpu = !!renderer.isWebGPU; if (this.gpu) { renderer.onLost = () => this.lost(); renderer.onError = m => this.trouble(m); }
+    const asked = (/[?&](webgl|webgpu)\b/.exec(location.search) || [])[1], no = store.get('nogpu', null); this.pick = settings.engine; this.asked = asked; this.soft = asked === 'webgpu'; this.why = no && (no.crash ? Date.now() - no.t < 2.6e9 : no.at === document.lastModified || Math.abs(Date.now() - no.t) < 6e5) ? String(no.why) : ''; const pick = asked || (this.why ? 'webgl' : settings.engine); if (pick !== 'webgl') renderer = await GPU3.create({ canvas, software: this.soft });
+    if (!renderer) { try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { document.body.classList.add('nogl'); if (no && Math.abs(Date.now() - no.t) < 18e4) this.wait(); throw e; } renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; }
+    renderer.autoClear = false; this.gpu = !!renderer.isWebGPU; this.born = performance.now(); if (this.gpu) { renderer.onLost = () => this.lost(); renderer.onError = m => this.trouble(m); }
   },
-  /* The graphics driver won't take something, or keeps restarting. First do without the sparks that the card works out itself, then without
-     WebGPU (until there is a newer page, or somebody presses "Try WebGPU again"). */
-  trouble(m, k = 1) {
-    const t = performance.now(); this.bad = (t - (this.badT || 0) < 6e4 ? this.bad || 0 : 0) + k; this.badT = t; if (this.bad === 1) { Sparks.off = true; Sparks.setSize(0); return; }
-    if (this.bad < 9 || this.asked || this.gone) return; this.gone = true; store.put('nogpu', { at: document.lastModified, t: Date.now(), why: String(m).slice(0, 300) }); location.reload();
+  /* The graphics driver won't take something, or crashes. First do without the sparks that the card works out itself, then without WebGPU: until
+     there is a newer page if it refused something, for a month if it crashed, or until somebody presses "Try WebGPU again". */
+  trouble(m, k = 1, crash = false) {
+    const t = performance.now(); this.bad = (t - (this.badT || 0) < (crash ? 3e5 : 6e4) ? this.bad || 0 : 0) + k; this.badT = t; if (!Sparks.off) { Sparks.off = true; Sparks.setSize(0); }
+    if (this.bad < 9 || this.asked || this.gone) return; this.gone = true; store.put('nogpu', { at: document.lastModified, t: Date.now(), crash, why: String(m).slice(0, 300) }); location.reload();
   },
-  // the graphics driver restarted: everything on the card is gone, so send it all again
-  async lost() { this.trouble('the graphics driver restarted three times', 3); for (let i = 0; i < 5; i++) { await new Promise(r => setTimeout(r, 400 * (i + 1))); const a = await GPU3.open().catch(() => null); if (a) { renderer.adapter = a.adapter; renderer.use(a.device); Clouds.keep = 0; return; } } location.reload(); },
+  /* The driver crashed: everything on the card is gone, so send it all again. Browsers put up with that once: after a second crash within two
+     minutes they refuse to draw any 3D for a while. So one crash right after the start, or two later on, and it's WebGL from then on. */
+  async lost() {
+    const why = 'The graphics driver crashed.'; this.trouble(why, performance.now() - this.born < 45e3 ? 9 : 5, true);
+    for (let i = 0; i < 5 && !this.gone; i++) { await new Promise(r => setTimeout(r, 400 * (i + 1))); const a = await GPU3.open(this.soft).catch(() => null); if (a) { renderer.adapter = a.adapter; renderer.use(a.device); Clouds.keep = 0; return; } }
+    if (!this.gone) { this.trouble(why, 9, true); if (!this.gone) location.reload(); }
+  },
+  // the browser has switched 3D off after two crashes: say so, look every few seconds whether it's back, and start by itself
+  wait() {
+    document.querySelector('#nogl p').textContent = 'Your graphics driver crashed twice, so the browser has switched 3D off for about two minutes. The game starts by itself after that.';
+    const t = setInterval(() => { if (document.createElement('canvas').getContext('webgl2')) { clearInterval(t); location.reload(); } }, 5000);
+  },
   // get every shader ready while something is loading, so that the first explosion doesn't hold up a fight
   async warm() {
-    if (!this.gpu) return; const all = [], on = (t, s, c) => { renderer.setRenderTarget(t); all.push(renderer.warm(s, c)); }, full = (m, t) => { fsQuad.m.material = m; on(t, fsQuad.s, fsQuad.c); }; UC.tDepth.value = Clouds.uM.tDepth.value = this.main.depthTexture;
+    const all = [], on = (t, s, c) => { renderer.setRenderTarget(t); all.push(this.gpu ? renderer.warm(s, c) : renderer.compileAsync(s, c)); }, full = (m, t) => { fsQuad.m.material = m; on(t, fsQuad.s, fsQuad.c); }; UC.tDepth.value = Clouds.uM.tDepth.value = this.main.depthTexture;
     on(this.main, scene, camera); on(this.hdr, fxScene, camera); if (Gfx.q.haze) { if (!Haze.mA) Haze.make(); on(this.haze, Haze.scene, camera); } if (Shade.rt) { scene.overrideMaterial = Shade.mat; Shade.cam.layers.set(3); on(Shade.rt, scene, Shade.cam); scene.overrideMaterial = null; } full(this.mComp, this.hdr); full(this.mDown, this.glow[0]); full(this.mUp, this.glow[0]); full(this.mShaft, this.shaft); full(this.mFinal, null); full(Clouds.mat, Clouds.cur); full(Clouds.mRes, Clouds.a); await Promise.all(all);
   },
   setQuality(name) {
@@ -8900,7 +8910,7 @@ const Game = {
   async begin(o) {
     this.state = 'loading'; this.showHud = false; Hud.hide(); UI.loading(o); this.last = o; await new Promise(r => setTimeout(r, 60)); this.wipe(); this.scene3d = null; camera.clearViewOffset(); const tell = async k => { UI.progress(k * 0.7); await new Promise(r => setTimeout(r, 0)); };
     o.cloudSeed = o.cloudSeed || 1 + Math.floor(Math.random() * 40); await this.place(o, tell); const B = this.battle = o.mode === 'net' ? new NetBattle(o) : new Battle(o); B.onMe = (p, first) => { Cam.reset(p); this.spectating = false; if (!first) UI.dead(null); }; const w = this.world = B.build(); this.me = B.me; let i = 0; for (const p of w.planes) { await this.addView(p); UI.progress(0.7 + 0.3 * ++i / w.planes.length); await new Promise(r => setTimeout(r, 0)); }
-    if (Gfx.gpu) { Cockpit.mesh(this.me.jet.id); await Gfx.warm(); } Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); Sound.begin(o); this.state = 'fight'; Net.live = o.mode === 'net'; if (Net.live) B.sync(Net.S); UI.show(null); Input.on = true; Input.drop(); Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
+    Cockpit.mesh(this.me.jet.id); await Gfx.warm(); Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); Sound.begin(o); this.state = 'fight'; Net.live = o.mode === 'net'; if (Net.live) B.sync(Net.S); UI.show(null); Input.on = true; Input.drop(); Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
   },
   pause(on) { if (Net.live) { // the others fly on
       if (this.state !== 'fight') return; if (on) { Input.on = false; Input.drop(); Input.unlock(); if (!this.battle.over) this.autofly(0.45); UI.show('pause'); } else { this.hands(); UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); } return; }

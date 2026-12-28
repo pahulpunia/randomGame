@@ -43,6 +43,8 @@ assignments inside expressions, `#define` with parameters. The error says which 
 - `renderer.onError = message => ...` when the driver refuses something (a frame with an error in it isn't drawn at all, so do without that
   part, or reload with WebGL).
 - `renderer.onLost = () => ...` when the graphics driver restarts; `const a = await GPU3.open(); renderer.use(a.device)` sends everything again.
+  Browsers put up with one crash: after a second within two minutes they refuse any 3D (WebGL too) on that site for a while. So switch to
+  WebGL after the first one if it came right after the start (Furball's `Gfx.lost` and `Gfx.wait` do all this).
 - `await renderer.read(target)`: the numbers in a render target (tests, photos).
 
 ## Testing
