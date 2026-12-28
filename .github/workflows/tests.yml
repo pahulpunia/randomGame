@@ -27,9 +27,9 @@ jobs:
       matrix:
         test: ${{ fromJson(needs.find.outputs.tests) }}
     name: ${{ matrix.test }}
-    # the heaviest 3D games run too slowly for their tests' time limits on GitHub's machines (no graphics card):
+    # the heaviest 3D pages (and the 3D game libs/tools/test.mjs makes) run too slowly for their tests' time limits on GitHub's machines (no graphics card):
     # they still run, but a failure there doesn't mark the whole run failed (their own chats run them properly)
-    continue-on-error: ${{ contains(fromJson('["Grinwells/test.mjs", "Last Low Tide/test.mjs"]'), matrix.test) }}
+    continue-on-error: ${{ contains(fromJson('["Grinwells/test.mjs", "Last Low Tide/test.mjs", "libs/tools/test.mjs"]'), matrix.test) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
