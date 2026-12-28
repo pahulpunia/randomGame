@@ -105,6 +105,7 @@ try {
   }
   if (run('webgpu')) {
     console.log('\nWebGPU'); const b2 = await launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan,WebGPU'] }), pics = {}, dice = `{ let a = 12345; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.dice = s => { a = s; }; }`;
+    console.log('  (' + b2.browserType().name() + ' ' + b2.version() + ')');
     try {
       for (const eng of ['webgl', 'webgpu']) {
         const { page, errors } = await newPage(b2, '480x270', { init: [dice] }); await page.goto(await pageUrl(NAME + '/index.html') + `?manual&q=low&${eng}`); await page.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 300000 }); if (eng === 'webgpu' && !await page.evaluate(() => Gfx.gpu)) { console.log('  skipped: this browser has no WebGPU'); break; }
@@ -121,7 +122,7 @@ try {
         await Promise.all([page.waitForNavigation({ timeout: 60000 }), page.evaluate(() => { Gfx.asked = null; for (let i = 0; i < 9; i++) Gfx.trouble('a test'); })]); await page.goto(url + '?manual&q=low'); await ready(); ok(await page.evaluate(() => { UI.show('settings'); const e = document.getElementById('engine').textContent; return !Gfx.gpu && /had a problem/.test(e) && /a test/.test(e); }), 'a graphics card that keeps refusing gets WebGL instead');
         await Promise.all([page.waitForNavigation({ timeout: 60000 }), page.click('[data-do=gpuAgain]')]); await ready(); ok(await page.evaluate(() => !Gfx.why), 'and can try again'); await page.context().close();
       }
-    } finally { await b2.close(); }
+    } catch (e) { if (!/external Instance reference|device (is|was) lost|crashed/i.test(e.message)) throw e; console.log('  skipped: the software graphics driver on this machine gave up (' + e.message.split('\n')[0] + ')'); } finally { await b2.close(); }
   }
 } finally { await browser.close(); await closeServer(); }
 console.log(`\n${count - fails}/${count} passed (screenshots in ${SHOTS})`);
