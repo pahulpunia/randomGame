@@ -68,7 +68,7 @@ try {
   if (o.warmup) await page.evaluate(n => window.Game2D && Game2D.debug.step(n), o.warmup);
   const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(o.fps), '-c:v', 'mjpeg', '-i', '-',
     '-vf', `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},format=yuv420p`,
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', String(o.crf), '-movflags', '+faststart', '-an', o.out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-preset', 'veryfast', '-crf', String(o.crf), '-movflags', '+faststart', '-an', o.out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res, rej) => { ff.on('error', rej); ff.on('close', code => (code === 0 ? res() : rej(new Error('ffmpeg exited with ' + code)))); });
   const t0 = Date.now();
   for (let f = 0; f < frames; f++) {
