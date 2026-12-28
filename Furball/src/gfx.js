@@ -73,6 +73,9 @@ const Gfx = {
     this.w = 0; Land3D.setGrid(Q.grid); Clouds.setQuality(Q); this.resize();
     renderer.shadowMap.enabled = !!Q.shadow; renderer.shadowMap.type = THREE.PCFShadowMap; if (this.onQuality) this.onQuality(Q);
   },
+  /* The camera's lens: the only place that sets it. fov: how much it sees from top to bottom, near: where it starts, sx, sy: how far the middle of the
+     picture is moved (in screens). The picture always has the window's shape: setViewOffset takes that from its first two numbers. */
+  lens(fov, near = 1.2, sx = 0, sy = 0) { const w = innerWidth, h = innerHeight; camera.fov = fov; camera.near = near; camera.aspect = w / h; if (sx || sy) camera.setViewOffset(w, h, -sx * w, -sy * h, w, h); else { camera.view = null; camera.updateProjectionMatrix(); } UC.uNF.value.set(near, camera.far); },
   resize() {
     const Q = this.q, dpr = Math.max(Math.min(window.devicePixelRatio || 1, Q.dpr), innerWidth * innerHeight < 2.4e6 ? Q.ss || 0 : 0) * this.scale, w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr)); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     if (w === this.w && h === this.h) return; this.w = w; this.h = h; renderer.setPixelRatio(1); renderer.setSize(w, h, false);
