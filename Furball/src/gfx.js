@@ -3,11 +3,8 @@
      smoke, fire and light on top (fx.js) -> glow, exposure, the pilot's eyes (blackout), film look -> screen. */
 'use strict';
 const canvas = document.getElementById('view');
-const renderer = (() => {
-  try { return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); }
-  catch (e) { document.body.classList.add('nogl'); throw e; }
-})();
-renderer.autoClear = false; renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+// WebGPU where the browser and the graphics card have it, WebGL everywhere else: same shaders, same picture (libs/webgpu)
+let renderer = null;
 const scene = new THREE.Scene(), fxScene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 1.2, 95000);
 scene.matrixWorldAutoUpdate = true;
 
@@ -42,6 +39,18 @@ function fsDraw(mat, target) { fsQuad.m.material = mat; renderer.setRenderTarget
 
 const Gfx = {
   q: null, name: '', scale: 1, w: 0, h: 0, exposure: 1, eyes: { black: 0, red: 0, hurt: 0, flash: 0, blur: 0, warp: 0 },
+  async start() {
+    const q = location.search, pick = /[?&]webgl\b/.test(q) ? 'webgl' : /[?&]webgpu\b/.test(q) ? 'webgpu' : settings.engine; this.pick = settings.engine; if (pick !== 'webgl') renderer = await GPU3.create({ canvas, software: pick === 'webgpu' && /[?&]webgpu\b/.test(q) });
+    if (!renderer) { try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { document.body.classList.add('nogl'); throw e; } renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; }
+    renderer.autoClear = false; this.gpu = !!renderer.isWebGPU; if (this.gpu) renderer.onLost = () => this.lost();
+  },
+  // the graphics driver restarted: everything on the card is gone, so send it all again
+  async lost() { for (let i = 0; i < 5; i++) { await new Promise(r => setTimeout(r, 400 * (i + 1))); const a = await GPU3.open().catch(() => null); if (a) { renderer.adapter = a.adapter; renderer.use(a.device); Clouds.keep = 0; return; } } location.reload(); },
+  // get every shader ready while something is loading, so that the first explosion doesn't hold up a fight
+  async warm() {
+    if (!this.gpu) return; const all = [], on = (t, s, c) => { renderer.setRenderTarget(t); all.push(renderer.warm(s, c)); }, full = (m, t) => { fsQuad.m.material = m; on(t, fsQuad.s, fsQuad.c); }; UC.tDepth.value = Clouds.uM.tDepth.value = this.main.depthTexture;
+    on(this.main, scene, camera); on(this.hdr, fxScene, camera); if (Shade.rt) { scene.overrideMaterial = Shade.mat; Shade.cam.layers.set(3); on(Shade.rt, scene, Shade.cam); scene.overrideMaterial = null; } full(this.mComp, this.hdr); full(this.mDown, this.glow[0]); full(this.mUp, this.glow[0]); full(this.mFinal, null); full(Clouds.mat, Clouds.cur); full(Clouds.mRes, Clouds.a); await Promise.all(all);
+  },
   setQuality(name) {
     this.name = name; const Q = this.q = QUALITY[name]; for (const k of ['main', 'hdr', 'depthOnly']) if (this[k]) { this[k].dispose(); this[k] = null; }
     this.w = 0; Land3D.setGrid(Q.grid); Clouds.setQuality(Q); this.resize();

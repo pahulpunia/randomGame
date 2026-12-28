@@ -6,6 +6,7 @@ Everything here is shared by all the projects in this repo. Pages use it with a 
 | Folder | What it's for |
 | --- | --- |
 | [`three/`](three/README.md) | three.js r187: ES modules, the official addons, and a one-file `three.global.min.js`. |
+| [`webgpu/`](webgpu/README.md) | Draws a three.js scene with WebGPU from the same GLSL `ShaderMaterial`s that WebGL uses (it translates them), so a game has one set of shaders and falls back to WebGL by itself. Furball runs on it. |
 | [`netroom/`](netroom/README.md) | Serverless multiplayer: rooms over one route at a time, picked automatically or by the player (public MQTT brokers, Nostr relays, PeerJS, WebTorrent trackers), a shared game state with automatic host hand-over, pass-and-play. Demo and end-to-end test included. |
 | [`account/`](account/README.md) | One sign-in for every page on the site (Firebase, username + password): the home screen's account button, `RGAccount` for games, the Realtime Database rules, and Firebase's Auth emulator for tests. |
 | [`settings/`](settings/README.md) | `RGSettings`: the settings every game shares (volume, look speed, graphics, name, theme...), set on the home screen and synced to the player's account. Every built game has it (libs/shell pastes it in). |

@@ -547,7 +547,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0099,0.8551,0.9503,0.9571,0.9575,0.9581,0.9614,0.964,0.9646,0.9655,0.9672,0.969,0.9707,0.972,0.9755,0.9791,0.9815,0.9825,0.9836,0.9864,0.9865,0.9884,0.9891,0.9901,0.9906,0.9917,0.9944,0.9946,0.9975,1],N=8728878,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0099,0.848,0.9425,0.9466,0.9504,0.9572,0.9575,0.9582,0.9614,0.964,0.9646,0.9655,0.9674,0.9691,0.9708,0.9721,0.9756,0.9791,0.9815,0.9825,0.9836,0.9864,0.9865,0.9884,0.989,0.9901,0.9906,0.9917,0.9944,0.9945,0.9975,1],N=8801134,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -4817,6 +4817,429 @@ three/build/three.module.js:
 */
 </script>
 <script>GameShell.at(2)</script><script>
+/* ===== libs/webgpu/glsl2wgsl.js ===== */
+/* GLSL ES 3.00 -> WGSL, so that one shader source draws on both WebGL2 and WebGPU (used by webgpu.js, which draws three.js scenes with it).
+   It covers the GLSL that ShaderMaterials here use: functions (also with out / inout parameters), loops, early returns, discard, swizzles,
+   ternaries, arrays of uniforms, sampler2D / 3D / 2DArray (and depth textures), several outputs, flat varyings, #define and #ifdef.
+   Not covered (it says so with the line): structs, switch, arrays of samplers, inverse().
+
+     const s = GLSL2WGSL({ vertex, fragment, defines, depth: { tDepth: 'ms' | 'one' }, ints: { aM: 'u' } })
+     s.vs, s.fs            the two WGSL modules (entry points vs and fs)
+     s.uniforms            [{ name, type, size, offset }] of the one uniform block (group 0), s.bytes long
+     s.textures            [{ name, type, depth }], group 1: texture at binding 2i, sampler at 2i + 1 (depth textures have no sampler)
+     s.attributes          [{ name, type, loc }]           s.outs: how many colours it writes
+
+   What differs between the two worlds is handled here, so shaders never need to know: WebGPU's depth runs 0..1 and its pictures start at the
+   top. Pictures drawn into textures are drawn upside down on purpose (FLIP), which makes texture coordinates and gl_FragCoord mean the same. */
+(function (root) {
+  'use strict';
+  const VEC = /^([iub]?)vec([234])$/, W = { void: '', bool: 'bool', int: 'i32', uint: 'u32', float: 'f32', mat2: 'mat2x2f', mat3: 'mat3x3f', mat4: 'mat4x4f' };
+  for (const n of [2, 3, 4]) { W['vec' + n] = `vec${n}f`; W['ivec' + n] = `vec${n}i`; W['uvec' + n] = `vec${n}u`; W['bvec' + n] = `vec${n}<bool>`; }
+  const SAMPLERS = { sampler2D: 'texture_2d<f32>', sampler3D: 'texture_3d<f32>', sampler2DArray: 'texture_2d_array<f32>', samplerCube: 'texture_cube<f32>' };
+  const isType = v => v in W || v in SAMPLERS, dim = t => { const m = VEC.exec(t); return m ? +m[2] : 1; }, base = t => { const m = VEC.exec(t); return m ? { '': 'float', i: 'int', u: 'uint', b: 'bool' }[m[1]] : t[0] === 'm' ? 'float' : t; };
+  const vecOf = (b, n) => n === 1 ? b : { float: '', int: 'i', uint: 'u', bool: 'b' }[b] + 'vec' + n, isMat = t => t[0] === 'm' && t[1] === 'a';
+
+  // ---- reading ----
+  const TOK = /\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|((?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?[fF]?|\d+[eE][+-]?\d+[fF]?|0[xX][\da-fA-F]+[uU]?|\d+[uU]?)|([A-Za-z_]\w*)|(<<=|>>=|\+\+|--|<=|>=|==|!=|&&|\|\||\^\^|[-+*/%&|^]=|<<|>>|[-+*/%<>=!&|^~?:;,.(){}[\]])/y;
+  function tokens(src, line0 = 1) {
+    const out = []; let line = line0; TOK.lastIndex = 0;
+    while (TOK.lastIndex < src.length) { const at = TOK.lastIndex, m = TOK.exec(src); if (!m) throw new Error(`GLSL line ${line}: can't read "${src.slice(at, at + 20)}"`); if (m[1]) out.push({ k: 'n', v: m[1], line }); else if (m[2]) out.push({ k: 'i', v: m[2], line }); else if (m[3]) out.push({ k: 'o', v: m[3], line }); for (const c of m[0]) if (c === '\n') line++; }
+    return out;
+  }
+  function read(src, defines) {
+    const macros = new Map(Object.entries(defines || {}).map(([k, v]) => [k, tokens(String(v))])), keep = [], on = [];
+    src.split('\n').forEach((l, i) => {
+      const m = /^\s*#\s*(\w+)\s*(.*?)\s*$/.exec(l); if (!m) { keep.push(on.every(Boolean) ? l : ''); return; } keep.push(''); const [, what, rest] = m;
+      if (what === 'ifdef') on.push(macros.has(rest)); else if (what === 'ifndef') on.push(!macros.has(rest)); else if (what === 'if') on.push(!!value(rest.replace(/defined\s*\(\s*(\w+)\s*\)/g, (_, n) => macros.has(n) ? '1' : '0').replace(/[A-Za-z_]\w*/g, n => macros.has(n) ? macros.get(n).map(t => t.v).join(' ') : '0'))); else if (what === 'else') on.push(!on.pop()); else if (what === 'endif') on.pop();
+      else if (what === 'define' && on.every(Boolean)) { const d = /^(\w+)(\(?)\s*(.*)$/.exec(rest); if (d[2]) throw new Error(`GLSL line ${i + 1}: #define with parameters isn't supported`); macros.set(d[1], tokens(d[3], i + 1)); }
+    });
+    const open = (list, seen) => list.flatMap(t => t.k === 'i' && macros.has(t.v) && !seen.includes(t.v) ? open(macros.get(t.v), [...seen, t.v]).map(q => ({ ...q, line: t.line })) : [t]); return open(tokens(keep.join('\n')), []);
+  }
+  const value = s => { const g = new Gen({ fns: [] }, 'f', {}); return g.ex(new Parser(tokens(s)).expr()).n; };
+
+  const PREC = { '||': 1, '^^': 2, '&&': 3, '|': 4, '^': 5, '&': 6, '==': 7, '!=': 7, '<': 8, '>': 8, '<=': 8, '>=': 8, '<<': 9, '>>': 9, '+': 10, '-': 10, '*': 11, '/': 11, '%': 11 }, PRECISION = ['highp', 'mediump', 'lowp'];
+  class Parser {
+    constructor(t) { this.t = t; this.i = 0; }
+    get now() { return this.t[this.i] || { k: 'end', v: 'the end', line: '?' }; }
+    is(v) { return this.now.v === v && this.now.k !== 'n'; }
+    eat(v) { if (this.is(v)) { this.i++; return true; } return false; }
+    fail(what) { throw new Error(`GLSL line ${this.now.line}: ${what}, got "${this.now.v}" (${this.t.slice(Math.max(0, this.i - 6), this.i + 4).map(t => t.v).join(' ')})`); }
+    need(v) { if (!this.eat(v)) this.fail(`expected "${v}"`); }
+    name() { if (this.now.k !== 'i') this.fail('expected a name'); return this.t[this.i++].v; }
+    type() { while (PRECISION.includes(this.now.v)) this.i++; if (!isType(this.now.v)) this.fail('expected a type (structs are not supported)'); return this.t[this.i++].v; }
+    unit() {
+      const u = { uniforms: [], ins: [], outs: [], consts: [], fns: [] };
+      while (this.i < this.t.length) {
+        if (this.eat(';')) continue; if (this.eat('precision')) { while (!this.eat(';')) this.i++; continue; } let loc = -1, flat = false, q = '';
+        for (;;) { if (this.eat('layout')) { this.need('('); while (!this.eat(')')) { if (this.eat('location')) { this.need('='); loc = +this.now.v; } this.i++; } } else if (this.eat('flat')) flat = true; else if (['smooth', 'centroid', 'invariant', ...PRECISION].includes(this.now.v)) this.i++; else if (['in', 'out', 'uniform', 'const'].includes(this.now.v)) q = this.t[this.i++].v; else break; }
+        const type = this.type(); let name = this.name(); if (!q && this.is('(')) { const f = this.fn(type, name); if (f) u.fns.push(f); continue; } if (!q) this.fail('expected a function, uniform, in, out or const');
+        const list = { uniform: u.uniforms, in: u.ins, out: u.outs, const: u.consts }[q]; for (;;) { list.push(this.after({ type, name, loc, flat })); if (!this.eat(',')) break; name = this.name(); } this.need(';');
+      } return u;
+    }
+    after(d) { d.size = 0; if (this.eat('[')) { d.size = +this.now.v; this.i++; this.need(']'); } d.init = this.eat('=') ? this.assign() : null; return d; }
+    fn(type, name) {
+      this.need('('); const params = []; if (!this.eat(')')) { if (this.is('void') && this.t[this.i + 1].v === ')') this.i++; else do { let q = 'in'; for (;;) { if (this.eat('const')) continue; if (['in', 'out', 'inout'].includes(this.now.v)) q = this.t[this.i++].v; else break; } params.push({ q, type: this.type(), name: this.name() }); } while (this.eat(',')); this.need(')'); }
+      if (this.eat(';')) return null; return { type, name, params, body: this.block() };
+    }
+    block() { this.need('{'); const s = []; while (!this.eat('}')) s.push(this.stmt()); return { k: 'block', s }; }
+    decl() { const c = this.eat('const'), type = this.type(), vars = []; do vars.push(this.after({ name: this.name() })); while (this.eat(',')); return { k: 'decl', type, c, vars }; }
+    isDecl() { return this.is('const') || PRECISION.includes(this.now.v) || this.now.k === 'i' && isType(this.now.v) && this.t[this.i + 1] && this.t[this.i + 1].k === 'i'; }
+    stmt() {
+      const line = this.now.line, s = this.stmt0(); s.line = line; return s;
+    }
+    stmt0() {
+      if (this.is('{')) return this.block(); if (this.eat(';')) return { k: 'block', s: [] };
+      if (this.eat('if')) { this.need('('); const c = this.expr(); this.need(')'); const a = this.stmt(); return { k: 'if', c, a, b: this.eat('else') ? this.stmt() : null }; }
+      if (this.eat('for')) { this.need('('); let a = null, c = null, u = null; if (!this.eat(';')) { a = this.isDecl() ? this.decl() : { k: 'expr', e: this.expr() }; this.need(';'); } if (!this.is(';')) c = this.expr(); this.need(';'); if (!this.is(')')) u = this.expr(); this.need(')'); return { k: 'for', a, c, u, body: this.stmt() }; }
+      if (this.eat('while')) { this.need('('); const c = this.expr(); this.need(')'); return { k: 'for', a: null, c, u: null, body: this.stmt() }; }
+      if (this.eat('do')) { const body = this.stmt(); this.need('while'); this.need('('); const c = this.expr(); this.need(')'); this.need(';'); return { k: 'do', c, body }; }
+      if (this.eat('return')) { const e = this.is(';') ? null : this.expr(); this.need(';'); return { k: 'return', e }; }
+      for (const w of ['break', 'continue', 'discard']) if (this.eat(w)) { this.need(';'); return { k: w }; } if (this.is('switch')) this.fail("switch isn't supported");
+      const s = this.isDecl() ? this.decl() : { k: 'expr', e: this.expr() }; this.need(';'); return s;
+    }
+    expr() { const a = this.assign(); if (!this.is(',')) return a; const l = [a]; while (this.eat(',')) l.push(this.assign()); return { k: 'comma', l }; }
+    assign() { const a = this.tern(), o = this.now; if (o.k === 'o' && /^(=|[-+*/%&|^]=|<<=|>>=)$/.test(o.v)) { this.i++; return { k: 'set', op: o.v, a, b: this.assign() }; } return a; }
+    tern() { const c = this.bin(0); if (!this.eat('?')) return c; const a = this.assign(); this.need(':'); return { k: 'tern', c, a, b: this.assign() }; }
+    bin(p) { let a = this.unary(); for (;;) { const o = this.now, q = o.k === 'o' ? PREC[o.v] : 0; if (!q || q <= p) return a; this.i++; a = { k: 'bin', op: o.v, a, b: this.bin(q) }; } }
+    unary() { const o = this.now; if (o.k === 'o' && ['-', '+', '!', '~', '++', '--'].includes(o.v)) { this.i++; const a = this.unary(); return o.v === '++' || o.v === '--' ? { k: 'inc', op: o.v, a } : { k: 'un', op: o.v, a }; } return this.postfix(); }
+    postfix() {
+      const t = this.now; let e; this.i++;
+      if (t.k === 'n') e = { k: 'num', v: t.v }; else if (t.v === '(') { e = this.expr(); this.need(')'); e = { k: 'par', e }; } else if (t.v === 'true' || t.v === 'false') e = { k: 'bool', v: t.v }; else if (t.k === 'i') { if (this.eat('(')) { const l = []; if (!this.eat(')')) { do l.push(this.assign()); while (this.eat(',')); this.need(')'); } e = { k: 'call', f: t.v, l, line: t.line }; } else e = { k: 'id', v: t.v, line: t.line }; } else { this.i--; this.fail('expected a value'); }
+      for (;;) { if (this.eat('[')) { const i = this.expr(); this.need(']'); e = { k: 'idx', a: e, i }; } else if (this.eat('.')) e = { k: 'dot', a: e, f: this.name() }; else if (this.is('++') || this.is('--')) e = { k: 'inc', op: this.t[this.i++].v, a: e }; else return e; }
+    }
+  }
+
+  // ---- writing ----
+  const BUILTIN = { position: 'vec3', normal: 'vec3', uv: 'vec2', instanceMatrix: 'mat4' }, MATRICES = { modelMatrix: 'mat4', viewMatrix: 'mat4', projectionMatrix: 'mat4', modelViewMatrix: 'mat4', normalMatrix: 'mat3', cameraPosition: 'vec3' };
+  const SAME = { sin: 0, cos: 0, tan: 0, asin: 0, acos: 0, sinh: 0, cosh: 0, tanh: 0, exp: 0, log: 0, exp2: 0, log2: 0, sqrt: 0, inversesqrt: 'inverseSqrt', abs: 0, sign: 0, floor: 0, trunc: 0, round: 0, ceil: 0, fract: 0, radians: 0, degrees: 0, normalize: 0, dFdx: 'dpdx', dFdy: 'dpdy', fwidth: 0, transpose: 0 };
+  const swz = f => f.replace(/[stpq]/g, c => ({ s: 'x', t: 'y', p: 'z', q: 'w' }[c]));
+  class Gen {
+    constructor(unit, stage, o) {
+      this.u = unit; this.stage = stage; this.o = o; this.used = { uni: new Map(), tex: new Map(), attr: new Map(), vary: new Set() }; this.help = new Map(); this.n = 0; this.scopes = [new Map()]; this.pre = null; this.post = null; this.names = {}; for (const f of unit.fns) this.names[f.name] = (this.names[f.name] || 0) + 1;
+    }
+    err(e, s) { throw new Error(`GLSL line ${e && e.line || this.line || '?'} (${this.stage === 'v' ? 'vertex' : 'fragment'}): ${s}`); }
+    tmp() { return 't' + this.n++; }
+    find(name) { for (let i = this.scopes.length - 1; i >= 0; i--) { const s = this.scopes[i].get(name); if (s) return s; } return null; }
+    fname(f) { return 'f_' + f.name + (this.names[f.name] > 1 ? '_' + f.params.map(p => p.type).join('_') : ''); }
+    helper(k, code) { if (!this.help.has(k)) this.help.set(k, code); return k; }
+    // names that aren't local: uniforms, attributes, varyings, and what three.js and GL provide
+    global(e) {
+      const v = e.v, find = l => l && l.find(x => x.name === v); let g;
+      if ((g = find(this.u.uniforms))) { if (g.type in SAMPLERS) { this.used.tex.set(v, g.type); return { t: g.type, c: v }; } this.used.uni.set(v, g); return { t: g.type, c: `u.${v}_`, arr: g.size, wide: g.size && dim(g.type) < 3 && !isMat(g.type) ? (dim(g.type) === 1 ? '.x' : '.xy') : '' }; }
+      if ((g = find(this.u.ins))) { if (this.stage === 'v') this.used.attr.set(v, g.type); else this.used.vary.add(v); return { t: g.type, c: v + '_' }; } if ((g = find(this.u.outs))) return { t: g.type, c: v + '_' }; if ((g = find(this.u.consts))) return { t: g.type, c: v + '_', arr: g.size };
+      if (this.stage === 'v' && BUILTIN[v]) { this.used.attr.set(v, BUILTIN[v]); return { t: BUILTIN[v], c: v + '_' }; } if (MATRICES[v]) { this.used.uni.set(v, { name: v, type: MATRICES[v], size: 0 }); return { t: MATRICES[v], c: `u.${v}_` }; }
+      if (v === 'gl_Position') return { t: 'vec4', c: 'gl_Position_' }; if (v === 'gl_FragCoord') return { t: 'vec4', c: 'gl_FragCoord_' }; if (v === 'gl_FrontFacing') return { t: 'bool', c: 'gl_FrontFacing_' }; if (v === 'gl_InstanceID') return { t: 'int', c: 'gl_InstanceID_' }; if (v === 'gl_VertexID') return { t: 'int', c: 'gl_VertexID_' }; this.err(e, `"${v}" isn't declared`);
+    }
+    num(v) { if (/^0x/i.test(v) || /^\d+u?$/i.test(v)) { const un = /u$/i.test(v), n = Number(v.replace(/u$/i, '')); return { t: un ? 'uint' : 'int', c: n + (un ? 'u' : 'i'), n }; } const s = v.replace(/f$/i, ''); return { t: 'float', c: s + 'f', n: Number(s) }; }
+    lit(n, t) { return t === 'float' ? { t, c: (Number.isInteger(n) && Math.abs(n) < 1e15 ? n + '.' : String(n)) + 'f', n } : t === 'bool' ? { t, c: String(!!n), n: n ? 1 : 0 } : { t, c: n + (t === 'uint' ? 'u' : 'i'), n }; }
+    to(e, b) { if (base(e.t) === b) return e.c; const n = dim(e.t); if (n === 1 && e.n !== undefined && b !== 'bool') return this.lit(b === 'float' ? e.n : Math.trunc(e.n), b).c; return `${W[vecOf(b, n)]}(${e.c})`; }
+    splat(e, n) { return dim(e.t) === n ? e.c : `${W[vecOf(base(e.t), n)]}(${e.c})`; }
+    ex(e) {
+      switch (e.k) {
+        case 'num': return this.num(e.v); case 'bool': return { t: 'bool', c: e.v, n: e.v === 'true' ? 1 : 0 }; case 'par': return this.ex(e.e); case 'id': return this.find(e.v) || this.global(e);
+        case 'un': { const a = this.ex(e.a); if (e.op === '+') return a; if (a.n !== undefined && e.op === '-') return { t: a.t, c: `(-${a.c})`, n: -a.n }; if (a.n !== undefined && e.op === '!') return this.lit(!a.n, 'bool'); return { t: a.t, c: `(${e.op}${a.c})` }; }
+        case 'bin': return this.binary(e); case 'tern': return this.ternary(e); case 'call': return this.call(e);
+        case 'idx': { const a = this.ex(e.a), i = this.ex(e.i); if (a.arr) return { t: a.t, c: `${a.c}[${i.c}]${a.wide || ''}` }; return { t: isMat(a.t) ? 'vec' + a.t[3] : base(a.t), c: `${a.c}[${i.c}]` }; }
+        case 'dot': { const a = this.ex(e.a), f = swz(e.f); if (e.f === 'length') this.err(e, '.length() isn\'t supported'); return { t: vecOf(base(a.t), f.length), c: `${a.c}.${f}`, root: a, f }; }
+        case 'set': case 'inc': this.err(e, 'an assignment inside an expression isn\'t supported'); break; case 'comma': this.err(e, 'the comma operator isn\'t supported here');
+      }
+    }
+    binary(e) {
+      const a = this.ex(e.a), b = this.ex(e.b), o = e.op;
+      if (a.n !== undefined && b.n !== undefined) { const x = a.n, y = b.n, f = { '<': x < y, '>': x > y, '<=': x <= y, '>=': x >= y, '==': x === y, '!=': x !== y, '&&': !!(x && y), '||': !!(x || y) }; if (o in f) return this.lit(f[o], 'bool'); if (a.t === 'int' && b.t === 'int') { const g = { '+': x + y, '-': x - y, '*': x * y, '/': y ? Math.trunc(x / y) : 0, '%': y ? x % y : 0, '<<': x << y, '>>': x >> y, '&': x & y, '|': x | y, '^': x ^ y }; if (o in g) { const r = this.lit(g[o], 'int'); if (g[o] < 0) r.c = `(${r.c})`; return r; } } }
+      if (o === '&&' || o === '||') return { t: 'bool', c: `(${a.c} ${o} ${b.c})` }; if (o === '^^') return { t: 'bool', c: `(${a.c} != ${b.c})` };
+      if (o === '==' || o === '!=') { const n = dim(a.t); return { t: 'bool', c: n > 1 ? `${o === '==' ? 'all' : 'any'}(${a.c} ${o} ${b.c})` : `(${a.c} ${o} ${b.c})` }; }
+      if (['<', '>', '<=', '>='].includes(o)) return { t: 'bool', c: `(${a.c} ${o} ${b.c})` }; if (o === '<<' || o === '>>') return { t: a.t, c: `(${a.c} ${o} ${this.splat({ t: vecOf('uint', dim(b.t)), c: this.to(b, 'uint') }, dim(a.t))})` };
+      if (!isMat(a.t) && !isMat(b.t) && base(a.t) !== base(b.t)) this.err(e, `${a.t} ${o} ${b.t} doesn't match`);
+      if (o === '/' && isMat(a.t)) return { t: a.t, c: `(${a.c} * (1.f / ${b.c}))` }; let t = a.t; if (isMat(a.t) && VEC.test(b.t) || !isMat(a.t) && isMat(b.t) && VEC.test(a.t)) t = isMat(a.t) ? b.t : a.t; else if (isMat(b.t)) t = b.t; else if (dim(b.t) > dim(a.t) && !isMat(a.t)) t = b.t; return { t, c: `(${a.c} ${o} ${b.c})` };
+    }
+    // both sides of a ternary are worked out in WGSL, so one that reads textures or calls functions becomes an if
+    heavy(e) { if (!e || typeof e !== 'object') return false; if (Array.isArray(e)) return e.some(x => this.heavy(x)); if (e.k === 'call' && (this.names[e.f] || /^tex/.test(e.f))) return true; return Object.values(e).some(v => typeof v === 'object' && this.heavy(v)); }
+    branch(e) { const was = this.pre, wp = this.post; this.pre = []; this.post = null; const r = this.ex(e), pre = this.pre; this.pre = was; this.post = wp; return { r, pre }; }
+    ternary(e) {
+      const c = this.ex(e.c); if (c.n !== undefined) return this.ex(c.n ? e.a : e.b); if (this.pre && (this.heavy(e.a) || this.heavy(e.b))) { const a = this.branch(e.a), b = this.branch(e.b), t = this.tmp(); this.pre.push(`var ${t}: ${W[a.r.t]}; if (${c.c}) { ${a.pre.join(' ')} ${t} = ${a.r.c}; } else { ${b.pre.join(' ')} ${t} = ${b.r.c}; }`); return { t: a.r.t, c: t }; }
+      const a = this.ex(e.a), b = this.ex(e.b); return { t: a.t, c: `select(${b.c}, ${a.c}, ${c.c})` };
+    }
+    construct(type, l, e) {
+      if (isMat(type)) { const n = +type[3]; if (l.length === 1 && isMat(l[0].t)) { const m = +l[0].t[3]; if (m === n) return l[0].c; if (m < n) this.err(e, `${type}(${l[0].t}) isn't supported`); const k = `m${m}to${n}`; this.helper(k, `fn ${k}(m: mat${m}x${m}f) -> ${W[type]} { return ${W[type]}(${Array.from({ length: n }, (_, i) => `m[${i}].${'xyzw'.slice(0, n)}`).join(', ')}); }`); return `${k}(${l[0].c})`; } if (l.length === 1) { const k = `diag${n}`; this.helper(k, `fn ${k}(d: f32) -> ${W[type]} { return ${W[type]}(${Array.from({ length: n * n }, (_, i) => i % (n + 1) ? '0f' : 'd').join(', ')}); }`); return `${k}(${this.to(l[0], 'float')})`; } return `${W[type]}(${l.map(x => this.to(x, 'float')).join(', ')})`; }
+      const n = dim(type), b = base(type); if (n === 1) { const a = l[0]; return dim(a.t) > 1 ? this.to({ t: base(a.t), c: a.c + '.x' }, b) : this.to(a, b); } if (l.length === 1) { const a = l[0], m = dim(a.t); if (m === 1) return `${W[type]}(${this.to(a, b)})`; if (m < n) this.err(e, `${type}(${a.t}) has too few parts`); return this.to(m > n ? { t: vecOf(base(a.t), n), c: `${a.c}.${'xyzw'.slice(0, n)}` } : a, b); }
+      let k = 0; const out = []; for (const a of l) { const m = dim(a.t), r = Math.min(m, n - k); if (r <= 0) this.err(e, `${type}(...) has too many parts`); out.push(this.to(r < m ? { t: vecOf(base(a.t), r), c: `${a.c}.${'xyzw'.slice(0, r)}` } : a, b)); k += r; } if (k < n) this.err(e, `${type}(...) has too few parts`); return `${W[type]}(${out.join(', ')})`;
+    }
+    texture(e) {
+      const f = e.f, s = e.l[0]; if (s.k !== 'id') this.err(e, 'a texture has to be a uniform'); const T = this.global(s), n = s.v, l = e.l.slice(1).map(x => this.ex(x)); if (!(T.t in SAMPLERS)) this.err(e, `${n} isn't a texture`); const d = this.o.depth && this.o.depth[n], uv = l[0];
+      if (f === 'textureSize') return { t: T.t === 'sampler3D' ? 'ivec3' : 'ivec2', c: `${T.t === 'sampler3D' ? 'vec3i' : 'vec2i'}(textureDimensions(t_${n}))` };
+      if (f === 'texelFetch') return { t: 'vec4', c: d ? `vec4f(textureLoad(t_${n}, ${uv.c}, 0), 0f, 0f, 1f)` : `textureLoad(t_${n}, ${uv.c}, ${l[1] ? l[1].c : '0'})` };
+      if (d) { const k = 'td_' + n; this.helper(k, `fn ${k}(p: vec2f) -> vec4f { let s = vec2i(textureDimensions(t_${n})); return vec4f(textureLoad(t_${n}, clamp(vec2i(floor(p * vec2f(s))), vec2i(0), s - vec2i(1)), 0), 0f, 0f, 1f); }`); return { t: 'vec4', c: `${k}(${uv.c})` }; }
+      const arr = T.t === 'sampler2DArray', at = (fn, more) => { if (!arr) return `${fn}(t_${n}, s_${n}, ${uv.c}${more})`; const k = `ta_${fn}_${n}`; this.helper(k, `fn ${k}(p: vec3f${more ? ', l: f32' : ''}) -> vec4f { return ${fn}(t_${n}, s_${n}, p.xy, i32(p.z + .5f)${more ? ', l' : ''}); }`); return `${k}(${uv.c}${more})`; };
+      if (f === 'textureLod') return { t: 'vec4', c: at('textureSampleLevel', ', ' + l[1].c) }; if (f === 'textureGrad') { if (arr) this.err(e, 'textureGrad on a texture array isn\'t supported'); return { t: 'vec4', c: `textureSampleGrad(t_${n}, s_${n}, ${uv.c}, ${l[1].c}, ${l[2].c})` }; } if (f !== 'texture') this.err(e, `${f} isn't supported`);
+      if (this.stage === 'v') return { t: 'vec4', c: at('textureSampleLevel', ', 0f') }; return { t: 'vec4', c: l[1] ? at('textureSampleBias', ', ' + l[1].c) : at('textureSample', '') };
+    }
+    call(e) {
+      const f = e.f; if (isType(f)) { const l = e.l.map(x => this.ex(x)), c = this.construct(f, l, e), one = l.length === 1 && l[0].n !== undefined && dim(f) === 1 && f !== 'bool' ? (f === 'float' ? l[0].n : Math.trunc(l[0].n)) : undefined; return { t: f, c, n: one }; } if (/^tex/.test(f) && !this.names[f]) return this.texture(e);
+      if (this.names[f]) {
+        const l = e.l.map(x => this.ex(x)), list = this.u.fns.filter(x => x.name === f), F = list.length === 1 ? list[0] : list.find(x => x.params.length === l.length && x.params.every((p, i) => p.type === l[i].t)); if (!F || F.params.length !== l.length) this.err(e, `no ${f}(${l.map(x => x.t).join(', ')})`);
+        const a = F.params.map((p, i) => { if (l[i].t !== p.type) this.err(e, `${f}: ${p.name} is a ${p.type}, not a ${l[i].t}`); if (p.q === 'in') return l[i].c; if (!this.pre || !this.post) this.err(e, `${f}: out parameters don't work here`); const t = this.tmp(); this.pre.push(`var ${t}: ${W[p.type]} = ${l[i].c};`); this.post.push(...this.store(l[i], '=', { t: p.type, c: t })); return '&' + t; }); this.call_(F); return { t: F.type, c: `${this.fname(F)}(${a.join(', ')})` };
+      }
+      const l = e.l.map(x => this.ex(x)), a = l[0], n = Math.max(...l.map(x => dim(x.t))), T = l.find(x => dim(x.t) === n).t, all = () => l.map(x => this.splat(x, n)).join(', '), S = n === 1 ? 'f32' : `vec${n}f`;
+      if (f in SAME) return { t: a.t, c: `${SAME[f] || f}(${a.c})` };
+      switch (f) {
+        case 'pow': return { t: T, c: `pow(${all()})` }; case 'min': case 'max': case 'clamp': return { t: T, c: `${f}(${all()})` }; case 'step': return { t: T, c: `step(${all()})` }; case 'atan': return { t: T, c: l.length > 1 ? `atan2(${all()})` : `atan(${a.c})` };
+        case 'mix': if (base(l[2].t) === 'bool') return { t: a.t, c: `select(${a.c}, ${l[1].c}, ${l[2].c})` }; return { t: a.t, c: `mix(${a.c}, ${l[1].c}, ${l[2].c})` };
+        // edges may be given in either order, which WGSL's own doesn't promise
+        case 'smoothstep': { const k = 'sstep' + n; this.helper(k, `fn ${k}(a: ${S}, b: ${S}, x: ${S}) -> ${S} { let t = clamp((x - a) / (b - a), ${S}(0f), ${S}(1f)); return t * t * (3f - 2f * t); }`); return { t: T, c: `${k}(${all()})` }; }
+        case 'mod': { const k = 'mod' + n; this.helper(k, `fn ${k}(x: ${S}, y: ${S}) -> ${S} { return x - y * floor(x / y); }`); return { t: T, c: `${k}(${all()})` }; }
+        case 'length': case 'distance': case 'dot': return { t: 'float', c: `${f}(${l.map(x => x.c).join(', ')})` }; case 'determinant': return { t: 'float', c: `determinant(${a.c})` }; case 'cross': return { t: 'vec3', c: `cross(${a.c}, ${l[1].c})` }; case 'reflect': case 'refract': return { t: a.t, c: `${f}(${l.map(x => x.c).join(', ')})` }; case 'faceforward': return { t: a.t, c: `faceForward(${l.map(x => x.c).join(', ')})` };
+        case 'any': case 'all': return { t: 'bool', c: `${f}(${a.c})` }; case 'not': return { t: a.t, c: `(!${a.c})` };
+        case 'lessThan': case 'lessThanEqual': case 'greaterThan': case 'greaterThanEqual': case 'equal': case 'notEqual': return { t: vecOf('bool', n), c: `(${a.c} ${{ lessThan: '<', lessThanEqual: '<=', greaterThan: '>', greaterThanEqual: '>=', equal: '==', notEqual: '!=' }[f]} ${l[1].c})` };
+        case 'floatBitsToInt': return { t: vecOf('int', n), c: `bitcast<${W[vecOf('int', n)]}>(${a.c})` }; case 'floatBitsToUint': return { t: vecOf('uint', n), c: `bitcast<${W[vecOf('uint', n)]}>(${a.c})` }; case 'intBitsToFloat': case 'uintBitsToFloat': return { t: vecOf('float', n), c: `bitcast<${S}>(${a.c})` };
+      } this.err(e, `${f}() isn't supported`);
+    }
+    // write to a variable, a part of one, or several parts at once (which WGSL can't do in one go)
+    store(a, op, b) {
+      if (a.f && a.f.length > 1) { const t = this.tmp(), v = op === '=' ? b.c : `(${a.c} ${op.slice(0, -1)} ${b.c})`; return [`{ let ${t} = ${v}; ${[...a.f].map((c, i) => `${a.root.c}.${c} = ${t}.${'xyzw'[i]};`).join(' ')} }`]; }
+      if (op === '<<=' || op === '>>=') return [`${a.c} ${op} ${this.to(b, 'uint')};`]; if (op === '=' && a.t !== b.t) this.err(null, `can't put a ${b.t} into a ${a.t} (${a.c})`); return [`${a.c} ${op} ${b.c};`];
+    }
+    effect(e) {
+      if (e.k === 'comma') return e.l.flatMap(x => this.effect(x)); if (e.k === 'par') return this.effect(e.e); if (e.k === 'inc') { const a = this.ex(e.a); return a.t === 'float' ? [`${a.c} ${e.op[0]}= 1f;`] : [`${a.c}${e.op};`]; }
+      if (e.k === 'set') { if (e.b.k === 'set') { const r = this.effect(e.b); return [...r, ...this.effect({ k: 'set', op: e.op, a: e.a, b: e.b.a })]; } const b = this.ex(e.b), a = this.ex(e.a); return this.store(a, e.op, b); } if (e.k === 'call') return [this.ex(e).c + ';']; this.err(e, 'this statement does nothing');
+    }
+    // one statement with what has to happen before and after it
+    lifted(f) { const pre = this.pre, post = this.post; this.pre = []; this.post = []; const r = f(), out = [...this.pre, ...r, ...this.post]; this.pre = pre; this.post = post; return out; }
+    declare(name, t, more = {}) { const c = name + '_'; this.scopes[this.scopes.length - 1].set(name, { t, c, ...more }); return c; }
+    body(s) { this.scopes.push(new Map()); const r = s.k === 'block' ? s.s.flatMap(x => this.st(x)) : this.st(s); this.scopes.pop(); return r; }
+    st(s) {
+      if (s.line) this.line = s.line;
+      switch (s.k) {
+        case 'block': return ['{', ...this.body(s), '}'];
+        case 'decl': return s.vars.flatMap(v => this.lifted(() => { const T = W[s.type]; if (v.size) { const c = this.declare(v.name, s.type, { arr: v.size }); return [`var ${c}: array<${T}, ${v.size}>;`]; } if (!v.init) return [`var ${this.declare(v.name, s.type)}: ${T};`]; const r = this.ex(v.init); if (r.t !== s.type) this.err(s, `${s.type} ${v.name} gets a ${r.t}`); return [`${s.c ? 'let' : 'var'} ${this.declare(v.name, s.type)}: ${T} = ${r.c};`]; }));
+        case 'expr': return this.lifted(() => this.effect(s.e));
+        case 'if': { const o = this.lifted(() => { const c = this.ex(s.c); if (c.n !== undefined) return c.n ? ['{', ...this.body(s.a), '}'] : s.b ? ['{', ...this.body(s.b), '}'] : []; return [`if (${c.c}) {`, ...this.keep(() => this.body(s.a)), '}', ...(s.b ? ['else {', ...this.keep(() => this.body(s.b)), '}'] : [])]; }); return o; }
+        case 'for': {
+          this.scopes.push(new Map()); const a = s.a ? this.st(s.a) : [], c = s.c ? this.branch(s.c) : null, u = s.u ? this.effect(s.u) : [], body = this.body(s.body); this.scopes.pop();
+          if (a.length < 2 && u.length < 2 && !(c && c.pre.length)) return [`for (${a.length ? a[0] : ';'} ${c ? c.r.c : ''}; ${u.length ? u[0].slice(0, -1) : ''}) {`, ...body, '}'];
+          return ['{', ...a, 'loop {', ...(c ? [...c.pre, `if (!${c.r.c}) { break; }`] : []), '{', ...body, '}', ...(u.length ? ['continuing {', ...u, '}'] : []), '}', '}'];
+        }
+        case 'do': { const body = this.body(s.body), c = this.branch(s.c); return ['loop {', '{', ...body, '}', ...c.pre, `if (!${c.r.c}) { break; }`, '}']; }
+        case 'return': return s.e ? this.lifted(() => { const r = this.ex(s.e); if (r.t !== this.ret) this.err(s, `returns a ${r.t} instead of a ${this.ret}`); return [`return ${r.c};`]; }) : ['return;'];
+        case 'break': case 'continue': return [s.k + ';']; case 'discard': return [this.ret === 'void' ? 'discard; return;' : `discard; return ${W[this.ret]}();`];
+      }
+    }
+    keep(f) { const a = this.pre, b = this.post; this.pre = null; this.post = null; const r = f(); this.pre = a; this.post = b; return r; }
+    call_(F) { if (!this.need.has(F)) { this.need.add(F); this.todo.push(F); } }
+    fn(F) {
+      const set = new Set(), walk = e => { if (!e || typeof e !== 'object') return; if (Array.isArray(e)) { e.forEach(walk); return; } if (e.k === 'set' || e.k === 'inc') { let r = e.a; while (r && r.k !== 'id') r = r.a || r.e; if (r) set.add(r.v); } if (e.k === 'call') for (const G of this.u.fns) if (G.name === e.f) G.params.forEach((p, i) => { if (p.q !== 'in' && e.l[i]) { let r = e.l[i]; while (r && r.k !== 'id') r = r.a || r.e; if (r) set.add(r.v); } }); Object.values(e).forEach(walk); }; walk(F.body);
+      this.scopes.push(new Map()); this.ret = F.type; const copy = [], ps = F.params.map(p => { if (p.type in SAMPLERS) this.err(null, `${F.name}: a texture can't be a parameter`); if (p.q !== 'in') { this.scopes[this.scopes.length - 1].set(p.name, { t: p.type, c: `(*${p.name}_)` }); return `${p.name}_: ptr<function, ${W[p.type]}>`; } const c = this.declare(p.name, p.type); if (!set.has(p.name)) return `${c}: ${W[p.type]}`; copy.push(`var ${c}: ${W[p.type]} = ${c}0;`); return `${c}0: ${W[p.type]}`; });
+      const code = `fn ${this.fname(F)}(${ps.join(', ')})${F.type === 'void' ? '' : ` -> ${W[F.type]}`} {\n${[...copy, ...this.body(F.body)].join('\n')}\n}`; this.scopes.pop(); return code;
+    }
+    run() { const main = this.u.fns.find(f => f.name === 'main'); if (!main) this.err(null, 'there is no main()'); this.need = new Set([main]); this.todo = [main]; const out = []; while (this.todo.length) out.push(this.fn(this.todo.shift())); const cs = this.u.consts.map(c => { const r = this.ex(c.init); return `const ${c.name}_: ${W[c.type]} = ${r.c};`; }); this.code = out.reverse().join('\n'); this.constCode = cs.join('\n'); return this; }
+  }
+
+  // ---- where uniforms sit in their block (WGSL's rules, which are std140's) ----
+  function place(list) {
+    let at = 0; const out = []; for (const g of list) { const n = dim(g.type), one = isMat(g.type) ? { a: g.type === 'mat2' ? 8 : 16, s: { mat2: 16, mat3: 48, mat4: 64 }[g.type] } : { a: [4, 4, 8, 16, 16][n], s: n * 4 }; if (g.size) { one.a = 16; one.s = Math.ceil(one.s / 16) * 16 * g.size; } at = Math.ceil(at / one.a) * one.a; out.push({ name: g.name, type: g.type, size: g.size, offset: at }); at += one.s; } return { list: out, bytes: Math.max(16, Math.ceil(at / 16) * 16) };
+  }
+
+  function GLSL2WGSL(o) {
+    const V = new Gen(new Parser(read(o.vertex, o.defines)).unit(), 'v', o).run(), F = o.fragment ? new Gen(new Parser(read(o.fragment, o.defines)).unit(), 'f', o).run() : null, uni = new Map([...V.used.uni, ...(F ? F.used.uni : [])]);
+    // the big things first, so that nothing is lost to gaps
+    const P = place([...uni.values()].sort((a, b) => (b.size ? 9 : isMat(b.type) ? 8 : dim(b.type)) - (a.size ? 9 : isMat(a.type) ? 8 : dim(a.type)))), wide = g => g.size ? (dim(g.type) < 3 && !isMat(g.type) ? 'vec4f' : W[g.type]) : W[g.type], block = P.list.length ? `struct U_ {\n${P.list.map(g => `  ${g.name}_: ${g.size ? `array<${wide(g)}, ${g.size}>` : wide(g)},`).join('\n')}\n}\n@group(0) @binding(0) var<uniform> u: U_;\n` : '';
+    for (const g of P.list) if (g.size && dim(g.type) < 3 && !isMat(g.type) && base(g.type) !== 'float') throw new Error(`uniform ${g.name}: arrays of ${g.type} aren't supported`);
+    const tex = [...new Map([...V.used.tex, ...(F ? F.used.tex : [])])].map(([name, type]) => ({ name, type, depth: o.depth && o.depth[name] || '' })), texCode = tex.map((t, i) => t.depth ? `@group(1) @binding(${i * 2}) var t_${t.name}: ${t.depth === 'ms' ? 'texture_depth_multisampled_2d' : 'texture_depth_2d'};` : `@group(1) @binding(${i * 2}) var t_${t.name}: ${SAMPLERS[t.type]};\n@group(1) @binding(${i * 2 + 1}) var s_${t.name}: sampler;`).join('\n');
+    const priv = l => l.map(g => `var<private> ${g.name}_: ${W[g.type]};`).join('\n'), vary = F ? F.u.ins.filter(g => F.used.vary.has(g.name)) : [], flat = g => base(g.type) !== 'float' || g.flat ? ' @interpolate(flat)' : '';
+    for (const g of vary) { const v = V.u.outs.find(x => x.name === g.name); if (!v || v.type !== g.type) throw new Error(`varying ${g.name} (${g.type}) isn't written by the vertex shader`); }
+    let loc = 0; const attr = [...V.used.attr].map(([name, type]) => { const a = { name, type, loc }; loc += isMat(type) ? +type[3] : 1; return a; }), ints = o.ints || {}, inType = a => ints[a.name] ? { u: `vec${Math.max(2, dim(a.type))}u`, i: `vec${Math.max(2, dim(a.type))}i` }[ints[a.name]] : W[a.type];
+    const vin = attr.flatMap(a => isMat(a.type) ? Array.from({ length: +a.type[3] }, (_, i) => `  @location(${a.loc + i}) ${a.name}_${i}: vec${a.type[3]}f,`) : [`  @location(${a.loc}) ${a.name}_: ${inType(a)},`]), load = attr.map(a => isMat(a.type) ? `${a.name}_ = ${W[a.type]}(${Array.from({ length: +a.type[3] }, (_, i) => `i.${a.name}_${i}`).join(', ')});` : `${a.name}_ = ${ints[a.name] ? (dim(a.type) === 1 ? `f32(i.${a.name}_.x)` : `${W[a.type]}(i.${a.name}_)`) : `i.${a.name}_`};`);
+    const ids = /gl_(Instance|Vertex)ID_/.test(V.code);
+    const vs = `${block}${texCode}\noverride FLIP: f32 = -1f;\n${priv(V.u.outs)}\n${attr.map(a => `var<private> ${a.name}_: ${W[a.type]};`).join('\n')}\nvar<private> gl_Position_: vec4f;${ids ? ' var<private> gl_InstanceID_: i32; var<private> gl_VertexID_: i32;' : ''}\n${V.constCode}\n${[...V.help.values()].join('\n')}\n${V.code}\n${vin.length ? `struct VIn {\n${vin.join('\n')}\n}\n` : ''}struct VOut {\n  @builtin(position) at_: vec4f,\n${vary.map((g, i) => `  @location(${i})${flat(g)} ${g.name}_: ${W[g.type]},`).join('\n')}\n}\n@vertex fn vs(${vin.length ? 'i: VIn' : ''}${ids ? ', @builtin(instance_index) ii_: u32, @builtin(vertex_index) vi_: u32' : ''}) -> VOut {\n${load.join('\n')}\n${ids ? 'gl_InstanceID_ = i32(ii_); gl_VertexID_ = i32(vi_);\n' : ''}f_main();\nvar o: VOut; let p = gl_Position_; o.at_ = vec4f(p.x, p.y * FLIP, (p.z + p.w) * .5f, p.w);\n${vary.map(g => `o.${g.name}_ = ${g.name}_;`).join('\n')}\nreturn o;\n}\n`;
+    let fs = '', outs = 0; if (F) {
+      const O = F.u.outs.map((g, i) => ({ ...g, loc: g.loc < 0 ? i : g.loc })), coord = /gl_FragCoord_/.test(F.code), front = /gl_FrontFacing_/.test(F.code), args = [...(vary.length ? ['i: FIn'] : []), ...(coord ? ['@builtin(position) at_: vec4f'] : []), ...(front ? ['@builtin(front_facing) ff_: bool'] : [])]; outs = O.length;
+      fs = `diagnostic(off, derivative_uniformity);\n${block}${texCode}\n${priv(F.u.outs)}\n${priv(vary)}\n${coord ? 'var<private> gl_FragCoord_: vec4f;\n' : ''}${front ? 'var<private> gl_FrontFacing_: bool;\n' : ''}${F.constCode}\n${[...F.help.values()].join('\n')}\n${F.code}\n${vary.length ? `struct FIn {\n${vary.map((g, i) => `  @location(${i})${flat(g)} ${g.name}_: ${W[g.type]},`).join('\n')}\n}\n` : ''}struct FOut {\n${O.map(g => `  @location(${g.loc}) ${g.name}_: ${W[g.type]},`).join('\n')}\n}\n@fragment fn fs(${args.join(', ')}) -> FOut {\n${vary.map(g => `${g.name}_ = i.${g.name}_;`).join('\n')}\n${coord ? 'gl_FragCoord_ = at_;\n' : ''}${front ? 'gl_FrontFacing_ = ff_;\n' : ''}f_main();\nvar o: FOut;\n${O.map(g => `o.${g.name}_ = ${g.name}_;`).join('\n')}\nreturn o;\n}\n`;
+    }
+    return { vs, fs, uniforms: P.list, bytes: P.bytes, textures: tex, attributes: attr, varyings: vary.length, outs };
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = GLSL2WGSL; else root.GLSL2WGSL = GLSL2WGSL;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>GameShell.at(3)</script><script>
+/* ===== libs/webgpu/webgpu.js ===== */
+/* Draws a three.js scene with WebGPU, from the same GLSL (ShaderMaterial, glslVersion GLSL3) that THREE.WebGLRenderer draws, so a game has one
+   set of shaders and picks the engine when it starts:
+
+     const renderer = await GPU3.create({ canvas }) || new THREE.WebGLRenderer({ canvas });      // null: this browser or graphics card can't
+
+   It does what our own-shader games need and nothing else: Mesh, InstancedMesh, InstancedBufferGeometry, groups, layers, render order, frustum
+   culling, render targets (several colours, antialiased, with a depth texture you can read), Data / Data3D / DataArray / Canvas textures,
+   blending, depth, culling, scene.overrideMaterial (depth only). It doesn't do three.js's own lit materials: those need three's WebGPURenderer.
+   Shaders and pictures behave as in WebGL (see glsl2wgsl.js). Extras for WebGPU only code: renderer.device, renderer.encoder() (the command
+   encoder of this frame, for compute passes) and attribute.gpuBuffer (draw from a buffer that a compute shader fills). */
+(function (root) {
+  'use strict';
+  const T = root.THREE, align = (n, a) => Math.ceil(n / a) * a, CHUNK = 1 << 20;
+  const FORMAT = new Map([[T.RGBAFormat, { [T.UnsignedByteType]: ['rgba8unorm', 4], [T.HalfFloatType]: ['rgba16float', 8], [T.FloatType]: ['rgba32float', 16] }], [T.RGFormat, { [T.UnsignedByteType]: ['rg8unorm', 2], [T.HalfFloatType]: ['rg16float', 4], [T.FloatType]: ['rg32float', 8] }], [T.RedFormat, { [T.UnsignedByteType]: ['r8unorm', 1], [T.HalfFloatType]: ['r16float', 2], [T.FloatType]: ['r32float', 4] }]]);
+  const formatOf = t => { const f = FORMAT.get(t.format), r = f && f[t.type]; if (!r) throw new Error(`GPU3: texture format ${t.format} with type ${t.type} isn't supported`); return r; };
+  const WRAP = { [T.RepeatWrapping]: 'repeat', [T.ClampToEdgeWrapping]: 'clamp-to-edge', [T.MirroredRepeatWrapping]: 'mirror-repeat' }, MIPS = new Set([T.NearestMipmapNearestFilter, T.NearestMipmapLinearFilter, T.LinearMipmapNearestFilter, T.LinearMipmapLinearFilter]);
+  const FACTOR = { [T.ZeroFactor]: 'zero', [T.OneFactor]: 'one', [T.SrcColorFactor]: 'src', [T.OneMinusSrcColorFactor]: 'one-minus-src', [T.SrcAlphaFactor]: 'src-alpha', [T.OneMinusSrcAlphaFactor]: 'one-minus-src-alpha', [T.DstAlphaFactor]: 'dst-alpha', [T.OneMinusDstAlphaFactor]: 'one-minus-dst-alpha', [T.DstColorFactor]: 'dst', [T.OneMinusDstColorFactor]: 'one-minus-dst', [T.SrcAlphaSaturateFactor]: 'src-alpha-saturated' };
+  const EQUATION = { [T.AddEquation]: 'add', [T.SubtractEquation]: 'subtract', [T.ReverseSubtractEquation]: 'reverse-subtract', [T.MinEquation]: 'min', [T.MaxEquation]: 'max' };
+  const DEPTH = { [T.NeverDepth]: 'never', [T.AlwaysDepth]: 'always', [T.LessDepth]: 'less', [T.LessEqualDepth]: 'less-equal', [T.EqualDepth]: 'equal', [T.GreaterEqualDepth]: 'greater-equal', [T.GreaterDepth]: 'greater', [T.NotEqualDepth]: 'not-equal' };
+  const blend = (sc, dc, sa, da, op = 'add', opA = op) => ({ color: { srcFactor: sc, dstFactor: dc, operation: op }, alpha: { srcFactor: sa, dstFactor: da, operation: opA } });
+  function blendOf(m) {
+    const pre = m.premultipliedAlpha; switch (m.blending) {
+      case T.NoBlending: return null; case T.NormalBlending: return m.transparent ? blend(pre ? 'one' : 'src-alpha', 'one-minus-src-alpha', 'one', 'one-minus-src-alpha') : null; case T.AdditiveBlending: return blend(pre ? 'one' : 'src-alpha', 'one', 'one', 'one');
+      case T.CustomBlending: return blend(FACTOR[m.blendSrc], FACTOR[m.blendDst], FACTOR[m.blendSrcAlpha === null ? m.blendSrc : m.blendSrcAlpha], FACTOR[m.blendDstAlpha === null ? m.blendDst : m.blendDstAlpha], EQUATION[m.blendEquation], EQUATION[m.blendEquationAlpha === null ? m.blendEquation : m.blendEquationAlpha]);
+    } throw new Error('GPU3: this blending isn\'t supported');
+  }
+  // what a buffer of numbers is called
+  function vertexFormat(a) {
+    const n = a.itemSize, A = a.array, k = a.normalized; if (A instanceof Float32Array) return n === 1 ? 'float32' : 'float32x' + n; const name = A instanceof Uint8Array || A instanceof Uint8ClampedArray ? ['uint8', 'unorm8'] : A instanceof Int8Array ? ['sint8', 'snorm8'] : A instanceof Uint16Array ? ['uint16', 'unorm16'] : A instanceof Int16Array ? ['sint16', 'snorm16'] : A instanceof Uint32Array ? ['uint32'] : null;
+    if (!name || k && !name[1] || n === 3 && name[0] !== 'uint32') throw new Error('GPU3: vertex data of this kind isn\'t supported (use Float32Array, or 2 or 4 small numbers)'); return (k ? name[1] : name[0]) + (n > 1 ? 'x' + n : '');
+  }
+  const intKind = a => a.array instanceof Float32Array || a.normalized ? '' : a.array instanceof Int8Array || a.array instanceof Int16Array ? 'i' : 'u';
+
+  // ---- filling the uniform block ----
+  const V = (v, k) => Array.isArray(v) || ArrayBuffer.isView(v) ? v[k] : k === 0 ? (v.x !== undefined ? v.x : v.r) : k === 1 ? (v.y !== undefined ? v.y : v.g) : k === 2 ? (v.z !== undefined ? v.z : v.b) : v.w;
+  const vec = n => (d, o, v) => { if (v.isColor) { d[o] = v.r; d[o + 1] = v.g; if (n > 2) d[o + 2] = v.b; return; } if (v.x !== undefined) { d[o] = v.x; d[o + 1] = v.y; if (n > 2) d[o + 2] = v.z; if (n > 3) d[o + 3] = v.w; return; } for (let k = 0; k < n; k++) d[o + k] = V(v, k); };
+  const PUT = { float: (d, o, v) => { d[o] = v; }, vec2: vec(2), vec3: vec(3), vec4: vec(4), mat4: (d, o, v) => { const e = v.elements || v; for (let i = 0; i < 16; i++) d[o + i] = e[i]; }, mat3: (d, o, v) => { const e = v.elements || v; for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) d[o + c * 4 + r] = e[c * 3 + r]; }, mat2: (d, o, v) => { const e = v.elements || v; for (let i = 0; i < 4; i++) d[o + i] = e[i]; } };
+  for (const [t, n] of [['int', 1], ['uint', 1], ['bool', 1], ['ivec2', 2], ['ivec3', 3], ['ivec4', 4], ['uvec2', 2], ['uvec3', 3], ['uvec4', 4]]) PUT[t] = (d, o, v, I) => { if (n === 1) I[o] = v; else for (let k = 0; k < n; k++) I[o + k] = V(v, k); };
+  const STRIDE = t => t === 'mat4' ? 16 : t === 'mat3' ? 12 : 4;
+  // what a shader may ask for that isn't one of the material's own uniforms
+  const _mv = new T.Matrix4(), _n = new T.Matrix3(), _p = new T.Vector3(), OWN = {
+    modelMatrix: (o) => o.matrixWorld, viewMatrix: (o, c) => c.matrixWorldInverse, projectionMatrix: (o, c) => c.projectionMatrix, modelViewMatrix: (o, c) => _mv.multiplyMatrices(c.matrixWorldInverse, o.matrixWorld), normalMatrix: (o, c) => _n.getNormalMatrix(_mv.multiplyMatrices(c.matrixWorldInverse, o.matrixWorld)), cameraPosition: (o, c) => _p.setFromMatrixPosition(c.matrixWorld)
+  };
+  let ids = 0;
+
+  class Program {
+    constructor(R, key, src, depth, ints) {
+      const d = R.device, s = this.s = root.GLSL2WGSL({ vertex: src.v, fragment: src.f, defines: src.d, depth, ints }); this.id = ++ids; this.key = key; this.bytes = align(s.bytes, 16); this.slot = align(this.bytes, 256);
+      const mod = (code, what) => { const m = d.createShaderModule({ code, label: src.name + ' ' + what }); m.getCompilationInfo().then(i => { for (const q of i.messages) if (q.type === 'error') console.error(`WebGPU ${src.name} ${what} ${q.lineNum}: ${q.message}\n${code.split('\n')[q.lineNum - 1]}`); }); return m; };
+      this.vs = mod(s.vs, 'vertex'); this.fs = s.fs ? mod(s.fs, 'fragment') : null; const vis = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+      this.g0 = s.uniforms.length ? d.createBindGroupLayout({ entries: [{ binding: 0, visibility: vis, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: this.bytes } }] }) : null;
+      this.g1 = s.textures.length ? d.createBindGroupLayout({ entries: s.textures.flatMap((t, i) => [{ binding: i * 2, visibility: vis, texture: t.depth ? { sampleType: 'depth', multisampled: t.depth === 'ms' } : { sampleType: 'float', viewDimension: { sampler3D: '3d', sampler2DArray: '2d-array', samplerCube: 'cube' }[t.type] || '2d' } }, ...(t.depth ? [] : [{ binding: i * 2 + 1, visibility: vis, sampler: { type: 'filtering' } }])]) }) : null;
+      this.layout = d.createPipelineLayout({ bindGroupLayouts: [this.g0 || R.none, ...(this.g1 ? [this.g1] : [])] }); this.writes = s.uniforms.map(u => ({ n: u.name, o: u.offset / 4, size: u.size, put: PUT[u.type], own: OWN[u.name], step: STRIDE(u.type) })); this.tex = s.textures; this.attrs = s.attributes; this.binds = new Map();
+    }
+  }
+
+  class Renderer {
+    constructor(canvas, adapter, device) {
+      this.domElement = canvas; this.adapter = adapter; this.isWebGPU = true; this.autoClear = false; this.shadowMap = { enabled: false }; this.capabilities = { getMaxAnisotropy: () => 16, maxTextureSize: device.limits.maxTextureDimension2D }; this.info = { autoReset: false, render: { calls: 0, triangles: 0 }, memory: { textures: 0, geometries: 0 }, programs: [], reset() { this.render.calls = this.render.triangles = 0; } };
+      this.ctx = canvas.getContext('webgpu'); this.format = navigator.gpu.getPreferredCanvasFormat(); this.frustum = new T.Frustum(); this.vp = new T.Matrix4(); this.sphere = new T.Sphere(); this.onLost = null; this.use(device);
+    }
+    // everything made on the graphics card hangs off here, so that a new device (after a driver restart) starts clean
+    use(device) {
+      this.device = device; this.ctx.configure({ device, format: this.format, alphaMode: 'opaque' }); this.textures = new WeakMap(); this.targets = new WeakMap(); this.buffers = new WeakMap(); this.sources = new Map(); this.progs = new Map(); this.pipes = new Map(); this.waiting = new Map(); this.samplers = new Map(); this.blits = {}; this.chunks = []; this.chunk = 0; this.trash = []; this.enc = null; this.target = null; this.toClear = null;
+      this.none = device.createBindGroupLayout({ entries: [] }); this.empty = device.createBindGroup({ layout: this.none, entries: [] }); device.addEventListener('uncapturederror', e => { if (device === this.device) console.error('WebGPU: ' + e.error.message.split('\n').slice(0, 6).join(' ')); }); device.lost.then(i => { if (device === this.device && i.reason !== 'destroyed' && this.onLost) this.onLost(i); });
+    }
+    encoder() { return this.enc || (this.enc = this.device.createCommandEncoder()); }
+    setPixelRatio() {} getPixelRatio() { return 1; }
+    setSize(w, h) { this.domElement.width = w; this.domElement.height = h; }
+    setRenderTarget(t) { if (this.toClear && t !== this.target) this.pass([]).end(); this.target = t || null; } getRenderTarget() { return this.target; }
+    clear(color = true, depth = true) { this.toClear = { color, depth }; }
+    dispose() { this.device.destroy(); }
+
+    // ---- textures ----
+    sampler(t) {
+      const mip = MIPS.has(t.minFilter), lin = t.minFilter === T.LinearFilter || t.minFilter === T.LinearMipmapLinearFilter || t.minFilter === T.LinearMipmapNearestFilter, mag = t.magFilter === T.LinearFilter, mips = t.minFilter === T.LinearMipmapLinearFilter || t.minFilter === T.NearestMipmapLinearFilter, an = lin && mag && mips ? Math.max(1, Math.min(16, t.anisotropy || 1)) : 1, k = [t.wrapS, t.wrapT, t.wrapR, lin, mag, mip, mips, an].join();
+      let s = this.samplers.get(k); if (!s) { s = { id: ++ids, s: this.device.createSampler({ addressModeU: WRAP[t.wrapS], addressModeV: WRAP[t.wrapT], addressModeW: WRAP[t.wrapR] || 'clamp-to-edge', minFilter: lin ? 'linear' : 'nearest', magFilter: mag ? 'linear' : 'nearest', mipmapFilter: mips ? 'linear' : 'nearest', lodMaxClamp: mip ? 32 : 0, maxAnisotropy: an }) }; this.samplers.set(k, s); } return s;
+    }
+    drop(e) { if (e && e.tex) this.trash.push(e.tex); if (e && e.ms) this.trash.push(e.ms); }
+    texture(t, kind) {
+      if (!t) return this.blank(kind); if (t.renderTarget) { this.targetOf(t.renderTarget); return this.textures.get(t); } let e = this.textures.get(t); if (e && e.version === t.version) return e; const im = t.image; if (!im || !(im.width > 0) || im.complete === false) return this.blank(kind);
+      const d = this.device, three = !!t.isData3DTexture, arr = !!t.isDataArrayTexture, [f0, bytes] = formatOf(t), format = f0 === 'rgba8unorm' && t.colorSpace === T.SRGBColorSpace ? 'rgba8unorm-srgb' : f0, w = im.width, h = im.height, n = three || arr ? im.depth : 1, levels = !three && !arr && t.generateMipmaps && MIPS.has(t.minFilter) ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1;
+      if (!e || e.w !== w || e.h !== h || e.n !== n || e.format !== format || e.levels !== levels) { this.drop(e); if (!e) t.addEventListener('dispose', () => { const q = this.textures.get(t); if (q) { this.drop(q); this.textures.delete(t); this.info.memory.textures--; } }), this.info.memory.textures++; const tex = d.createTexture({ size: [w, h, n], format, mipLevelCount: levels, dimension: three ? '3d' : '2d', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | (three ? 0 : GPUTextureUsage.RENDER_ATTACHMENT) }); e = { id: ++ids, tex, view: tex.createView({ dimension: three ? '3d' : arr ? '2d-array' : '2d' }), w, h, n, format, levels }; this.textures.set(t, e); }
+      e.version = t.version; if (im.data) d.queue.writeTexture({ texture: e.tex }, im.data, { bytesPerRow: w * bytes, rowsPerImage: h }, [w, h, n]); else d.queue.copyExternalImageToTexture({ source: im, flipY: !!t.flipY }, { texture: e.tex, premultipliedAlpha: !!t.premultiplyAlpha, colorSpace: 'srgb' }, [w, h]); if (levels > 1) this.mipmaps(e); if (t.onUpdate) t.onUpdate(t); return e;
+    }
+    blank(kind) { const k = 'blank' + kind; if (this[k + 'Of'] === this.device) return this[k]; const three = kind === 'sampler3D', arr = kind === 'sampler2DArray', dep = kind === 'depth', tex = this.device.createTexture({ size: [1, 1, 1], format: dep ? 'depth32float' : 'rgba8unorm', dimension: three ? '3d' : '2d', usage: GPUTextureUsage.TEXTURE_BINDING }); this[k + 'Of'] = this.device; return this[k] = { id: ++ids, tex, view: tex.createView({ dimension: three ? '3d' : arr ? '2d-array' : '2d' }) }; }
+    // each level is the one above it at half the size
+    mipmaps(e) {
+      const d = this.device, B = this.blits[e.format] || (this.blits[e.format] = (() => { const m = d.createShaderModule({ code: '@group(0) @binding(0) var t: texture_2d<f32>; @group(0) @binding(1) var s: sampler; struct O { @builtin(position) p: vec4f, @location(0) u: vec2f } @vertex fn v(@builtin(vertex_index) i: u32) -> O { let q = vec2f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1.); return O(vec4f(q, 0., 1.), vec2f(q.x * .5 + .5, .5 - q.y * .5)); } @fragment fn f(i: O) -> @location(0) vec4f { return textureSampleLevel(t, s, i.u, 0.); }' }); return d.createRenderPipeline({ layout: 'auto', vertex: { module: m }, fragment: { module: m, targets: [{ format: e.format }] } }); })()), s = this.blitS && this.blitD === d ? this.blitS : (this.blitD = d, this.blitS = d.createSampler({ minFilter: 'linear', magFilter: 'linear' })), enc = d.createCommandEncoder();
+      for (let l = 1; l < e.levels; l++) { const p = enc.beginRenderPass({ colorAttachments: [{ view: e.tex.createView({ baseMipLevel: l, mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store' }] }); p.setPipeline(B); p.setBindGroup(0, d.createBindGroup({ layout: B.getBindGroupLayout(0), entries: [{ binding: 0, resource: e.tex.createView({ baseMipLevel: l - 1, mipLevelCount: 1 }) }, { binding: 1, resource: s }] })); p.draw(3); p.end(); } d.queue.submit([enc.finish()]);
+    }
+    // a picture to draw into: one or more colours, perhaps antialiased, perhaps with a depth picture that can be read afterwards
+    targetOf(rt) {
+      let e = this.targets.get(rt); const n = rt.samples > 1 ? 4 : 1; if (e && e.w === rt.width && e.h === rt.height && e.n === n) return e; const d = this.device, free = q => { for (const c of [...q.color, ...(q.depth ? [q.depth] : [])]) this.drop(c); }; if (e) free(e); else rt.addEventListener('dispose', () => { const q = this.targets.get(rt); if (q) { free(q); this.targets.delete(rt); for (const t of rt.textures) this.textures.delete(t); if (rt.depthTexture) this.textures.delete(rt.depthTexture); } });
+      const size = [rt.width, rt.height], use = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC; e = { w: rt.width, h: rt.height, n, color: rt.textures.map(t => { const format = formatOf(t)[0], tex = d.createTexture({ size, format, usage: use }), ms = n > 1 ? d.createTexture({ size, format, sampleCount: n, usage: GPUTextureUsage.RENDER_ATTACHMENT }) : null, c = { id: ++ids, tex, view: tex.createView(), ms, msView: ms && ms.createView(), format }; this.textures.set(t, c); return c; }), depth: null };
+      if (rt.depthBuffer) { const tex = d.createTexture({ size, format: 'depth32float', sampleCount: n, usage: GPUTextureUsage.RENDER_ATTACHMENT | (rt.depthTexture ? GPUTextureUsage.TEXTURE_BINDING : 0) }); e.depth = { id: ++ids, tex, view: tex.createView(), format: 'depth32float' }; if (rt.depthTexture) this.textures.set(rt.depthTexture, e.depth); } e.sig = e.color.map(c => c.format).join() + '|' + (e.depth ? 'd' : '') + '|' + n; e.sigD = '|' + (e.depth ? 'd' : '') + '|' + n; this.targets.set(rt, e); return e;
+    }
+
+    // ---- numbers ----
+    buffer(a, usage) {
+      if (a.gpuBuffer) return a.gpuBuffer; let e = this.buffers.get(a); const A = a.array; if (e && e.version === a.version) return e.buf; const q = this.device.queue, bytes = align(A.byteLength, 4);
+      if (!e || e.bytes !== bytes) { if (e) this.trash.push(e.buf); e = { buf: this.device.createBuffer({ size: Math.max(4, bytes), usage: usage | GPUBufferUsage.COPY_DST }), bytes, version: -1 }; this.buffers.set(a, e); this.send(e.buf, A, 0, A.length); } else if (a.updateRanges && a.updateRanges.length) for (const r of a.updateRanges) this.send(e.buf, A, r.start, Math.min(r.count, A.length - r.start)); else this.send(e.buf, A, 0, A.length); e.version = a.version; return e.buf;
+    }
+    send(buf, A, start, count) { const b = A.BYTES_PER_ELEMENT; if (count <= 0) return; let from = start * b, to = (start + count) * b; from -= from & 3; if (to & 3) { to = align(to, 4); if (to > A.byteLength) { const last = to - 4, pad = new Uint8Array(4); pad.set(new Uint8Array(A.buffer, A.byteOffset + last, A.byteLength - last)); this.device.queue.writeBuffer(buf, last, pad); to = last; } } if (to > from) this.device.queue.writeBuffer(buf, from, A.buffer, A.byteOffset + from, to - from); }
+    slot(bytes) { let c = this.chunks[this.chunk]; if (c && c.at + bytes > CHUNK) c = this.chunks[++this.chunk]; if (!c) { const ab = new ArrayBuffer(CHUNK); c = this.chunks[this.chunk] = { id: ++ids, buf: this.device.createBuffer({ size: CHUNK, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), f: new Float32Array(ab), i: new Int32Array(ab), at: 0, bind: new Map() }; } const at = c.at; c.at += bytes; this.slotAt = at; return c; }
+
+    // ---- shaders and pipelines ----
+    source(m) { let s = m.__gpu; if (s && s.v === m.vertexShader && s.f === m.fragmentShader) return s; const d = m.defines && Object.keys(m.defines).length ? m.defines : null, k = m.vertexShader + '\n@@\n' + m.fragmentShader + (d ? JSON.stringify(d) : ''); s = this.sources.get(k); if (!s) { const tex = [...(m.vertexShader + m.fragmentShader).matchAll(/uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?sampler\w+\s+([^;]+);/g)].flatMap(x => x[1].split(',').map(n => n.trim())); s = { id: ++ids, v: m.vertexShader, f: m.fragmentShader, d, tex: [...new Set(tex)], name: m.name || 'shader ' + ids }; this.sources.set(k, s); } m.__gpu = s; return s; }
+    program(m, geo, ints) {
+      const s = this.source(m), un = m.uniforms; let k = s.id + ints.k; for (const n of s.tex) { const q = un[n], t = q && q.value; if (t && t.isDepthTexture) k += n + (t.renderTarget && t.renderTarget.samples > 1 ? '+' : '-'); } let p = this.progs.get(k); if (p) return p; const depth = {}; for (const n of s.tex) { const t = un[n] && un[n].value; if (t && t.isDepthTexture) depth[n] = t.renderTarget && t.renderTarget.samples > 1 ? 'ms' : 'one'; } p = new Program(this, k, s, depth, ints.map); this.progs.set(k, p); this.info.programs.push(p); return p;
+    }
+    ints(g) { let e = g.__gpuInts; if (!e) { const map = {}; let k = '|'; for (const n in g.attributes) { const q = intKind(g.attributes[n]); if (q) { map[n] = q; k += n + q; } } e = g.__gpuInts = { map, k }; } return e; }
+    shape(p, g, o) {   // how this geometry's numbers are laid out for this program
+      const key = p.id; let m = g.__gpuShape; if (!m) m = g.__gpuShape = new Map(); const inst = o.isInstancedMesh ? 'i' : ''; let s = m.get(key + inst); if (s) return s; const list = p.attrs.map(q => { const a = q.name === 'instanceMatrix' ? o.instanceMatrix : g.attributes[q.name]; if (!a) throw new Error(`GPU3: ${p.key}: the geometry has no "${q.name}"`); const step = a.isInstancedBufferAttribute ? 'instance' : 'vertex', bytes = a.itemSize * a.array.BYTES_PER_ELEMENT; return q.type === 'mat4' ? { arrayStride: 64, stepMode: step, attributes: [0, 1, 2, 3].map(i => ({ shaderLocation: q.loc + i, offset: i * 16, format: 'float32x4' })) } : { arrayStride: bytes, stepMode: step, attributes: [{ shaderLocation: q.loc, offset: 0, format: vertexFormat(a) }] }; });
+      const k = list.map(b => b.arrayStride + b.stepMode[0] + b.attributes[0].format).join(); s = { list, k }; m.set(key + inst, s); return s;
+    }
+    pipeline(p, m, shape, T_, soon) {
+      const flip = this.target ? 1 : 0, dw = m.depthTest && m.depthWrite, k = `${p.id};${shape.k};${T_.sig};${flip}${m.side}${m.blending}${m.transparent ? 1 : 0}${m.premultipliedAlpha ? 1 : 0}${m.depthTest ? 1 : 0}${dw ? 1 : 0}${m.depthFunc}${m.colorWrite ? 1 : 0}${m.blending === T.CustomBlending ? [m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha, m.blendEquation, m.blendEquationAlpha].join() : ''}`; let r = this.pipes.get(k); if (r) return r; if (soon && this.waiting.has(k)) return this.waiting.get(k);
+      const b = blendOf(m), d = { label: p.s.name, layout: p.layout, vertex: { module: p.vs, buffers: shape.list, constants: { FLIP: flip ? -1 : 1 } }, primitive: { topology: 'triangle-list', frontFace: flip ? 'cw' : 'ccw', cullMode: m.side === T.DoubleSide ? 'none' : m.side === T.BackSide ? 'front' : 'back' }, multisample: { count: T_.n } };
+      if (T_.colors.length) d.fragment = { module: p.fs, targets: T_.colors.map(format => ({ format, blend: b || undefined, writeMask: m.colorWrite ? 15 : 0 })) }; if (T_.depth) d.depthStencil = { format: T_.depth, depthWriteEnabled: dw, depthCompare: m.depthTest ? DEPTH[m.depthFunc] : 'always' };
+      if (soon) { const w = this.device.createRenderPipelineAsync(d).then(q => { this.pipes.set(k, q); this.waiting.delete(k); }, e => { this.waiting.delete(k); console.error('WebGPU: ' + e.message); }); this.waiting.set(k, w); return w; } r = this.device.createRenderPipeline(d); this.pipes.set(k, r); return r;
+    }
+
+    // ---- a pass ----
+    layoutOf(noColor) { if (!this.target) return { sig: this.format, colors: [this.format], depth: null, n: 1 }; const e = this.targetOf(this.target); return { sig: noColor ? e.sigD : e.sig, colors: noColor ? [] : e.color.map(c => c.format), depth: e.depth && e.depth.format, n: e.n }; }
+    pass(list, noColor) {
+      const c = this.toClear; this.toClear = null; const op = c && c.color ? 'clear' : 'load', black = { r: 0, g: 0, b: 0, a: 1 }; if (!this.target) return this.encoder().beginRenderPass({ colorAttachments: [{ view: this.ctx.getCurrentTexture().createView(), loadOp: op, clearValue: black, storeOp: 'store' }] });
+      const rt = this.target, e = this.targetOf(rt); return this.encoder().beginRenderPass({ colorAttachments: noColor ? [] : e.color.map(q => q.ms ? { view: q.msView, resolveTarget: q.view, loadOp: op, clearValue: black, storeOp: rt.storeMultisampledColorBuffer === false ? 'discard' : 'store' } : { view: q.view, loadOp: op, clearValue: black, storeOp: 'store' }), ...(e.depth ? { depthStencilAttachment: { view: e.depth.view, depthLoadOp: c && c.depth ? 'clear' : 'load', depthClearValue: 1, depthStoreOp: 'store' } } : {}) });
+    }
+    gather(scene, camera, every) {
+      const solid = [], clear = [], over = scene.overrideMaterial, F = this.frustum, S = this.sphere, VP = this.vp.elements; const walk = o => {
+        if (!o.visible && !every) return; if (o.isMesh && (every || o.layers.test(camera.layers))) { const g = o.geometry, m = over || o.material; if (m && m.visible) { let ok = true; if (o.frustumCulled && !every) { if (!g.boundingSphere) g.computeBoundingSphere(); ok = F.intersectsSphere(S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)); } if (ok) { const e = o.matrixWorld.elements; (m.transparent ? clear : solid).push({ o, g, m, z: VP[2] * e[12] + VP[6] * e[13] + VP[10] * e[14] + VP[14] }); } } } for (const c of o.children) walk(c);
+      }; walk(scene); solid.sort((a, b) => a.o.renderOrder - b.o.renderOrder || a.z - b.z); clear.sort((a, b) => a.o.renderOrder - b.o.renderOrder || b.z - a.z); return solid.concat(clear);
+    }
+    look(scene, camera) { if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld(); if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld(); this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.vp); }
+    render(scene, camera) {
+      this.look(scene, camera); const over = scene.overrideMaterial, list = this.gather(scene, camera), noColor = !!over && !over.colorWrite; for (const d of list) d.o.onBeforeRender(this, scene, camera, d.g, d.m, null);
+      // anything new (textures, numbers) is sent before the pass is written down
+      const L = this.layoutOf(noColor), jobs = []; for (const d of list) { const j = this.prepare(d, camera, L); if (j) jobs.push(j); } const pass = this.pass(list, noColor); let lp = null, l1 = null, li = null; const lv = []; for (const j of jobs) {
+        if (j.pipe !== lp) { pass.setPipeline(j.pipe); lp = j.pipe; } if (j.b0) pass.setBindGroup(0, j.b0, [j.at]); else pass.setBindGroup(0, this.empty); if (j.b1 && j.b1 !== l1) { pass.setBindGroup(1, j.b1); l1 = j.b1; } for (let i = 0; i < j.vb.length; i++) if (lv[i] !== j.vb[i]) { pass.setVertexBuffer(i, j.vb[i]); lv[i] = j.vb[i]; }
+        if (j.ib) { if (j.ib !== li) { pass.setIndexBuffer(j.ib, j.ix); li = j.ib; } pass.drawIndexed(j.count, j.inst, j.first); } else pass.draw(j.count, j.inst, j.first); this.info.render.calls++; this.info.render.triangles += j.count / 3 * j.inst;
+      } pass.end(); if (!this.target) this.submit();
+    }
+    // depth-only drawing (scene.overrideMaterial) has shaders of its own
+    plain(m, o) { if (m.isShaderMaterial) return m; const k = (o.isInstancedMesh ? 'i' : 'm') + m.side, D = this.depthOnly || (this.depthOnly = {}); return D[k] || (D[k] = { vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * ${o.isInstancedMesh ? 'instanceMatrix * ' : ''}vec4(position, 1.); }`, fragmentShader: '', uniforms: {}, side: m.side, blending: T.NoBlending, transparent: false, premultipliedAlpha: false, depthTest: true, depthWrite: true, depthFunc: T.LessEqualDepth, colorWrite: false, name: 'depth only' }); }
+    prepare({ o, g, m: m0 }, camera, L) {
+      const m = this.plain(m0, o), dr = g.drawRange, ix = g.index, total = ix ? ix.count : g.attributes.position.count, first = dr.start, count = Math.min(total - first, dr.count); let inst = 1; if (o.isInstancedMesh) inst = o.count; else if (g.isInstancedBufferGeometry) { inst = g.instanceCount; if (inst === Infinity) { inst = 1; for (const n in g.attributes) { const a = g.attributes[n]; if (a.isInstancedBufferAttribute) { inst = a.count; break; } } } } if (count <= 0 || inst <= 0) return null;
+      if (!g.__gpuFree) { g.__gpuFree = true; g.addEventListener('dispose', () => { for (const a of [...Object.values(g.attributes), ...(g.index ? [g.index] : [])]) { const e = this.buffers.get(a); if (e) { this.trash.push(e.buf); this.buffers.delete(a); } } }); }
+      const p = this.program(m, g, this.ints(g)), shape = this.shape(p, g, o), pipe = this.pipeline(p, m, shape, L), vb = p.attrs.map(q => this.buffer(q.name === 'instanceMatrix' ? o.instanceMatrix : g.attributes[q.name], GPUBufferUsage.VERTEX)), j = { pipe, vb, count, inst, first, b0: null, at: 0, b1: null, ib: ix ? this.buffer(ix, GPUBufferUsage.INDEX) : null, ix: ix ? (ix.array instanceof Uint32Array ? 'uint32' : 'uint16') : null };
+      if (p.g0) { const c = this.slot(p.slot), at = this.slotAt, b = at / 4, un = m.uniforms; for (const w of p.writes) { const q = un[w.n]; let v; if (q) v = q.value; else if (w.own) v = w.own(o, camera); else throw new Error(`GPU3: no uniform "${w.n}"`); if (v === null || v === undefined) continue; if (w.size) for (let i = 0; i < w.size && i < v.length; i++) w.put(c.f, b + w.o + i * w.step, v[i], c.i); else w.put(c.f, b + w.o, v, c.i); } j.at = at; j.b0 = c.bind.get(p.id); if (!j.b0) { j.b0 = this.device.createBindGroup({ layout: p.g0, entries: [{ binding: 0, resource: { buffer: c.buf, offset: 0, size: p.bytes } }] }); c.bind.set(p.id, j.b0); } }
+      if (p.g1) j.b1 = this.bindTextures(p, m); return j;
+    }
+    bindTextures(p, m) {
+      let k = ''; const es = p.tex.map(t => { const u = m.uniforms[t.name], v = u ? u.value : null, e = this.texture(v, t.depth ? 'depth' : t.type), s = t.depth ? null : this.sampler(v || BLANK); k += e.id + (s ? '.' + s.id : '') + ','; return { e, s }; }); let b = p.binds.get(k); if (b) return b; if (p.binds.size > 80) p.binds.clear(); b = this.device.createBindGroup({ layout: p.g1, entries: es.flatMap(({ e, s }, i) => [{ binding: i * 2, resource: e.view }, ...(s ? [{ binding: i * 2 + 1, resource: s.s }] : [])]) }); p.binds.set(k, b); return b;
+    }
+    submit() {
+      const q = this.device.queue; for (let i = 0; i <= this.chunk && i < this.chunks.length; i++) { const c = this.chunks[i]; if (c.at) q.writeBuffer(c.buf, 0, c.f.buffer, 0, c.at); c.at = 0; } this.chunk = 0; if (this.enc) { q.submit([this.enc.finish()]); this.enc = null; } for (const t of this.trash) t.destroy(); this.trash.length = 0;
+    }
+    // the numbers in a render target, as WebGLRenderer.readRenderTargetPixels would give them (row 0 at the bottom); for tests and photos
+    async read(rt, i = 0) {
+      this.submit(); const e = this.targetOf(rt).color[i], d = this.device, w = e.tex.width, h = e.tex.height, half = e.format === 'rgba16float', px = half ? 8 : 4, row = align(w * px, 256), buf = d.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), enc = d.createCommandEncoder(); if (!half && e.format !== 'rgba8unorm') throw new Error('GPU3.read: only rgba8 and rgba16f'); enc.copyTextureToBuffer({ texture: e.tex }, { buffer: buf, bytesPerRow: row }, [w, h]); d.queue.submit([enc.finish()]); await buf.mapAsync(GPUMapMode.READ);
+      const a = buf.getMappedRange(), out = half ? new Float32Array(w * h * 4) : new Uint8Array(w * h * 4), A = half ? new Uint16Array(a) : new Uint8Array(a), R = half ? row / 2 : row; for (let y = 0; y < h; y++) for (let x = 0; x < w * 4; x++) out[y * w * 4 + x] = half ? T.DataUtils.fromHalfFloat(A[y * R + x]) : A[y * R + x]; buf.destroy(); return out;
+    }
+    // get everything in a scene ready to draw into the current target, without holding the page up. Resolves when it is
+    warm(scene, camera) { this.look(scene, camera); const over = scene.overrideMaterial, L = this.layoutOf(!!over && !over.colorWrite), all = []; for (const d of this.gather(scene, camera, true)) { if (over && !d.o.layers.test(camera.layers)) continue; const m = this.plain(d.m, d.o), p = this.program(m, d.g, this.ints(d.g)), r = this.pipeline(p, m, this.shape(p, d.g, d.o), L, true); if (r && r.then) all.push(r); } return Promise.all(all); }
+  }
+  const BLANK = { wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping, wrapR: T.ClampToEdgeWrapping, minFilter: T.LinearFilter, magFilter: T.LinearFilter, anisotropy: 1 };
+
+  // software: also take a WebGPU that runs on the processor (tests do; players are better off with WebGL then)
+  async function open(software) {
+    if (typeof navigator === 'undefined' || !navigator.gpu) return null; const adapter = await navigator.gpu.requestAdapter(/Windows/.test(navigator.userAgent) ? {} : { powerPreference: 'high-performance' }); if (!adapter) return null; const i = adapter.info || {}; if (!software && (adapter.isFallbackAdapter || i.isFallbackAdapter || /swiftshader|llvmpipe|lavapipe|basic render/i.test([i.vendor, i.architecture, i.device, i.description].join(' ')))) return null;
+    const requiredFeatures = ['timestamp-query', 'float32-filterable'].filter(f => adapter.features.has(f)); return { adapter, device: await adapter.requestDevice({ requiredFeatures }) };
+  }
+  async function create({ canvas, software = false } = {}) { try { const a = await open(software); return a ? new Renderer(canvas, a.adapter, a.device) : null; } catch (e) { console.warn('WebGPU not used: ' + e.message); return null; } }
+  root.GPU3 = { create, open, Renderer };
+})(window);
+</script>
+<script>GameShell.at(4)</script><script>
 /* ===== libs/netroom/netroom.js ===== */
 /* NetRoom: free, serverless multiplayer for the games in this repo (one <script> tag, no build step).
 
@@ -5809,7 +6232,7 @@ three/build/three.module.js:
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>GameShell.at(3)</script><script>
+<script>GameShell.at(5)</script><script>
 /* ===== Furball/src/core.js ===== */
 /* Furball, core: maths, random numbers, the save and the settings. Loaded first; all the files share one scope.
    Units everywhere: metres, seconds, radians. A plane's own axes: x right, y up, z back (so it flies towards -z). */
@@ -5834,7 +6257,7 @@ const store = {
 };
 const RG = typeof window !== 'undefined' && window.RGSettings || null;
 const settings = Object.assign({
-  volume: 0.8, music: 0.55, voice: 0.9, muted: false, sens: 1, invertY: false, quality: 'auto', reduceFlash: false,
+  volume: 0.8, music: 0.55, voice: 0.9, muted: false, sens: 1, invertY: false, quality: 'auto', engine: 'auto', reduceFlash: false,
   units: 'us', assist: true, autoPull: true, shakes: true, name: ''
 }, store.get('settings', {}));
 if (RG) for (const k of ['volume', 'muted', 'sens', 'invertY', 'quality', 'reduceFlash']) if (RG.isSet(k)) settings[k] = RG.get(k);
@@ -5848,7 +6271,7 @@ const pilotName = () => settings.name || (RG && RG.playerName && RG.playerName()
 const RHO0 = 1.225, SOUND = 335;
 const airAt = h => Math.exp(-Math.max(0, h) / 11500);      // how thick the air is, 1 at sea level (a little kinder than the real thing up high)
 </script>
-<script>GameShell.at(4)</script><script>
+<script>GameShell.at(6)</script><script>
 /* ===== Furball/src/jets.js ===== */
 /* The jets: how each one flies. Every number here can be tuned on its own; sim.js turns them into forces.
 
@@ -5902,7 +6325,7 @@ function thrustAt(h, v) { return Math.pow(airAt(h), 0.72) * (0.9 + 0.28 * Math.m
 // drag climbs steeply around the speed of sound
 function waveDrag(m) { return 1 + 1.05 * ss(0.88, 1.12, m) + 0.15 * Math.max(0, m - 1.1); }
 </script>
-<script>GameShell.at(5)</script><script>
+<script>GameShell.at(7)</script><script>
 /* ===== Furball/src/sim.js ===== */
 /* The fight itself, with no graphics in it: how planes fly (fly), the autopilot that points them (steer), guns, heat-seekers,
    flares and damage (World). It runs in fixed steps of 1/60 s and tells the rest of the game what happened through world.ev.
@@ -6217,7 +6640,7 @@ function slab(a, b, X, Y, Z) {
 // closest the line a-b comes to the middle
 function segPoint(a, b) { _h.copy(b).sub(a); const l = _h.lengthSq(), k = l > 0 ? clamp(-a.dot(_h) / l, 0, 1) : 0; return _h.multiplyScalar(k).add(a).length(); }
 </script>
-<script>GameShell.at(6)</script><script>
+<script>GameShell.at(8)</script><script>
 /* ===== Furball/src/ai.js ===== */
 /* The AI pilots. They fly with the same physics and the same autopilot as the player (sim.js: fly, steer); all they decide is where to
    point, how hard to pull, how fast to go and when to shoot. think() runs about eight times a second and picks a plan; step() carries it out.
@@ -6436,7 +6859,7 @@ function pullUp(p, w, dir, room) {
   return p.pulling = true;
 }
 </script>
-<script>GameShell.at(7)</script><script>
+<script>GameShell.at(9)</script><script>
 /* ===== Furball/src/sky.js ===== */
 /* The air: sunlight scattered by a planet-sized atmosphere, worked out once for each time of day and kept in a small picture (the sky for
    every direction). Everything else takes its light, haze and reflections from it, so the whole view agrees with itself. */
@@ -6484,7 +6907,7 @@ const Air = (() => {
   return { build, look, radiance };
 })();
 </script>
-<script>GameShell.at(8)</script><script>
+<script>GameShell.at(10)</script><script>
 /* ===== Furball/src/land.js ===== */
 /* The ground: unpacks a map (made by tools/make-land.c, packed by tools/make-land.mjs), answers "how high is it here", and works out the
    normals, hollows and mountain shadows the picture needs. The map is a square of 40.96 km that repeats, with x = z = 0 in its middle.
@@ -6558,18 +6981,15 @@ async function loadLand(id, sun, fine = true, tell = () => {}) {
   const key = [sun.x, sun.y, sun.z].map(v => v.toFixed(3)).join(); if (L.sunKey !== key) { L.sunKey = key; L.shade = sunShade(L.C, N, sun, L.S / N); L.fresh = true; } await tell(0.85); return L;
 }
 </script>
-<script>GameShell.at(9)</script><script>
+<script>GameShell.at(11)</script><script>
 /* ===== Furball/src/gfx.js ===== */
 /* Drawing: the renderer, the light every shader shares (U and AIR_GLSL), and the steps of a frame:
      solid things and sky into an HDR picture (Gfx.main) -> clouds at a lower resolution (clouds.js) -> the two put together ->
      smoke, fire and light on top (fx.js) -> glow, exposure, the pilot's eyes (blackout), film look -> screen. */
 'use strict';
 const canvas = document.getElementById('view');
-const renderer = (() => {
-  try { return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); }
-  catch (e) { document.body.classList.add('nogl'); throw e; }
-})();
-renderer.autoClear = false; renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+// WebGPU where the browser and the graphics card have it, WebGL everywhere else: same shaders, same picture (libs/webgpu)
+let renderer = null;
 const scene = new THREE.Scene(), fxScene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 1.2, 95000);
 scene.matrixWorldAutoUpdate = true;
 
@@ -6604,6 +7024,18 @@ function fsDraw(mat, target) { fsQuad.m.material = mat; renderer.setRenderTarget
 
 const Gfx = {
   q: null, name: '', scale: 1, w: 0, h: 0, exposure: 1, eyes: { black: 0, red: 0, hurt: 0, flash: 0, blur: 0, warp: 0 },
+  async start() {
+    const q = location.search, pick = /[?&]webgl\b/.test(q) ? 'webgl' : /[?&]webgpu\b/.test(q) ? 'webgpu' : settings.engine; this.pick = settings.engine; if (pick !== 'webgl') renderer = await GPU3.create({ canvas, software: pick === 'webgpu' && /[?&]webgpu\b/.test(q) });
+    if (!renderer) { try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { document.body.classList.add('nogl'); throw e; } renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; }
+    renderer.autoClear = false; this.gpu = !!renderer.isWebGPU; if (this.gpu) renderer.onLost = () => this.lost();
+  },
+  // the graphics driver restarted: everything on the card is gone, so send it all again
+  async lost() { for (let i = 0; i < 5; i++) { await new Promise(r => setTimeout(r, 400 * (i + 1))); const a = await GPU3.open().catch(() => null); if (a) { renderer.adapter = a.adapter; renderer.use(a.device); Clouds.keep = 0; return; } } location.reload(); },
+  // get every shader ready while something is loading, so that the first explosion doesn't hold up a fight
+  async warm() {
+    if (!this.gpu) return; const all = [], on = (t, s, c) => { renderer.setRenderTarget(t); all.push(renderer.warm(s, c)); }, full = (m, t) => { fsQuad.m.material = m; on(t, fsQuad.s, fsQuad.c); }; UC.tDepth.value = Clouds.uM.tDepth.value = this.main.depthTexture;
+    on(this.main, scene, camera); on(this.hdr, fxScene, camera); if (Shade.rt) { scene.overrideMaterial = Shade.mat; Shade.cam.layers.set(3); on(Shade.rt, scene, Shade.cam); scene.overrideMaterial = null; } full(this.mComp, this.hdr); full(this.mDown, this.glow[0]); full(this.mUp, this.glow[0]); full(this.mFinal, null); full(Clouds.mat, Clouds.cur); full(Clouds.mRes, Clouds.a); await Promise.all(all);
+  },
   setQuality(name) {
     this.name = name; const Q = this.q = QUALITY[name]; for (const k of ['main', 'hdr', 'depthOnly']) if (this[k]) { this[k].dispose(); this[k] = null; }
     this.w = 0; Land3D.setGrid(Q.grid); Clouds.setQuality(Q); this.resize();
@@ -6676,7 +7108,7 @@ const skyMesh = new THREE.Mesh(fsQuad.m.geometry, new THREE.ShaderMaterial({ gls
   fragmentShader: `precision highp float; in vec3 vD; out vec4 o; ${AIR_GLSL} void main() { vec3 d = normalize(vD); float s = dot(d, uSunDir); vec3 c = skyAt(d); float disc = smoothstep(.99996, .99998, s); c += uSunE * (disc * 900. + pow(max(s, 0.), 5200.) * 2. + pow(max(s, 0.), 260.) * .05) * smoothstep(-.012, .004, d.y); o = vec4(c, 1.); }` }));
 skyMesh.frustumCulled = false; skyMesh.renderOrder = 50; skyMesh.onBeforeRender = (r, s, c) => { skyMesh.material.uniforms.uInv.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); }; scene.add(skyMesh);
 </script>
-<script>GameShell.at(10)</script><script>
+<script>GameShell.at(12)</script><script>
 /* ===== Furball/src/land3d.js ===== */
 /* Drawing the ground and the sea, out to the horizon. The mesh is a set of square rings round the camera, each twice as coarse as the one
    inside it, lifted to the heights on the graphics card; the shader decides what grows where and draws water wherever the land is below 0. */
@@ -6775,7 +7207,7 @@ const LAND_FRAG = `
     c = withAir(c, rel); c = mix(c, skyAt(normalize(rel)), smoothstep(62e3, 92e3, d)); o = vec4(clamp(c, 0., 2500.), 1.);
   }`;
 </script>
-<script>GameShell.at(11)</script><script>
+<script>GameShell.at(13)</script><script>
 /* ===== Furball/src/clouds.js ===== */
 /* Clouds with real insides: a map says where they are and how tall (Clouds.lay), 3D noise gives them their lumps, and the shader walks along
    every line of sight adding up light. Drawn small, smoothed over time, then laid over the scene by gfx.js. The same map answers
@@ -6877,13 +7309,13 @@ const MARCH = `
     float al = 1. - T; if (al < .002) return; far /= max(fw2, 1e-4); vec3 rel = dir * far, k = airT(rel); L = L * k + hazeAt(rel) * (1. - k) * al; float out1 = 1. - smoothstep(36000., 50000., far); oC = vec4(L, al) * out1; oD.r = far;
   }`;
 </script>
-<script>GameShell.at(12)</script><script>
+<script>GameShell.at(14)</script><script>
 /* ===== Furball/src/jet-lines.js ===== */
 /* Made by tools/make-jets.mjs: each jet's panel lines [z, x or y, z, x or y, weight], seen from above, below and the side. */
 'use strict';
 const JET_LINES = {"ocelot":{"top":[[-3.21,0.45,-1.56,0.98,0.8],[-2.44,0.45,-1.23,0.98,0.8],[-1.71,0.45,-0.91,0.98,0.8],[-2.39,0.72,-0.35,0.72,0.6],[-1.4,0.72,2.28,4.98,0.8],[-0.06,0.72,2.68,4.98,0.8],[1.21,0.72,3.06,4.98,0.8],[-0.48,1.79,2.83,1.79,0.6],[0.44,2.85,3.65,2.85,1],[1.36,3.92,3.1,3.92,0.6],[2.67,1.02,3.05,2.85,1.6],[2.67,1.02,3.66,1.02,1.6],[3.05,2.85,3.73,2.85,1.6],[2.84,2.91,3.31,4.72,1.6],[2.84,2.91,3.73,2.91,1.6],[3.31,4.72,3.79,4.72,1.6],[-3.07,0.62,-2.01,2.12,0.8],[-2.76,0.62,-1.88,2.12,0.8],[-2.46,0.62,-1.76,2.12,0.8],[-2.54,1.37,-1.72,1.37,0.6]],"bot":[[-3.21,0.45,-1.56,0.98,0.8],[-2.44,0.45,-1.23,0.98,0.8],[-1.71,0.45,-0.91,0.98,0.8],[-2.39,0.72,-0.35,0.72,0.6],[-1.4,0.72,2.28,4.98,0.8],[-0.06,0.72,2.68,4.98,0.8],[1.21,0.72,3.06,4.98,0.8],[-0.48,1.79,2.83,1.79,0.6],[0.44,2.85,3.65,2.85,1],[1.36,3.92,3.1,3.92,0.6],[2.67,1.02,3.05,2.85,1.6],[2.67,1.02,3.66,1.02,1.6],[3.05,2.85,3.73,2.85,1.6],[2.84,2.91,3.31,4.72,1.6],[2.84,2.91,3.73,2.91,1.6],[3.31,4.72,3.79,4.72,1.6],[-3.07,0.62,-2.01,2.12,0.8],[-2.76,0.62,-1.88,2.12,0.8],[-2.46,0.62,-1.76,2.12,0.8],[-2.54,1.37,-1.72,1.37,0.6]],"side":[[0.19,0.8,1.69,1.16,0.8],[1.69,1.16,3.93,3.22,0.8],[1.41,0.8,2.55,1.16,0.8],[2.55,1.16,4.33,3.22,0.8],[2.57,0.8,3.37,1.16,0.8],[3.38,1.16,4.71,3.22,0.8],[2.17,1.61,4.13,1.61,0.6],[3.05,2.41,4.54,2.41,1],[3.96,1.28,4.79,2.88,1.6],[3.96,1.28,4.98,1.28,1.6],[4.79,2.88,5.37,2.88,1.6]]},"caracal":{"top":[[-3.57,0.8,-2.39,1.75,0.8],[-2.62,0.8,-1.76,1.75,0.8],[-1.72,0.8,-1.16,1.75,0.8],[-2.98,1.27,-0.07,1.27,0.6],[-2.3,1.6,1.42,6.52,0.8],[-0.98,1.6,1.91,6.52,0.8],[0.29,1.6,2.37,6.52,0.8],[-1.56,2.58,1.81,2.58,0.6],[-0.81,3.57,2.06,3.57,1],[-0.07,4.55,2.25,4.55,0.6],[0.68,5.54,2.52,5.54,1],[1.61,1.85,2.09,3.67,1.6],[1.61,1.85,2.73,1.85,1.6],[2.09,3.67,2.93,3.67,1.6],[2.04,3.81,2.68,6.13,1.6],[2.04,3.81,2.95,3.81,1.6],[2.68,6.13,3.21,6.13,1.6],[4.68,2.2,6.62,4.55,0.8],[5.34,2.2,7.01,4.55,0.8],[5.98,2.2,7.39,4.55,0.8],[5.65,3.38,7.6,3.38,0.6]],"bot":[[-3.57,0.8,-2.39,1.75,0.8],[-2.62,0.8,-1.76,1.75,0.8],[-1.72,0.8,-1.16,1.75,0.8],[-2.98,1.27,-0.07,1.27,0.6],[-2.3,1.6,1.42,6.52,0.8],[-0.98,1.6,1.91,6.52,0.8],[0.29,1.6,2.37,6.52,0.8],[-1.56,2.58,1.81,2.58,0.6],[-0.81,3.57,2.06,3.57,1],[-0.07,4.55,2.25,4.55,0.6],[0.68,5.54,2.52,5.54,1],[1.61,1.85,2.09,3.67,1.6],[1.61,1.85,2.73,1.85,1.6],[2.09,3.67,2.93,3.67,1.6],[2.04,3.81,2.68,6.13,1.6],[2.04,3.81,2.95,3.81,1.6],[2.68,6.13,3.21,6.13,1.6],[4.68,2.2,6.62,4.55,0.8],[5.34,2.2,7.01,4.55,0.8],[5.98,2.2,7.39,4.55,0.8],[5.65,3.38,7.6,3.38,0.6]],"side":[[2.5,0.12,5.32,3.2,0.8],[3.56,0.12,5.79,3.2,0.8],[4.57,0.12,6.24,3.2,0.8],[3.44,1.15,5.65,1.15,0.6],[4.38,2.17,6.09,2.17,1],[5.47,0.74,6.24,2.52,1.6],[5.47,0.74,6.62,0.74,1.6],[6.24,2.52,6.97,2.52,1.6]]},"lynx":{"top":[[-4.3,0.5,-3.61,0.86,0.8],[-3.61,0.86,-2.56,1.18,0.8],[-2.56,1.18,-1.17,1.46,0.8],[-2.98,0.5,-2.47,0.86,0.8],[-2.47,0.86,-1.7,1.18,0.8],[-1.7,1.18,-0.68,1.46,0.8],[-1.71,0.5,-1.38,0.86,0.8],[-1.38,0.86,-0.88,1.18,0.8],[-0.87,1.18,-0.2,1.46,0.8],[-3.21,0.98,0.61,0.98,0.6],[-0.88,1.3,1.27,6.05,0.8],[0.12,1.3,1.74,6.05,0.8],[1.07,1.3,2.19,6.05,0.8],[-0.45,2.25,2,2.25,0.6],[-0.02,3.2,2.14,3.2,1],[0.41,4.15,2.28,4.15,0.6],[0.84,5.1,2.42,5.1,1],[1.89,1.54,2.2,3.63,1.6],[1.89,1.54,2.91,1.54,1.6],[2.2,3.63,2.97,3.63,1.6],[2.21,3.72,2.52,5.81,1.6],[2.21,3.72,2.98,3.72,1.6],[2.52,5.81,3.04,5.81,1.6],[4.53,1.56,6.27,3.72,0.8],[5.1,1.56,6.57,3.72,0.8],[5.65,1.56,6.85,3.72,0.8],[5.4,2.64,7.01,2.64,0.6]],"bot":[[-4.3,0.5,-3.61,0.86,0.8],[-3.61,0.86,-2.56,1.18,0.8],[-2.56,1.18,-1.17,1.46,0.8],[-2.98,0.5,-2.47,0.86,0.8],[-2.47,0.86,-1.7,1.18,0.8],[-1.7,1.18,-0.68,1.46,0.8],[-1.71,0.5,-1.38,0.86,0.8],[-1.38,0.86,-0.88,1.18,0.8],[-0.87,1.18,-0.2,1.46,0.8],[-3.21,0.98,0.61,0.98,0.6],[-0.88,1.3,1.27,6.05,0.8],[0.12,1.3,1.74,6.05,0.8],[1.07,1.3,2.19,6.05,0.8],[-0.45,2.25,2,2.25,0.6],[-0.02,3.2,2.14,3.2,1],[0.41,4.15,2.28,4.15,0.6],[0.84,5.1,2.42,5.1,1],[1.89,1.54,2.2,3.63,1.6],[1.89,1.54,2.91,1.54,1.6],[2.2,3.63,2.97,3.63,1.6],[2.21,3.72,2.52,5.81,1.6],[2.21,3.72,2.98,3.72,1.6],[2.52,5.81,3.04,5.81,1.6],[4.53,1.56,6.27,3.72,0.8],[5.1,1.56,6.57,3.72,0.8],[5.65,1.56,6.85,3.72,0.8],[5.4,2.64,7.01,2.64,0.6]],"side":[[1.56,0.36,3.58,2.68,0.8],[2.36,0.36,4,2.68,0.8],[3.13,0.36,4.39,2.68,0.8],[2.23,1.13,3.96,1.13,0.6],[2.91,1.91,4.3,1.91,1],[3.8,0.78,4.44,2.22,1.6],[3.8,0.78,4.7,0.78,1.6],[4.44,2.22,5.04,2.22,1.6]]},"jackal":{"top":[[-2.22,0.6,3.28,4.42,0.8],[-0.58,0.6,3.51,4.42,0.8],[1,0.6,3.73,4.42,0.8],[-0.85,1.55,3.34,1.55,0.6],[0.53,2.51,3.99,2.51,1],[1.9,3.46,3.61,3.46,0.6],[3.17,0.87,3.57,2.51,1.6],[3.17,0.87,4.01,0.87,1.6],[3.57,2.51,4.07,2.51,1.6],[3.29,2.59,3.88,4.23,1.6],[3.29,2.59,4.08,2.59,1.6],[3.88,4.23,4.14,4.23,1.6]],"bot":[[-2.22,0.6,3.28,4.42,0.8],[-0.58,0.6,3.51,4.42,0.8],[1,0.6,3.73,4.42,0.8],[-0.85,1.55,3.34,1.55,0.6],[0.53,2.51,3.99,2.51,1],[1.9,3.46,3.61,3.46,0.6],[3.17,0.87,3.57,2.51,1.6],[3.17,0.87,4.01,0.87,1.6],[3.57,2.51,4.07,2.51,1.6],[3.29,2.59,3.88,4.23,1.6],[3.29,2.59,4.08,2.59,1.6],[3.88,4.23,4.14,4.23,1.6]],"side":[[-0.56,0.74,0.85,1.1,0.8],[0.85,1.1,3.73,3.1,0.8],[0.75,0.74,1.81,1.1,0.8],[1.81,1.1,4.13,3.1,0.8],[2.01,0.74,2.74,1.1,0.8],[2.74,1.1,4.51,3.1,0.8],[2.03,1.92,3.98,1.92,0.6],[3.45,1.16,4.57,2.77,1.6],[3.45,1.16,4.52,1.16,1.6],[4.57,2.77,5.13,2.77,1.6]]},"mastiff":{"top":[[-5.47,0.72,-4.42,1.2,0.8],[-4.42,1.2,-2.6,1.75,0.8],[-4,0.72,-3.23,1.2,0.8],[-3.23,1.2,-1.88,1.75,0.8],[-2.59,0.72,-2.08,1.2,0.8],[-2.08,1.2,-1.2,1.75,0.8],[-4.3,1.24,0,1.24,0.6],[-2.78,1.5,1.38,7,0.8],[-1.33,1.5,1.87,7,0.8],[0.05,1.5,2.35,7,0.8],[-2.09,2.42,1.67,2.42,0.6],[-1.39,3.33,1.9,3.33,1],[-0.7,4.25,2,4.25,0.6],[-0.01,5.17,2.25,5.17,1],[0.69,6.08,2.5,6.08,0.6],[1.52,1.83,2.06,3.98,1.6],[1.52,1.83,2.73,1.83,1.6],[2.06,3.98,2.95,3.98,1.6],[1.97,4.14,2.65,6.62,1.6],[1.97,4.14,2.96,4.14,1.6],[2.65,6.62,3.21,6.62,1.6],[-5.09,1.02,-3.85,3,0.8],[-4.72,1.02,-3.66,3,0.8],[-4.37,1.02,-3.49,3,0.8],[-4.47,2.01,-3.45,2.01,0.6],[4.09,2.42,6.02,4.95,0.8],[4.78,2.42,6.41,4.95,0.8],[5.44,2.42,6.79,4.95,0.8],[4.73,3.26,6.92,3.26,0.6],[5.38,4.11,7.19,4.11,1]],"bot":[[-5.47,0.72,-4.42,1.2,0.8],[-4.42,1.2,-2.6,1.75,0.8],[-4,0.72,-3.23,1.2,0.8],[-3.23,1.2,-1.88,1.75,0.8],[-2.59,0.72,-2.08,1.2,0.8],[-2.08,1.2,-1.2,1.75,0.8],[-4.3,1.24,0,1.24,0.6],[-2.78,1.5,1.38,7,0.8],[-1.33,1.5,1.87,7,0.8],[0.05,1.5,2.35,7,0.8],[-2.09,2.42,1.67,2.42,0.6],[-1.39,3.33,1.9,3.33,1],[-0.7,4.25,2,4.25,0.6],[-0.01,5.17,2.25,5.17,1],[0.69,6.08,2.5,6.08,0.6],[1.52,1.83,2.06,3.98,1.6],[1.52,1.83,2.73,1.83,1.6],[2.06,3.98,2.95,3.98,1.6],[1.97,4.14,2.65,6.62,1.6],[1.97,4.14,2.96,4.14,1.6],[2.65,6.62,3.21,6.62,1.6],[-5.09,1.02,-3.85,3,0.8],[-4.72,1.02,-3.66,3,0.8],[-4.37,1.02,-3.49,3,0.8],[-4.47,2.01,-3.45,2.01,0.6],[4.09,2.42,6.02,4.95,0.8],[4.78,2.42,6.41,4.95,0.8],[5.44,2.42,6.79,4.95,0.8],[4.73,3.26,6.92,3.26,0.6],[5.38,4.11,7.19,4.11,1]],"side":[[1.91,0.16,4.78,3.42,0.8],[2.99,0.16,5.27,3.42,0.8],[4.03,0.16,5.75,3.42,0.8],[2.87,1.25,5.14,1.25,0.6],[3.82,2.33,5.59,2.33,1],[4.96,0.81,5.75,2.7,1.6],[4.96,0.81,6.13,0.81,1.6],[5.75,2.7,6.51,2.7,1.6]]},"margay":{"top":[[-2.18,1.15,1.95,6.12,0.8],[-0.47,1.15,2.14,6.12,0.8],[1.17,1.15,2.31,6.12,0.8],[-1.35,2.14,3.85,2.14,0.6],[-0.53,3.14,2.87,3.14,1],[0.3,4.13,2.62,4.13,0.6],[1.13,5.13,2.55,5.13,1],[2.99,2.14,2.79,3.88,1.6],[2.99,2.14,3.97,2.14,1.6],[2.79,3.88,3.39,3.88,1.6],[2.63,3.98,2.51,5.77,1.6],[2.63,3.98,3.36,3.98,1.6],[2.51,5.77,2.77,5.77,1.6]],"bot":[[-2.18,1.15,1.95,6.12,0.8],[-0.47,1.15,2.14,6.12,0.8],[1.17,1.15,2.31,6.12,0.8],[-1.35,2.14,3.85,2.14,0.6],[-0.53,3.14,2.87,3.14,1],[0.3,4.13,2.62,4.13,0.6],[1.13,5.13,2.55,5.13,1],[2.99,2.14,2.79,3.88,1.6],[2.99,2.14,3.97,2.14,1.6],[2.79,3.88,3.39,3.88,1.6],[2.63,3.98,2.51,5.77,1.6],[2.63,3.98,3.36,3.98,1.6],[2.51,5.77,2.77,5.77,1.6]],"side":[[3.47,0.22,6.04,1.92,0.8],[4.3,0.22,6.37,1.92,0.8],[5.09,0.22,6.69,1.92,0.8],[4.32,0.79,6.78,0.79,0.6],[5.18,1.35,7.02,1.35,1]]},"smilodon":{"top":[[-1.63,0.85,0.56,1.95,0.8],[0.56,1.95,-1.05,5.9,0.8],[-0.09,0.85,1.38,1.95,0.8],[1.38,1.95,-0.69,5.9,0.8],[1.39,0.85,2.16,1.95,0.8],[2.16,1.95,-0.35,5.9,0.8],[0.38,1.86,3.62,1.86,0.6],[0.19,2.87,2.19,2.87,1],[-0.23,3.88,1.96,3.88,0.6],[-0.64,4.89,0.66,4.89,1],[2.71,2.16,1.45,3.88,1.6],[2.71,2.16,3.47,2.16,1.6],[1.45,3.88,2.01,3.88,1.6],[1.32,3.98,0.15,5.6,1.6],[1.32,3.98,1.93,3.98,1.6],[0.15,5.6,0.56,5.6,1.6],[-3.7,0.86,-2.56,2.65,0.8],[-3.34,0.86,-2.4,2.65,0.8],[-3,0.86,-2.24,2.65,0.8],[-3.13,1.75,-2.17,1.75,0.6],[4.09,0.66,5.22,1.4,0.8],[4.78,0.66,5.61,1.4,0.8],[5.44,0.66,5.99,1.4,0.8],[4.66,1.03,6.65,1.03,0.6]],"bot":[[-1.63,0.85,0.56,1.95,0.8],[0.56,1.95,-1.05,5.9,0.8],[-0.09,0.85,1.38,1.95,0.8],[1.38,1.95,-0.69,5.9,0.8],[1.39,0.85,2.16,1.95,0.8],[2.16,1.95,-0.35,5.9,0.8],[0.38,1.86,3.62,1.86,0.6],[0.19,2.87,2.19,2.87,1],[-0.23,3.88,1.96,3.88,0.6],[-0.64,4.89,0.66,4.89,1],[2.71,2.16,1.45,3.88,1.6],[2.71,2.16,3.47,2.16,1.6],[1.45,3.88,2.01,3.88,1.6],[1.32,3.98,0.15,5.6,1.6],[1.32,3.98,1.93,3.98,1.6],[0.15,5.6,0.56,5.6,1.6],[-3.7,0.86,-2.56,2.65,0.8],[-3.34,0.86,-2.4,2.65,0.8],[-3,0.86,-2.24,2.65,0.8],[-3.13,1.75,-2.17,1.75,0.6],[4.09,0.66,5.22,1.4,0.8],[4.78,0.66,5.61,1.4,0.8],[5.44,0.66,5.99,1.4,0.8],[4.66,1.03,6.65,1.03,0.6]],"side":[[2.18,0.5,4.58,2.75,0.8],[3.03,0.5,4.98,2.75,0.8],[3.85,0.5,5.36,2.75,0.8],[3.38,1.63,4.99,1.63,0.6],[4.59,0.91,5.39,2.34,1.6],[4.59,0.91,5.53,0.91,1.6],[5.39,2.34,5.97,2.34,1.6]]},"cerberus":{"top":[[-4.11,1.1,-0.03,3,0.8],[-0.03,3,3.05,6.75,0.8],[-1.65,1.1,0.98,3,0.8],[0.98,3,3.48,6.75,0.8],[0.71,1.1,1.95,3,0.8],[1.95,3,3.9,6.75,0.8],[-2.09,2.04,4.35,2.04,0.6],[-0.06,2.98,3.72,2.98,1],[0.73,3.93,3.11,3.93,0.6],[1.5,4.87,3.36,4.87,1],[2.27,5.81,3.77,5.81,0.6],[2.8,3.13,3.41,4.66,1.6],[2.8,3.13,3.83,3.13,1.6],[3.41,4.66,4.2,4.66,1.6],[3.32,4.77,4.05,6.47,1.6],[3.32,4.77,4.23,4.77,1.6],[4.05,6.47,4.63,6.47,1.6]],"bot":[[-4.11,1.1,-0.03,3,0.8],[-0.03,3,3.05,6.75,0.8],[-1.65,1.1,0.98,3,0.8],[0.98,3,3.48,6.75,0.8],[0.71,1.1,1.95,3,0.8],[1.95,3,3.9,6.75,0.8],[-2.09,2.04,4.35,2.04,0.6],[-0.06,2.98,3.72,2.98,1],[0.73,3.93,3.11,3.93,0.6],[1.5,4.87,3.36,4.87,1],[2.27,5.81,3.77,5.81,0.6],[2.8,3.13,3.41,4.66,1.6],[2.8,3.13,3.83,3.13,1.6],[3.41,4.66,4.2,4.66,1.6],[3.32,4.77,4.05,6.47,1.6],[3.32,4.77,4.23,4.77,1.6],[4.05,6.47,4.63,6.47,1.6]],"side":[]},"whippet":{"top":[[-1.97,0.42,-0.68,1.2,0.8],[-0.67,1.2,1.39,3.52,0.8],[-1.02,0.42,-0.1,1.2,0.8],[-0.1,1.2,1.65,3.52,0.8],[-0.12,0.42,0.45,1.2,0.8],[0.45,1.2,1.89,3.52,0.8],[-0.45,1.45,1.03,1.45,0.6],[0.47,2.49,1.52,2.49,1],[0.98,1.35,1.48,2.34,1.6],[0.98,1.35,1.55,1.35,1.6],[1.48,2.34,1.92,2.34,1.6],[1.48,2.4,1.97,3.33,1.6],[1.48,2.4,1.94,2.4,1.6],[1.97,3.33,2.28,3.33,1.6]],"bot":[[-1.97,0.42,-0.68,1.2,0.8],[-0.67,1.2,1.39,3.52,0.8],[-1.02,0.42,-0.1,1.2,0.8],[-0.1,1.2,1.65,3.52,0.8],[-0.12,0.42,0.45,1.2,0.8],[0.45,1.2,1.89,3.52,0.8],[-0.45,1.45,1.03,1.45,0.6],[0.47,2.49,1.52,2.49,1],[0.98,1.35,1.48,2.34,1.6],[0.98,1.35,1.55,1.35,1.6],[1.48,2.34,1.92,2.34,1.6],[1.48,2.4,1.97,3.33,1.6],[1.48,2.4,1.94,2.4,1.6],[1.97,3.33,2.28,3.33,1.6]],"side":[[1.11,0.2,2.23,1.22,0.8],[1.48,0.2,2.46,1.22,0.8],[1.83,0.2,2.68,1.22,0.8],[1.67,0.71,2.77,0.71,0.6]]}};
 </script>
-<script>GameShell.at(13)</script><script>
+<script>GameShell.at(15)</script><script>
 /* ===== Furball/src/planes.js ===== */
 /* The jets on screen: loads the models (tools/make-jets.mjs), paints them (panel lines, camouflage, squadron marks) and moves their
    flaps, rudders and canards with what the pilot is doing. One PlaneView per plane in the fight. */
@@ -7039,7 +7471,7 @@ class PlaneView {
 }
 const _m4 = new THREE.Matrix4();
 </script>
-<script>GameShell.at(14)</script><script>
+<script>GameShell.at(16)</script><script>
 /* ===== Furball/src/fx.js ===== */
 /* Everything that glows, burns or smokes: trails (missile smoke, wingtip vapor, burning wrecks), puffs (explosions made by tools/make-boom.c,
    smoke, splashes), tracers, sparks, flares, afterburners, missiles in flight, falling bits and parachutes. All of it lives in fxScene, drawn
@@ -7172,7 +7604,7 @@ class PlaneFx {
   dispose() { this.off(); for (const f of this.flames) { fxScene.remove(f.g); f.m.material.dispose(); } }
 }
 </script>
-<script>GameShell.at(15)</script><script>
+<script>GameShell.at(17)</script><script>
 /* ===== Furball/src/cockpit.js ===== */
 /* The view from the seat. The jets' own cockpits are made to be looked into from outside; this one is made to be looked out of: hood, sight
    glass, canopy frame, side consoles and three screens that work (who is where, the horizon, weapons and damage). Metres, with the pilot's eye
@@ -7282,7 +7714,7 @@ const Cockpit = {
   at: v3()
 };
 </script>
-<script>GameShell.at(16)</script><script>
+<script>GameShell.at(18)</script><script>
 /* ===== Furball/src/input.js ===== */
 /* What the player's hands are doing, whatever they hold: mouse and keyboard, a controller, or a phone. Input.read() gives the same answer
    for all of them; pilot.js turns it into flying. The mouse (or a stick) moves an aim point and the jet flies itself there. */
@@ -7341,7 +7773,7 @@ const Input = {
   }
 };
 </script>
-<script>GameShell.at(17)</script><script>
+<script>GameShell.at(19)</script><script>
 /* ===== Furball/src/pilot.js ===== */
 /* The player: turns what the hands do (input.js) into where the jet should point, and looks after the camera. The aim is a direction in the
    world, not on the screen: you put it somewhere and the same autopilot the AI uses brings the nose round to it. */
@@ -7403,7 +7835,7 @@ const Cam = {
 // what to aim at next: the foe nearest the middle of the view that isn't the current one
 function nextTarget(p, W, dir, skip) { let best = null, top = 1e9; for (const q of W.planes) { if (!q.alive || q.gone || q.team === p.team || q === skip) continue; _p1.copy(q.pos).sub(p.pos); const d = _p1.length(), a = Math.acos(clamp(_p1.dot(dir) / d, -1, 1)), s = a * 2.2 + d / 3500 + (q.tgt === p ? -0.25 : 0); if (s < top) { top = s; best = q; } } return best || (skip && skip.alive ? skip : null); }
 </script>
-<script>GameShell.at(18)</script><script>
+<script>GameShell.at(20)</script><script>
 /* ===== Furball/src/hud.js ===== */
 /* What is drawn over the view while flying: the aim, the nose, the target and where to shoot, warnings, speed, height, weapons, radar, score.
    One 2D canvas, redrawn every frame. Text is B612, the typeface made for cockpit screens. */
@@ -7520,13 +7952,13 @@ const Hud = {
 };
 const _hv = v3(), _hv2 = v3(), _o1 = {}, _o2 = {};
 </script>
-<script>GameShell.at(19)</script><script>
+<script>GameShell.at(21)</script><script>
 /* ===== Furball/src/sounds.js ===== */
 /* Written by tools/make-sounds.py. loop: how long the part that repeats is, in seconds (it starts a little way in, see audio.js). */
 'use strict';
 const SOUNDS = {"jet":{"loop":6.0},"burner":{"loop":5.0},"whine":{"loop":5.0},"cabin":{"loop":8.0},"fly1":{"peak":2.91},"fly2":{"peak":4.0},"fly3":{"peak":4.21},"fly4":{"peak":3.37},"wind":{"loop":5.0},"gun1":{"loop":1.0},"gun2":{"loop":1.0},"gunend":{},"coil":{"loop":1.0},"launch":{},"pass":{},"boom1":{},"boom2":{},"boom3":{},"boomfar":{},"hit1":{},"hit2":{},"hit3":{},"splash":{},"flare":{},"tick":{},"click":{},"rwr":{},"base":{"loop":12.0},"chat":{}};
 </script>
-<script>GameShell.at(20)</script><script>
+<script>GameShell.at(22)</script><script>
 /* ===== Furball/src/audio.js ===== */
 /* Everything you hear except the radio. Your own jet is five loops of real jets (roar, afterburner, turbine whine, air, and the cabin from the
    seat) mixed by throttle, speed and G; the nearest other jets are loops too, with distance and Doppler, and one that comes close past is a
@@ -7622,13 +8054,13 @@ const Sound = window.Sound = {
   duckFor(s) { if (!this.ctx) return; const t = this.ctx.currentTime, g = this.duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.62, t, 0.05); g.setTargetAtTime(1, t + s, 0.18); }
 };
 </script>
-<script>GameShell.at(21)</script><script>
+<script>GameShell.at(23)</script><script>
 /* ===== Furball/src/lines.js ===== */
 /* Written by tools/make-voices.py from tools/lines.json: what everybody says on the radio. */
 'use strict';
 const LINES = {"perch":{"start":["Alley Cats, this is Perch. Hounds in front of you, coming head on. Have fun.","Perch here. I count a lot of dogs. Cats, you're clear to engage.","Morning, Cats. The Hounds want this sky. Tell them no."],"duel":["This one is yours alone. Good hunting.","Nobody else is allowed in. Just you and him.","I'll watch the clock. You watch your tail."],"ahead":["You're pulling ahead, Cats. They're getting nervous.","Good work. The Hounds are starting to look for the door."],"behind":["They're ahead of us, Cats. Turn it around.","We're losing too many. Stay together out there."],"half":["Halfway there. Keep it up."],"minute":["One minute left on the clock."],"nearwin":["One more and we all go home."],"nearlose":["One more loss and it's over. Stay alive."],"win":["That's it! The sky is ours. Come home, Cats.","They're running! Beautiful work, all of you."],"lose":["Break off, break off. That's all we can do today.","That's too many down. Bring everyone home."],"draw":["Call it even. Everybody home."],"duelwin":["That's him down. I'll put the kettle on.","Splash one ace. That was something to watch."],"duellose":["I see your chute. We'll come and get you.","That's all right. Come home and try again."],"died":["Cat down, I see a chute. We'll have you back up in a moment.","You're hit! Get out of there!","That was a good jet. Try to bring the next one back."],"back":["You're back in it. Go and get them."],"kill":["Splash one!","Good kill.","That's a kill. Nice shooting.","Got him. Next."],"double":["That's two!"],"triple":["Three! Somebody is having a good day."],"many":["I'm running out of room to write these down."],"edge":["You're leaving the fight. Turn back."]},"a":{"tally":["I see them! Tally, lots of them!"],"engage":["Going in!"],"splash":["Splash one! Did you see that?","Got him! He's going down!","Scratch one dog!"],"help":["I've got one on me! A little help?","Get this dog off my tail!"],"thanks":["Thanks! I owe you one!"],"hit":["I'm hit! Still flying!"],"down":["That's it for me, I'm out!","Punching out! Punching out!"],"six":["Behind you! Break, break!"],"missile":["Missile! Missile on you!"],"nice":["Nice shot!","Whoa! Remind me to stay on your side."],"attack":["On your target!"],"cover":["Got your back."],"form":["Coming to you."],"free":["Yes! Off the leash!"]},"b":{"tally":["Eyes on the Hounds. Here we go."],"engage":["Engaging."],"splash":["Splash one.","He's done. Who's next?","That's one less dog in the yard."],"help":["One on my six. Anyone free?","He's sticking to me. I could use a hand."],"thanks":["Thank you. That was close."],"hit":["Taking hits. I'm all right."],"down":["I'm going down. Ejecting!","She's gone. I'm getting out!"],"six":["Check your six! Break now!"],"missile":["Missile inbound on you! Flares!"],"nice":["Lovely shot.","Clean. Very clean."],"attack":["I'll take your target."],"cover":["I'm on your wing. Nobody gets past."],"form":["Forming up on you."],"free":["Going hunting."]},"c":{"tally":["Tally ho. That's a great many dogs."],"engage":["In we go."],"splash":["Splash one. Rather pleased with that.","He's burning. Down he goes.","One for me, I think."],"help":["Bit of trouble here. One right behind me.","I say, somebody shoot this chap!"],"thanks":["Much obliged."],"hit":["That's a hole. That's another one."],"down":["Well, that's torn it. Bailing out!","I'm on fire. I'm leaving!"],"six":["Behind you! Turn, turn!"],"missile":["Missile, heading your way!"],"nice":["Good shot!","Oh, very well done."],"attack":["Right, on your target."],"cover":["Covering you."],"form":["Joining up."],"free":["Splendid. Off I go."]},"jet":{"pull":["Pull up. Pull up."],"slow":["Speed. Speed."],"damage":["Damage. Damage."],"flares":["Last flare."],"gun":["Gun empty."]},"beagle":{"start":["A cat! A real cat! I'm gonna get one!"],"hit":["Ow! Hey, that's not fair!"],"low":["Stop that! Stop that!"],"lose":["Tell them I was brave!"],"win":["I did it! I actually did it!"]},"basset":{"start":["Take your time, little cat. I always do."],"hit":["Hm. Felt that one."],"low":["Now you're just being rude."],"lose":["Well. That's a shame."],"win":["Told you. No hurry."]},"greyhound":{"start":["Catch me if you can. You can't, but try."],"hit":["Lucky shot. Won't happen twice."],"low":["Okay. Okay, you're quick."],"lose":["Nobody catches me. Nobody."],"win":["Too slow."]},"husky":{"start":["These are my mountains, little cat. I know every stone."],"hit":["Ha! Good! Again!"],"low":["Now it is getting warm."],"lose":["The mountain wins in the end. It always does."],"win":["The cold takes everyone."]},"rottweiler":{"start":["Straight at you. Let's see who moves."],"hit":["That all you've got?"],"low":["Still not moving."],"lose":["I didn't move."],"win":["You moved."]},"borzoi":{"start":["Good evening. I shall try to make this quick."],"hit":["Oh, well done."],"low":["You have been practising."],"lose":["A pleasure. Truly."],"win":["Thank you for the dance."]},"cerberus":{"start":["We see you. We see you. We see you."],"hit":["One head noticed that."],"low":["Two of us are angry now."],"lose":["Which of us was first?"],"win":["There were three of us. There was one of you."]}};
 </script>
-<script>GameShell.at(22)</script><script>
+<script>GameShell.at(24)</script><script>
 /* ===== Furball/src/radio.js ===== */
 /* The radio: Perch (who watches the fight from far away), your wingmen, the aces, and your own jet's warnings. Lines are in lines.js, their
    recordings in voice/. One person talks at a time; when several want to, the more important one goes first and small talk is dropped. */
@@ -7684,7 +8116,7 @@ const Radio = window.Radio = {
   }
 };
 </script>
-<script>GameShell.at(23)</script><script>
+<script>GameShell.at(25)</script><script>
 /* ===== Furball/src/hints.js ===== */
 /* The first flights: one short line at a time, shown when it is useful and gone for good once you have done it. */
 'use strict';
@@ -7712,7 +8144,7 @@ const Hints = {
   }
 };
 </script>
-<script>GameShell.at(24)</script><script>
+<script>GameShell.at(26)</script><script>
 /* ===== Furball/src/battle.js ===== */
 /* The rules of a fight: who is in it, where they start, coming back after being shot down, the score, and when it is over.
    Team battle: the Alley Cats against the Hounds, first to a number of kills. Duel: you against one of the Hounds' aces, one life each. */
@@ -7771,7 +8203,7 @@ class Battle {
   table() { return [...this.w.planes].filter(p => !p.minion).map(p => ({ p, name: p.name, team: p.team, jet: p.jet.n, kills: p.kills, assists: p.assists, deaths: p.deaths, dmg: Math.round(p.hurtDone), me: p === this.me, pts: p.kills * 100 + p.assists * 40 + Math.round(p.hurtDone * 0.3) })).sort((a, b) => b.pts - a.pts); }
 }
 </script>
-<script>GameShell.at(25)</script><script>
+<script>GameShell.at(27)</script><script>
 /* ===== Furball/src/net.js ===== */
 /* Flying with friends, through libs/netroom (no server of our own). Everybody's machine flies their own jet, and the host's also flies the
    computer pilots; the others are told where each one is about ten times a second and work out the rest in between (Mover). Gun hits are
@@ -7951,7 +8383,7 @@ class NetBattle extends Battle {
   orderFrom(pid, k) { const o = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }[k]; if (o) for (const p of this.slots) if (p.pilot && p.pilot.lead && p.pilot.lead.pid === pid) { p.pilot.order = o; p.pilot.stale = 9; } }
 }
 </script>
-<script>GameShell.at(26)</script><script>
+<script>GameShell.at(28)</script><script>
 /* ===== Furball/src/cloud.js ===== */
 /* For players signed in on the home screen (libs/account): aces beaten, totals and choices follow them to every device. Nothing here is
    needed to play; when the account can't be reached, the copy in this browser is what counts. */
@@ -7967,7 +8399,7 @@ const Cloud = {
   }
 };
 </script>
-<script>GameShell.at(27)</script><script>
+<script>GameShell.at(29)</script><script>
 /* ===== Furball/src/ui.js ===== */
 /* The menus: an air base in dark green glass. Your jet flies in the middle of the screen; what to fly today is on the left, what the jet can do
    on the right, the other jets along the bottom, and the button that starts it all hangs from the top. Phones get the same parts stacked. */
@@ -7981,7 +8413,7 @@ const UI = {
     this.box.addEventListener('click', e => { const b = e.target.closest('[data-go],[data-set],[data-do],[data-net],[data-side]'); if (!b || b.disabled) return; Sound.ui('click'); if (b.dataset.set) { const [k, v] = b.dataset.set.split(':'); this.pick(k, v); } else if (b.dataset.net) { const [k, v] = b.dataset.net.split(':'); Net.option(k, v === 'true' ? true : v === 'false' ? false : v); } else if (b.dataset.side) Net.choose('t', +b.dataset.side); else if (b.dataset.go) this.show(b.dataset.go); else this[b.dataset.do](b); });
     this.box.addEventListener('submit', e => { e.preventDefault(); const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 3) Net.enter(c); });
     this.box.addEventListener('pointerover', e => { if (e.target.closest('button') && e.pointerType === 'mouse') Sound.ui('tick'); });
-    this.box.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.opt; if (k) { const t = e.target, v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; if (k === 'quality') Game.setQuality(v); else setSetting(k, v); if (k === 'name') Net.rename(); Sound.levels(); if (k === 'reduceFlash') setSetting('shakes', !v); } });
+    this.box.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.opt; if (k) { const t = e.target, v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; if (k === 'quality') Game.setQuality(v); else setSetting(k, v); if (k === 'engine') document.getElementById('engine').innerHTML = this.engine(); if (k === 'name') Net.rename(); Sound.levels(); if (k === 'reduceFlash') setSetting('shakes', !v); } });
     addEventListener('keydown', e => { if (e.code === 'Escape') { if (Game.state === 'paused') Game.pause(false); else if (Game.state === 'fight' && this.page === 'pause') Game.pause(false); else if (Game.state === 'fight' && !document.pointerLockElement) Game.pause(true); else if (Game.state === 'menu' && !this.BASE[this.page]) this.show('title'); } if (e.code === 'Tab' && Game.state === 'fight') this.table(true); }); addEventListener('keyup', e => { if (e.code === 'Tab') this.table(false); });
     // turn the jet on the title and in the hangar by dragging the sky
     let d = null; canvas.addEventListener('pointerdown', e => { if (Game.scene3d) d = e.clientX; }); addEventListener('pointermove', e => { if (d === null || !Game.scene3d) return; Game.scene3d.drag -= (e.clientX - d) * 0.006; d = e.clientX; }); addEventListener('pointerup', () => { d = null; });
@@ -8041,7 +8473,7 @@ const UI = {
     settings() { const s = settings, rg = (k, n, a, b, st) => `<label class="opt"><span>${n}</span><input type="range" data-opt="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"></label>`, ck = (k, n, d) => `<label class="opt chk"><input type="checkbox" data-opt="${k}" ${s[k] ? 'checked' : ''}><span>${n}${d ? `<small>${d}</small>` : ''}</span></label>`, sl = (k, n, o) => `<label class="opt"><span>${n}</span><select data-opt="${k}">${o.map(([v, t]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`; return h`
       <div class="glass sheet"><header><h2>Settings</h2><button class="back" data-go="${Game.state === 'paused' || Net.live ? 'pause' : 'title'}">Back</button></header>
       <div class="scroll">${rg('sens', 'Mouse speed', 0.2, 3, 0.05)}${ck('invertY', 'Pull back to climb', 'Turns up and down the other way round')}${ck('assist', 'Help me aim', 'Shells bend a little towards the circle')}${ck('autoPull', 'Pull up for me', 'The jet saves itself just before it hits the ground')}
-      ${sl('quality', 'Picture', [['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']])}${ck('reduceFlash', 'Less shaking and flashing')}${sl('units', 'Units', [['us', 'Knots and feet'], ['si', 'Kilometres and metres']])}
+      ${sl('quality', 'Picture', [['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']])}${sl('engine', 'Drawn with', [['auto', 'WebGPU, if this computer has it'], ['webgl', 'WebGL']])}<p class="note" id="engine">${this.engine()}</p>${ck('reduceFlash', 'Less shaking and flashing')}${sl('units', 'Units', [['us', 'Knots and feet'], ['si', 'Kilometres and metres']])}
       ${rg('volume', 'Sound', 0, 1, 0.05)}${rg('voice', 'Radio voices', 0, 1, 0.05)}</div></div>`; },
     pause() { return h`<div class="glass sheet menu"><h2 class="lone">${Net.live ? 'Still flying' : 'Paused'}</h2><nav><button class="big" data-do="resume"><b>Keep flying</b></button><button class="big" data-go="help"><b>How to fly</b></button><button class="big" data-go="settings"><b>Settings</b></button><button class="big" data-do="quit"><b>${Net.live ? 'Leave the room' : 'Leave the fight'}</b></button></nav>${Net.live ? '<p class="note">The others are still flying. Your jet looks after itself until you are back.</p>' : ''}</div>`; },
     over() { const B = Game.battle, w = B.over.winner, duel = B.mode === 'duel', T = B.table(), me = T.find(q => q.me), best = T[0], line = duel ? (w === 0 ? (B.ace.id === 'cerberus' ? 'All three heads are down. There is nobody left to beat.' : ACES[B.o.ace + 1] ? `${ACES[B.o.ace + 1].n} is waiting for you now.` : '') : `${B.ace.n} had ${Math.max(1, Math.round(100 * Math.max(0, B.w.planes[1].hp) / B.w.planes[1].hpMax))}% left.`) : `${B.score[0]} to ${B.score[1]}. ${best.me ? 'Nobody did more than you.' : esc(best.name) + (best.team ? ' was the best of the Hounds.' : ' was the best of the Cats.')}`; const mine = duel || B.me.team === 0 ? w === 0 : w === 1; return h`<div class="glass sheet wide">
@@ -8071,11 +8503,13 @@ const UI = {
   flyTeam() { Input.lock(); this.save(); Game.begin({ mode: 'team', ...this.set }); }, flyDuel() { Input.lock(); this.save(); const A = ACES[this.set.ace]; Game.begin({ mode: 'duel', ...this.set, map: A.map, time: A.time, sky: A.sky }); },
   makeRoom() { Net.enter(NetRoom.newCode(), true); }, quitRoom() { Net.quit(); this.show('friends'); }, netStart() { Input.lock(); Net.start(); }, netAgain() { Input.lock(); Net.again(); }, netBack() { Net.back(); }, netJoin() { Input.lock(); Net.join(); },
   async copyLink(b) { const l = location.origin + NetRoom.linkTo(Net.code, 'furball'); try { await navigator.clipboard.writeText(l); b.textContent = 'link copied'; } catch (e) { b.textContent = l; } },
-  resume() { Game.pause(false); }, quit() { Game.leave(); }, again() { Input.lock(); const o = { ...Game.last }; delete o.cloudSeed; delete o.seed; if (o.mode === 'duel' && Game.battle.over.winner === 0 && ACES[o.ace + 1]) { this.set.ace = o.ace + 1; this.save(); const A = ACES[o.ace + 1]; Object.assign(o, { ace: o.ace + 1, map: A.map, time: A.time, sky: A.sky }); } Game.begin(o); }
+  // which engine draws, and whether a change waits for a reload
+  engine() { const now = Gfx.gpu ? 'WebGPU' : 'WebGL'; if (settings.engine !== Gfx.pick) return `Reload the page to switch. <button class="link" data-do="reload">Reload now</button>`; return settings.engine === 'auto' && !Gfx.gpu ? 'This browser or graphics card has no WebGPU, so WebGL draws the game.' : `${now} is drawing the game now.`; },
+  reload() { location.reload(); }, resume() { Game.pause(false); }, quit() { Game.leave(); }, again() { Input.lock(); const o = { ...Game.last }; delete o.cloudSeed; delete o.seed; if (o.mode === 'duel' && Game.battle.over.winner === 0 && ACES[o.ace + 1]) { this.set.ace = o.ace + 1; this.save(); const A = ACES[o.ace + 1]; Object.assign(o, { ace: o.ace + 1, map: A.map, time: A.time, sky: A.sky }); } Game.begin(o); }
 };
 const TIPS = ['The afterburner makes you easy to lock. Let go of it when a missile is coming.', 'Green on the speed bar is where you turn tightest. Too fast is as bad as too slow.', 'Clouds break missile locks. Hills do too.', 'Hold G to swing the nose round past its limits. It costs a lot of speed.', 'Someone behind you? Turn towards them, not away.', 'Coming in too fast? Pull up, let them go under you, and drop back in behind.', 'Your wingmen listen: 2 makes them cover you, 1 sends them at your target.', 'Height is speed you haven\'t spent yet.', 'Shoot at the circle, not at the jet.', 'Hold R to keep turning after your target while you look at it.'];
 </script>
-<script>GameShell.at(28)</script><script>
+<script>GameShell.at(30)</script><script>
 /* ===== Furball/src/main.js ===== */
 /* Runs the game: loads a fight, steps it 60 times a second whatever the screen does, moves everything on screen in between, and keeps the
    picture smooth by drawing at a lower resolution when the computer can't keep up. Game is also what the tests hold on to (window.game). */
@@ -8086,14 +8520,14 @@ const Game = {
   state: 'boot', world: null, battle: null, me: null, views: new Map(), acc: 0, time: 0, slow: 1, showHud: false, outside: false, warn: 0, spectating: false, scene3d: null, fps: 60, manual: /[?&]manual\b/.test(location.search), I: null,
   async boot() {
     const hold = window.GameShell && GameShell.hold ? GameShell.hold() : () => {}; try {
-      Hud.init(); Input.init(canvas); UI.init(); Sound.init(); Gfx.onQuality = Q => { Shade.size(Q.shadow); FX.level = Q.puffs; }; Gfx.setQuality(this.pickQuality()); addEventListener('resize', () => { Gfx.resize(); Hud.size(); }); await Promise.all([FX.load(), document.fonts ? Promise.all([document.fonts.load('800 40px "Big Shoulders Stencil"'), document.fonts.load('700 16px B612'), document.fonts.load('400 16px B612')]).catch(() => {}) : 0]);
+      await Gfx.start(); Hud.init(); Input.init(canvas); UI.init(); Sound.init(); Gfx.onQuality = Q => { Shade.size(Q.shadow); FX.level = Q.puffs; }; Gfx.setQuality(this.pickQuality()); addEventListener('resize', () => { Gfx.resize(); Hud.size(); }); await Promise.all([FX.load(), document.fonts ? Promise.all([document.fonts.load('800 40px "Big Shoulders Stencil"'), document.fonts.load('700 16px B612'), document.fonts.load('400 16px B612')]).catch(() => {}) : 0]);
       await this.title(); this.state = 'menu'; UI.show('title'); } finally { hold(); }
     Cloud.load(); { const j = NetRoom.joinLink(); if (j) Net.enter(j.code); }
     // online the fight goes on while another tab is in front: a worker's clock isn't slowed down in the background
     try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' }))); let was = performance.now(); w.onmessage = () => { const now = performance.now(), dt = clamp((now - was) / 1000, 0, 0.1); was = now; if (document.hidden && Net.live && this.state === 'fight' && !this.manual) { this.silent = true; try { this.tick(dt); } finally { this.silent = false; } } }; } catch (e) {}
     Input.onUnlock = () => { if (this.state === 'fight' && !this.battle.over) this.pause(true); }; if (!this.manual) requestAnimationFrame(t => this.loop(t)); document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight') this.pause(true); });
   },
-  pickQuality() { const q = settings.quality; this.auto = q === 'auto'; if (QUALITY[q]) return q; if (/[?&]q=(\w+)/.test(location.search) && QUALITY[RegExp.$1]) return RegExp.$1; const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; let gl = ''; try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); gl = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch (e) {} if (/swiftshader|llvmpipe|software/i.test(gl)) return 'low'; if (COARSE) return m >= 6 && c >= 8 ? 'medium' : 'low'; if (/RTX|RX [5-9]\d{3}|Arc|M[1-9] (Pro|Max|Ultra)/i.test(gl)) return 'high'; if (/Intel|UHD|Iris|Mali|Adreno/i.test(gl)) return 'medium'; return 'high'; },
+  pickQuality() { const q = settings.quality; this.auto = q === 'auto'; if (QUALITY[q]) return q; if (/[?&]q=(\w+)/.test(location.search) && QUALITY[RegExp.$1]) return RegExp.$1; const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; let gl = ''; try { const g = Gfx.gpu ? document.createElement('canvas').getContext('webgl2') : renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); gl = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; if (Gfx.gpu) g.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) {} if (/swiftshader|llvmpipe|software/i.test(gl)) return 'low'; if (COARSE) return m >= 6 && c >= 8 ? 'medium' : 'low'; if (/RTX|RX [5-9]\d{3}|Arc|M[1-9] (Pro|Max|Ultra)/i.test(gl)) return 'high'; if (/Intel|UHD|Iris|Mali|Adreno/i.test(gl)) return 'medium'; return 'high'; },
   setQuality(q) { setSetting('quality', q); Gfx.scale = 1; this.auto = q === 'auto'; const n = this.pickQuality(); if (n === Gfx.name) { Gfx.resize(); return; } const fine = QUALITY[n].fine !== Gfx.q.fine; Gfx.setQuality(n); if (fine && LAND.map) loadLand(LAND.map, Gfx.sun, QUALITY[n].fine); },
 
   // ---- getting a place ready: land, light, clouds ----
@@ -8104,7 +8538,7 @@ const Game = {
   // ---- the title: your own jet and two friends over the sea of cloud ----
   async title(o) {
     this.wipe(); const s = o || store.get('last', {}), jet = JETS[s.jet] && !JETS[s.jet].drone ? s.jet : 'ocelot'; const spot = { map: 'peaks', time: 'dawn', sky: 'sea' }; if (!this.here || this.here.map !== spot.map || this.here.time !== spot.time || this.here.sky !== spot.sky) await this.place(spot);
-    const w = this.world = new World({ ground: () => 0 }), lead = w.add(new Plane(jet, 0, '')); lead.paint = s.paint || 'alley'; lead.no = 7; const mates = ['caracal', 'lynx'].map((j, i) => { const p = w.add(new Plane(j === jet ? 'ocelot' : j, 0, '')); p.paint = 'alley'; p.no = 13 + i * 9; return p; }); for (const p of w.planes) { p.place(v3(0, 2650, 0), v3(0, 0, -1), 210); p.pow = 0.8; await this.addView(p); } this.hero = lead; this.scene3d = { kind: 'title', lead, mates, x: 2600, z: 9000, a: this.scene3d ? this.scene3d.a : 0, drag: 0, t: 0 };
+    const w = this.world = new World({ ground: () => 0 }), lead = w.add(new Plane(jet, 0, '')); lead.paint = s.paint || 'alley'; lead.no = 7; const mates = ['caracal', 'lynx'].map((j, i) => { const p = w.add(new Plane(j === jet ? 'ocelot' : j, 0, '')); p.paint = 'alley'; p.no = 13 + i * 9; return p; }); for (const p of w.planes) { p.place(v3(0, 2650, 0), v3(0, 0, -1), 210); p.pow = 0.8; await this.addView(p); } this.hero = lead; this.scene3d = { kind: 'title', lead, mates, x: 2600, z: 9000, a: this.scene3d ? this.scene3d.a : 0, drag: 0, t: 0 }; await Gfx.warm();
   },
   async swapHero(jet, paint) { const S = this.scene3d; if (!S || S.kind !== 'title') return; const old = S.lead, id = S.want = jet + paint, M = await Models.get(jet); if (S !== this.scene3d || S.want !== id) return; if (old.jet.id !== jet) { const v = this.views.get(old); v.fx.dispose(); v.dispose(); this.views.delete(old); old.jet = JETS[jet]; old.reset(); old.pow = 0.8; old.paint = paint; await this.addView(old); } else { old.paint = paint; old.view.paint(paint); } },
   drawTitle(dt) {
@@ -8120,7 +8554,7 @@ const Game = {
   async begin(o) {
     this.state = 'loading'; this.showHud = false; Hud.hide(); UI.loading(o); this.last = o; await new Promise(r => setTimeout(r, 60)); this.wipe(); this.scene3d = null; camera.clearViewOffset(); const tell = async k => { UI.progress(k * 0.7); await new Promise(r => setTimeout(r, 0)); };
     o.cloudSeed = o.cloudSeed || 1 + Math.floor(Math.random() * 40); await this.place(o, tell); const B = this.battle = o.mode === 'net' ? new NetBattle(o) : new Battle(o); B.onMe = (p, first) => { Cam.reset(p); this.spectating = false; if (!first) UI.dead(null); }; const w = this.world = B.build(); this.me = B.me; let i = 0; for (const p of w.planes) { await this.addView(p); UI.progress(0.7 + 0.3 * ++i / w.planes.length); await new Promise(r => setTimeout(r, 0)); }
-    Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); Sound.begin(o); this.state = 'fight'; Net.live = o.mode === 'net'; if (Net.live) B.sync(Net.S); UI.show(null); Input.on = true; Input.drop(); Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
+    if (Gfx.gpu) { Cockpit.mesh(this.me.jet.id); await Gfx.warm(); } Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); Sound.begin(o); this.state = 'fight'; Net.live = o.mode === 'net'; if (Net.live) B.sync(Net.S); UI.show(null); Input.on = true; Input.drop(); Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
   },
   pause(on) { if (Net.live) { // the others fly on
       if (this.state !== 'fight') return; if (on) { Input.on = false; Input.drop(); Input.unlock(); if (!this.battle.over) this.autofly(0.45); UI.show('pause'); } else { this.hands(); UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); } return; }
@@ -8194,6 +8628,6 @@ const Game = {
 };
 window.game = Game;
 </script>
-<script>GameShell.at(29)</script><script>Game.boot();</script>
+<script>GameShell.at(31)</script><script>Game.boot();</script>
 </body>
 </html>

@@ -25,6 +25,7 @@ enough to decide who wins: hard turns cost speed, every jet has a speed where it
 | --- | --- |
 | `core.js` | Vectors, random numbers, saved settings (shared with the other games through RGSettings), air density. |
 | `jets.js` | Guns and jets: every number a jet flies by. Tune here. |
+| `../libs/webgpu/` | Draws all of it with WebGPU, or WebGL where there is none (`Gfx.start`, `Gfx.gpu`). The shaders in these files are GLSL and run on both, so write them once. `?webgl` / `?webgpu` in the address picks one for testing. |
 | `sim.js` | The fight with no graphics in it: `fly()` (forces, energy), `steer()` (the computer pilots' autopilot) and `steerHand()` (yours), guns, missiles, flares, damage, `World`. 60 steps a second. |
 | `ai.js` | Computer pilots. They fly the same jets with the same autopilot; `LEVELS` and the skill number only change how well they see, aim and think ahead. |
 | `sky.js`, `land.js`, `gfx.js`, `land3d.js`, `clouds.js` | Light and air for five times of day, the three maps, the picture pipeline, ground and water, clouds you can hide in (`Clouds.between` is what blocks missile locks and eyes). |

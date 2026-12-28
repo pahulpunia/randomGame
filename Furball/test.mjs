@@ -5,7 +5,8 @@
 // 2. the page on a computer: every menu page, a team battle, being shot down and coming back, results, a duel, the cockpit, pause
 // 3. the page on a phone: the thumb stick steers. Screenshots in /tmp/furball-test. It runs without a graphics card, so it draws only a few frames.
 // 4. online: two people in one room through a relay on this machine (needs `npm install` in libs/netroom/test once)
-// One part only: node Furball/test.mjs fight|sound|computer|phone|online
+// 5. the same fight drawn by WebGL and by WebGPU gives the same picture
+// One part only: node Furball/test.mjs fight|sound|computer|phone|online|webgpu
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { launch, newPage, pageUrl, closeServer, REPO_ROOT } from '../libs/tools/pw.mjs';
@@ -91,6 +92,17 @@ try {
       await B.page.evaluate(() => { game.me.safeT = 0; game.world.kill(game.me, 'gun', game.world.planes.find(p => p.name === 'Ann'), { helped: [], whole: false }); }); ok(await until(A, () => Net.S.sc[0] >= 1, 10000) && await until(B, () => Net.S.sc[0] >= 1, 10000), 'a kill counts on both'); ok(await until(B, () => game.me.alive, 15000), 'and you come back');
       await A.page.context().close(); ok(await until(B, () => Net.host && game.state === 'fight' && Net.S.crew.every(c => c.id !== null ? c.n === 'Bob' : true), 40000), 'when the host leaves, the fight goes on without them'); ok(!A.errors.length && !B.errors.length, 'no page errors', [...A.errors, ...B.errors].slice(0, 4)); await B.page.context().close(); await relays.close();
     }
+  }
+  if (run('webgpu')) {
+    console.log('\nWebGPU'); const b2 = await launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan,WebGPU'] }), pics = {}, dice = `{ let a = 12345; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
+    try {
+      for (const eng of ['webgl', 'webgpu']) {
+        const { page, errors } = await newPage(b2, '480x270', { init: [dice] }); await page.goto(await pageUrl(NAME + '/index.html') + `?manual&q=low&${eng}`); await page.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 300000 }); if (eng === 'webgpu' && !await page.evaluate(() => Gfx.gpu)) { console.log('  skipped: this browser has no WebGPU'); break; }
+        pics[eng] = await page.evaluate(async () => { await game.begin({ mode: 'team', jet: 'ocelot', paint: 'alley', map: 'isles', time: 'morning', sky: 'puffs', n: 2, level: 'normal', fleet: 'modern', length: 'short', seed: 5, cloudSeed: 3 }); game.autofly(0.8); game.silent = true; for (let i = 0; i < 240; i++) game.tick(1 / 30); FX.boom(game.me.pos.clone().addScaledVector(game.me.f, 120), game.me.vel, 1); for (let i = 0; i < 6; i++) game.tick(1 / 30); game.silent = false; game.tick(1 / 60);
+          const w = Gfx.w, h = Gfx.h; let px; if (Gfx.gpu) px = await renderer.read(Gfx.hdr); else { const u = new Uint16Array(w * h * 4); renderer.readRenderTargetPixels(Gfx.hdr, 0, 0, w, h, u); px = Array.from(u, THREE.DataUtils.fromHalfFloat); } const X = 24, Y = 13, t = new Array(X * Y).fill(0); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) t[(y * Y / h | 0) * X + (x * X / w | 0)] += Math.min(4, px[(y * w + x) * 4 + 1]) * X * Y / (w * h); return t; }); ok(!errors.length, `no page errors with ${eng}`, errors.slice(0, 4)); await page.context().close();
+      }
+      if (pics.webgpu) { const m = pics.webgl.reduce((a, b) => a + b) / pics.webgl.length, d = pics.webgl.map((v, i) => Math.abs(v - pics.webgpu[i])); ok(m > 0.05 && d.reduce((a, b) => a + b) / d.length < m * 0.02 && Math.max(...d) < m * 0.3, 'WebGL and WebGPU draw the same fight', { mean: m, off: d.reduce((a, b) => a + b) / d.length, worst: Math.max(...d) }); }
+    } finally { await b2.close(); }
   }
 } finally { await browser.close(); await closeServer(); }
 console.log(`\n${count - fails}/${count} passed (screenshots in ${SHOTS})`);

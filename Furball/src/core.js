@@ -21,7 +21,7 @@ const store = {
 };
 const RG = typeof window !== 'undefined' && window.RGSettings || null;
 const settings = Object.assign({
-  volume: 0.8, music: 0.55, voice: 0.9, muted: false, sens: 1, invertY: false, quality: 'auto', reduceFlash: false,
+  volume: 0.8, music: 0.55, voice: 0.9, muted: false, sens: 1, invertY: false, quality: 'auto', engine: 'auto', reduceFlash: false,
   units: 'us', assist: true, autoPull: true, shakes: true, name: ''
 }, store.get('settings', {}));
 if (RG) for (const k of ['volume', 'muted', 'sens', 'invertY', 'quality', 'reduceFlash']) if (RG.isSet(k)) settings[k] = RG.get(k);
