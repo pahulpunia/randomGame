@@ -1,0 +1,34 @@
+# Furball
+
+Fighter-pilot slang for a dogfight with too many jets in it. The Alley Cats against the Hounds: big team battles with
+wingmen who take orders, and duels against eight enemy aces. Modern jets first, near-future ones after.
+
+You move an aim point and the jet flies itself there (War Thunder style "mouse aim"), but speed, height and G are real
+enough to decide who wins: hard turns cost speed, every jet has a speed where it turns tightest, thin air helps nobody.
+
+## Files
+
+`src/` is built into one `index.html` by `node libs/tools/build.mjs "Furball"`. Plain scripts sharing one scope, in this order:
+
+| File | What it is |
+| --- | --- |
+| `core.js` | Vectors, random numbers, saved settings (shared with the other games through RGSettings), air density. |
+| `jets.js` | Guns and jets: every number a jet flies by. Tune here. |
+| `sim.js` | The fight with no graphics in it: `fly()` (forces, energy), `steer()` (the autopilot everybody uses), guns, missiles, flares, damage, `World`. 60 steps a second. |
+| `ai.js` | Computer pilots. They fly the same jets with the same autopilot; `LEVELS` and the skill number only change how well they see, aim and think ahead. |
+| `sky.js`, `land.js`, `gfx.js`, `land3d.js`, `clouds.js` | Light and air for five times of day, the three maps, the picture pipeline, ground and water, clouds you can hide in (`Clouds.between` is what blocks missile locks and eyes). |
+| `planes.js`, `jet-lines.js`, `models/` | Jets, their paint and squadron marks. The models are made by `tools/make-jets.mjs`. |
+| `fx.js`, `cockpit.js` | Tracers, smoke, vapor, explosions, flames; the view from the seat with its working screens. |
+| `input.js`, `pilot.js`, `hud.js`, `hints.js` | Mouse and keys, controller, phone; the camera; the display; short hints on your first flights. |
+| `battle.js`, `ui.js`, `main.js` | The rules, aces and score; the menus (painted in your jet's own colours); the game loop. |
+
+## Tools
+
+`tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`), `make-land.mjs` the maps, `make-boom.mjs` the
+explosion pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json`.
+`headless.mjs` loads the fight into Node for tests and tuning.
+
+## Testing
+
+`node "Furball/test.mjs"` (about half a minute; `fight`, `computer` or `phone` runs one part). `?manual` stops the loop so a
+script can call `game.tick(dt)`, `?q=low|medium|high|ultra` picks the picture, `game.autofly()` puts a computer pilot in your seat.

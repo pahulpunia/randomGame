@@ -1,0 +1,57 @@
+{
+  "voices": {
+    "perch": { "v": "bf_emma", "lang": "en-gb", "speed": 1.12 },
+    "a": { "v": "am_puck", "lang": "en-us", "speed": 1.18 },
+    "b": { "v": "af_bella", "lang": "en-us", "speed": 1.18 },
+    "c": { "v": "bm_daniel", "lang": "en-gb", "speed": 1.15 },
+    "jet": { "v": "af_kore", "lang": "en-us", "speed": 1.0, "clean": 1 },
+    "beagle": { "v": "am_liam", "lang": "en-us", "speed": 1.22, "pitch": 1.10 },
+    "basset": { "v": "am_onyx", "lang": "en-us", "speed": 0.86, "pitch": 0.93 },
+    "greyhound": { "v": "am_echo", "lang": "en-us", "speed": 1.3, "pitch": 1.03 },
+    "husky": { "v": "bm_fable", "lang": "en-gb", "speed": 1.05, "pitch": 0.95 },
+    "rottweiler": { "v": "am_fenrir", "lang": "en-us", "speed": 1.0, "pitch": 0.88 },
+    "borzoi": { "v": "bf_isabella", "lang": "en-gb", "speed": 0.98 },
+    "cerberus": { "v": ["am_onyx", "bm_george", "af_nicole"], "lang": "en-us", "speed": 0.95, "pitch": 0.9 }
+  },
+  "lines": {
+    "perch": {
+      "start": ["Alley Cats, this is Perch. Hounds in front of you, coming head on. Have fun.", "Perch here. I count a lot of dogs. Cats, you're clear to engage.", "Morning, Cats. The Hounds want this sky. Tell them no."],
+      "duel": ["This one is yours alone. Good hunting.", "Nobody else is allowed in. Just you and him.", "I'll watch the clock. You watch your tail."],
+      "ahead": ["You're pulling ahead, Cats. They're getting nervous.", "Good work. The Hounds are starting to look for the door."],
+      "behind": ["They're ahead of us, Cats. Turn it around.", "We're losing too many. Stay together out there."],
+      "half": ["Halfway there. Keep it up."],
+      "minute": ["One minute left on the clock."],
+      "nearwin": ["One more and we all go home."],
+      "nearlose": ["One more loss and it's over. Stay alive."],
+      "win": ["That's it! The sky is ours. Come home, Cats.", "They're running! Beautiful work, all of you."],
+      "lose": ["Break off, break off. That's all we can do today.", "That's too many down. Bring everyone home."],
+      "draw": ["Call it even. Everybody home."],
+      "duelwin": ["That's him down. I'll put the kettle on.", "Splash one ace. That was something to watch."],
+      "duellose": ["I see your chute. We'll come and get you.", "That's all right. Come home and try again."],
+      "died": ["Cat down, I see a chute. We'll have you back up in a moment.", "You're hit! Get out of there!", "That was a good jet. Try to bring the next one back."],
+      "back": ["You're back in it. Go and get them."],
+      "kill": ["Splash one!", "Good kill.", "That's a kill. Nice shooting.", "Got him. Next."],
+      "double": ["That's two!"],
+      "triple": ["Three! Somebody is having a good day."],
+      "many": ["I'm running out of room to write these down."],
+      "edge": ["You're leaving the fight. Turn back."]
+    },
+    "a": {
+      "tally": ["I see them! Tally, lots of them!"], "engage": ["Going in!"], "splash": ["Splash one! Did you see that?", "Got him! He's going down!", "Scratch one dog!"], "help": ["I've got one on me! A little help?", "Get this dog off my tail!"], "thanks": ["Thanks! I owe you one!"], "hit": ["I'm hit! Still flying!"], "down": ["That's it for me, I'm out!", "Punching out! Punching out!"], "six": ["Behind you! Break, break!"], "missile": ["Missile! Missile on you!"], "nice": ["Nice shot!", "Whoa! Remind me to stay on your side."], "attack": ["On your target!"], "cover": ["Got your back."], "form": ["Coming to you."], "free": ["Yes! Off the leash!"]
+    },
+    "b": {
+      "tally": ["Eyes on the Hounds. Here we go."], "engage": ["Engaging."], "splash": ["Splash one.", "He's done. Who's next?", "That's one less dog in the yard."], "help": ["One on my six. Anyone free?", "He's sticking to me. I could use a hand."], "thanks": ["Thank you. That was close."], "hit": ["Taking hits. I'm all right."], "down": ["I'm going down. Ejecting!", "She's gone. I'm getting out!"], "six": ["Check your six! Break now!"], "missile": ["Missile inbound on you! Flares!"], "nice": ["Lovely shot.", "Clean. Very clean."], "attack": ["I'll take your target."], "cover": ["I'm on your wing. Nobody gets past."], "form": ["Forming up on you."], "free": ["Going hunting."]
+    },
+    "c": {
+      "tally": ["Tally ho. That's a great many dogs."], "engage": ["In we go."], "splash": ["Splash one. Rather pleased with that.", "He's burning. Down he goes.", "One for me, I think."], "help": ["Bit of trouble here. One right behind me.", "I say, somebody shoot this chap!"], "thanks": ["Much obliged."], "hit": ["That's a hole. That's another one."], "down": ["Well, that's torn it. Bailing out!", "I'm on fire. I'm leaving!"], "six": ["Behind you! Turn, turn!"], "missile": ["Missile, heading your way!"], "nice": ["Good shot!", "Oh, very well done."], "attack": ["Right, on your target."], "cover": ["Covering you."], "form": ["Joining up."], "free": ["Splendid. Off I go."]
+    },
+    "jet": { "pull": ["Pull up. Pull up."], "slow": ["Speed. Speed."], "damage": ["Damage. Damage."], "flares": ["Last flare."], "gun": ["Gun empty."] },
+    "beagle": { "start": ["A cat! A real cat! I'm gonna get one!"], "hit": ["Ow! Hey, that's not fair!"], "low": ["Stop that! Stop that!"], "lose": ["Tell them I was brave!"], "win": ["I did it! I actually did it!"] },
+    "basset": { "start": ["Take your time, little cat. I always do."], "hit": ["Hm. Felt that one."], "low": ["Now you're just being rude."], "lose": ["Well. That's a shame."], "win": ["Told you. No hurry."] },
+    "greyhound": { "start": ["Catch me if you can. You can't, but try."], "hit": ["Lucky shot. Won't happen twice."], "low": ["Okay. Okay, you're quick."], "lose": ["Nobody catches me. Nobody."], "win": ["Too slow."] },
+    "husky": { "start": ["These are my mountains, little cat. I know every stone."], "hit": ["Ha! Good! Again!"], "low": ["Now it is getting warm."], "lose": ["The mountain wins in the end. It always does."], "win": ["The cold takes everyone."] },
+    "rottweiler": { "start": ["Straight at you. Let's see who moves."], "hit": ["That all you've got?"], "low": ["Still not moving."], "lose": ["I didn't move."], "win": ["You moved."] },
+    "borzoi": { "start": ["Good evening. I shall try to make this quick."], "hit": ["Oh, well done."], "low": ["You have been practising."], "lose": ["A pleasure. Truly."], "win": ["Thank you for the dance."] },
+    "cerberus": { "start": ["We see you. We see you. We see you."], "hit": ["One head noticed that."], "low": ["Two of us are angry now."], "lose": ["Which of us was first?"], "win": ["There were three of us. There was one of you."] }
+  }
+}

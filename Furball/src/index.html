@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Furball</title>
+<meta name="description" content="Fighter-pilot slang for a dogfight with too many jets in it. Big jet battles with wingmen, and duels against enemy aces.">
+<meta name="theme-color" content="#8d969d">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<meta name="assets" content="land/*.webp, fx/*.webp, models/*.jet, pics/*.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- This is the page you edit. libs/tools/build.mjs pastes these files into ../index.html (the page people play). -->
+<canvas id="view"></canvas>
+<canvas id="hud"></canvas>
+<div id="radio" aria-live="polite"></div>
+<div id="dead"></div>
+<div id="hint"></div>
+<div id="touch" aria-hidden="true">
+  <div id="steer"></div><div id="stick"><i></i></div>
+  <button data-k="gun" data-hold class="t-gun">Gun</button><button data-k="missile" class="t-msl">Missile</button><button data-k="flare" class="t-flr">Flares</button><button data-k="next" class="t-next">Target</button>
+  <button data-k="look" data-hold class="t-look">Follow</button><button data-k="boost" data-hold class="t-boost">Burner</button><button data-k="brake" data-hold class="t-brake">Brake</button><button data-k="pause" class="t-pause" aria-label="Pause">II</button>
+</div>
+<main id="ui"><canvas id="skin"></canvas><div id="page"></div></main>
+<div id="table"></div>
+<div id="nogl"><h1>Furball</h1><p>This browser couldn't start WebGL, which the game needs for its 3D graphics. Turn on hardware acceleration in the browser's settings, or try another browser.</p></div>
+<script src="../../libs/three/three.global.min.js"></script>
+<script src="../../libs/icons/icons.js"></script>
+<script src="icon-data.js"></script>
+<script src="core.js"></script>
+<script src="jets.js"></script>
+<script src="sim.js"></script>
+<script src="ai.js"></script>
+<script src="sky.js"></script>
+<script src="land.js"></script>
+<script src="gfx.js"></script>
+<script src="land3d.js"></script>
+<script src="clouds.js"></script>
+<script src="jet-lines.js"></script>
+<script src="planes.js"></script>
+<script src="fx.js"></script>
+<script src="cockpit.js"></script>
+<script src="input.js"></script>
+<script src="pilot.js"></script>
+<script src="hud.js"></script>
+<script src="hints.js"></script>
+<script src="battle.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+<script>Game.boot();</script>
+</body>
+</html>

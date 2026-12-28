@@ -1,0 +1,13 @@
+{
+  "title": "Furball",
+  "tagline": "Fighter-pilot slang: a dogfight with too many jets in it.",
+  "color": "#ff6a2b",
+  "ink": "#ffffff",
+  "tags": [
+    "3D",
+    "jets",
+    "dogfight"
+  ],
+  "order": 8,
+  "hidden": true
+}
