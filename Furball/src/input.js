@@ -4,12 +4,12 @@
 const KEYS = { boost: ['KeyW', 'ShiftLeft', 'ShiftRight'], brake: ['KeyS'], rollL: ['KeyA'], rollR: ['KeyD'], yawL: ['KeyQ'], yawR: ['KeyE'], hard: ['KeyG'], look: ['KeyR'], free: ['KeyC'], score: ['Tab'], up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
 const TAPS = { KeyF: 'flare', KeyT: 'next', KeyV: 'view', KeyX: 'missile', Space: 'missile', Digit1: 'order1', Digit2: 'order2', Digit3: 'order3', Digit4: 'order4' };
 const Input = {
-  on: false, keys: new Set(), taps: new Set(), dx: 0, dy: 0, cx: 0, cy: 0, loose: false, lmb: false, mmb: false, wheel: 0, touch: false, pad: null, kind: 'mouse', had: false, cold: false, ask: false, tries: 0, stick: { x: 0, y: 0, id: null }, held: {}, padWas: [],
+  on: false, keys: new Set(), taps: new Set(), dx: 0, dy: 0, cx: 0, cy: 0, loose: false, lmb: false, mmb: false, wheel: 0, touch: false, pad: null, kind: 'mouse', had: false, cold: false, ask: false, tries: 0, stick: { x: 0, y: 0, id: null }, held: {}, padWas: [], tx: 0, ty: 0,
   init(el) {
     this.el = el; const kill = e => { e.preventDefault(); };
     addEventListener('keydown', e => { if (!this.on || e.target.matches && e.target.matches('input, select, textarea')) return; if (e.ctrlKey || e.metaKey || e.altKey && e.code !== 'AltLeft') return; if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) kill(e); if (!e.repeat) { if (TAPS[e.code]) this.taps.add(TAPS[e.code]); this.kind = 'mouse'; } this.keys.add(e.code); });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.drop());
-    el.addEventListener('mousedown', e => { if (!this.on) return; this.kind = 'mouse'; if (document.pointerLockElement !== el && !this.touch) { this.lock(); if (!this.noLock) return; } if (e.button === 0) this.lmb = true; if (e.button === 2) this.taps.add('missile'); if (e.button === 1) { this.taps.add('next'); kill(e); } });
+    el.addEventListener('mousedown', e => { if (!this.on) return; this.kind = 'mouse'; if (document.pointerLockElement !== el && !this.touch) { this.lock(); if (!this.noLock) return; } if (e.button === 0) this.lmb = true; if (e.button === 2) this.taps.add('alt'); if (e.button === 1) { this.taps.add('next'); kill(e); } });
     addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; }); el.addEventListener('contextmenu', kill);
     addEventListener('mousemove', e => { if (this.on && !this.touch && document.pointerLockElement !== el) { // not captured (yet, or ever): fly towards the cursor
         this.cx = clamp(e.clientX / innerWidth * 2 - 1, -0.92, 0.92); this.cy = clamp(e.clientY / innerHeight * 2 - 1, -0.86, 0.86); this.loose = true; this.kind = 'mouse'; return; }
@@ -27,14 +27,18 @@ const Input = {
   drop() { this.loose = false; this.keys.clear(); this.lmb = false; this.held = {}; this.stick.x = this.stick.y = 0; this.stick.id = null; },
   key(n) { return KEYS[n].some(k => this.keys.has(k)); },
 
-  // ---- phone: left thumb steers (the stick appears where you put it), buttons on the right ----
+  // ---- phone: left thumb steers or drives (the stick appears where you put it), buttons on the right; in a tank the right side aims by dragging ----
   initTouch() {
     const root = document.getElementById('touch'); if (!root) return; const st = document.getElementById('stick'), nub = st.firstElementChild, zone = document.getElementById('steer'); let ox = 0, oy = 0;
     addEventListener('touchstart', () => { if (!this.touch) { this.touch = true; document.body.classList.add('touch'); } this.kind = 'touch'; }, { passive: true });
     zone.addEventListener('pointerdown', e => { if (this.stick.id !== null) return; this.stick.id = e.pointerId; zone.setPointerCapture(e.pointerId); ox = e.clientX; oy = e.clientY; st.style.left = ox + 'px'; st.style.top = oy + 'px'; st.classList.add('on'); });
     const move = e => { if (e.pointerId !== this.stick.id) return; let x = (e.clientX - ox) / 62, y = (e.clientY - oy) / 62; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; ox += (l - 1) * 62 * x * 0.5; oy += (l - 1) * 62 * y * 0.5; } this.stick.x = x; this.stick.y = y; nub.style.transform = `translate(${x * 40}px,${y * 40}px)`; }, end = e => { if (e.pointerId !== this.stick.id) return; this.stick.id = null; this.stick.x = this.stick.y = 0; nub.style.transform = ''; st.classList.remove('on'); };
     zone.addEventListener('pointermove', move); zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
-    for (const b of root.querySelectorAll('button[data-k]')) { const k = b.dataset.k, hold = 'hold' in b.dataset; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); if (hold) this.held[k] = true; else this.taps.add(k); if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {} }); const up = () => { b.classList.remove('on'); if (hold) this.held[k] = false; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
+    // the buttons change with what you sit in (UI.pads), so one ear for all of them. A finger that slides while it holds the trigger still aims
+    const down = new Map(), aim = document.getElementById('aim'), slide = (e, d) => { this.tx += e.clientX - d.x; this.ty += e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; };
+    root.addEventListener('pointerdown', e => { const b = e.target.closest('button[data-k]'); if (!b) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); const k = b.dataset.k, hold = 'hold' in b.dataset; down.set(e.pointerId, { b, k, hold, x: e.clientX, y: e.clientY, drag: 'drag' in b.dataset }); if (hold) this.held[k] = true; else this.taps.add(k); if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {} });
+    const up = e => { const d = down.get(e.pointerId); if (!d) return; down.delete(e.pointerId); d.b.classList.remove('on'); if (d.hold) this.held[d.k] = false; }; root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up); root.addEventListener('pointermove', e => { const d = down.get(e.pointerId); if (d && d.drag) slide(e, d); }); root.addEventListener('contextmenu', e => e.preventDefault());
+    let a = null; aim.addEventListener('pointerdown', e => { if (a) return; a = { id: e.pointerId, x: e.clientX, y: e.clientY }; aim.setPointerCapture(e.pointerId); }); aim.addEventListener('pointermove', e => { if (a && e.pointerId === a.id) slide(e, a); }); const off = e => { if (a && e.pointerId === a.id) a = null; }; aim.addEventListener('pointerup', off); aim.addEventListener('pointercancel', off);
   },
   // ---- controller ----
   gamepad() {
@@ -48,8 +52,10 @@ const Input = {
   // one answer for all of them. ax, ay: how far to swing the aim this frame (radians); sx, sy: a stick held over
   read() {
     const s = settings.sens, inv = settings.invertY ? -1 : 1, P = this.gamepad(), k = 2 * Math.tan(camera.fov * DEG / 2) / innerHeight * 1.15 * s, h = this.held, o = { ax: this.dx * k, ay: -this.dy * k * inv, sx: 0, sy: 0, lx: 0, ly: 0, wheel: this.wheel };
-    this.dx = this.dy = this.wheel = 0; o.sx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0); o.sy = ((this.key('up') ? 1 : 0) - (this.key('down') ? 1 : 0)) * inv;
+    this.dx = this.dy = this.wheel = 0; if (this.tx || this.ty) o.drag = [this.tx * k * 1.25, -this.ty * k * 1.25 * inv]; this.tx = this.ty = 0; o.sx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0); o.sy = ((this.key('up') ? 1 : 0) - (this.key('down') ? 1 : 0)) * inv;
     if (P) { o.sx += P.x * s; o.sy += P.y * -inv * s; o.lx = P.lx; o.ly = -P.ly; } o.sx += this.stick.x * 1.05; o.sy += -this.stick.y * inv * 1.05;
+    // the same stick for driving: forwards is forwards, whatever climbing is set to
+    o.mx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0) + this.stick.x + (P ? P.x : 0); o.my = (this.key('up') ? 1 : 0) - (this.key('down') ? 1 : 0) - this.stick.y - (P ? P.y : 0);
     o.boost = this.key('boost') || !!h.boost || P && P.boost > 0.3; o.brake = this.key('brake') || !!h.brake || P && P.brake > 0.3; o.roll = (this.key('rollR') || P && P.rollR ? 1 : 0) - (this.key('rollL') || P && P.rollL ? 1 : 0); o.yaw = (this.key('yawR') ? 1 : 0) - (this.key('yawL') ? 1 : 0);
     o.gun = this.lmb || !!h.gun || P && P.gun; o.hard = this.key('hard') || !!h.hard || P && P.hard; o.look = this.key('look') || !!h.look || P && P.look; o.free = this.key('free'); o.score = this.key('score'); o.taps = this.taps; this.taps = new Set(); return o;
   }

@@ -5,13 +5,14 @@
     "b": { "v": "af_bella", "lang": "en-us", "speed": 1.18 },
     "c": { "v": "bm_daniel", "lang": "en-gb", "speed": 1.15 },
     "jet": { "v": "af_kore", "lang": "en-us", "speed": 1.0, "clean": 1 },
-    "beagle": { "v": "am_liam", "lang": "en-us", "speed": 1.22, "pitch": 1.10 },
+    "beagle": { "v": "am_liam", "lang": "en-us", "speed": 1.22, "pitch": 1.1 },
     "basset": { "v": "am_onyx", "lang": "en-us", "speed": 0.86, "pitch": 0.93 },
     "greyhound": { "v": "am_echo", "lang": "en-us", "speed": 1.3, "pitch": 1.03 },
     "husky": { "v": "bm_fable", "lang": "en-gb", "speed": 1.05, "pitch": 0.95 },
     "rottweiler": { "v": "am_fenrir", "lang": "en-us", "speed": 1.0, "pitch": 0.88 },
     "borzoi": { "v": "bf_isabella", "lang": "en-gb", "speed": 0.98 },
-    "cerberus": { "v": ["am_onyx", "bm_george", "af_nicole"], "lang": "en-us", "speed": 0.95, "pitch": 0.9 }
+    "cerberus": { "v": ["am_onyx", "bm_george", "af_nicole"], "lang": "en-us", "speed": 0.95, "pitch": 0.9 },
+    "crew": { "v": "am_michael", "lang": "en-us", "speed": 1.22, "cab": 1 }
   },
   "lines": {
     "perch": {
@@ -34,24 +35,168 @@
       "double": ["That's two!"],
       "triple": ["Three! Somebody is having a good day."],
       "many": ["I'm running out of room to write these down."],
-      "edge": ["You're leaving the fight. Turn back."]
+      "edge": ["You're leaving the fight. Turn back."],
+      "g_start": ["Alley Cats, this is Perch. Three zones down there, and the Hounds want all of them. Get moving.", "Perch here. The Hounds are rolling. Take those zones before they do.", "Cats, the field is open. Two zones win it. Three is showing off."],
+      "g_take": ["Zone taken.", "That zone is ours.", "We have it. On to the next one."],
+      "g_lose": ["They've taken a zone.", "We just lost a zone. Somebody go and get it back."],
+      "g_all": ["All three zones are ours! Just hold them."],
+      "g_none": ["They have all three zones. We need one back, right now."],
+      "g_ahead": ["They're running low. Keep at it."],
+      "g_behind": ["We're running low, Cats. No more wrecks, please."],
+      "g_died": ["Your crew got out. Pick something else and get back in there.", "That one is scrap. Take another and go.", "You're out. There are more where that came from."],
+      "g_back": ["You're rolling again. Make this one last.", "Back on the field. Go."],
+      "g_kill": ["Good hit. That one's out.", "Tank knocked out!", "Target destroyed. Next.", "That's a kill. Nice gunnery."],
+      "g_win": ["That's it! The field is ours. Well done, all of you.", "They're pulling back! What a fight."],
+      "g_loss": ["Fall back, Cats. We'll get them tomorrow.", "That's the field lost. Everybody home."],
+      "g_air": ["Hound jets coming in low. Anti-air, heads up!", "Enemy aircraft over the field."],
+      "g_heli": ["Enemy helicopter. Stay near the trees."]
     },
     "a": {
-      "tally": ["I see them! Tally, lots of them!"], "engage": ["Going in!"], "splash": ["Splash one! Did you see that?", "Got him! He's going down!", "Scratch one dog!"], "help": ["I've got one on me! A little help?", "Get this dog off my tail!"], "thanks": ["Thanks! I owe you one!"], "hit": ["I'm hit! Still flying!"], "down": ["That's it for me, I'm out!", "Punching out! Punching out!"], "six": ["Behind you! Break, break!"], "missile": ["Missile! Missile on you!"], "nice": ["Nice shot!", "Whoa! Remind me to stay on your side."], "attack": ["On your target!"], "cover": ["Got your back."], "form": ["Coming to you."], "free": ["Yes! Off the leash!"]
+      "tally": ["I see them! Tally, lots of them!"],
+      "engage": ["Going in!"],
+      "splash": ["Splash one! Did you see that?", "Got him! He's going down!", "Scratch one dog!"],
+      "help": ["I've got one on me! A little help?", "Get this dog off my tail!"],
+      "thanks": ["Thanks! I owe you one!"],
+      "hit": ["I'm hit! Still flying!"],
+      "down": ["That's it for me, I'm out!", "Punching out! Punching out!"],
+      "six": ["Behind you! Break, break!"],
+      "missile": ["Missile! Missile on you!"],
+      "nice": ["Nice shot!", "Whoa! Remind me to stay on your side."],
+      "attack": ["On your target!"],
+      "cover": ["Got your back."],
+      "form": ["Coming to you."],
+      "free": ["Yes! Off the leash!"],
+      "g_splash": ["Got him! Right through the side!", "He's burning! He's burning!"],
+      "g_help": ["I'm taking hits here! Anyone?"],
+      "g_hit": ["That one bounced off me! Ha!"],
+      "g_down": ["We're out! Everybody out!"],
+      "g_zone": ["In the zone!"],
+      "g_seen": ["Tank! Tank, straight ahead!"],
+      "g_coming": ["I see your mark! Rolling in!", "On my way! Heads down!"],
+      "g_away": ["Weapons away! Did I get him?"],
+      "g_empty": ["I'm out! Back in a minute!"]
     },
     "b": {
-      "tally": ["Eyes on the Hounds. Here we go."], "engage": ["Engaging."], "splash": ["Splash one.", "He's done. Who's next?", "That's one less dog in the yard."], "help": ["One on my six. Anyone free?", "He's sticking to me. I could use a hand."], "thanks": ["Thank you. That was close."], "hit": ["Taking hits. I'm all right."], "down": ["I'm going down. Ejecting!", "She's gone. I'm getting out!"], "six": ["Check your six! Break now!"], "missile": ["Missile inbound on you! Flares!"], "nice": ["Lovely shot.", "Clean. Very clean."], "attack": ["I'll take your target."], "cover": ["I'm on your wing. Nobody gets past."], "form": ["Forming up on you."], "free": ["Going hunting."]
+      "tally": ["Eyes on the Hounds. Here we go."],
+      "engage": ["Engaging."],
+      "splash": ["Splash one.", "He's done. Who's next?", "That's one less dog in the yard."],
+      "help": ["One on my six. Anyone free?", "He's sticking to me. I could use a hand."],
+      "thanks": ["Thank you. That was close."],
+      "hit": ["Taking hits. I'm all right."],
+      "down": ["I'm going down. Ejecting!", "She's gone. I'm getting out!"],
+      "six": ["Check your six! Break now!"],
+      "missile": ["Missile inbound on you! Flares!"],
+      "nice": ["Lovely shot.", "Clean. Very clean."],
+      "attack": ["I'll take your target."],
+      "cover": ["I'm on your wing. Nobody gets past."],
+      "form": ["Forming up on you."],
+      "free": ["Going hunting."],
+      "g_splash": ["Target out.", "One less tank."],
+      "g_help": ["Contact, close. I could use a hand."],
+      "g_hit": ["Hit. Still moving."],
+      "g_down": ["Tank's gone. Crew's fine."],
+      "g_zone": ["Holding the zone."],
+      "g_seen": ["Contact. Enemy armour."],
+      "g_coming": ["Got your mark. Keep your heads down.", "I have your target. Coming in."],
+      "g_away": ["Weapons away."],
+      "g_empty": ["I'm empty. Going around."]
     },
     "c": {
-      "tally": ["Tally ho. That's a great many dogs."], "engage": ["In we go."], "splash": ["Splash one. Rather pleased with that.", "He's burning. Down he goes.", "One for me, I think."], "help": ["Bit of trouble here. One right behind me.", "I say, somebody shoot this chap!"], "thanks": ["Much obliged."], "hit": ["That's a hole. That's another one."], "down": ["Well, that's torn it. Bailing out!", "I'm on fire. I'm leaving!"], "six": ["Behind you! Turn, turn!"], "missile": ["Missile, heading your way!"], "nice": ["Good shot!", "Oh, very well done."], "attack": ["Right, on your target."], "cover": ["Covering you."], "form": ["Joining up."], "free": ["Splendid. Off I go."]
+      "tally": ["Tally ho. That's a great many dogs."],
+      "engage": ["In we go."],
+      "splash": ["Splash one. Rather pleased with that.", "He's burning. Down he goes.", "One for me, I think."],
+      "help": ["Bit of trouble here. One right behind me.", "I say, somebody shoot this chap!"],
+      "thanks": ["Much obliged."],
+      "hit": ["That's a hole. That's another one."],
+      "down": ["Well, that's torn it. Bailing out!", "I'm on fire. I'm leaving!"],
+      "six": ["Behind you! Turn, turn!"],
+      "missile": ["Missile, heading your way!"],
+      "nice": ["Good shot!", "Oh, very well done."],
+      "attack": ["Right, on your target."],
+      "cover": ["Covering you."],
+      "form": ["Joining up."],
+      "free": ["Splendid. Off I go."],
+      "g_splash": ["Straight through him. Lovely.", "He won't be needing that turret."],
+      "g_help": ["Rather outnumbered here. Do come along."],
+      "g_hit": ["He's dented my tank. How rude."],
+      "g_down": ["Well. We're walking home."],
+      "g_zone": ["Moving into the zone."],
+      "g_seen": ["I spy a dog."],
+      "g_coming": ["Target in sight. Stand back a little.", "I see it. Do keep clear."],
+      "g_away": ["A delivery for the Hounds."],
+      "g_empty": ["All gone, I'm afraid. Back shortly."]
     },
-    "jet": { "pull": ["Pull up. Pull up."], "slow": ["Speed. Speed."], "damage": ["Damage. Damage."], "flares": ["Last flare."], "gun": ["Gun empty."] },
-    "beagle": { "start": ["A cat! A real cat! I'm gonna get one!"], "hit": ["Ow! Hey, that's not fair!"], "low": ["Stop that! Stop that!"], "lose": ["Tell them I was brave!"], "win": ["I did it! I actually did it!"] },
-    "basset": { "start": ["Take your time, little cat. I always do."], "hit": ["Hm. Felt that one."], "low": ["Now you're just being rude."], "lose": ["Well. That's a shame."], "win": ["Told you. No hurry."] },
-    "greyhound": { "start": ["Catch me if you can. You can't, but try."], "hit": ["Lucky shot. Won't happen twice."], "low": ["Okay. Okay, you're quick."], "lose": ["Nobody catches me. Nobody."], "win": ["Too slow."] },
-    "husky": { "start": ["These are my mountains, little cat. I know every stone."], "hit": ["Ha! Good! Again!"], "low": ["Now it is getting warm."], "lose": ["The mountain wins in the end. It always does."], "win": ["The cold takes everyone."] },
-    "rottweiler": { "start": ["Straight at you. Let's see who moves."], "hit": ["That all you've got?"], "low": ["Still not moving."], "lose": ["I didn't move."], "win": ["You moved."] },
-    "borzoi": { "start": ["Good evening. I shall try to make this quick."], "hit": ["Oh, well done."], "low": ["You have been practising."], "lose": ["A pleasure. Truly."], "win": ["Thank you for the dance."] },
-    "cerberus": { "start": ["We see you. We see you. We see you."], "hit": ["One head noticed that."], "low": ["Two of us are angry now."], "lose": ["Which of us was first?"], "win": ["There were three of us. There was one of you."] }
+    "jet": {
+      "pull": ["Pull up. Pull up."],
+      "slow": ["Speed. Speed."],
+      "damage": ["Damage. Damage."],
+      "flares": ["Last flare."],
+      "gun": ["Gun empty."]
+    },
+    "beagle": {
+      "start": ["A cat! A real cat! I'm gonna get one!"],
+      "hit": ["Ow! Hey, that's not fair!"],
+      "low": ["Stop that! Stop that!"],
+      "lose": ["Tell them I was brave!"],
+      "win": ["I did it! I actually did it!"]
+    },
+    "basset": {
+      "start": ["Take your time, little cat. I always do."],
+      "hit": ["Hm. Felt that one."],
+      "low": ["Now you're just being rude."],
+      "lose": ["Well. That's a shame."],
+      "win": ["Told you. No hurry."]
+    },
+    "greyhound": {
+      "start": ["Catch me if you can. You can't, but try."],
+      "hit": ["Lucky shot. Won't happen twice."],
+      "low": ["Okay. Okay, you're quick."],
+      "lose": ["Nobody catches me. Nobody."],
+      "win": ["Too slow."]
+    },
+    "husky": {
+      "start": ["These are my mountains, little cat. I know every stone."],
+      "hit": ["Ha! Good! Again!"],
+      "low": ["Now it is getting warm."],
+      "lose": ["The mountain wins in the end. It always does."],
+      "win": ["The cold takes everyone."]
+    },
+    "rottweiler": {
+      "start": ["Straight at you. Let's see who moves."],
+      "hit": ["That all you've got?"],
+      "low": ["Still not moving."],
+      "lose": ["I didn't move."],
+      "win": ["You moved."]
+    },
+    "borzoi": {
+      "start": ["Good evening. I shall try to make this quick."],
+      "hit": ["Oh, well done."],
+      "low": ["You have been practising."],
+      "lose": ["A pleasure. Truly."],
+      "win": ["Thank you for the dance."]
+    },
+    "cerberus": {
+      "start": ["We see you. We see you. We see you."],
+      "hit": ["One head noticed that."],
+      "low": ["Two of us are angry now."],
+      "lose": ["Which of us was first?"],
+      "win": ["There were three of us. There was one of you."]
+    },
+    "crew": {
+      "g_loaded": ["Up!", "Loaded!", "Ready!"],
+      "g_fire": ["Fire! We're on fire!"],
+      "g_track": ["Track's off! We're not going anywhere.", "They got our track!"],
+      "g_bounce": ["Bounced! Ha!", "That one bounced.", "It didn't get in."],
+      "g_pen": ["Hit! Right through him!", "Through! Give him another!", "Got him good."],
+      "g_nopen": ["Bounced off! Go for the side.", "No good! Aim lower.", "Barely scratched him."],
+      "g_ouch": ["We're hit!", "That went right through us!"],
+      "g_gunner": ["Gunner's down! I'm on the gun."],
+      "g_driver": ["Driver's down! Give me a moment."],
+      "g_engine": ["Engine's dead!"],
+      "g_gun": ["The gun's broken!"],
+      "g_mended": ["Fixed it. Go, go!", "That'll hold."],
+      "g_last": ["Last round!"],
+      "g_smoke": ["Smoke out!"]
+    }
   }
 }

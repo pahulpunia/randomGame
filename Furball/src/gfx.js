@@ -93,7 +93,7 @@ const Gfx = {
   },
   frame(dt) {
     renderer.info.reset(); U.uCam.value.copy(camera.position); camera.updateMatrixWorld(); const Q = this.q;
-    Land3D.update(); renderer.setRenderTarget(this.main); renderer.clear(true, true, false); renderer.render(scene, camera);
+    Land3D.update(); if (Field3D.on) Field3D.update(camera, this.near || 12, dt); renderer.setRenderTarget(this.main); renderer.clear(true, true, false); renderer.render(scene, camera);
     Clouds.draw(this.main, dt); UC.tScene.value = this.main.texture; UC.tDepth.value = this.main.depthTexture; UC.tCloud.value = Clouds.out.textures[0]; UC.tCloudD.value = Clouds.out.textures[1]; UC.uLow.value.set(Clouds.out.width, Clouds.out.height); fsDraw(this.mComp, this.hdr);
     if (fxScene.children.length) { renderer.setRenderTarget(this.hdr); renderer.render(fxScene, camera); }
     if (Haze.on) { Haze.mA.material.uniforms.uTall.value = camera.projectionMatrix.elements[5] * 0.5; renderer.setRenderTarget(this.haze); renderer.clear(true, false, false); renderer.render(Haze.scene, camera); }

@@ -6,9 +6,9 @@
 'use strict';
 const _p1 = v3(), _p2 = v3(), _p3 = v3(), _p4 = v3(), _p5 = v3(), _p6 = v3(), YUP = v3(0, 1, 0);
 const LEVELS = {
-  easy: { n: 'Rookie', d: 'They miss a lot and forget to look behind them.', foe: 0.2, mate: 0.3, onYou: 1, msl: 1, dmg: 0.5, tough: 1.5, missGap: 11, soft: 0.8 },
-  normal: { n: 'Regular', d: 'A fair fight. They dodge, use flares and cover each other.', foe: 0.38, mate: 0.45, onYou: 2, msl: 1, dmg: 0.7, tough: 1.25, missGap: 7 },
-  hard: { n: 'Veteran', d: 'They get behind you and stay there.', foe: 0.68, mate: 0.55, onYou: 3, msl: 2, dmg: 1, tough: 1, missGap: 3 },
+  easy: { n: 'Rookie', d: 'They miss a lot and forget to look behind them.', g: 'They miss a lot, and shoot at the thickest plate they can find.', foe: 0.2, mate: 0.3, onYou: 1, msl: 1, dmg: 0.5, tough: 1.5, missGap: 11, soft: 0.8 },
+  normal: { n: 'Regular', d: 'A fair fight. They dodge, use flares and cover each other.', g: 'A fair fight. They use cover and aim for weak spots now and then.', foe: 0.38, mate: 0.45, onYou: 2, msl: 1, dmg: 0.7, tough: 1.25, missGap: 7 },
+  hard: { n: 'Veteran', d: 'They get behind you and stay there.', g: 'They know where your armour is thin, and they rarely miss.', foe: 0.68, mate: 0.55, onYou: 3, msl: 2, dmg: 1, tough: 1, missGap: 3 },
   ace: { n: 'Ace', d: 'No mistakes, no mercy.', foe: 0.93, mate: 0.65, onYou: 4, msl: 3, dmg: 1.1, tough: 1, missGap: 0 }
 };
 
@@ -30,14 +30,14 @@ class Pilot {
     const p = this.p, w = this.w, s = this.skill, now = w.t;
     // what is behind me? Every foe pointing at me that I have noticed (looking back is harder than looking ahead)
     let worst = 0; this.threat = null;
-    for (const q of w.units) {
+    for (const q of w.air) {
       if (!q.alive || q.team === p.team) continue; const d = q.pos.distanceTo(p.pos); if (d > 2600) { this.know.delete(q); continue; }
       const on = offNose(q, p), back = offNose(p, q); if (on > 0.75) { const k = this.know.get(q); if (k) this.know.set(q, k - 0.05); continue; }
       let k = (this.know.get(q) || 0) + 0.12 * this.eyes * (back < 1.2 ? 1.6 : back < 2.2 ? 0.8 : 0.4) * (d < 900 ? 1.7 : 1) * (q.spec.heat < 0.7 ? 0.7 : 1); if (p.lastHit && now - p.lastHit.t < 1.2) k += 0.5; k = clamp(k, 0, 1.4); this.know.set(q, k);
       if (k < 1) continue; const bad = (1 - d / 2600) * (1 - on / 0.8) * (back > 1.2 ? 1.5 : 0.55) * (q.spec.drone ? 0.8 : 1); if (bad > worst) { worst = bad; this.threat = q; this.threatD = d; this.threatOn = on; this.threatBack = back; }
     }
     // a gun pointing my way, near enough to reach me. A person's is noticed from further off, as they are the better shots
-    let by = null, bd = 1e9; for (const q of w.units) { if (!q.alive || q.gone || q.team === p.team) continue; const d = q.pos.distanceTo(p.pos); if (d < (q.human ? 2700 : 1500) && d < bd && offNose(q, p) < (q.gunOn ? 0.16 : 0.09) + 14 / d) { by = q; bd = d; } }
+    let by = null, bd = 1e9; for (const q of w.air) { if (!q.alive || q.gone || q.team === p.team) continue; const d = q.pos.distanceTo(p.pos); if (d < (q.human ? 2700 : 1500) && d < bd && offNose(q, p) < (q.gunOn ? 0.16 : 0.09) + 14 / d) { by = q; bd = d; } }
     if (by) this.aimedT = Math.min(1.5, this.aimedT + 0.12 * (by.gunOn ? 2.4 : 1)); else this.aimedT = Math.max(0, this.aimedT - 0.07); if (by) { this.aimed = by; this.aimedD = bd; } else if (!this.aimedT) this.aimed = null;
     // a missile on its way: noticed after a moment
     this.inbound = null; let soon = 99;
@@ -60,9 +60,9 @@ class Pilot {
   }
   choose() {
     const p = this.p, w = this.w; let best = null, top = -1e9;
-    for (const q of w.units) {
+    for (const q of w.air) {
       if (!q.alive || q.team === p.team || q.safeT > 1) continue; const d = q.pos.distanceTo(p.pos); let sc = -d / 900 - offNose(p, q) * 0.8, on = 0, onHuman = 0;
-      for (const m of w.units) { if (m === p || !m.alive || m.team !== p.team) continue; if (m.tgt === q) { on++; if (m.pilot) onHuman++; } }
+      for (const m of w.air) { if (m === p || !m.alive || m.team !== p.team) continue; if (m.tgt === q) { on++; if (m.pilot) onHuman++; } }
       sc -= on * 1.5; if (q === p.tgt) sc += 1.4; if (q.hp < q.hpMax * 0.5) sc += 0.7; if (q.spec.drone) sc -= 0.6;
       // leave a person with no more attackers than the difficulty says
       if (q.human && q !== p.tgt && w.maxOnHuman !== undefined && onHuman >= w.maxOnHuman) sc -= 14;
@@ -154,7 +154,7 @@ class Pilot {
     if (this.restT > 0) { this.restT -= dt; return; }
     if (o < cone && !this.friendAhead(d)) { c.gun = true; this.shootT += dt; if (this.shootT > lerp(0.7, 1.5, this.nerve)) { this.shootT = 0; this.restT = lerp(0.7, 0.15, this.skill); } }
   }
-  friendAhead(d) { const p = this.p; for (const q of this.w.units) { if (q === p || !q.alive || q.team !== p.team) continue; const e = q.pos.distanceTo(p.pos); if (e < d && e > 5 && offNose(p, q) < 0.03 + 14 / e) return true; } return false; }
+  friendAhead(d) { const p = this.p; for (const q of this.w.air) { if (q === p || !q.alive || q.team !== p.team) continue; const e = q.pos.distanceTo(p.pos); if (e < d && e > 5 && offNose(p, q) < 0.03 + 14 / e) return true; } return false; }
   missile(t, d, off, asp) {
     const p = this.p, w = this.w, s = this.skill; if (!p.locked || p.msl <= 0 || w.t - this.mslAt < lerp(5, 2.6, s)) return;
     if (t.human && w.missGap !== undefined) { let n = 0; for (const m of w.missiles) if (m.tgt === t && !m.lost) n++; if (n >= (w.maxMslHuman || 9) || w.t - (t.lastMslAt || -99) < w.missGap) return; }
@@ -198,7 +198,7 @@ class Pilot {
     const p = this.p, w = this.w, c = p.ctl, V = p.V, R = Math.hypot(p.pos.x - w.cx, p.pos.z - w.cz);
     if (R > w.R * 0.93) { _p2.set(w.cx - p.pos.x, 0, w.cz - p.pos.z).normalize(); dir.lerp(_p2, ss(w.R * 0.93, w.R * 1.08, R) * 0.9 + 0.1).normalize(); }
     if (p.pos.y > w.ceil - 700) dir.y = Math.min(dir.y, (w.ceil - p.pos.y) / 2200); if (p.agl < 260 && dir.y < 0) dir.y *= ss(120, 260, p.agl);
-    for (const q of w.units) { if (q === p || !q.alive) continue; const dx = q.pos.x - p.pos.x, dy = q.pos.y - p.pos.y, dz = q.pos.z - p.pos.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 120000) continue; _p2.set(dx, dy, dz); _p3.copy(q.vel).sub(p.vel); const k = clamp(-_p2.dot(_p3) / Math.max(1, _p3.lengthSq()), 0, 1.7); _p2.addScaledVector(_p3, k); const e = _p2.length(); if (e < 42 && k > 0) { if (e < 5) _p2.copy(p.r).multiplyScalar(-5); dir.addScaledVector(_p2, -(1.15 - 0.5 * k) * (1 - e / 46) / Math.max(5, e)); if (k < 0.5) c.hard = true; c.gun = c.gun && e > 14; } }
+    for (const q of w.air) { if (q === p || !q.alive) continue; const dx = q.pos.x - p.pos.x, dy = q.pos.y - p.pos.y, dz = q.pos.z - p.pos.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 120000) continue; _p2.set(dx, dy, dz); _p3.copy(q.vel).sub(p.vel); const k = clamp(-_p2.dot(_p3) / Math.max(1, _p3.lengthSq()), 0, 1.7); _p2.addScaledVector(_p3, k); const e = _p2.length(); if (e < 42 && k > 0) { if (e < 5) _p2.copy(p.r).multiplyScalar(-5); dir.addScaledVector(_p2, -(1.15 - 0.5 * k) * (1 - e / 46) / Math.max(5, e)); if (k < 0.5) c.hard = true; c.gun = c.gun && e > 14; } }
     pullUp(p, w, dir, 110);
   }
 }

@@ -12,14 +12,23 @@ const Hints = {
     { id: 'hard', say: ['Hold G to pull more G than the jet likes. It costs a lot of speed', 'Pull the stick all the way over to turn hardest', 'Press the left stick in to pull harder. It costs a lot of speed'], when: (G, s) => G.me.gs > 6.5 && G.me.V > 200 && s.t > 25, ok: s => s.hard > 0.5 },
     { id: 'orders', team: 1, say: ['Your wingmen take orders: 1 attack my target, 2 cover me', '', 'Your wingmen take orders: D-pad up attack my target, right cover me'], when: (G, s) => s.t > 50 && !(G.warn > 0), ok: s => s.order > 0 }
   ],
-  begin() { this.el = this.el || document.getElementById('hint'); this.s = { t: 0, swung: 0, boost: 0, lost: 0, look: 0, hard: 0, order: 0 }; this.hide(); this.rest = 2; this.shown = {}; },
+  // the same in a tank
+  land: [
+    { id: 't-drive', say: ['W and S drive, A and D turn. The turret follows the mouse', 'Drag on the left to drive, on the right to aim', 'The left stick drives, the right stick aims'], when: () => true, ok: s => s.boost > 2.5 || s.stick > 2 },
+    { id: 't-zone', say: ['Drive into a zone and stay there: A, B or C, they are on the map', 'Drive into a zone and stay there: A, B or C', 'Drive into a zone and stay there: A, B or C, they are on the map'], when: (G, s) => s.t > 12, ok: (s, G) => (G.me.caps || 0) > 0 || s.t > 90 },
+    { id: 't-fire', say: ['Wait for the circle to reach the cross. Green goes through, red bounces off', 'Wait for the circle to reach the cross. Green goes through, red bounces off', 'Wait for the circle to reach the cross. Green goes through, red bounces off'], when: G => { const q = Gunner.onto; return q && q.alive && q.team !== G.me.team; }, ok: (s, G) => G.me.tk && G.me.tk.shots > 1 && G.me.hits > 0 },
+    { id: 't-sight', say: ['The right button looks through the sight, the wheel zooms', 'Sight looks through the sight', 'Press the right stick in to look through the sight'], when: (G, s) => s.t > 25 && G.me.spec.rounds, ok: () => Gunner.step > 0 },
+    { id: 't-mark', say: ['Space marks the enemy you look at, for everybody on your side', 'Mark shows everybody the enemy you look at', 'Y marks the enemy you look at, for everybody on your side'], when: (G, s) => s.t > 40 && Gunner.onto && Gunner.onto.team !== G.me.team && Gunner.onto.alive, ok: (s, G) => G.world.marks.some(m => m.by === G.me) },
+    { id: 't-track', say: ['A track is off. Stand still and the crew puts it back. F hides you in smoke', 'A track is off. Stand still and the crew puts it back. Smoke hides you', 'A track is off. Stand still and the crew puts it back. X hides you in smoke'], when: G => G.me.tk && (G.me.tk.off[0] || G.me.tk.off[1]), ok: () => false }
+  ],
+  begin() { this.el = this.el || document.getElementById('hint'); this.s = { t: 0, swung: 0, boost: 0, lost: 0, look: 0, hard: 0, order: 0, stick: 0 }; this.hide(); this.rest = 2; this.shown = {}; },
   hide() { this.now = null; this.t = 0; if (this.el) this.el.className = ''; },
   step(G, I, dt) {
     const p = G.me, s = this.s; if (!p.alive || G.spectating || !G.battle || G.battle.over) { if (this.now) this.hide(); return; }
-    s.t += dt; s.swung += Math.abs(I.ax) + Math.abs(I.ay) + (Math.abs(I.sx) + Math.abs(I.sy)) * dt; if (I.boost) s.boost += dt; if (I.look) s.look += dt; if (I.hard) s.hard += dt; for (const t of I.taps) if (t.startsWith('order')) s.order++;
+    s.t += dt; s.swung += Math.abs(I.ax) + Math.abs(I.ay) + (Math.abs(I.sx) + Math.abs(I.sy)) * dt; if (I.boost) s.boost += dt; if (Math.abs(I.sx) + Math.abs(I.sy) > 0.3) s.stick += dt; if (I.look) s.look += dt; if (I.hard) s.hard += dt; for (const t of I.taps) if (t.startsWith('order')) s.order++;
     const t = p.tgt; if (t && t.alive) { const o = Hud.at(t.pos, {}); s.lost = o.on ? 0 : s.lost + dt; }
     if (this.now) { this.t += dt; const h = this.now; if (h.ok(s, G)) { this.done.add(h.id); store.set('taught', [...this.done]); this.hide(); this.rest = 1.6; } else if (this.t > 9 || G.warn > 0 || this.t > 2.5 && !h.when(G, s)) { this.hide(); this.rest = 5; } return; }
     if ((this.rest -= dt) > 0 || G.warn > 0) return; const kind = Input.kind === 'touch' ? 1 : Input.kind === 'pad' ? 2 : 0;
-    for (const h of this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
+    for (const h of p.K.ground ? this.land : this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer' || h.id === 't-drive') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
   }
 };

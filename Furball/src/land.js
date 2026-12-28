@@ -1,6 +1,6 @@
 /* The ground: unpacks a map (made by tools/make-land.c, packed by tools/make-land.mjs), answers "how high is it here", and works out the
    normals, hollows and mountain shadows the picture needs. The map is a square of 40.96 km that repeats, with x = z = 0 in its middle.
-   Water is everything below 0. */
+   Water is everything below 0. In a ground battle one spot of it is the battlefield (field.js), which has its own, much finer ground. */
 'use strict';
 const LAND = { S: 40960, N: 1024, M: 0, H: null, C: null, riv: null, shade: null, map: null };
 const MAPS = {
@@ -38,7 +38,12 @@ function tileNoise(K, seed, per, oct) {
   for (let i = 0; i < out.length; i++) out[i] /= tot; return out;
 }
 
+// the map itself, smoothly: the same on every machine whatever its settings (the battlefield is built on this)
+function broadAt(x, z) { const L = LAND, N = L.N, h = L.C, fx = (x / L.S + 0.5) * N - 0.5, fz = (z / L.S + 0.5) * N - 0.5, i = Math.floor(fx), j = Math.floor(fz), W = t => { const s = 1 - t; return [s * s * s / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * s * s * s - 6 * s * s + 4) / 6, t * t * t / 6]; }, a = W(fx - i), b = W(fz - j), m = N - 1; let s = 0; for (let q = 0; q < 4; q++) { const o = (j + q - 1 & m) * N; for (let p = 0; p < 4; p++) s += a[p] * b[q] * h[o + (i + p - 1 & m)]; } return Math.max(0, s); }
 function groundAt(x, z) {
+  if (FIELD.on) { const k = FIELD.share(x, z); if (k >= 1) return FIELD.at(x, z); if (k > 0) return lerp(mapAt(x, z), FIELD.at(x, z), k); } return mapAt(x, z);
+}
+function mapAt(x, z) {
   const L = LAND, M = L.M, H = L.H, m = M - 1, k = M / L.S, fx = (x + L.S / 2) * k - 0.5, fz = (z + L.S / 2) * k - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, a = (j & m) * M, b = (j + 1 & m) * M, i0 = i & m, i1 = i + 1 & m;
   const h = (H[a + i0] * (1 - u) + H[a + i1] * u) * (1 - v) + (H[b + i0] * (1 - u) + H[b + i1] * u) * v; return h > 0 ? h : 0;
 }
@@ -58,12 +63,16 @@ function blurTile(h, N, r) {   // box blur twice, wrapping round
   for (let p = 0; p < 2; p++) { for (let y = 0; y < N; y++) { const o = y * N; let s = 0; for (let k = -r; k <= r; k++) s += a[o + (k & m)]; for (let x = 0; x < N; x++) { b[o + x] = s * w; s += a[o + (x + r + 1 & m)] - a[o + (x - r & m)]; } } for (let x = 0; x < N; x++) { let s = 0; for (let k = -r; k <= r; k++) s += b[(k & m) * N + x]; for (let y = 0; y < N; y++) { c[y * N + x] = s * w; s += b[(y + r + 1 & m) * N + x] - b[(y - r & m) * N + x]; } } a = c.slice(); } return a;
 }
 
-async function loadLand(id, sun, fine = true, tell = () => {}) {
+// field: get this map's battlefield ready too
+async function loadLand(id, sun, fine = true, tell = () => {}, field = false) {
   const L = LAND, N = L.N, D = MAPS[id];
-  if (L.map !== id || L.fine !== fine) {
+  if (L.map !== id || L.fine !== fine || L.field !== field) {
     const [px, rp] = await Promise.all([pixelsOf(asset(`land/${id}.webp`)), pixelsOf(asset(`land/${id}-r.webp`))]); await tell(0.25);
-    L.C = unpackHeights(px, N); L.riv = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) L.riv[i] = rp[i * 4]; await tell(0.4);
-    L.H = fine ? finerHeights(L.C, N, D.kind) : L.C; L.M = fine ? N * 2 : N; L.map = id; L.fine = fine; await tell(0.6);
+    L.C = unpackHeights(px, N); L.riv = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) L.riv[i] = rp[i * 4]; FIELD.on = false; await tell(0.3);
+    // the map takes the battlefield's shape where that is, so that both agree from far away
+    if (field) { if (FIELD.id !== id) await FIELD.make(id, broadAt, k => tell(0.3 + k * 0.2)); FIELD.on = false; const c = L.S / N, F = FIELD; for (let j = Math.floor((F.Z0 / L.S + 0.5) * N); j <= (F.Z0 + F.S) / c + N / 2; j++) for (let i = Math.floor((F.X0 / L.S + 0.5) * N); i <= (F.X0 + F.S) / c + N / 2; i++) { const x = (i + 0.5 - N / 2) * c, z = (j + 0.5 - N / 2) * c, k = F.share(x, z); if (!k) continue; let s = 0; for (let b = -2; b < 3; b++) for (let a = -2; a < 3; a++) s += F.at(x + a * c / 5, z + b * c / 5); const o = (j & N - 1) * N + (i & N - 1); L.C[o] = lerp(L.C[o], s / 25, k); } }
+    await tell(0.5);
+    L.H = fine ? finerHeights(L.C, N, D.kind) : L.C; L.M = fine ? N * 2 : N; L.map = id; L.fine = fine; L.field = field; FIELD.on = field; await tell(0.6);
     const b1 = blurTile(L.C, N, 2), b2 = blurTile(L.C, N, 7), b3 = blurTile(L.C, N, 22); L.ao = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { const z = Math.max(0, L.C[i]); L.ao[i] = clamp(1 - 0.0055 * Math.max(-20, b1[i] - z) - 0.0024 * Math.max(-30, b2[i] - z) - 0.0011 * Math.max(-60, b3[i] - z), 0.25, 1.15); }
     L.sunKey = null; await tell(0.75);
   }

@@ -23,7 +23,22 @@ From OpenGameArt.org:
 - [Explosions](https://opengameart.org/content/explosions-4), [Explosion 8](https://opengameart.org/content/explosion-8), [Mechanical explosion](https://opengameart.org/content/mechanical-explosion), [Cannon fire](https://opengameart.org/content/cannon-fire), [Ocean splash](https://opengameart.org/content/ocean-splash), [150 combat sound effects](https://opengameart.org/content/150-combat-sound-effects), [Various sound effects](https://opengameart.org/content/various-sound-effects) and [more of them](https://opengameart.org/content/various-sound-effects-0), [Basic sound effects](https://opengameart.org/content/basic-sound-effects): things blowing up
 - [27 metal audio samples](https://opengameart.org/content/27-metal-audio-samples-sfx) (Black Lodge Games), [25 CC0 bang/firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx), [Missile sound](https://opengameart.org/content/missile-sound), [Small metal clasp](https://opengameart.org/content/small-metal-clasp-open-close-switching): hits, flares, launches, switches
 
-The wind, the coilgun and the seeker's tone are made from scratch.
+For the ground battles:
+
+- [Helicopter sounds](https://opengameart.org/content/helicopter-sounds) (aquinn), [Chain winch sounds](https://opengameart.org/content/chain-winch-sounds) (bart): blades and tracks
+- [Misc SFX pack](https://opengameart.org/content/misc-sfx-pack) (Timopy), [Some sounds](https://opengameart.org/content/some-sounds-0) (Ziph): motors inside the tank engine and the turret's drive
+- [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) (rubberduck): the breech, falling trees and walls
+
+The wind, the coilgun, the seeker's tone, the knocking of the diesel and the ring of the armour are made from scratch.
+
+## Pictures on the ground
+
+All CC0 (free for anything), made smaller and packed by `tools/make-ground.py`:
+
+- [Poly Haven](https://polyhaven.com): forrest_ground_01, brown_mud_leaves_01, sparse_grass, river_small_rocks, rock_face, snow_02, dry_ground_01, clay_roof_tiles, roof_slates_03, plastered_wall, red_brick, weathered_brown_planks, brown_planks_03, concrete_floor_worn_001
+- [ambientCG](https://ambientcg.com): Grass004, Rocks07, Bark
+- [texturecan](https://www.texturecan.com): ground_0013
+- The twigs with leaves (ash, aspen, oak, pine) come from [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT, text in `src/ground/ez-tree-license.txt`); the trees they hang on are grown by `tools/make-trees.mjs`
 
 ## Voices
 

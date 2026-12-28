@@ -52,12 +52,14 @@ def level(x, bands=((40, 160), (160, 600), (600, 2400), (2400, 14000)), win=0.5)
     return sum(flat(cut(x, lo, hi, 0.2), win, 0.12) * rms(cut(x, lo, hi, 0.2)) for lo, hi in bands)
 def ring(x, L, over=0.7):           # a loop of L seconds: its end is mixed into its start
     n, m = sec(L), sec(over); assert len(x) >= n + m, (len(x) / SR, L, over); y = x[:n].copy(); t = np.linspace(0, np.pi / 2, m); y[:m] = x[:m] * np.sin(t) + x[n:n + m] * np.cos(t); return y
-def save(name, x, kb=64, loop=False, r=None, sr=SR, ch=1, more=None):
+def save(name, x, kb=64, loop=False, r=None, sr=SR, ch=1, more=None, land=False):   # land: only a ground battle needs it, so it goes into src/ground/sfx and is fetched then
     x = np.atleast_2d(x)
     if loop: x = nrm(x, r or 0.13); L = x.shape[1]; p = sec(PAD); x = np.concatenate([x[:, L - p:], x, x[:, :p]], 1)
     else: x = pk(x, 0.94)
     top = np.abs(x).max(); x = x / max(1, top / 0.98); info[name] = {'loop': round((x.shape[1] - 2 * sec(PAD)) / SR, 5)} if loop else dict(more or {})
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', str(x.shape[0]), '-i', '-', '-ar', str(sr), '-ac', str(ch), '-c:a', 'libmp3lame', '-b:a', f'{kb}k', os.path.join(out, name + '.mp3')], input=x.T.astype(np.float32).tobytes(), check=True); print(f'{name:9} {x.shape[1] / SR:5.2f} s  {os.path.getsize(os.path.join(out, name + ".mp3")) // 1024:4} KB  rms {rms(x):.3f}  peak {np.abs(x).max():.2f}', flush=True)
+    if land: info[name]['land'] = 1
+    dir = os.path.join(here, '../src/ground/sfx') if land else out; os.makedirs(dir, exist_ok=True); f = os.path.join(dir, name + '.mp3')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', str(x.shape[0]), '-i', '-', '-ar', str(sr), '-ac', str(ch), '-c:a', 'libmp3lame', '-b:a', f'{kb}k', f], input=x.T.astype(np.float32).tobytes(), check=True); print(f'{name:9} {x.shape[1] / SR:5.2f} s  {os.path.getsize(f) // 1024:4} KB  rms {rms(x):.3f}  peak {np.abs(x).max():.2f}', flush=True)
 want = lambda *n: not only or any(k in only for k in n)
 FIRE = 'the-free-firearm-sound-library/Prepared SFX Library/Prepared SFX Library/'
 
@@ -125,6 +127,63 @@ if want('rwr'): save('rwr', fade(pk(cut(real('beep'), 300, 9000)), 0.002, 0.012)
 if want('base'): x = ring(flat(real('f22', 1, 13.5), 1.2), 12, 1.2); save('base', eq(x, 60, 1500, 0.6) + 0.5 * hum(sec(12), 70, 420, 0.8) * sway(sec(12), 0.1, 0.6, 0.4), 40, True, 0.10, 22050)
 if want('chat'): save('chat', fade(cut(real('radio'), 260, 3600), 0.8, 1.2), 40, sr=22050)
 
+# ---- ground battles: a big diesel, tracks, the turret's drive, tank guns, shells on armour, things breaking, a helicopter ----
+WM = '100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/'; DULL = '27-metal-audio-samples-sfx/27-Metal-Audio-Samples-blacklodgegames.com_/27-Metal-Audio-Samples-blacklodgegames.com/dull_metal_collision_%s_44k_32bit_stereo.wav'
+def bells(x, *b):                   # a loop through a set of resonances (Hz, sharpness, gain): the exhaust, the hull
+    n = len(x); f = np.fft.rfftfreq(n, 1 / SR); H = sum(g / (1 + 1j * q * (f / f0 - f0 / np.maximum(f, 1))) for f0, q, g in b); return np.fft.irfft(np.fft.rfft(x) * H, n)
+def scatter(n, pieces, rate, jit, lo=0.5, hi=1.0, pitch=(0.8, 1.1)):   # many small sounds one after another, going round the ends
+    y = np.zeros(n); k = int(round(rate * n / SR))
+    for i in range(k): s = fast(pieces[rng.integers(len(pieces))], rng.uniform(*pitch)) * rng.uniform(lo, hi); t = int((i + rng.normal(0, jit)) / rate * SR) % n; np.add.at(y, np.arange(t, t + len(s)) % n, s)
+    return y
+if want('diesel'):
+    # twelve cylinders, 1320 turns a minute, every one of them a little different; then the pipes, the hull, and a real motor under it
+    n = sec(4); y = np.zeros(n); kn = np.zeros(n); amp = rng.uniform(0.72, 1.28, 12); late = rng.normal(0, 0.00028, 12); th = np.arange(sec(0.05)) / SR; pop = np.sin(TAU * 78 * th) * np.exp(-th / 0.011) + 0.5 * np.exp(-th / 0.0016)
+    for i in range(132 * 4): c = i % 12; t = int((i / 132 + late[c] + rng.normal(0, 0.00012)) * SR); g = amp[c] * rng.uniform(0.92, 1.08); np.add.at(y, np.arange(t, t + len(pop)) % n, pop * g); m = sec(0.007); np.add.at(kn, np.arange(t + 60, t + 60 + m) % n, rng.standard_normal(m) * np.exp(-np.arange(m) / SR / 0.0013) * g ** 2)
+    m = ring(level(rec('sound-effect-10', 'misc-sfx-pack/SFX/SFX/Motor.ogg', 1.0, 6), ((40, 160), (160, 600), (600, 2400), (2400, 9000))), 4); tb = ring(level(real('f22', 2, 6), ((900, 1800), (1800, 5000))), 4)
+    save('diesel', np.tanh((nrm(bells(y, (58, 5, 1.0), (112, 6, 1.0), (205, 5, 0.75), (330, 5, 0.5), (610, 4, 0.3), (1150, 3, 0.16))) + 0.34 * nrm(eq(kn, 700, 4200)) + 0.42 * nrm(eq(m, 45, 5200)) + 0.35 * hum(n, 30, 110, 0.6) + 0.06 * nrm(eq(tb, 1400, 4200))) * 0.55), 72, True, 0.16, land=True)
+if want('tracks'):
+    n = sec(4); W = [cut(rec('sound-effect-11', f'chain-winch-sounds/winch/winch - Marker #{i}.wav'), 140, 9000) for i in (3, 5, 6, 7, 8)]; P = []
+    for w in W:                     # single links, cut where they hit
+        e = np.convolve(np.abs(w), np.ones(200) / 200, 'same')
+        for _ in range(9): k = int(np.argmax(e)); a_ = max(0, k - 150); P.append(pk(fade(w[a_:a_ + sec(0.10)], 0.001, 0.07))); e[max(0, k - 3000):k + 3000] = 0
+    low = [fade(fast(p, 0.42), 0, 0.06) for p in P]; t = np.arange(n) / SR; sq = np.zeros(n)
+    for _ in range(7): s = int(rng.integers(0, n)); m = sec(rng.uniform(0.10, 0.26)); u = np.arange(m) / m; f0 = rng.uniform(900, 1900); ph = np.cumsum(f0 * (1 + 0.10 * np.sin(np.pi * u) + 0.012 * np.sin(TAU * 31 * u * m / SR))) / SR * TAU; np.add.at(sq, np.arange(s, s + m) % n, (np.sin(ph) + 0.4 * np.sin(2 * ph)) * np.sin(np.pi * u) ** 1.5 * rng.uniform(0.4, 1))
+    save('tracks', np.tanh((0.8 * nrm(scatter(n, P, 21, 0.18, 0.4, 1.0, (0.62, 0.86))) + 0.95 * nrm(scatter(n, low, 21, 0.18, 0.5, 1.0, (0.8, 1.1))) + 0.45 * hum(n, 45, 420, 0.7) * sway(n, 2, 9, 0.35) + 0.055 * nrm(sq)) * 0.6), 72, True, 0.15, land=True)
+if want('servo'):
+    x = ring(level(rec('sound-effect-5', 'some-sounds-0/all-in-one_0/motorseamless13.wav', 0, 3.9), ((60, 400), (400, 1600), (1600, 6000))), 3); n = sec(3); t = np.arange(n) / SR; save('servo', nrm(eq(x, 80, 5000)) + 0.35 * nrm(np.sin(TAU * 310 * t) + 0.6 * np.sin(TAU * 620 * t) + 0.3 * np.sin(TAU * 1240 * t)) * sway(n, 2, 8, 0.2), 48, True, 0.10, land=True)
+if want('tank1', 'tank2', 'gunfar', 'clang1', 'clang2', 'bounce'):
+    T = lambda x: np.tanh(pk(x) * 1.5); E = lambda i: pk(rec('sound-effect-9', f'explosions-4/{i}.ogg')); cf = pk(rec('sound-effect-9', 'cannon-fire/cannon_fire_0.ogg')); xa, xb, xd = pk(real('xa', 0.8)), pk(real('xb')), pk(real('xd')); G = [pk(rec('sound-effect-11', FIRE + p, at='hit', dur=1.2)) for p in ('Mosin Nagant/M_21P.wav', 'Tikka/W_24P.wav', 'Mossberg/N_26P.wav')]
+    crack = lambda g, k: fade(fast(g, k)[:sec(0.5)], 0, 0.35)
+    # your own: the crack, the blow in the chest, and the valley answering
+    save('tank1', fade(T(mix(3.4, (room(pk(mix(1.0, (crack(G[0], 0.42), 1.0, 0), (crack(G[2], 0.55), 0.7, 0.004), (cut(xb, 40, 5000)[:sec(0.9)], 0.75, 0.006))), 2.3, 900, 0.42), 1.0, 0), (cf, 0.55, 0.004), (sub(104, 27, 0.30, 1.4), 1.15, 0))), 0, 1.5), 80, land=True)
+    save('tank2', fade(T(mix(3.0, (room(pk(mix(1.0, (crack(G[1], 0.5), 1.0, 0), (crack(G[0], 0.6), 0.6, 0.003), (cut(xa, 50, 6000)[:sec(0.8)], 0.65, 0.005))), 2.0, 1100, 0.38), 1.0, 0), (cf, 0.4, 0.003), (sub(122, 34, 0.22, 1.1), 0.95, 0))), 0, 1.3), 80, land=True)
+    x = mix(1.6, (cut(G[1], 50, 900), 0.9, 0), (cut(xb, 35, 500), 0.7, 0.01), (sub(80, 32, 0.30, 1.1), 0.9, 0)); save('gunfar', fade(cut(room(pk(x), 2.6, 650, 0.95), 32, 900), 0.003, 1.6), 48, sr=22050, land=True)
+    # inside when a shell hits: the whole tank rings
+    D = lambda i, k, d: fade(fast(pk(rec('sound-effect-9', DULL % i, at='hit', dur=0.42 * k + 0.02)), k), 0, 0.3)[:sec(d)]; tr = np.arange(sec(1.8)) / SR; steel = lambda b: sum(g * np.sin(TAU * f * b * tr + p) * np.exp(-tr / d) for f, g, d, p in ((171, 1, 0.42, 0), (283, 0.8, 0.36, 1), (441, 0.7, 0.30, 2), (627, 0.5, 0.25, 0.5), (905, 0.36, 0.20, 1.7), (1290, 0.24, 0.15, 2.4), (1874, 0.14, 0.11, 0.9))); bl = pk(rec('sound-effect', '150-combat-sound-effects/150gameeffectsounds/03_explosions_destruction/BlastImpact_01_s01.wav'))
+    for i, (a_, b_, k) in enumerate((('02', '05', 0.40), ('09', '01', 0.46))): save(f'clang{i + 1}', fade(np.tanh(mix(1.9, (cut(D(a_, k, 1.8), 60, 6000), 1.0, 0), (cut(D(b_, k * 1.7, 1.2), 200, 9000), 0.7, 0.003), (steel(1 + i * 0.17), 0.16, 0), (cut(bl, 60, 5000), 0.8, 0), (sub(92, 38, 0.12, 0.5), 0.9, 0)) * 1.5), 0, 0.9), 64, land=True)
+    t = np.arange(sec(0.9)) / SR; f = 700 + 2500 * np.exp(-t / 0.42) + 60 * np.sin(TAU * 19 * t); w = (np.sin(np.cumsum(f) / SR * TAU) + 0.5 * np.sin(np.cumsum(f * 1.52) / SR * TAU) + 0.5 * cut(rng.standard_normal(len(t)), 1800, 7000)) * np.minimum(1, t / 0.02) * np.exp(-t / 0.24); save('bounce', fade(np.tanh(mix(1.5, (cut(D('05', 0.62, 1.2), 160, 8000), 1.0, 0), (steel(1.4), 0.10, 0), (w, 0.42, 0.012), (cut(bl, 120, 6000), 0.5, 0)) * 1.4), 0, 0.6), 64, land=True)
+if want('breech'):
+    sl = pk(rec('sound-effect-10', WM + 'metal_slam_01.ogg', at='hit', dur=0.6)); op = pk(rec('sound-effect-10', WM + 'metal_open_01.ogg', dur=0.7)); fl = pk(rec('sound-effect-10', WM + 'metal_falling_01.ogg', at='hit', dur=0.9)); save('breech', fade(np.tanh(mix(1.6, (cut(fast(op, 0.7), 90, 6000), 0.6, 0), (cut(fast(sl, 0.62), 60, 6000), 1.0, 0.62), (cut(fast(fl, 0.8), 200, 6000), 0.22, 0.30), (sub(110, 60, 0.05, 0.2), 0.6, 0.62)) * 1.3), 0, 0.4), 56, land=True)
+if want('timber', 'smash'):
+    w = lambda n, k=1.0, d=1.6, **q: fast(pk(rec('sound-effect-10', WM + n + '.ogg', dur=d, **q)), k); n = sec(1.5); t = np.arange(n) / SR; leaves = hum(n, 1600, 9000, 0.3) * np.exp(-((t - 0.55) / 0.34) ** 2) * (0.6 + 0.4 * sway(n, 9, 40, 1))
+    save('timber', fade(mix(1.9, (cut(w('wood_cracking_02'), 120, 9000), 0.9, 0), (cut(w('wood_breaking_01', 0.75, at='hit'), 90, 8000), 0.9, 0.16), (leaves, 0.10, 0.1), (cut(w('wood_falling_01', 0.6, at='hit'), 60, 4000), 0.6, 0.85)), 0, 0.5), 56, land=True)
+    stone = [fade(cut(fast(pk(rec('sound-effect-10', WM + f'wood_falling_0{i}.ogg', at='hit', dur=0.25)), 0.55), 90, 5000), 0.001, 0.12) for i in (1, 2)] + [fade(fast(pk(rec('sound-effect-10', WM + f'hammer_0{i}.ogg', at='hit', dur=0.2)), 0.5), 0.001, 0.12) for i in (1, 2)]
+    y = np.zeros(sec(2.2)); 
+    for _ in range(46): s = stone[rng.integers(len(stone))]; k = sec(min(1.9, abs(rng.normal(0, 0.5)) + 0.03)); g = rng.uniform(0.2, 0.9) * np.exp(-k / SR / 0.8); s = fast(s, rng.uniform(0.6, 1.5)); m = min(len(s), len(y) - k); y[k:k + m] += s[:m] * g
+    save('smash', fade(np.tanh(mix(2.2, (pk(y), 1.0, 0), (cut(w('wood_breaking_02', 0.7, at='hit'), 90, 7000), 0.6, 0.02), (sub(80, 40, 0.16, 0.6), 0.6, 0), (hum(sec(1.6), 200, 3500, 0.7) * np.exp(-np.arange(sec(1.6)) / SR / 0.45), 0.08, 0.05)) * 1.2), 0, 0.8), 56, land=True)
+# a real helicopter: single blade beats of one good stretch of the recording, strung together in another order until it is long enough
+def beats(x, lo, hi, m=16):         # how long one beat is: the envelope against itself, then finer over m beats
+    e = np.convolve(cut(x, 40, 400) ** 2, np.ones(200) / 200, 'same')[::20]; e = e - e.mean(); n = len(e); A = np.fft.irfft(np.abs(np.fft.rfft(e, 2 * n)) ** 2)[:n] / np.maximum(1, n - np.arange(n)); r = SR / 20; a_, b_ = int(r / hi), int(r / lo); k = a_ + int(np.argmax(A[a_:b_]))
+    for q in (4, m): w = max(3, int(k / 5)); c = int(k * q); k = (c - w + int(np.argmax(A[c - w:c + w]))) / q
+    return k / r
+if want('heli', 'helin'):
+    x = flat(dec(git('sound-effect-11', 'helicopter-sounds/helicopter_0.mp3'))[sec(11.35):sec(14.3)], 0.5); T_ = beats(x, 10, 13); P = sec(T_); e = np.convolve(cut(x, 40, 500) ** 2, np.ones(600) / 600, 'same'); a_ = P // 3 + int(np.argmin(e[P // 3:P // 3 + P])); w = P // 5; N = (len(x) - a_ - w) // P - 1; print('   blades', round(1 / T_, 2), 'a second,', N, 'beats to choose from'); K = 58; y = np.zeros(K * P + w); last = -1
+    for k in range(K): i = int(rng.integers(N)); i = (i + 1) % N if i == last or i == last + 1 else i; last = i; g = x[a_ + i * P:a_ + (i + 1) * P + w].copy(); q = np.linspace(0, np.pi / 2, w); g[:w] *= np.sin(q); g[-w:] *= np.cos(q); y[k * P:(k + 1) * P + w] += g
+    y[:w] += y[K * P:]; y = y[:K * P]; n = len(y); L = n / SR; save('heli', np.tanh(nrm(eq(y, 28, 9000)) * 0.55), 80, True, 0.17, land=True)
+    wh = np.resize(ring(level(real('f22', 2, 6.2), ((600, 1800), (1800, 5000), (5000, 12000))), 5), n); save('helin', np.tanh((nrm(eq(y, 28, 420)) + 0.30 * nrm(eq(wh, 500, 5200)) + 0.35 * hum(n, 60, 900, 0.6)) * 0.55), 64, True, 0.13, land=True)
+if want('chain'):
+    B = [shotpiece(p, 0.16, k) for p, k in (('Mosin Nagant/M_21P.wav', 0.6), ('Mossberg/N_26P.wav', 0.62), ('Tikka/W_24P.wav', 0.58))]; save('chain', gunloop(B, 10, 2.0, (66, 1.2, 0.022), 1.0, 0.0012, 7500, 0.40), 72, True, 0.19, land=True)
+
 old = {}; f = os.path.join(here, '../src/sounds.js')
 if only and os.path.exists(f): old = json.loads(open(f).read().split('SOUNDS = ')[1].rstrip().rstrip(';'))
-old.update(info); old = {k: v for k, v in old.items() if os.path.exists(os.path.join(out, k + '.mp3'))}; open(f, 'w').write("/* Written by tools/make-sounds.py. loop: how long the part that repeats is, in seconds (it starts a little way in, see audio.js). */\n'use strict';\nconst SOUNDS = " + json.dumps(old, separators=(',', ':')) + ';\n')
+old.update(info); old = {k: v for k, v in old.items() if os.path.exists(os.path.join(here, '../src/ground/sfx' if v.get('land') else '../src/sfx', k + '.mp3'))}; open(f, 'w').write("/* Written by tools/make-sounds.py. loop: how long the part that repeats is, in seconds (it starts a little way in, see audio.js). land: in ground/sfx, fetched when a ground battle starts. */\n'use strict';\nconst SOUNDS = " + json.dumps(old, separators=(',', ':')) + ';\n')

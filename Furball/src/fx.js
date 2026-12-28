@@ -19,12 +19,12 @@ class Trail {
   // follow a point; a is how strong the trail is just now (0 leaves a gap)
   add(pos, a = 1, v = null) { const d = this.last.distanceTo(pos); if (d < this.k.gap && this.p.length) { this.head = pos; this.headA = a; return; } this.last.copy(pos); this.p.push({ x: pos.x, y: pos.y, z: pos.z, t: FX.t, a, d: (this.p.length ? this.p[this.p.length - 1].d : 0) + Math.min(d, 200), vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0 }); this.head = pos; this.headA = a; if (this.p.length > 260) this.p.shift(); }
 }
-const PF = { boom0: 0, boom1: 1, puff: 2 };
+const PF = { boom0: 0, boom1: 1, puff: 2, dust: 3 };
 const FX = {
   t: 0, burnSteps: 18, trails: [], puffs: [], sparks: [], bits: [], chutes: [], flashes: [], level: 1,
   async load() {
-    const pics = await Promise.all(['boom0', 'boom1', 'puff'].map(n => pixelsOf(asset(`fx/${n}.webp`)))), N = 1024, d = new Uint8Array(N * N * 4 * 3); pics.forEach((p, k) => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const s = (y * N * 2 + x) * 4, o = (k * N * N + y * N + x) * 4; d[o] = p[s]; d[o + 1] = p[s + 1]; d[o + 2] = p[s + 2]; d[o + 3] = p[s + N * 4]; } });
-    const t = new THREE.DataArrayTexture(d, N, N, 3); Object.assign(t, { format: THREE.RGBAFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true }); this.make(t);
+    const pics = await Promise.all(['boom0', 'boom1', 'puff', 'dust'].map(n => pixelsOf(asset(`fx/${n}.webp`)))), N = 1024, d = new Uint8Array(N * N * 4 * 4); pics.forEach((p, k) => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const s = (y * N * 2 + x) * 4, o = (k * N * N + y * N + x) * 4; d[o] = p[s]; d[o + 1] = p[s + 1]; d[o + 2] = p[s + 2]; d[o + 3] = p[s + N * 4]; } });
+    const t = new THREE.DataArrayTexture(d, N, N, 4); Object.assign(t, { format: THREE.RGBAFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true }); this.make(t);
   },
   make(tex) {
     /* Trails. Each is a band that faces the eye, but it is drawn as the round, lumpy thing it stands for: from every pixel a few steps through
