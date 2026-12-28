@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // Tests for Furball:  node "Furball/test.mjs"
-// 1. the fight without graphics, in Node: planes fly like planes, two sides of computer pilots shoot each other down, nobody turns into NaN
+// 1. the fight without graphics, in Node: planes fly like planes, the jet follows a hand on the mouse without rolling over, guns are for close
+//    up, two sides of computer pilots shoot each other down, nobody turns into NaN
 // 2. the page on a computer: every menu page, a team battle, being shot down and coming back, results, a duel, the cockpit, pause
 // 3. the page on a phone: the thumb stick steers. Screenshots in /tmp/furball-test. It runs without a graphics card, so it draws only a few frames.
+// 4. online: two people in one room through a relay on this machine (needs `npm install` in libs/netroom/test once)
+// One part only: node Furball/test.mjs fight|sound|computer|phone|online
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { launch, newPage, pageUrl, closeServer, REPO_ROOT } from '../libs/tools/pw.mjs';
@@ -20,6 +23,13 @@ catch (e) { ok(false, `index.html is up to date with src/ (run: node libs/tools/
 if (run('fight')) {
   console.log('\nthe fight, without graphics');
   const F = load(), V = (x, y, z) => F.v3(x, y, z), dt = 1 / 60;
+  // the mouse: a little down is a push, not a roll onto its back; a little to the side is a little bank; a lot is a hard turn, and it gets there
+  { const F = load(), V = F.v3, D = Math.PI / 180, hand = (x, y, T = 4) => { const w = new F.World({ ground: () => 0 }), p = w.add(new F.Plane('ocelot', 0, 'x')), a = V(Math.sin(x * D) * Math.cos(y * D), Math.sin(y * D), -Math.cos(x * D) * Math.cos(y * D)); p.human = true; p.place(V(0, 3500, 0), V(0, 0, -1), 230); let over = 0, bank = 0, on = null; for (let t = 0; t < T; t += 1 / 60) { F.steerHand(p, a, null); p.ctl.thr = 0.86; w.step(1 / 60); const b = Math.acos(Math.max(-1, Math.min(1, p.u.y))) / D; bank = Math.max(bank, b); if (b > 100) over += 1 / 60; if (on === null && p.f.dot(a) > Math.cos(1.5 * D)) on = t; } return { over, bank, on }; };
+    for (const [x, y] of [[0, -5], [0, -12], [0, -25], [4, -4], [8, -9]]) { const r = hand(x, y); ok(r.over < 0.1 && r.on !== null && r.on < 2.6, `aiming ${-y} degrees down${x ? ` and ${x} across` : ''} pushes the nose there (${r.on === null ? 'never' : r.on.toFixed(1) + ' s'}), the right way up`, r); }
+    const s = hand(3, 0), b = hand(60, 0); ok(s.bank < 45 && s.on < 1, `a small move sideways is a small bank (${Math.round(s.bank)} degrees)`, s); ok(b.on < 4, `60 degrees round takes ${b.on.toFixed(1)} s`, b);
+    // guns: the lead mark is right up close, and nothing gets as far as two miles
+    const shoot = d => { const w = new F.World({ ground: () => 0 }), p = w.add(new F.Plane('ocelot', 0, 'a')), q = w.add(new F.Plane('jackal', 1, 'b')), u = V(); p.place(V(0, 3000, 0), V(0, 0, -1), 230); q.place(V(30, 3020, -d), V(0.3, 0, -1).normalize(), 210); w.step(1 / 60); const G = F.GUNS.vulcan; F.leadDir(p, q, G.v, u); const at = p.pos.clone(), v = p.vel.clone().addScaledVector(u, G.v), t = q.pos.clone(); let best = 1e9; for (let k = 0; k < G.life * 240; k++) { at.addScaledVector(v, 1 / 240); v.multiplyScalar(1 - G.drag * v.length() / 240); v.y -= 9.81 * 2.2 / 240; t.addScaledVector(q.vel, 1 / 240); best = Math.min(best, at.distanceTo(t)); } return best; };
+    const c = shoot(500), f = shoot(3200); ok(c < 4 && f > 600, `a shell on the lead mark hits at 500 m and falls ${Math.round(f)} m short of two miles`, { c, f }); }
   // every jet: top speed near its own number, a hard turn costs speed, the autopilot gets the nose where it is told
   for (const id of ['ocelot', 'caracal', 'lynx', 'jackal', 'mastiff', 'margay', 'smilodon', 'cerberus']) {
     const w = new F.World({ ground: () => -1e4 }), p = w.add(new F.Plane(id, 0, 'x')); p.place(V(0, 3000, 0), V(0, 0, -1), 230); const go = (s, dir) => { for (let t = 0; t < s; t += dt) { p.ctl.thr = 1; p.ctl.ab = true; F.steer(p, dir); w.step(dt); } };
@@ -40,15 +50,15 @@ if (run('sound')) {
 const browser = await launch();
 // sim: run the game this many seconds without drawing, then draw one frame
 const HELP = `window.sim = (s, f) => { game.silent = true; for (let i = 0; i < Math.round(s * 30); i++) { if (f) f(); game.tick(1 / 30); } game.silent = false; game.tick(1 / 60); };`;
-const open = async (view) => { const o = await newPage(browser, view); await o.page.goto(await pageUrl(NAME + '/index.html') + '?manual&q=low'); await o.page.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 300000 }); await o.page.evaluate(HELP); return o; };
+const open = async (view, init) => { const o = await newPage(browser, view, init ? { init } : {}); await o.page.goto(await pageUrl(NAME + '/index.html') + '?manual&q=low'); await o.page.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 300000 }); await o.page.evaluate(HELP); return o; };
 try {
   if (run('computer')) {
     console.log('\ncomputer'); const { page, errors } = await open('960x540'), ev = f => page.evaluate(f), shot = async n => fs.writeFileSync(`${SHOTS}/computer-${n}.png`, await page.screenshot());
-    await ev(() => sim(0.2)); ok(await ev(() => document.querySelector('#page h1').textContent === 'Furball' && game.scene3d.kind === 'title'), 'the title shows, with a jet flying'); await shot('title');
-    for (const p of ['team', 'duel', 'hangar', 'help', 'settings']) { await ev(`UI.show('${p}')`); const w = await ev(() => [...document.querySelectorAll('#page *')].filter(e => { const r = e.getBoundingClientRect(), u = document.getElementById('ui').offsetWidth; return r.width && r.right > u + 2; }).length); ok(!w, `the ${p} page fits its panel`, w); }
-    await ev(() => { UI.pick('jet', 'smilodon'); UI.pick('jet', 'ocelot'); UI.show('title'); }); await page.waitForTimeout(300); await ev(() => sim(0.2));
+    await ev(() => sim(0.2)); ok(await ev(() => document.querySelector('#page h1').textContent === 'Furball' && game.scene3d.kind === 'title' && document.querySelectorAll('.lineup button').length === 8), 'the base shows, with a jet flying and eight to choose from'); await shot('title');
+    for (const v of [[960, 540], [1600, 900], [390, 844], [844, 390]]) { await page.setViewportSize({ width: v[0], height: v[1] }); for (const p of ['team', 'duel', 'friends', 'help', 'settings']) { await ev(`UI.show('${p}')`); const w = await ev(() => { const out = [...document.querySelectorAll('#page *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 2 || r.left < -2); }).map(e => e.className || e.tagName), g = document.querySelector('.cta .go'), r = g && g.getBoundingClientRect(); if (g && (r.bottom > innerHeight + 1 || r.top < 0)) out.push('the start button is off the screen'); return out.slice(0, 5); }); if (w.length) ok(false, `the ${p} page fits ${v.join(' x ')}`, w); } } ok(true, 'every menu page on four sizes of screen'); await page.setViewportSize({ width: 960, height: 540 });
+    await ev(() => { UI.pick('jet', 'smilodon'); UI.pick('jet', 'ocelot'); UI.show('team'); UI.pick('n', 4); }); ok(await ev(() => /4 against 4/.test(document.querySelector('.cta').textContent) && UI.set.jet === 'ocelot'), 'choosing changes what the button says'); await page.waitForTimeout(300); await ev(() => sim(0.2));
     // sound starts with the first click; everything decodes
-    await page.mouse.click(700, 60); await page.waitForFunction(() => Sound.on, null, { timeout: 60000 }).catch(() => {}); const snd = await ev(() => ({ on: Sound.on, n: Object.keys(Sound.buf).length, all: Object.keys(SOUNDS).filter(n => n !== 'menu').length })); ok(snd.on && snd.n === snd.all, 'the first click turns the sound on', snd);
+    await page.mouse.click(700, 60); await page.waitForFunction(() => Sound.on, null, { timeout: 60000 }).catch(() => {}); const snd = await ev(() => ({ on: Sound.on, n: Object.keys(Sound.buf).length, all: Object.keys(SOUNDS).filter(n => n !== 'base').length })); ok(snd.on && snd.n === snd.all, 'the first click turns the sound on', snd);
     // a team battle, flown by a computer pilot in your seat
     await ev(async () => { await game.begin({ mode: 'team', jet: 'ocelot', paint: 'alley', map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'short', seed: 5, cloudSeed: 3 }); game.autofly(0.85); });
     ok(await ev(() => game.state === 'fight' && game.world.planes.length === 8 && !document.getElementById('ui').classList.contains('show')), 'a team battle starts, four a side'); await ev(() => sim(14)); await shot('battle');
@@ -62,13 +72,25 @@ try {
     // a duel: the first ace, the view from the seat, and winning opens the next one
     await ev(async () => { localStorage.removeItem('furball:aces'); UI.set.ace = 0; await game.begin({ mode: 'duel', ace: 0, jet: 'ocelot', paint: 'alley', map: ACES[0].map, time: ACES[0].time, sky: ACES[0].sky }); game.autofly(0.9); Cam.view = 2; sim(3); }); ok(await ev(() => game.battle.mode === 'duel' && game.world.planes.length === 2 && Cockpit.on), 'a duel starts, seen from the cockpit'); await shot('cockpit');
     await ev(() => { Cam.view = 0; const f = game.world.planes[1]; f.safeT = 0; game.world.hurt(f, 9999, game.me, 'gun', f.pos.clone()); for (let i = 0; i < 60 && game.state === 'fight'; i++) sim(0.3); }); ok(await ev(() => UI.page === 'over' && /Beagle is down/.test(document.getElementById('page').textContent) && JSON.parse(localStorage.getItem('furball:aces')).beagle === 1), 'beating Beagle opens the next ace');
-    await ev(async () => { await game.leave(); }); ok(await ev(() => game.state === 'menu' && UI.page === 'title'), 'back to the menu'); ok(!errors.length, 'no page errors', errors.slice(0, 4)); await page.context().close();
+    await ev(async () => { await game.leave(); }); ok(await ev(() => game.state === 'menu' && !!UI.BASE[UI.page]), 'back to the base'); ok(!errors.length, 'no page errors', errors.slice(0, 4)); await page.context().close();
   }
   if (run('phone')) {
     console.log('\nphone'); const { page, errors } = await open('landscape'), ev = f => page.evaluate(f);
     ok(await ev(() => Input.touch && document.body.classList.contains('touch')), 'a phone gets the touch controls'); await ev(async () => { await game.begin({ mode: 'team', jet: 'caracal', paint: 'sea', map: 'mesa', time: 'dusk', sky: 'few', n: 2, level: 'easy', fleet: 'modern', length: 'short', seed: 2, cloudSeed: 2 }); sim(0.5); });
     const box = await page.locator('#steer').boundingBox(); ok(box && box.width > 200, 'the steering area is there', box); const a0 = await ev(() => Cam.aim.toArray()); await page.evaluate(() => { const z = document.getElementById('steer'), f = (t, x, y) => z.dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true })); z.setPointerCapture = () => {}; f('pointerdown', 150, 200); f('pointermove', 210, 180); }); await ev(() => sim(1)); const a1 = await ev(() => Cam.aim.toArray()), turn = Math.acos(Math.min(1, a0[0] * a1[0] + a0[1] * a1[1] + a0[2] * a1[2])); ok(turn > 0.25, 'the thumb stick turns the jet', turn);
     fs.writeFileSync(`${SHOTS}/phone-battle.png`, await page.screenshot()); ok(!errors.length, 'no page errors', errors.slice(0, 4)); await page.context().close();
+  }
+  if (run('online')) {
+    console.log('\nonline'); let relays = null; try { const { startRelays } = await import('../libs/netroom/test/relays.mjs'); relays = await startRelays({ mqtt: [9187], peer: 0 }); } catch (e) { console.log('  skipped: ' + e.message.split('\n')[0]); }
+    if (relays) {
+      const init = [`localStorage.setItem('netroom:override', JSON.stringify({ routes: [{ name: 'Local', type: 'mqtt', url: 'ws://127.0.0.1:9187/mqtt' }] }))`], two = [];
+      for (const n of ['Ann', 'Bob']) { const o = await open('640x360', init); await o.page.evaluate(n => { setSetting('name', n); let was = performance.now(); setInterval(() => { const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000); was = now; game.silent = true; game.tick(dt); game.silent = false; }, 16); }, n); two.push(o); }
+      const [A, B] = two, until = (o, f, ms = 60000) => o.page.waitForFunction(f, null, { timeout: ms }).then(() => true, () => false); await A.page.evaluate(() => UI.show('friends')); await A.page.click('text=Make a room'); await until(A, () => Net.S && Net.room.net.upCount() > 0); const code = await A.page.evaluate(() => Net.code); await B.page.evaluate(c => Net.enter(c), code);
+      ok(await until(A, () => Net.people().map(p => p.name + p.t).sort().join() === 'Ann0,Bob1'), 'a friend joins with the code and gets the other side'); await A.page.evaluate(() => { Net.option('n', 2); Net.option('length', 'short'); }); await A.page.waitForTimeout(300); await A.page.click('.cta .go'); ok(await until(A, () => game.state === 'fight') && await until(B, () => game.state === 'fight'), 'both take off'); for (const o of two) await o.page.evaluate(() => { game.autofly(0.7); }); await A.page.waitForTimeout(6000);
+      const see = o => o.page.evaluate(() => ({ ms: Net.ms(), p: game.world.planes.map(p => [...p.pos.toArray(), ...p.vel.toArray()]) })), [a, b] = await Promise.all([see(A), see(B)]), off = a.p.map((p, i) => Math.hypot(...[0, 1, 2].map(k => p[k] + p[k + 3] * (b.ms - a.ms) / 1000 - b.p[i][k]))); ok(a.p.length === 4 && b.p.length === 4 && Math.max(...off) < 60, `both see all four jets in the same places (at most ${Math.round(Math.max(...off))} m apart)`, off);
+      await B.page.evaluate(() => { game.me.safeT = 0; game.world.kill(game.me, 'gun', game.world.planes.find(p => p.name === 'Ann'), { helped: [], whole: false }); }); ok(await until(A, () => Net.S.sc[0] >= 1, 10000) && await until(B, () => Net.S.sc[0] >= 1, 10000), 'a kill counts on both'); ok(await until(B, () => game.me.alive, 15000), 'and you come back');
+      await A.page.context().close(); ok(await until(B, () => Net.host && game.state === 'fight' && Net.S.crew.every(c => c.id !== null ? c.n === 'Bob' : true), 40000), 'when the host leaves, the fight goes on without them'); ok(!A.errors.length && !B.errors.length, 'no page errors', [...A.errors, ...B.errors].slice(0, 4)); await B.page.context().close(); await relays.close();
+    }
   }
 } finally { await browser.close(); await closeServer(); }
 console.log(`\n${count - fails}/${count} passed (screenshots in ${SHOTS})`);

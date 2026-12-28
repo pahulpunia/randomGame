@@ -1,5 +1,6 @@
-/* Everything you hear except the radio. Your own jet is four loops (roar, afterburner, turbine whine, air) mixed by throttle, speed and G;
-   the nearest other jets are the same loops from outside, with distance and Doppler. Lock and warning tones are made here on the spot.
+/* Everything you hear except the radio. Your own jet is five loops of real jets (roar, afterburner, turbine whine, air, and the cabin from the
+   seat) mixed by throttle, speed and G; the nearest other jets are loops too, with distance and Doppler, and one that comes close past is a
+   recorded flyby, started so that its loudest moment is the closest one. The seeker's tone is made here on the spot.
    Nothing starts until the first click or key: browsers don't allow it. */
 'use strict';
 const Sound = window.Sound = {
@@ -11,15 +12,15 @@ const Sound = window.Sound = {
     this.main = g(1, lim); this.duck = g(1, this.main); this.sfx = g(1, this.duck); this.world = g(1, this.sfx); this.ui_ = g(1, this.main); this.voice = g(1, this.main); this.mus = g(1, this.main); this.musLP = c.createBiquadFilter(); this.musLP.type = 'lowpass'; this.musLP.frequency.value = 20000; this.musLP.connect(this.mus); this.gS = g(0, this.musLP);
     this.levels(); this.load();
   },
-  // the short ones first, then the music
+  // the short ones first, then the air base behind the menu
   async get(name, rate) { const r = await fetch(asset('sfx/' + name + '.mp3')), a = await r.arrayBuffer(), C = rate ? new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, rate) : this.ctx; return new Promise((ok, no) => { const p = C.decodeAudioData(a, ok, no); if (p && p.catch) p.catch(no); }); },
   async load() {
     try {
-      await Promise.all(Object.keys(SOUNDS).filter(n => n !== 'menu').map(async n => { const b = await this.get(n), d = b.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.012) i++; b.skip = SOUNDS[n].loop ? 0 : Math.max(0, i / b.sampleRate - 0.001); this.buf[n] = b; })); this.on = true;
-      if (!SOUNDS.menu) return; const n = this.ctx.createBufferSource(); n.buffer = await this.get('menu', Input.touch ? 24000 : 0); n.loop = true; n.loopStart = 0.06; n.loopEnd = 0.06 + SOUNDS.menu.loop; n.connect(this.gS); n.start(0, 0.06); this.playing = true;
+      await Promise.all(Object.keys(SOUNDS).filter(n => n !== 'base').map(async n => { const b = await this.get(n), d = b.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.012) i++; b.skip = SOUNDS[n].loop ? 0 : Math.max(0, i / b.sampleRate - 0.001); this.buf[n] = b; })); this.on = true;
+      this.buf.base = await this.get('base'); this.loop('base', this.gS); this.playing = true;
     } catch (e) { console.warn('sound: ' + (e && e.message || e)); }
   },
-  levels() { if (!this.ctx) return; const t = this.ctx.currentTime, m = settings.muted ? 0 : 1, set = (n, v) => n.gain.setTargetAtTime(v * m, t, 0.05); set(this.sfx, Math.pow(settings.volume, 1.4)); set(this.ui_, Math.pow(settings.volume, 1.4) * 0.5); set(this.voice, Math.pow(settings.voice, 1.4) * 0.85); set(this.mus, Math.pow(settings.music, 1.5) * 1.5); },
+  levels() { if (!this.ctx) return; const t = this.ctx.currentTime, m = settings.muted ? 0 : 1, set = (n, v) => n.gain.setTargetAtTime(v * m, t, 0.05); set(this.sfx, Math.pow(settings.volume, 1.4)); set(this.ui_, Math.pow(settings.volume, 1.4) * 0.5); set(this.voice, Math.pow(settings.voice, 1.4) * 0.85); set(this.mus, Math.pow(settings.volume, 1.4)); },
 
   // ---- one sound, once. at: where in the world (nothing = right here) ----
   play(name, vol = 1, o = {}) {
@@ -39,7 +40,7 @@ const Sound = window.Sound = {
   stop(slow = 0.1) { if (!this.own) return; const t = this.ctx.currentTime, kill = (g, ns) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, slow / 3); for (const n of ns) try { n.stop(t + slow * 2 + 0.1); } catch (e) {} }; for (const k in this.own.g) kill(this.own.g[k], [this.own.n[k]]); for (const j of this.jets) kill(j.g, [j.n]); for (const v of this.guns.values()) kill(v.g, [v.n]); this.guns.clear(); kill(this.tone.g, [this.tone.o, this.tone.m]); this.own = null; this.jets = []; },
   build() {
     if (!this.on || this.own) return; const c = this.ctx, gain = (to, v = 0) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; }, lp = (to, f) => { const n = c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.connect(to); return n; }; const body = lp(this.world, 6000), O = this.own = { body, g: {}, n: {}, f: {} };
-    for (const k of ['jet', 'burner', 'whine', 'wind']) { O.g[k] = gain(k === 'wind' || k === 'whine' ? this.world : body); O.f[k] = lp(O.g[k], 9000); O.n[k] = this.loop(k, O.f[k]); }
+    for (const k of ['jet', 'burner', 'whine', 'wind', 'cabin']) { O.g[k] = gain(k === 'jet' || k === 'burner' ? body : this.world); O.f[k] = lp(O.g[k], 9000); O.n[k] = this.loop(k, O.f[k]); }
     for (let i = 0; i < (Input.touch ? 3 : 5); i++) { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), g = gain(p), f = lp(g, 3000); p.connect(this.world); this.jets.push({ g, f, p, n: this.loop('burner', f, 0.9 + i * 0.05), of: null }); }
     // the seeker: a growl that climbs to a clear tone
     const g = gain(this.world), f = lp(g, 1500), o = c.createOscillator(), am = c.createGain(), m = c.createOscillator(), mg = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 320; am.gain.value = 0.5; m.type = 'square'; m.frequency.value = 27; mg.gain.value = 0.5; m.connect(mg); mg.connect(am.gain); o.connect(am); am.connect(f); o.start(); m.start(); this.tone = { g, o, m, mg, am, f };
@@ -61,16 +62,18 @@ const Sound = window.Sound = {
   // ---- every frame ----
   frame(G, dt) {
     const c = this.ctx; if (!this.on || !c) return; const t = c.currentTime, me = G.me, w = G.world, fight = G.state === 'fight' && !!me && !!w; if (fight && !this.own) this.build(); const set = (p, v, k = 0.06) => p.setTargetAtTime(v, t, k);
-    // music belongs to the menu: in the air there is only the fight
-    if (this.playing) set(this.gS.gain, G.state === 'menu' || G.state === 'boot' ? 1 : 0, 0.6);
+    // behind the menu: a flight line some way off, and now and then a voice on the radio
+    const home = G.state === 'menu' || G.state === 'boot'; if (this.playing) set(this.gS.gain, home ? 0.75 : 0, 0.6); if (home && this.playing && !document.hidden) { this.chatT = (this.chatT === undefined ? 5 : this.chatT) - dt; if (this.chatT <= 0) { this.chatT = 26 + Math.random() * 22; this.chat = this.play('chat', 0.16, { bus: this.mus, vary: 0 }); } } else if (this.chat) { try { this.chat.stop(); } catch (e) {} this.chat = null; this.chatT = 8; }
     if (!this.own) return; const O = this.own, live = fight && me.alive && !G.spectating, cock = live && Cam.view === 2, G_ = live ? me.gs : 0, pw = live ? me.pow : 0, ab = live ? me.abk : 0, v = live ? clamp(me.V / 330, 0, 1.5) : 0, air = live ? clamp(airAt(me.pos.y), 0.25, 1) : 1;
-    set(O.body.frequency, cock ? 750 : 5200 + 6000 * ab, 0.15); set(O.g.jet.gain, live ? (0.20 + 0.32 * pw) * (cock ? 1.1 : 1) : 0, 0.12); set(O.n.jet.playbackRate, 0.72 + 0.34 * pw + 0.08 * ab, 0.15); set(O.f.jet.frequency, 500 + 5200 * pw * pw, 0.12); set(O.g.burner.gain, live ? ab * 0.62 : 0, 0.10); set(O.n.burner.playbackRate, 0.88 + 0.16 * ab, 0.2); set(O.f.burner.frequency, 1500 + 7500 * ab, 0.12); set(O.g.whine.gain, live ? (0.03 + 0.055 * pw) * (cock ? 2.4 : 1) : 0, 0.15); set(O.n.whine.playbackRate, 0.60 + 0.42 * pw + 0.05 * ab, 0.3);
+    set(O.body.frequency, cock ? 520 : 7000 + 6000 * ab, 0.15); set(O.g.cabin.gain, cock ? 0.34 + 0.22 * pw : 0, 0.12); set(O.n.cabin.playbackRate, 0.86 + 0.16 * pw + 0.06 * ab, 0.3); set(O.f.cabin.frequency, 5000, 0.1); set(O.g.jet.gain, live ? (0.42 + 0.40 * pw) * (cock ? 0.8 : 1) : 0, 0.12); set(O.n.jet.playbackRate, 0.80 + 0.28 * pw + 0.08 * ab, 0.15); set(O.f.jet.frequency, 1500 + 7500 * pw * pw, 0.12); set(O.g.burner.gain, live ? ab * 0.80 : 0, 0.10); set(O.n.burner.playbackRate, 0.88 + 0.16 * ab, 0.2); set(O.f.burner.frequency, 1500 + 7500 * ab, 0.12); set(O.g.whine.gain, live ? (0.10 + 0.10 * pw) * (cock ? 1.1 : 1) : 0, 0.15); set(O.n.whine.playbackRate, 0.78 + 0.34 * pw + 0.05 * ab, 0.3);
     set(O.g.wind.gain, live ? (0.07 + 0.42 * v * v + 0.040 * Math.max(0, G_ - 2) + (me.buf || 0) * 0.5 + me.brk * 0.22) * (0.45 + 0.55 * air) * (cock ? 0.75 : 0.6) : G.spectating ? 0.06 : 0, 0.10); set(O.n.wind.playbackRate, 0.75 + 0.45 * v + 0.02 * G_, 0.15); set(O.f.wind.frequency, 1300 + 5200 * v + 260 * G_, 0.12);
     // the nearest other jets
     if (w) {
       const L = []; for (const q of w.planes) { if (q === me && live || !q.alive || q.gone) continue; const d = q.pos.distanceTo(camera.position); if (d < 2600) L.push([d, q]); } L.sort((a, b) => a[0] - b[0]); const near = L.slice(0, this.jets.length); for (const j of this.jets) if (j.of && !near.some(n => n[1] === j.of)) j.of = null;
       for (const [d, q] of near) { let j = this.jets.find(j => j.of === q); if (!j) { j = this.jets.find(j => !j.of); if (!j) continue; j.of = q; j.g.gain.setValueAtTime(0, t); } _a.copy(q.pos).sub(camera.position).multiplyScalar(1 / Math.max(1, d)); const vr = clamp(q.vel.dot(_a) - (live ? me.vel.dot(_a) : 0), -300, 300); const loud = (0.35 + 0.65 * q.pow + 0.5 * q.abk) * Math.min(1, 55 / Math.max(20, d)) ** 0.95; set(j.g.gain, loud * 0.85, 0.06); set(j.n.playbackRate, clamp(340 / (340 + vr), 0.55, 1.9) * (0.86 + 0.14 * q.abk), 0.05); set(j.f.frequency, 700 + 9000 * Math.exp(-d / 330) * (0.6 + 0.4 * q.abk), 0.08); if (j.p.pan) set(j.p.pan, clamp(this.panOf(q.pos), -0.8, 0.8), 0.05); }
       for (const j of this.jets) if (!j.of) set(j.g.gain, 0, 0.1);
+      // one about to come past: a real flyby, its loudest moment when it is closest (and the sound has got here)
+      if (fight) for (const [d, q] of L) { if (d > 900 || t < (q.flyT || 0)) continue; _a.copy(q.pos).sub(camera.position); _b.copy(q.vel); if (live) _b.sub(me.vel); const v2 = _b.lengthSq(); if (v2 < 14400) continue; const k = -_a.dot(_b) / v2; if (k < 0.12 || k > 1.3) continue; const miss = _a.addScaledVector(_b, k).length(); if (miss > 190) continue; q.flyT = t + 7; this.flyby(k + miss / 340, clamp(85 / Math.max(45, miss), 0.4, 1.25) * (0.75 + 0.35 * q.abk), Math.sqrt(v2), this.panOf(q.pos)); break; }
       // cannons: your own up close, the nearest others from where they are
       const F = w.planes.filter(q => q.gunOn && q.alive && !q.gone && (q === me || q.pos.distanceTo(camera.position) < 1800)).sort((a, b) => (a === me ? -1 : a.pos.distanceTo(camera.position)) - (b === me ? -1 : b.pos.distanceTo(camera.position))).slice(0, 4);
       for (const q of F) { let u = this.guns.get(q); const d = q === me ? 0 : q.pos.distanceTo(camera.position); if (!u) { const k = { vulcan: ['gun1', 1], sting: ['gun1', 0.72], revolver: ['gun2', 1], twin: ['gun2', 0.9], coil: ['coil', 1] }[q.jet.gun], g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); f.type = 'lowpass'; g.gain.value = 0; f.connect(p); p.connect(g); g.connect(this.world); u = { g, f, p, n: this.loop(k[0], f, k[1]), coil: k[0] === 'coil' }; this.guns.set(q, u); } const vol = q === me ? 1 : 0.95 * Math.min(1, 70 / Math.max(25, d)) ** 0.9; set(u.g.gain, vol, 0.006); set(u.f.frequency, q === me ? (cock ? 2600 : 14000) : 500 + 9000 * Math.exp(-d / 420), 0.02); if (u.p.pan && q !== me) set(u.p.pan, this.panOf(q.pos), 0.05); u.vol = vol; }
@@ -80,7 +83,11 @@ const Sound = window.Sound = {
     }
     // the seeker and the warnings
     const T = this.tone, k = live && me.tgt && me.msl > 0 ? me.lockT : 0; set(T.g.gain, k > 0.02 ? (me.locked ? 0.055 : 0.018 + 0.03 * k) : 0, 0.03); set(T.o.frequency, me && me.locked ? 940 : 290 + 330 * k, 0.03); set(T.mg.gain, me && me.locked ? 0.06 : 0.5, 0.03); set(T.am.gain, me && me.locked ? 0.9 : 0.5, 0.03); set(T.f.frequency, me && me.locked ? 2300 : 1300, 0.03);
-    if (live) { const mw = G.warn; if (mw > 0) { this.wt = (this.wt || 0) - dt; if (this.wt <= 0) { this.wt = clamp(mw / 3200, 0.085, 0.55); this.beep(1560, 0.05, 0.10); } } else { this.wt = 0; let eyes = false; for (const q of w.planes) if (q.locked && q.tgt === me && q.alive) eyes = true; this.st = (this.st || 0) - dt; if (eyes && this.st <= 0) { this.st = 1.1; this.beep(760, 0.07, 0.05); this.beep(760, 0.07, 0.05, 0.12); } } }
+    if (live) { const mw = G.warn; if (mw > 0) { this.wt = (this.wt || 0) - dt; if (this.wt <= 0) { this.wt = clamp(mw / 3000, 0.095, 0.5); this.play('rwr', 0.34, { vary: 0 }); } } else { this.wt = 0; let eyes = false; for (const q of w.planes) if (q.locked && q.tgt === me && q.alive) eyes = true; this.st = (this.st || 0) - dt; if (eyes && this.st <= 0) { this.st = 1.1; this.beep(760, 0.07, 0.05); this.beep(760, 0.07, 0.05, 0.12); } } }
+  },
+  flyby(at, vol, speed, pan) {
+    const i = 1 + Math.floor(Math.random() * 4), n = 'fly' + i, b = this.buf[n]; if (!b) return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), rate = clamp(speed / 330, 0.95, 1.5), lead = SOUNDS[n].peak / rate, t = c.currentTime; s.buffer = b; s.playbackRate.value = rate;
+    s.connect(p); p.connect(g); g.connect(this.world); if (p.pan) { p.pan.setValueAtTime(pan, t); p.pan.linearRampToValueAtTime(-pan * 0.8, t + at + 1.2); } g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.max(0.05, at)); if (at > lead) s.start(t + at - lead); else s.start(t, (lead - at) * rate);
   },
   duckFor(s) { if (!this.ctx) return; const t = this.ctx.currentTime, g = this.duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.62, t, 0.05); g.setTargetAtTime(1, t + s, 0.18); }
 };

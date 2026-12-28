@@ -1,10 +1,11 @@
 {
   "title": "Furball",
-  "tagline": "Fighter-pilot slang for a dogfight with too many jets in it. Big 3D jet battles with wingmen who take orders, clouds you can hide in, and duels against eight enemy aces.",
-  "color": "#ff7a1f",
-  "ink": "#1d2226",
+  "tagline": "Fighter-pilot slang for a dogfight with too many jets in it. Big 3D jet battles with wingmen who take orders, duels against eight enemy aces, and rooms where up to twelve friends fly in one sky.",
+  "color": "#0f3a20",
+  "ink": "#8cfb8c",
   "tags": [
     "3D",
+    "multiplayer",
     "jets",
     "dogfight"
   ],
