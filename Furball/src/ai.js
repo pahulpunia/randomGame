@@ -19,10 +19,10 @@ class Pilot {
     this.aim = v3(0, 0, -1); this.old = v3(0, 0, -1); this.rate = v3(); this.err = v3(); this.errTo = v3(); p.pilot = this; this.fresh();
   }
   setSkill(s) {
-    this.skill = s; this.react = lerp(0.95, 0.2, s); this.miss = lerp(1.9, 0.2, Math.sqrt(s)) * DEG; this.gUse = lerp(0.7, 1, ss(0, 0.8, s)); this.eyes = lerp(0.16, 1.3, s); this.spray = lerp(1.7, 1, s); this.slack = lerp(0.34, 0.08, s); this.cone = lerp(1.1, 0.35, s) * DEG; this.jinkEvery = lerp(1.3, 0.45, s); this.jinkBy = lerp(0.35, 1.05, s); this.gunR = lerp(620, 1050, s); this.early = s > 0.55 ? 0.7 : 0;
+    this.skill = s; this.react = lerp(0.95, 0.2, s); this.miss = lerp(1.9, 0.2, Math.sqrt(s)) * DEG; this.gUse = lerp(0.7, 1, ss(0, 0.8, s)); this.eyes = lerp(0.16, 1.3, s); this.spray = lerp(1.7, 1, s); this.slack = lerp(0.34, 0.08, s); this.cone = lerp(1.1, 0.35, s) * DEG; this.jinkEvery = lerp(1.3, 0.45, s); this.jinkBy = lerp(0.35, 1.05, s); this.gunR = lerp(560, 860, s); this.early = s > 0.55 ? 0.7 : 0;
   }
   fresh() {
-    this.plan = 'join'; this.tick = this.r() * 0.12; this.threat = null; this.know = new Map(); this.seen = new Map(); this.mslAt = -9; this.mslTo = null; this.jinkT = 0; this.jink = v3(); this.shootT = 0; this.restT = 0; this.stale = 0; this.stuck = 0; this.errT = 0; this.flrAt = -9; this.lost = 0; this.vert = 0; this.busy = 0; this.passSide = 1; this.aim.copy(this.p.f); this.old.copy(this.p.f);
+    this.plan = 'join'; this.tick = this.r() * 0.12; this.threat = null; this.know = new Map(); this.seen = new Map(); this.mslAt = -9; this.mslTo = null; this.jinkT = 0; this.jink = v3(); this.shootT = 0; this.restT = 0; this.stale = 0; this.stuck = 0; this.errT = 0; this.flrAt = -9; this.lost = 0; this.vert = 0; this.busy = 0; this.passSide = 1; this.aimed = null; this.aimedT = 0; this.way = this.r() * TAU; this.aim.copy(this.p.f); this.old.copy(this.p.f);
   }
 
   // ---- deciding ----
@@ -36,6 +36,9 @@ class Pilot {
       let k = (this.know.get(q) || 0) + 0.12 * this.eyes * (back < 1.2 ? 1.6 : back < 2.2 ? 0.8 : 0.4) * (d < 900 ? 1.7 : 1) * (q.jet.heat < 0.7 ? 0.7 : 1); if (p.lastHit && now - p.lastHit.t < 1.2) k += 0.5; k = clamp(k, 0, 1.4); this.know.set(q, k);
       if (k < 1) continue; const bad = (1 - d / 2600) * (1 - on / 0.8) * (back > 1.2 ? 1.5 : 0.55) * (q.jet.drone ? 0.8 : 1); if (bad > worst) { worst = bad; this.threat = q; this.threatD = d; this.threatOn = on; this.threatBack = back; }
     }
+    // a gun pointing my way, near enough to reach me. A person's is noticed from further off, as they are the better shots
+    let by = null, bd = 1e9; for (const q of w.planes) { if (!q.alive || q.gone || q.team === p.team) continue; const d = q.pos.distanceTo(p.pos); if (d < (q.human ? 2700 : 1500) && d < bd && offNose(q, p) < (q.gunOn ? 0.16 : 0.09) + 14 / d) { by = q; bd = d; } }
+    if (by) this.aimedT = Math.min(1.5, this.aimedT + 0.12 * (by.gunOn ? 2.4 : 1)); else this.aimedT = Math.max(0, this.aimedT - 0.07); if (by) { this.aimed = by; this.aimedD = bd; } else if (!this.aimedT) this.aimed = null;
     // a missile on its way: noticed after a moment
     this.inbound = null; let soon = 99;
     for (const m of w.missiles) { if (m.tgt !== p || m.lost) continue; if (!this.seen.has(m)) this.seen.set(m, now + this.react * lerp(0.6, 1.6, this.r())); if (now < this.seen.get(m)) continue; const tg = (m.d || 2000) / Math.max(80, m.close || 300); if (tg < soon) { soon = tg; this.inbound = m; } }
@@ -88,6 +91,11 @@ class Pilot {
     else if (this.plan === 'attack' && p.tgt && p.tgt.alive) quick = this.attack(dir, dt);
     else if (this.lead && this.lead.alive) this.form(dir);
     else { _p2.set(w.cx - p.pos.x, 0, w.cz - p.pos.z); dir.copy(p.vh).setY(0); if (_p2.length() > w.R * 0.35) dir.lerp(_p2.normalize(), 0.5); dir.normalize(); dir.y = clamp((2200 - p.pos.y) / 4000, -0.3, 0.3); goSpeed(p, J.vc * 1.25, false); }
+    // never a straight line for somebody's gun: weave across its sight, wider the better the pilot
+    if (this.aimed && this.aimed.alive && this.aimedT > this.react * 0.7 && this.plan !== 'evade' && this.aimedD > 260 && !(c.gun && this.aimedD < 700)) {
+      const q = this.aimed; this.way += dt * lerp(1.5, 2.5, this.skill) * (1 + 0.35 * Math.sin(w.t * 0.9 + p.id * 2.1)); dir.normalize(); _p3.copy(p.pos).sub(q.pos).normalize(); _p4.copy(_p3).cross(YUP).normalize(); _p5.copy(_p4).cross(_p3); const k = lerp(0.2, 0.55, ss(0.1, 0.8, this.skill)) * ss(260, 520, this.aimedD) * (q.gunOn ? 1.25 : 1);
+      dir.addScaledVector(_p4, Math.cos(this.way) * k).addScaledVector(_p5, Math.sin(this.way) * k * 0.75); c.glim = Math.max(c.glim, 7.5); quick = true;
+    }
     dir.normalize(); this.guard(dir);
     // the aim glides; its own turning is passed on so that steer() doesn't lag behind a moving target
     this.aim.lerp(dir, 1 - Math.exp(-dt / (quick ? this.slack * 0.6 : this.slack))).normalize();

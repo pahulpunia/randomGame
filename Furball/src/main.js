@@ -2,14 +2,16 @@
    picture smooth by drawing at a lower resolution when the computer can't keep up. Game is also what the tests hold on to (window.game). */
 'use strict';
 // far jets are drawn larger than they are: a screen shows much less than an eye would see
-const bigger = d => d < 90 ? 1 : 1 + 1.25 * (1 - Math.exp((90 - d) / 560));
+const bigger = d => d < 90 ? 1 : 1 + 0.95 * (1 - Math.exp((90 - d) / 620));
 const Game = {
   state: 'boot', world: null, battle: null, me: null, views: new Map(), acc: 0, time: 0, slow: 1, showHud: false, outside: false, warn: 0, spectating: false, scene3d: null, fps: 60, manual: /[?&]manual\b/.test(location.search), I: null,
   async boot() {
     const hold = window.GameShell && GameShell.hold ? GameShell.hold() : () => {}; try {
       Hud.init(); Input.init(canvas); UI.init(); Sound.init(); Gfx.onQuality = Q => { Shade.size(Q.shadow); FX.level = Q.puffs; }; Gfx.setQuality(this.pickQuality()); addEventListener('resize', () => { Gfx.resize(); Hud.size(); }); await Promise.all([FX.load(), document.fonts ? Promise.all([document.fonts.load('800 40px "Big Shoulders Stencil"'), document.fonts.load('700 16px B612'), document.fonts.load('400 16px B612')]).catch(() => {}) : 0]);
       await this.title(); this.state = 'menu'; UI.show('title'); } finally { hold(); }
-    Cloud.load();
+    Cloud.load(); { const j = NetRoom.joinLink(); if (j) Net.enter(j.code); }
+    // online the fight goes on while another tab is in front: a worker's clock isn't slowed down in the background
+    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' }))); let was = performance.now(); w.onmessage = () => { const now = performance.now(), dt = clamp((now - was) / 1000, 0, 0.1); was = now; if (document.hidden && Net.live && this.state === 'fight' && !this.manual) { this.silent = true; try { this.tick(dt); } finally { this.silent = false; } } }; } catch (e) {}
     Input.onUnlock = () => { if (this.state === 'fight' && !this.battle.over) this.pause(true); }; if (!this.manual) requestAnimationFrame(t => this.loop(t)); document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight') this.pause(true); });
   },
   pickQuality() { const q = settings.quality; this.auto = q === 'auto'; if (QUALITY[q]) return q; if (/[?&]q=(\w+)/.test(location.search) && QUALITY[RegExp.$1]) return RegExp.$1; const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; let gl = ''; try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); gl = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch (e) {} if (/swiftshader|llvmpipe|software/i.test(gl)) return 'low'; if (COARSE) return m >= 6 && c >= 8 ? 'medium' : 'low'; if (/RTX|RX [5-9]\d{3}|Arc|M[1-9] (Pro|Max|Ultra)/i.test(gl)) return 'high'; if (/Intel|UHD|Iris|Mali|Adreno/i.test(gl)) return 'medium'; return 'high'; },
@@ -18,7 +20,7 @@ const Game = {
   // ---- getting a place ready: land, light, clouds ----
   async place(o, tell = () => {}) { const sun = sunFor(o.time); await loadLand(o.map, sun, Gfx.q.fine, tell); const kind = MAPS[o.map].kind; Gfx.setLight(o.time, { haze: kind === 2 ? 1.15 : kind === 1 ? 0.85 : 1, bounce: kind === 2 ? [0.30, 0.18, 0.11] : kind === 1 ? [0.20, 0.21, 0.23] : [0.08, 0.10, 0.07], expo: { noon: 1.28, morning: 1.18, dawn: 1.1, dusk: 1.08 }[o.time] || 1.15 }); Clouds.lay(o.sky, o.cloudSeed || 1); this.here = o; Land3D.uni.uSnow.value = kind === 1 ? 1050 : 9999; },
   async addView(p) { const M = await Models.get(p.jet.id), v = new PlaneView(M, p.paint || 'alley', p.no || 7); v.fx = new PlaneFx(v); p.view = v; this.views.set(p, v); return v; },
-  wipe() { for (const v of this.views.values()) { v.fx.dispose(); v.dispose(); } this.views.clear(); FX.clear(); this.world = null; this.battle = null; this.me = null; this.showHud = false; this.slow = 1; this.robot = null; this.endAt = 0; this.spectating = false; this.hero = null; },
+  wipe() { Net.live = false; for (const v of this.views.values()) { v.fx.dispose(); v.dispose(); } this.views.clear(); FX.clear(); this.world = null; this.battle = null; this.me = null; this.showHud = false; this.slow = 1; this.robot = null; this.endAt = 0; this.spectating = false; this.hero = null; },
 
   // ---- the title: your own jet and two friends over the sea of cloud ----
   async title(o) {
@@ -38,12 +40,17 @@ const Game = {
   // ---- a fight ----
   async begin(o) {
     this.state = 'loading'; this.showHud = false; Hud.hide(); UI.loading(o); this.last = o; await new Promise(r => setTimeout(r, 60)); this.wipe(); this.scene3d = null; camera.clearViewOffset(); const tell = async k => { UI.progress(k * 0.7); await new Promise(r => setTimeout(r, 0)); };
-    o.cloudSeed = o.cloudSeed || 1 + Math.floor(Math.random() * 40); await this.place(o, tell); const B = this.battle = new Battle(o); B.onMe = (p, first) => { Cam.reset(p); this.spectating = false; if (!first) UI.dead(null); }; const w = this.world = B.build(); this.me = B.me; let i = 0; for (const p of w.planes) { await this.addView(p); UI.progress(0.7 + 0.3 * ++i / w.planes.length); await new Promise(r => setTimeout(r, 0)); }
-    Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); Sound.begin(o); this.state = 'fight'; UI.show(null); Input.on = true; Input.drop(); Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
+    o.cloudSeed = o.cloudSeed || 1 + Math.floor(Math.random() * 40); await this.place(o, tell); const B = this.battle = o.mode === 'net' ? new NetBattle(o) : new Battle(o); B.onMe = (p, first) => { Cam.reset(p); this.spectating = false; if (!first) UI.dead(null); }; const w = this.world = B.build(); this.me = B.me; let i = 0; for (const p of w.planes) { await this.addView(p); UI.progress(0.7 + 0.3 * ++i / w.planes.length); await new Promise(r => setTimeout(r, 0)); }
+    Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); Sound.begin(o); this.state = 'fight'; Net.live = o.mode === 'net'; if (Net.live) B.sync(Net.S); UI.show(null); Input.on = true; Input.drop(); Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
   },
-  pause(on) { if (on && this.state === 'fight') { this.state = 'paused'; Input.on = false; Input.drop(); Input.unlock(); UI.show('pause'); Sound.hush(true); } else if (!on && this.state === 'paused') { this.state = 'fight'; UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); Sound.hush(false); } },
-  async leave() { this.state = 'loading'; Input.on = false; Input.unlock(); UI.loading(null); Sound.end(); Radio.stop(); await new Promise(r => setTimeout(r, 40)); await this.title(); this.state = 'menu'; UI.show('title'); },
+  pause(on) { if (Net.live) { // the others fly on
+      if (this.state !== 'fight') return; if (on) { Input.on = false; Input.drop(); Input.unlock(); if (!this.battle.over) this.autofly(0.45); UI.show('pause'); } else { this.hands(); UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); } return; }
+    if (on && this.state === 'fight') { this.state = 'paused'; Input.on = false; Input.drop(); Input.unlock(); UI.show('pause'); Sound.hush(true); } else if (!on && this.state === 'paused') { this.state = 'fight'; UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); Sound.hush(false); } },
+  async leave(to = 'title') { if (to !== 'room') Net.quit(); this.showHud = false; Hud.hide(); this.state = 'loading'; Input.on = false; Input.unlock(); UI.loading(null); Sound.end(); Radio.stop(); await new Promise(r => setTimeout(r, 40)); await this.title(); this.state = 'menu'; UI.show(to === 'room' && Net.room ? 'room' : 'title'); },
 
+  hands() { if (this.robot && this.me) { this.me.pilot = null; Cam.aim.copy(this.me.f); } this.robot = null; },
+  // online: a different jet is yours now
+  take(p) { this.robot = null; this.me = p; this.spectating = false; UI.dead(null); Cam.reset(p); p.tgt = nextTarget(p, this.world, p.f); },
   autofly(skill = 0.8, o = {}) { const P = new Pilot(this.me, this.world, skill, { style: 'angles', nerve: 0.8, seed: 3, ...o }); this.robot = P; return P; },
   // what happened in the last step: tell the effects, the HUD, the sound and the radio
   events() {
@@ -51,12 +58,13 @@ const Game = {
       B.event(e); Sound.event(e, this); Radio.event(e, this);
       switch (e.t) {
         case 'hit': if (e.how === 'gun') FX.hit(e.pos, e.p.vel); if (e.p === me) { Hud.hurt(e.by ? e.by.pos : e.pos); Cam.shake = Math.min(1.2, Cam.shake + (e.how === 'missile' ? 1 : 0.28)); Gfx.eyes.hurt = Math.min(1, Gfx.eyes.hurt + e.dmg / 60); Input.rumble(0.8, 0.5, 120); } if (e.by === me) { Hud.hitT = 0.22; Hud.hitKill = false; } break;
+        case 'claim': FX.hit(e.pos, e.p.vel); if (e.by === me) { Hud.hitT = 0.22; Hud.hitKill = false; } break;
         case 'launch': { const at = _p1.copy(e.m.pos); FX.flash(at, 7, [60, 36, 18], 0.12, e.p.vel); for (let i = 0; i < 4; i++) FX.puff({ x: at.x, y: at.y, z: at.z, vx: e.p.vel.x * 0.75, vy: e.p.vel.y * 0.75, vz: e.p.vel.z * 0.75, drag: 1.2, r: 1.2, grow: 4, life: 1, kind: 2, c: 0.9, a: 0.6 }); e.m.trail = FX.trail('msl'); if (e.p === me) { Cam.shake = Math.max(Cam.shake, 0.4); Input.rumble(0.3, 0.8, 160); } break; }
         case 'mslEnd': if (e.m.trail) e.m.trail.on = false; break;
         case 'boom': FX.boom(e.pos, e.vel, e.size); this.thump(e.pos, 1); break;
         case 'splash': if (e.pos.distanceToSquared(camera.position) < 2.2e6) FX.ground(e.pos, e.water, 0.8); break;
         case 'kill': Hud.kill(e, me); if (e.burst || e.how === 'ground') { FX.wreck(e.pos, e.vel, clamp(e.p.jet.len / 15, 0.6, 1.3)); this.thump(e.pos, 1.6); } else FX.boom(e.pos, e.vel, 0.7); if (!e.p.jet.drone && e.how !== 'ground' && e.how !== 'bump' && Math.random() < 0.7) FX.chute(e.pos, e.vel);
-          if (e.by === me) { Hud.hitKill = true; Hud.hitT = 0.5; const solo = !e.helped.length; Hud.pop('Splash ' + e.p.name, e.how === 'ground' ? 'Flew into the ground trying to shake you' : e.how === 'missile' ? 'Missile kill' : 'Gun kill', HC.cat); this.bump('kills'); } else if (e.helped.includes(me)) Hud.pop('Assist', e.p.name + ' went down', HC.friend);
+          if (e.by === me) { Hud.hitKill = true; Hud.hitT = 0.5; const solo = !e.helped.length; Hud.pop('Splash ' + e.p.name, e.how === 'ground' ? 'Flew into the ground trying to shake you' : e.how === 'missile' ? 'Missile kill' : 'Gun kill', HC.white); this.bump('kills'); } else if (e.helped.includes(me)) Hud.pop('Assist', e.p.name + ' went down', HC.friend);
           if (e.p === me) { this.spectating = true; Cam.orbit = Math.atan2(camera.position.x - e.pos.x, camera.position.z - e.pos.z); Cam.dead = 0; this.grave = e.pos.clone(); this.killer = e.by; UI.dead(e); Gfx.eyes.hurt = 1; } break;
         case 'crash': FX.wreck(e.pos, v3(0, 30, 0), 1); FX.ground(e.pos, groundAt(e.pos.x, e.pos.z) < 0.01, 3.2); this.thump(e.pos, 1.4); break; case 'burst': FX.wreck(e.pos, e.vel, 1); this.thump(e.pos, 1.2); break;
         case 'fooled': if (e.q === me) Hud.note('Flares worked', HC.good, 1.6); break;
@@ -65,12 +73,12 @@ const Game = {
   },
   thump(p, k) { const d = p.distanceTo(camera.position); if (d < 700) Cam.shake = Math.min(1.5, Cam.shake + k * (1 - d / 700) * 0.8); },
   bump(k, n = 1) { const s = store.get('stats', {}); s[k] = (s[k] || 0) + n; store.set('stats', s); },
-  finish(winner) { this.slow = 0.3; this.endAt = 3.4; if (this.battle.mode === 'duel') { const d = store.get('aces', {}); if (winner === 0) { d[this.battle.ace.id] = (d[this.battle.ace.id] || 0) + 1; store.set('aces', d); } } else this.bump(winner === 0 ? 'wins' : 'losses'); this.bump('fights'); },
+  finish(winner) { this.slow = Net.live ? 0.6 : 0.3; this.endAt = 3.4; if (this.battle.mode === 'duel') { const d = store.get('aces', {}); if (winner === 0) { d[this.battle.ace.id] = (d[this.battle.ace.id] || 0) + 1; store.set('aces', d); } } else this.bump(winner === this.me.team ? 'wins' : 'losses'); this.bump('fights'); },
 
   tick(dt) {
     this.time += dt; const w = this.world; if (this.state === 'fight' || this.state === 'paused' && false) {
       const I = this.I = this.auto_ ? this.auto_() : Input.read(), me = this.me, B = this.battle; for (const t of I.taps) this.tap(t); Hints.step(this, I, dt); const ok = me.alive && !this.spectating; if (ok) { if (this.robot && me.pilot) { Cam.aim.copy(this.robot.aim); Cam.lookK = 0; } else Cam.hands(I, me, dt, me.tgt && me.tgt.alive); } if (this.endAt) { this.endAt -= dt; if (this.endAt <= 0) { this.endAt = 0; this.done(); return; } }
-      this.acc = Math.min(this.acc + dt * this.slow, STEP * 6); while (this.acc >= STEP) { this.acc -= STEP; if (me.alive && !me.pilot) { Cam.fly(me, I, STEP, w); if (this.wantFlare) { me.ctl.flr = true; } else me.ctl.flr = false; me.ctl.msl = !!this.wantMsl; if (window.Net && Net.live) Net.mine(me); } B.step(STEP); w.step(STEP); this.wantFlare = false; this.wantMsl = false; this.events(); if (this.state !== 'fight') return; }
+      this.acc = Math.min(this.acc + dt * this.slow, STEP * 6); while (this.acc >= STEP) { this.acc -= STEP; if (me.alive && !me.pilot) { Cam.fly(me, I, STEP, w); if (this.wantFlare) { me.ctl.flr = true; } else me.ctl.flr = false; me.ctl.msl = !!this.wantMsl; } B.step(STEP); w.step(STEP); this.wantFlare = false; this.wantMsl = false; this.events(); if (this.state !== 'fight') return; } if (Net.live) Net.frame(dt);
       if (ok && (!me.tgt || !me.tgt.alive)) { me.tgt = nextTarget(me, w, Cam.f); me.lockT = 0; } const R = Math.hypot(me.pos.x - w.cx, me.pos.z - w.cz); this.outside = R > w.R * 0.94; if (R > w.R * 1.12 && me.alive) { Cam.aim.lerp(_p1.set(w.cx - me.pos.x, 0, w.cz - me.pos.z).normalize(), 1 - Math.exp(-2.5 * dt)).normalize(); }
       // clouds between you and them hide them from your eyes and your HUD
       if ((this.eyeN = (this.eyeN || 0) + 1) % 6 === 0) for (const p of w.planes) if (p !== me && p.alive) p.hidden = p.pos.distanceTo(me.pos) < 350 ? 0 : damp(p.hidden || 0, Clouds.between(camera.position, p.pos), 8, 0.1);
@@ -93,7 +101,7 @@ const Game = {
     if (w) for (const m of w.missiles) { if (mi >= 418) break; _p1.copy(m.pos).addScaledVector(m.vel, x); _m4.lookAt(_p2.set(0, 0, 0), m.dir, YUP); _dq.setFromRotationMatrix(_m4); const k = 1.4 + ss(200, 1800, _p1.distanceTo(cam)) * 2; FX.mM.setMatrixAt(mi++, _m4.compose(_p1, _dq, _p2.setScalar(k))); if (m.trail && !still) m.trail.add(_p3.copy(_p1).addScaledVector(m.dir, -1.8).clone(), m.burn ? 1 : 0.28); } FX.mM.count = mi; FX.mM.visible = mi > 0; if (mi) FX.mM.instanceMatrix.needsUpdate = true;
     if (w && !still) { for (const f of w.flares) { if (!f.trail) f.trail = FX.trail('flare'); f.trail.add(f.pos.clone(), clamp(f.heat, 0, 1)); } this.flareTrails(w); }
     FX.update(still ? 0 : dt * (playing ? this.slow : 1), playing ? w : null, cam, p => p.team === 0 ? [34, 17, 5] : [9, 30, 8]);
-    const e = Gfx.eyes, rf = settings.reduceFlash; e.black = damp(e.black, me && me.alive && playing ? ss(0.25, 1, me.black) : 0, 8, dt); e.red = damp(e.red, me && playing ? me.red : 0, 6, dt); e.hurt = Math.max(0, e.hurt - dt * 1.6); e.flash = 0; e.blur = damp(e.blur, me && playing && me.alive && !rf && Cam.view !== 2 ? 0.05 * ss(230, 420, me.V) + 0.035 * me.abk : 0, 4, dt); const inC = me && playing ? Clouds.at(cam.x, cam.y, cam.z) : 0; this.inCloud = damp(this.inCloud || 0, inC, 5, dt);
+    const e = Gfx.eyes, rf = settings.reduceFlash; e.black = damp(e.black, me && me.alive && playing ? 0.8 * ss(0.4, 1.05, me.black) : 0, 8, dt); e.red = damp(e.red, me && playing ? me.red : 0, 6, dt); e.hurt = Math.max(0, e.hurt - dt * 1.6); e.flash = 0; e.blur = damp(e.blur, me && playing && me.alive && !rf && Cam.view !== 2 ? 0.05 * ss(230, 420, me.V) + 0.035 * me.abk : 0, 4, dt); const inC = me && playing ? Clouds.at(cam.x, cam.y, cam.z) : 0; this.inCloud = damp(this.inCloud || 0, inC, 5, dt);
     Sound.frame(this, dt); Radio.frame(dt); if (this.silent) return; const hv = me && playing && me.alive ? me.view : this.hero && this.scene3d ? this.hero.view : null; if (hv && Gfx.q.shadow) Shade.draw(hv); else Shade.on = false; Gfx.frame(dt); if (Hud.x) Hud.draw(this, dt);
   },
   flareTrails(w) { if (!this.fl) this.fl = new Set(); for (const f of w.flares) this.fl.add(f); for (const f of this.fl) if (f.t > 3.75) { if (f.trail) f.trail.on = false; this.fl.delete(f); } },

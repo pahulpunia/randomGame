@@ -11,11 +11,12 @@
    hp, len, span (m), msl (missiles carried), flr (flare bursts), gun (see GUNS). */
 'use strict';
 const GUNS = {
-  vulcan: { n: '20 mm cannon', rof: 58, v: 1050, dmg: 7.2, spread: 0.0032, ammo: 520, life: 1.55 },
-  revolver: { n: '27 mm cannon', rof: 32, v: 1080, dmg: 12.6, spread: 0.0026, ammo: 300, life: 1.6 },
-  twin: { n: 'twin 30 mm cannon', rof: 30, v: 940, dmg: 15, spread: 0.0042, ammo: 280, life: 1.6 },
-  coil: { n: 'coilgun', rof: 24, v: 1900, dmg: 15, spread: 0.0012, ammo: 260, life: 1.1, coil: true },
-  sting: { n: 'light cannon', rof: 40, v: 1050, dmg: 5.5, spread: 0.005, ammo: 400, life: 1.3 }
+  // v: speed out of the barrel, drag: how fast the air slows a shell down (share of its speed per metre), reach: as far as it is worth firing
+  vulcan: { n: '20 mm cannon', rof: 58, v: 1050, dmg: 7.6, spread: 0.0036, ammo: 520, life: 1.7, drag: 0.00062, reach: 1000 },
+  revolver: { n: '27 mm cannon', rof: 32, v: 1080, dmg: 13.2, spread: 0.003, ammo: 300, life: 1.75, drag: 0.00056, reach: 1050 },
+  twin: { n: 'twin 30 mm cannon', rof: 30, v: 940, dmg: 15.8, spread: 0.0046, ammo: 280, life: 1.8, drag: 0.0005, reach: 950 },
+  coil: { n: 'coilgun', rof: 24, v: 1900, dmg: 14.5, spread: 0.0018, ammo: 260, life: 1.1, coil: true, drag: 0.0005, reach: 1300 },
+  sting: { n: 'light cannon', rof: 40, v: 1050, dmg: 5.5, spread: 0.0055, ammo: 400, life: 1.5, drag: 0.0007, reach: 850 }
 };
 const JETS = {
   // ---- modern ----

@@ -63,7 +63,7 @@ function fly(p, dt) {
   // ---- the flight computer ----
   const hard = c.hard && p.black < 0.8, tired = p.black > 0.9 ? 5 : 99, gl = Math.min(hard ? J.gHard : J.gMax, c.glim, tired) , top = J.gMax * Qr * slim;
   const need = gl / top, aHi = need >= 1 ? (hard ? J.aHardR : J.aMaxR) : J.aMaxR * 2 / Math.PI * Math.asin(need);
-  const nl = 2.8 / top, aLo = -(nl >= 1 ? J.aMaxR * 0.5 : J.aMaxR * 2 / Math.PI * Math.asin(nl));
+  const nl = (p.human ? 3.9 : 2.8) / top, aLo = -(nl >= 1 ? J.aMaxR * 0.5 : J.aMaxR * 2 / Math.PI * Math.asin(nl));
   const au = Math.max(J.tvc ? 0.6 : 0, ss(38, 105, V * Math.sqrt(air))), cap = (hard ? 2 : 1.2) * au, ka = 5.6;
   let wx = clamp(c.wx, _om.x + ka * (aLo - al), _om.x + ka * (aHi - al)); wx = clamp(wx, -cap, cap);
   wx = lerp(_om.x - 1.5 * al, wx, au);                                    // too slow for the controls to bite: the nose falls through to where it is going
@@ -79,8 +79,8 @@ function fly(p, dt) {
   p.g = nz; p.gs = damp(p.gs, nz, 7, dt); p.buf = ss(0.72, 1.05, al / J.aMaxR) * Math.min(1, Qr);
   // ---- the pilot ----
   if (!J.drone) {
-    if (p.gs > 6.6) p.black += (p.gs - 6.6) ** 2 * 0.0175 * dt; else p.black -= (p.gs < 4 ? 0.42 : 0.16) * dt;
-    p.red += (p.gs < -1.8 ? (-1.8 - p.gs) * 0.35 : -0.6) * dt; p.black = clamp(p.black, 0, 1); p.red = clamp(p.red, 0, 1);
+    if (p.human) p.black += (p.gs > 8 ? (p.gs - 8) * 0.045 : p.gs < 5 ? -0.55 : -0.25) * dt; else if (p.gs > 6.6) p.black += (p.gs - 6.6) ** 2 * 0.0175 * dt; else p.black -= (p.gs < 4 ? 0.42 : 0.16) * dt;
+    p.red += (p.gs < -2.6 ? (-2.6 - p.gs) * 0.22 : -0.6) * dt; p.black = clamp(p.black, 0, 1); p.red = clamp(p.red, 0, 1);
   }
 }
 
@@ -106,15 +106,39 @@ function steer(p, dir, rate, gain = 1) {
   c.wx = wx; c.rud = clamp(ang * _d.x / hyp * 7.5, -1, 1) * (1 - ss(0.14, 0.4, ang));
   p.off = ang; return ang;
 }
+/* The same job for a person's hand, done the way a hand expects it: a small move is made with rudder and a little bank, the wings come back
+   level by themselves, and a point below the nose is reached by pushing. Only a big move down rolls the jet over. */
+const _su = v3(), _sr = v3(), _sv = v3();
+function steerHand(p, dir, rate) {
+  const c = p.ctl, V = p.V, vh = p.vh, L = p.lift, wrap = a => a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a;
+  _qi.copy(p.q).conjugate(); _d.copy(dir).applyQuaternion(_qi); const ang = Math.acos(clamp(-_d.z, -1, 1)), hyp = Math.hypot(_d.x, _d.y) || 1e-6;
+  // up and right as seen along the way it is going; flying straight up or down there is no such thing, so there it is what the wings say
+  _su.set(0, 1, 0).addScaledVector(vh, -vh.y); if (_su.lengthSq() < 1e-4) _su.copy(L); _su.normalize(); _su.lerp(L, ss(0.86, 0.97, Math.abs(vh.y))); if (_su.lengthSq() < 1e-3) _su.copy(L); _su.normalize(); _sr.copy(vh).cross(_su);
+  // where dir is from there, as angles, and the pull it takes to bring the flight path round to it
+  const cv = clamp(vh.dot(dir), -1, 1), av = Math.acos(cv); _sv.copy(dir).addScaledVector(vh, -cv); const el = _sv.length() || 1e-6, ex = av * _sv.dot(_sr) / el, ey = av * _sv.dot(_su) / el;
+  const k = V / G0 * (0.32 + 1.58 * ss(0.026, 0.28, av)), g = Math.min(1, p.jet.gMax / Math.max(0.1, k * av)); let nx = k * g * ex, ny = k * g * ey + Math.sqrt(Math.max(0, 1 - vh.y * vh.y));
+  if (rate) { _sv.copy(rate).cross(dir).multiplyScalar(V / G0); nx += _sv.dot(_sr); ny += _sv.dot(_su); }
+  const need = Math.atan2(nx, ny), now = Math.atan2(L.dot(_sr), L.dot(_su)), m = Math.hypot(nx, ny); let to = need;
+  // it would have to roll over for this: only when the move is a big one, or it is on its back already (the top of a loop)
+  p.push = false; if (Math.abs(need) > 1.72 && !(Math.abs(now) > 2 && Math.abs(wrap(need - now)) < 0.95) && av < (p.pushing ? 0.95 : 0.78)) { p.push = Math.abs(ex) < Math.abs(ey) * lerp(3, 0.85, ss(0.1, 0.32, av)) * (p.pushing ? 1.35 : 1); if (p.push) to = clamp(ex * 1.8, -0.45, 0.45); } p.pushing = p.push;
+  let re = to - now; if (Math.abs(re) > Math.PI && (Math.abs(now) > 2.1 || Math.abs(to) > 2.1)) re = wrap(re);
+  c.roll = clamp(re * 3.7 / p.jet.rollR, -1, 1) * (p.push ? 1 : ss(0.04, 0.4, m));
+  let wx = ang * _d.y / hyp * 3.7; if (rate) wx += rate.dot(p.r); if (wx < 0 && !p.push && ang > 0.12) wx = 0;
+  // a small correction is a gentle pull, a long way round is all it has
+  c.glim = c.hard ? 99 : lerp(6.6, p.jet.gMax, ss(0.08, 0.5, ang)); c.wx = wx; c.rud = clamp(ang * _d.x / hyp * 7.5, -1, 1) * (1 - ss(0.14, 0.4, ang)); p.off = ang; return ang;
+}
 // throttle, burner and brakes to get to a speed
 function goSpeed(p, want, burn = true) { const c = p.ctl, d = want - p.V; c.thr = clamp(0.62 + d * 0.03, 0, 1); c.ab = burn && d > 14; c.brk = d < -26 ? clamp((-d - 26) / 40, 0, 1) : 0; }
 
+// shells drop faster than they really would: guns are for close up
+const SHELL_G = G0 * 2.2;
 /* Where to point the gun so a shell fired now meets the target: solved as seen from the shooter. Fills out, returns the time of flight. */
 function leadDir(p, t, v0, out) {
-  let k = 0.5; const d0 = _h.copy(t.pos).sub(p.pos).length();
-  for (let i = 0; i < 5; i++) {
-    out.copy(t.pos).sub(p.pos).addScaledVector(t.vel, k).addScaledVector(p.vel, -k); const q = k * k / 2;
-    if (t.acc) out.addScaledVector(t.acc, q * 0.9); out.y += G0 * q; k = clamp(out.length() / v0, 0.02, 4);
+  const d0 = _h.copy(t.pos).sub(p.pos).length(), kd = GUNS[p.jet.gun].drag; let k = clamp(d0 / v0, 0.02, 4);
+  for (let i = 0; i < 7; i++) {
+    out.copy(t.pos).sub(p.pos).addScaledVector(t.vel, k); const q = k * k / 2; if (t.acc) out.addScaledVector(t.acc, q * 0.9); out.y += SHELL_G * q * 0.86;
+    // how fast it has to leave to be there after k seconds, slowed down by the air on the way
+    const l = out.length(), s0 = (Math.exp(Math.min(4, kd * l)) - 1) / (kd * k); out.multiplyScalar(s0 / l).sub(p.vel); k = clamp(k * Math.pow(out.length() / v0, 0.85), 0.02, 4);
   }
   out.normalize(); return d0 > 0 ? k : 0;
 }
@@ -130,7 +154,7 @@ class World {
   constructor(o = {}) {
     NEXT_ID = 1; this.t = 0; this.n = 0; this.planes = []; this.missiles = []; this.bullets = []; this.flares = []; this.ev = []; this.spare = [];
     this.ground = o.ground || (() => 0); this.cloudy = o.cloudy || null; this.rand = rng(o.seed || 7); this.R = o.radius || 16000; this.ceil = o.ceil || 9500; this.sun = o.sun || v3(0.3, 0.6, 0.3).normalize(); this.cx = o.cx || 0; this.cz = o.cz || 0;
-    this.auth = () => true;                                               // online: whether damage to this plane is ours to work out
+    this.net = false; this.auth = () => true;                             // online (net.js): whether what happens to this plane is ours to work out
   }
   add(p) { this.planes.push(p); return p; }
   remove(p) { const i = this.planes.indexOf(p); if (i >= 0) this.planes.splice(i, 1); for (const m of this.missiles) if (m.tgt === p) m.tgt = null; for (const q of this.planes) if (q.tgt === p) q.tgt = null; }
@@ -147,7 +171,7 @@ class World {
     this.t += dt; this.n++;
     for (const p of this.planes) {
       p.age += dt;
-      if (p.remote) { p.vh.copy(p.vel).normalize(); p.V = p.vel.length(); this.weapons(p, dt); continue; }
+      if (p.remote) { if (p.safeT > 0) p.safeT -= dt; if (!p.alive) { if (p.wreck) this.fall(p, dt); continue; } p.remote.step(dt, this); if (!p.gone) this.weapons(p, dt); continue; }
       if (!p.alive) { if (p.wreck) this.fall(p, dt); continue; }
       if (p.pilot) p.pilot.step(dt);
       fly(p, dt / 2); fly(p, dt / 2);
@@ -166,6 +190,7 @@ class World {
     const on = c.gun && p.ammo > 0 && p.alive; if (on !== p.gunOn) { p.gunOn = on; this.emit(on ? 'gunOn' : 'gunOff', { p }); }
     if (on) { p.gunAcc += dt * G.rof; p.gunHot = 2.2; while (p.gunAcc >= 1 && p.ammo > 0) { p.gunAcc--; p.ammo--; p.shots++; this.shoot(p, G); } }
     else { p.gunAcc = 0; p.gunHot -= dt; if (p.gunHot <= 0) p.ammo = Math.min(G.ammo, p.ammo + G.ammo * dt / 16); }
+    if (p.flrQ > 0) { p.flrN -= dt; if (p.flrN <= 0) { p.flrN = 0.11; p.flrQ--; this.dropFlare(p, p.flrQ % 2 ? 1 : -1); } }
     if (p.remote) return;
     // the seeker
     const t = p.tgt; if (t && (!t.alive || t.team === p.team)) { p.tgt = null; p.lockT = 0; }
@@ -178,27 +203,26 @@ class World {
     // flares: a burst is six of them
     p.flrCd -= dt; if (p.flr < p.jet.flr) { p.flrT += dt; if (p.flrT > 17) { p.flrT = 0; p.flr++; } }
     if (c.flr && p.flr > 0 && p.flrCd <= 0) { p.flr--; p.flrCd = 1.3; p.flrQ = 6; p.flrN = 0; this.emit('flares', { p }); }
-    if (p.flrQ > 0) { p.flrN -= dt; if (p.flrN <= 0) { p.flrN = 0.11; p.flrQ--; this.dropFlare(p, p.flrQ % 2 ? 1 : -1); } }
   }
   shoot(p, G) {
     const b = this.spare.pop() || { pos: v3(), old: v3(), vel: v3() }, r = this.rand; _a.copy(p.f);
     // a little help for people: shells bend towards the lead mark when it is nearly on it
-    if (p.assist && p.tgt && p.tgt.alive) { leadDir(p, p.tgt, G.v, _b); const o = Math.acos(clamp(_a.dot(_b), -1, 1)); if (o < p.assist) _a.lerp(_b, 0.62).normalize(); }
+    if (p.assist && p.tgt && p.tgt.alive) { const d = p.pos.distanceTo(p.tgt.pos); leadDir(p, p.tgt, G.v, _b); const o = Math.acos(clamp(_a.dot(_b), -1, 1)); if (d < G.reach && o < Math.min(p.assist, 11 / d)) _a.lerp(_b, 0.62).normalize(); }
     const s = G.spread * (p.pilot && p.pilot.spray || 1), th = r() * TAU, k = Math.sqrt(r()) * s; _a.addScaledVector(p.r, Math.cos(th) * k).addScaledVector(p.u, Math.sin(th) * k).normalize();
     b.pos.copy(p.pos).addScaledVector(p.f, p.jet.len * 0.45).addScaledVector(p.r, p.jet.gunX || 0.8); b.old.copy(b.pos); b.vel.copy(p.vel).addScaledVector(_a, G.v); b.pos.addScaledVector(b.vel, r() * STEP);
-    b.own = p; b.t = 0; b.life = G.life; b.dmg = G.dmg; b.n = p.shots; b.coil = !!G.coil; this.bullets.push(b);
+    b.own = p; b.t = 0; b.life = G.life; b.dmg = G.dmg; b.v0 = b.vel.length(); b.drag = G.drag; b.n = p.shots; b.coil = !!G.coil; this.bullets.push(b);
   }
   moveBullets(dt) {
     const B = this.bullets;
     for (let i = B.length - 1; i >= 0; i--) {
-      const b = B[i]; b.t += dt; b.old.copy(b.pos); b.pos.addScaledVector(b.vel, dt); b.vel.y -= G0 * dt; let dead = b.t > b.life;
+      const b = B[i]; b.t += dt; b.old.copy(b.pos); b.pos.addScaledVector(b.vel, dt); const bv = b.vel.length(); b.vel.multiplyScalar(1 - b.drag * bv * dt); b.vel.y -= SHELL_G * dt; let dead = b.t > b.life;
       if (!dead) for (const q of this.planes) {
         if (!q.alive || q === b.own || q.team === b.own.team || q.safeT > 0) continue;
         const dx = q.pos.x - b.pos.x, dy = q.pos.y - b.pos.y, dz = q.pos.z - b.pos.z; if (dx * dx + dy * dy + dz * dz > 3600) continue;
         // the shell's path as seen from the target, against a slab round its body and wings
         _qi.copy(q.q).conjugate(); _a.copy(b.old).sub(q.pos).addScaledVector(q.vel, dt).applyQuaternion(_qi); _b.copy(b.pos).sub(q.pos).applyQuaternion(_qi);
-        const pad = b.own.human ? 1.5 + Math.min(2.5, b.t * 2.4) : 0.7, J = q.jet; if (!slab(_a, _b, J.span * 0.46 + pad, 1.5 + pad, J.len * 0.5 + pad)) continue;
-        dead = true; b.own.hits++; this.hurt(q, b.dmg * (1 - 0.35 * b.t / b.life), b.own, 'gun', b.pos); break;
+        const pad = b.own.human ? 1.6 - 0.9 * ss(0.5, 1.3, b.t) : 0.7, J = q.jet; if (!slab(_a, _b, J.span * 0.46 + pad, 1.5 + pad, J.len * 0.5 + pad)) continue;
+        dead = true; b.own.hits++; this.hurt(q, b.dmg * Math.pow(Math.min(1, bv / b.v0), 1.6), b.own, 'gun', b.pos); break;
       }
       if (!dead && b.pos.y < 2600 && (i + this.n) % 3 === 0) { const g = this.ground(b.pos.x, b.pos.z); if (b.pos.y < g) { dead = true; this.emit('splash', { pos: b.pos.clone().setY(g), water: g <= 0.01 }); } }
       if (dead) { B[i] = B[B.length - 1]; B.pop(); if (this.spare.length < 900) this.spare.push(b); }
@@ -211,8 +235,8 @@ class World {
   moveFlares(dt) {
     for (let i = this.flares.length - 1; i >= 0; i--) { const f = this.flares[i]; f.t += dt; f.vel.multiplyScalar(Math.exp(-1.05 * dt)); f.vel.y -= G0 * 0.8 * dt; f.pos.addScaledVector(f.vel, dt); f.heat = 2.7 * ss(0, 0.16, f.t) * (1 - ss(2.4, 3.6, f.t)); if (f.t > 3.8) this.flares.splice(i, 1); }
   }
-  launch(p, t) {
-    const i = p.rails.indexOf(true), m = { id: NEXT_ID++, own: p, team: p.team, tgt: t, t: 0, lost: 0, a: v3(), pos: p.pos.clone().addScaledVector(p.u, -1.4).addScaledVector(p.r, (i % 2 ? 1 : -1) * p.jet.span * 0.3), vel: p.vel.clone().addScaledVector(p.f, 28).addScaledVector(p.u, -5), dir: p.f.clone(), old: v3(), best: 1e9, warned: false };
+  launch(p, t, id) {
+    const i = p.rails.indexOf(true), m = { id: id || (p.slot === undefined ? NEXT_ID++ : p.slot * 1000 + p.fired + 1), who: t, own: p, team: p.team, tgt: t, t: 0, lost: 0, a: v3(), pos: p.pos.clone().addScaledVector(p.u, -1.4).addScaledVector(p.r, (i % 2 ? 1 : -1) * p.jet.span * 0.3), vel: p.vel.clone().addScaledVector(p.f, 28).addScaledVector(p.u, -5), dir: p.f.clone(), old: v3(), best: 1e9, warned: false };
     p.msl--; p.rails[i] = false; p.fired++; m.d0 = t.pos.distanceTo(m.pos); this.missiles.push(m); this.emit('launch', { p, q: t, m, rail: i }); return m;
   }
   moveMissiles(dt) {
@@ -224,7 +248,7 @@ class World {
         // flares, or a wreck, or the target slipping out of its view
         if (off > MSL.gimbal && d > 40 || t.alive === false && t.jet) m.lost = m.t;
         else {
-          if (t.jet) this.tempt(m, t, d, dt);
+          if (t.jet && !t.remote) this.tempt(m, t, d, dt);
           // proportional navigation: turn with the line of sight, several times as fast
           _f.copy(_a).cross(_b).multiplyScalar(1 / (d * d)); if (_f.length() > 2.4 && d > 90) m.lost = m.t;
           _c.copy(_f).cross(m.dir).multiplyScalar(4.2 * Math.max(m.close, V * 0.55)); _c.y += G0; if (m.t < 0.28) _c.multiplyScalar(0.12);
@@ -234,7 +258,7 @@ class World {
       m.a.lerp(_c, 1 - Math.exp(-dt / MSL.lag)); const side = m.a.length() / (MSL.gMax * G0); m.burn = m.t > 0.12 && m.t < MSL.boost;
       m.vel.addScaledVector(m.a, dt).addScaledVector(m.dir, dt * ((m.burn ? MSL.push : 0) - MSL.cd * V * V * air - side * side * 55)); if (!t || m.lost) m.vel.y -= G0 * dt; m.pos.addScaledVector(m.vel, dt);
       // the fuse: how close did it pass within this step, as seen from the target
-      if (t && t.jet && t.alive && !end) { _a.copy(m.old).sub(t.pos).addScaledVector(t.vel, dt); _b.copy(m.pos).sub(t.pos); const near = segPoint(_a, _b); if (near < MSL.near && m.t > 0.25 && _b.dot(_h.copy(m.vel).sub(t.vel)) > 0) { this.blast(m, t, near); end = true; } }
+      if (t && t.jet && t.alive && !t.remote && !end) { _a.copy(m.old).sub(t.pos).addScaledVector(t.vel, dt); _b.copy(m.pos).sub(t.pos); const near = segPoint(_a, _b); if (near < MSL.near && m.t > 0.25 && _b.dot(_h.copy(m.vel).sub(t.vel)) > 0) { this.blast(m, t, near); end = true; } }
       if (!end && m.pos.y < 2600 && m.pos.y < this.ground(m.pos.x, m.pos.z)) { end = true; this.emit('boom', { pos: m.pos.clone(), size: 0.7, m, land: true }); }
       if (end) { this.missiles.splice(i, 1); if (t && t.jet && !m.hit) this.emit('missed', { m, q: t }); this.emit('mslEnd', { m }); }
     }
@@ -251,19 +275,20 @@ class World {
     for (const q of this.planes) if (q !== t && q.alive && q.team !== m.team) { const d = q.pos.distanceTo(m.pos); if (d < 22) this.hurt(q, 30 * (1 - d / 22), m.own, 'missile', m.pos); }
   }
 
-  hurt(p, dmg, by, how, pos) {
-    if (!p.alive || p.safeT > 0) return; if (by) { dmg *= by.hits_ || 1; by.hurtDone += Math.min(dmg, p.hp); }
+  hurt(p, dmg, by, how, pos, told) {
+    if (!p.alive || p.safeT > 0) return; if (this.net && !told && (how === 'gun' ? by && by.remote : p.remote)) return; // online: that is decided elsewhere
+    if (by) { if (!told) dmg *= by.hits_ || 1; by.hurtDone += Math.min(dmg, p.hp); }
     const tell = { p, by, how, dmg, pos: pos ? pos.clone() : p.pos.clone() }; if (!this.auth(p, by)) { this.emit('claim', tell); return; }
     p.hp -= dmg; if (by) { p.hitBy.set(by, (p.hitBy.get(by) || 0) + dmg); p.lastHit = { by, t: this.t, how }; } this.emit('hit', tell);
     if (p.hp <= 0) this.kill(p, how, by);
   }
-  kill(p, how, by) {
+  kill(p, how, by, told) {
     if (!p.alive) return; p.alive = false; p.hp = 0; p.deaths++; p.ctl.gun = false; if (p.gunOn) { p.gunOn = false; this.emit('gunOff', { p }); }
     // flying into the ground with someone on you counts as theirs
     if (!by && p.lastHit && this.t - p.lastHit.t < 14) by = p.lastHit.by;
-    if (!by && how === 'ground') { let best = 1500; for (const q of this.foes(p)) { const d = q.pos.distanceTo(p.pos); if (d < best && offNose(q, p) < 0.6) { best = d; by = q; } } }
-    const helped = []; if (by) { by.kills++; for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }
-    const r = this.rand, whole = how === 'ground' || how === 'bump' || (how === 'missile' ? r() < 0.45 : r() < 0.25);
+    if (!by && how === 'ground' && !told) { let best = 1500; for (const q of this.foes(p)) { const d = q.pos.distanceTo(p.pos); if (d < best && offNose(q, p) < 0.6) { best = d; by = q; } } }
+    const helped = told ? told.helped : []; if (by && !told) { by.kills++; for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }
+    const r = this.rand, whole = told ? told.whole : how === 'ground' || how === 'bump' || (how === 'missile' ? r() < 0.45 : r() < 0.25);
     p.wreck = { t: 0, spin: v3((r() - 0.5) * 2.4, (r() - 0.5) * 2, (r() < 0.5 ? -1 : 1) * (2 + r() * 5)), burst: whole, life: 7 + r() * 5 };
     this.emit('kill', { p, by, how, helped, burst: whole, pos: p.pos.clone(), vel: p.vel.clone() }); if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
     for (const q of this.planes) if (q.tgt === p) { q.tgt = null; q.lockT = 0; q.locked = false; }

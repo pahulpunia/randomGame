@@ -84,7 +84,7 @@ Gfx.mComp = fsMat(`precision highp float; in vec2 vUv; out vec4 o; uniform sampl
     for (int i = 0; i < 4; i++) { vec2 k = vec2(i & 1, i >> 1), uv = b + k * e; vec2 g = texture(tCloudD, uv).rg; float q = mix(1. - f.x, f.x, k.x) * mix(1. - f.y, f.y, k.y) + .001, r = abs(g.y - d) / min(max(d, 1.), max(g.y, 1.)); q /= .0004 + r * r;
       // this sample looked further than the thing in this pixel: only the cloud in front of that thing counts
       s += texture(tCloud, uv) * q * (g.y > d * 1.12 ? (1. - smoothstep(.75, 1.25, g.x / d)) : 1.); w += q; }
-    s /= max(w, 1e-5); o = vec4(c.rgb * (1. - s.a) + s.rgb, 1.); }`, UC);
+    s *= smoothstep(2., 16., d) / max(w, 1e-5); o = vec4(c.rgb * (1. - s.a) + s.rgb, 1.); }`, UC);
 
 // ---- glow ----
 const UB = { tSrc: { value: null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 1 }, uCut: { value: 1 } };
