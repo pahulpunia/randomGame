@@ -184,7 +184,7 @@ class NetBattle extends Battle {
     }
   }
   scoreline() { const o = super.scoreline(); return o; }
-  table() { const s = this.S; return s.crew.map((c, i) => ({ p: this.slots[i], name: c.n, team: c.t, jet: JETS[c.j].n, kills: s.st[i][0], assists: s.st[i][1], deaths: s.st[i][2], me: c.id === Net.me, person: !!c.id, pts: s.st[i][0] * 100 + s.st[i][1] * 40 - s.st[i][2] })).sort((a, b) => b.pts - a.pts); }
+  table() { const s = this.S; return s.crew.map((c, i) => ({ p: this.slots[i], name: c.n, team: c.t, spec: JETS[c.j].n, kills: s.st[i][0], assists: s.st[i][1], deaths: s.st[i][2], me: c.id === Net.me, person: !!c.id, pts: s.st[i][0] * 100 + s.st[i][1] * 40 - s.st[i][2] })).sort((a, b) => b.pts - a.pts); }
   order(k) { const o = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }[k], by = this.slots.find(p => p.team === this.me.team && !p.human && p.alive); if (!by) return null; if (Net.host) this.orderFrom(Net.me, k); else Net.room.emit(['w', k]); return { o, by }; }
   orderFrom(pid, k) { const o = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }[k]; if (o) for (const p of this.slots) if (p.pilot && p.pilot.lead && p.pilot.lead.pid === pid) { p.pilot.order = o; p.pilot.stale = 9; } }
 }

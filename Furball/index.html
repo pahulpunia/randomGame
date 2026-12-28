@@ -549,7 +549,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0096,0.8446,0.9357,0.9398,0.9434,0.95,0.9503,0.9505,0.9511,0.9528,0.9532,0.9553,0.957,0.9595,0.9601,0.961,0.9634,0.9651,0.9668,0.968,0.9724,0.9767,0.9775,0.978,0.979,0.9813,0.9823,0.9833,0.9862,0.9863,0.9882,0.9888,0.9898,0.9902,0.9913,0.9942,0.9944,0.9973,1],N=9117782,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0096,0.8446,0.9357,0.9398,0.9434,0.95,0.9503,0.9505,0.9511,0.9528,0.9532,0.9553,0.957,0.9595,0.9601,0.961,0.9634,0.9651,0.9668,0.968,0.9724,0.9767,0.9775,0.978,0.979,0.9813,0.9823,0.9833,0.9862,0.9863,0.9882,0.9888,0.9898,0.9902,0.9913,0.9942,0.9944,0.9973,1],N=9117784,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -8597,7 +8597,7 @@ class Battle {
   scoreline() { if (this.mode === 'duel') return { text: 'You against ' + this.ace.n }; const s = Math.max(0, Math.ceil(this.left)); return { teams: [{ name: 'Alley Cats', n: this.score[0] }, { name: 'Hounds', n: this.score[1] }], goal: this.goal, time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, last: s < 60 }; }
   // orders to the pilots who fly with you
   order(k) { const names = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }, o = names[k]; let one = null; for (const p of this.w.units) if (p.mine && p.pilot && p.alive) { p.pilot.order = o; p.pilot.stale = 9; one = one || p; } return one ? { o, by: one } : null; }
-  table() { return [...this.w.units].filter(p => !p.minion).map(p => ({ p, name: p.name, team: p.team, jet: p.spec.n, kills: p.kills, assists: p.assists, deaths: p.deaths, dmg: Math.round(p.hurtDone), me: p === this.me, pts: p.kills * 100 + p.assists * 40 + Math.round(p.hurtDone * 0.3) })).sort((a, b) => b.pts - a.pts); }
+  table() { return [...this.w.units].filter(p => !p.minion).map(p => ({ p, name: p.name, team: p.team, spec: p.spec.n, kills: p.kills, assists: p.assists, deaths: p.deaths, dmg: Math.round(p.hurtDone), me: p === this.me, pts: p.kills * 100 + p.assists * 40 + Math.round(p.hurtDone * 0.3) })).sort((a, b) => b.pts - a.pts); }
 }
 </script>
 <script>GameShell.at(34)</script><script>
@@ -8788,7 +8788,7 @@ class NetBattle extends Battle {
     }
   }
   scoreline() { const o = super.scoreline(); return o; }
-  table() { const s = this.S; return s.crew.map((c, i) => ({ p: this.slots[i], name: c.n, team: c.t, jet: JETS[c.j].n, kills: s.st[i][0], assists: s.st[i][1], deaths: s.st[i][2], me: c.id === Net.me, person: !!c.id, pts: s.st[i][0] * 100 + s.st[i][1] * 40 - s.st[i][2] })).sort((a, b) => b.pts - a.pts); }
+  table() { const s = this.S; return s.crew.map((c, i) => ({ p: this.slots[i], name: c.n, team: c.t, spec: JETS[c.j].n, kills: s.st[i][0], assists: s.st[i][1], deaths: s.st[i][2], me: c.id === Net.me, person: !!c.id, pts: s.st[i][0] * 100 + s.st[i][1] * 40 - s.st[i][2] })).sort((a, b) => b.pts - a.pts); }
   order(k) { const o = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }[k], by = this.slots.find(p => p.team === this.me.team && !p.human && p.alive); if (!by) return null; if (Net.host) this.orderFrom(Net.me, k); else Net.room.emit(['w', k]); return { o, by }; }
   orderFrom(pid, k) { const o = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }[k]; if (o) for (const p of this.slots) if (p.pilot && p.pilot.lead && p.pilot.lead.pid === pid) { p.pilot.order = o; p.pilot.stale = 9; } }
 }

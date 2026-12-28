@@ -52,5 +52,5 @@ class Battle {
   scoreline() { if (this.mode === 'duel') return { text: 'You against ' + this.ace.n }; const s = Math.max(0, Math.ceil(this.left)); return { teams: [{ name: 'Alley Cats', n: this.score[0] }, { name: 'Hounds', n: this.score[1] }], goal: this.goal, time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, last: s < 60 }; }
   // orders to the pilots who fly with you
   order(k) { const names = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }, o = names[k]; let one = null; for (const p of this.w.units) if (p.mine && p.pilot && p.alive) { p.pilot.order = o; p.pilot.stale = 9; one = one || p; } return one ? { o, by: one } : null; }
-  table() { return [...this.w.units].filter(p => !p.minion).map(p => ({ p, name: p.name, team: p.team, jet: p.spec.n, kills: p.kills, assists: p.assists, deaths: p.deaths, dmg: Math.round(p.hurtDone), me: p === this.me, pts: p.kills * 100 + p.assists * 40 + Math.round(p.hurtDone * 0.3) })).sort((a, b) => b.pts - a.pts); }
+  table() { return [...this.w.units].filter(p => !p.minion).map(p => ({ p, name: p.name, team: p.team, spec: p.spec.n, kills: p.kills, assists: p.assists, deaths: p.deaths, dmg: Math.round(p.hurtDone), me: p === this.me, pts: p.kills * 100 + p.assists * 40 + Math.round(p.hurtDone * 0.3) })).sort((a, b) => b.pts - a.pts); }
 }
