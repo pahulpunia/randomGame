@@ -174,11 +174,7 @@ const Tenants = (() => {
     if (T.stepT > stride) { T.stepT -= stride; Sound.tenantStep(T.x, 0.1, T.z, T.state === 'chase' ? 1 : 0.6); }
     T.clickT -= dt;
     if (T.clickT <= 0) { T.clickT = 2 + Math.random() * 6; if (d < 18) Sound.tenantClick(T.x, 2.2 * T.scale, T.z); }
-    T.voiceT -= dt;
-    if (T.voiceT <= 0) {
-      if (T.state === 'chase' && T.spotT <= 0) { T.voiceT = 1.6 + Math.random() * 2.2; Sound.growl(T.x, 1.4, T.z, Math.random() < 0.25); }
-      else { T.voiceT = 7 + Math.random() * 9; if (d < 20) Sound.moan(T.x, 2.1 * T.scale, T.z); }
-    }
+    voice(T, dt);
     // glitching: a few frames of jitter now and then (more when it runs)
     if (T.glitch > 0) T.glitch -= dt; else if (Math.random() < dt * (T.state === 'chase' ? 0.6 : 0.07)) T.glitch = 0.06 + Math.random() * 0.1;
     Body.pose(T, dt);
@@ -216,10 +212,34 @@ const Tenants = (() => {
     }
     return null;
   }
+  // its voice, the same on every screen (playing together, the host only says where it is and what it's doing, and each
+  // screen picks the sounds for its own ears): growls and now and then a shriek as it runs, a roar when it loses you;
+  // while it doesn't know where you are, slow breathing and a hum close by, moans and wails further off, and from far
+  // away a scream it copies. Away from a chase, one of them at a time.
+  function voice(T, dt) {
+    if (T.vState !== T.state) {
+      if (T.vState === 'chase' && T.state === 'search') { Sound.roar(T.x, 2 * T.scale, T.z); T.voiceT = Math.max(T.voiceT, 4); }
+      if (T.state === 'stare') T.voiceT = Math.min(T.voiceT, 0.8);
+      T.vState = T.state;
+    }
+    T.voiceT -= dt;
+    if (T.voiceT > 0) return;
+    const d = Sound.dist(T.x, T.z), r = Math.random(), y = 2.1 * T.scale;
+    if (T.state === 'chase') {
+      T.voiceT = 1.6 + Math.random() * 2.2;
+      if (T.spotT <= 0) { if (r < 0.22) Sound.scream(T.x, y, T.z, true); else Sound.growl(T.x, 1.4, T.z, r > 0.82); }
+      return;
+    }
+    if (T.state === 'stare') { T.voiceT = 2.2 + Math.random() * 2; if (d < 12) Sound.huff(T.x, y, T.z); return; }
+    if (!Sound.quiet(2.5)) { T.voiceT = 0.7; return; }
+    if (d < 9) { T.voiceT = 3.5 + Math.random() * 4; if (r < 0.2) Sound.hum(T.x, y, T.z); else Sound.huff(T.x, y, T.z); }
+    else if (d < 22) { T.voiceT = 7 + Math.random() * 8; if (r < 0.12) Sound.hum(T.x, y, T.z); else if (r < 0.55) Sound.moan(T.x, y, T.z); else Sound.wail(T.x, y, T.z); }
+    else { T.voiceT = 16 + Math.random() * 22; if (r < 0.45) Sound.mimic(T.x, y, T.z); else Sound.wail(T.x, y, T.z, true); }
+  }
   function startChase(T, P) {
     if (T.state === 'chase') return;
-    T.state = 'chase'; T.aware = 1.2; T.spotT = 0.9; T.chaseT = 0; T.goal = { x: P.x, z: P.z }; T.lastSeen = { x: P.x, z: P.z }; T.seenAgo = 0; T.glitch = 0.15; T.voiceT = 1.2;
-    Sound.screech(T.x, 2.3 * T.scale, T.z);
+    T.state = 'chase'; T.vState = 'chase'; T.aware = 1.2; T.spotT = 0.9; T.chaseT = 0; T.goal = { x: P.x, z: P.z }; T.lastSeen = { x: P.x, z: P.z }; T.seenAgo = 0; T.glitch = 0.15; T.voiceT = 1.2;
+    Sound.scream(T.x, 2.3 * T.scale, T.z);
     if (P.onSpotted) P.onSpotted(T);
   }
   function relocate(L, T, P, pc, minD = 6, maxD = 9) {
@@ -251,7 +271,7 @@ const Tenants = (() => {
     const was = T.state, d = Math.hypot(P.x - T.x, P.z - T.z);
     if (s) { T.state = s.state; T.v = s.v; T.spotT = s.spotT; T.look = s.look; T.aware = s.aware; if (s.glitch && !(T.glitch > 0)) T.glitch = 0.08; }
     else T.v = 0;
-    if (T.state === 'chase' && was !== 'chase') { T.glitch = 0.15; T.voiceT = 1.2; Sound.screech(T.x, 2.3 * T.scale, T.z); }
+    if (T.state === 'chase' && was !== 'chase') { T.glitch = 0.15; T.voiceT = 1.2; T.vState = 'chase'; Sound.scream(T.x, 2.3 * T.scale, T.z); }
     if (T.state === 'stare' && was !== 'stare' && d < 16) Sound.tenantClick(T.x, 2.2 * T.scale, T.z);
     if (T.state === 'peek' && s) {
       if (s.out && !T.peekOut) { T.peekOut = true; Sound.tenantClick(T.x, 2, T.z); }
@@ -268,11 +288,7 @@ const Tenants = (() => {
     if (T.stepT > stride) { T.stepT -= stride; Sound.tenantStep(T.x, 0.1, T.z, T.state === 'chase' ? 1 : 0.6); }
     T.clickT -= dt;
     if (T.clickT <= 0) { T.clickT = 2 + Math.random() * 6; if (d < 18) Sound.tenantClick(T.x, 2.2 * T.scale, T.z); }
-    T.voiceT -= dt;
-    if (T.voiceT <= 0) {
-      if (T.state === 'chase' && T.spotT <= 0) { T.voiceT = 1.6 + Math.random() * 2.2; Sound.growl(T.x, 1.4, T.z, Math.random() < 0.25); }
-      else { T.voiceT = 7 + Math.random() * 9; if (d < 20) Sound.moan(T.x, 2.1 * T.scale, T.z); }
-    }
+    voice(T, dt);
     if (T.glitch > 0) T.glitch -= dt;
     Body.pose(T, dt);
     const j = T.glitch > 0 ? 0.07 : 0;

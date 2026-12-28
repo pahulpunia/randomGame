@@ -17,7 +17,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sfx
 
 OWL = 'sound-effects-pack_Owlish_Media_Sound_Effects_'
 # name: (source file, start s, duration s (0 = to the end), options)
-# options: peak (dBFS target, default -2), fi / fo (fade in / out s), loop (crossfade s), rate (resample factor), lp (low-pass Hz)
+# options: peak (dBFS target, default -2), fi / fo (fade in / out s), loop (crossfade s), hp / lp (high- / low-pass Hz,
+# 4th order, before the fades)
 SFX = {
   # your footsteps: carpet (cloth), concrete (hard shoes), metal grating, puddles
   **{f'step_carpet_{i}': (f'footsteps-leather-cloth-armor_footsteps_footsteps_step_cloth{i}.ogg', 0, 0, {'peak': -4, 'fo': 0.04}) for i in range(1, 5)},
@@ -37,9 +38,25 @@ SFX = {
   'crack_4': ('fleshy-bone-breaksnap-sfx_wet_breaks_Wet_Break_2.wav', 0.04, 0.55, {'fo': 0.12}),
   'click_1': ('bones-rattle_bones_rattle_2.ogg', 0, 0, {'peak': -4}),
   'click_2': ('bones-rattle_bones_rattle_5.ogg', 0, 0, {'peak': -4}),
-  'screech_1': ('7-ghast-sounds_ghast_-_starninjas_ghast_-_StarNinjas_ghast_cries.1.ogg', 0, 0.9, {'fo': 0.2}),
-  'screech_2': ('bat-screeches_bat_ogg_bat_01.ogg', 0.02, 0.95, {'fo': 0.2}),
-  'screech_3': ('7-ghast-sounds_ghast_-_starninjas_ghast_-_StarNinjas_ghast_cries.2.ogg', 0.15, 0.85, {'fo': 0.2}),
+  # its voice: the screams when it sees you (and now and then as it runs), a roar under them, the scream when it gets
+  # you; up close and not knowing where you are, breathing and humming; further off, moans; far away, screams it
+  # copies (a woman's)
+  **{f'scream_{i + 1}': ('evil-screech-1_evil_screech_1.ogg', a, b, {'fo': 0.2, 'fi': 0.01, 'hp': 120}) for i, (a, b) in enumerate([(0.38, 0.8), (1.9, 1.0), (3.82, 0.95), (5.6, 0.95)])},
+  'scream_5': ('80-cc0-creature-sfx_80-CC0-creature-SFX_0_scream_01.ogg', 0, 0.85, {'fo': 0.2}),
+  'scream_6': ('80-cc0-creature-sfx_80-CC0-creature-SFX_0_scream_02.ogg', 0, 0.85, {'fo': 0.2}),
+  'roar': ('cc0-deep-monster-roar_monster_roar.wav', 0.1, 3.2, {'fo': 0.9, 'fi': 0.03}),
+  'scare_scream': ('horror-scream1_scream_horror1_0.mp3', 0.6, 2.6, {'fo': 0.7, 'fi': 0.01, 'hp': 150}),
+  **{f'mimic_{i + 1}': ('female-high-pitched-scream-sfx_screams_0.ogg', a, b, {'fo': 0.25, 'fi': 0.01, 'hp': 300}) for i, (a, b) in enumerate([(0.05, 1.2), (1.8, 0.95), (3.4, 1.0), (5.2, 0.8)])},
+  'mimic_5': ('female-scream-1_female_scream_1.ogg', 0.6, 0.8, {'fo': 0.2, 'fi': 0.01, 'hp': 200}),
+  'mimic_6': ('peacock-scream_peacockscream.flac', 0, 0.86, {'fo': 0.2, 'hp': 200}),
+  'wail_1': ('zombie-moans_darsycho__zombie-moans_0.ogg', 0.3, 2.3, {'fo': 0.6, 'fi': 0.05}),
+  'wail_2': ('zombie-moans_darsycho__zombie-moans_0.ogg', 3.6, 2.5, {'fo': 0.7, 'fi': 0.05}),
+  'wail_3': ('high-pitch-scream-sounds2_high_pitch_scream.mp3', 0, 2.5, {'fo': 0.7, 'fi': 0.05}),
+  'wail_4': ('monster-or-beast-sounds_monsters_or_beasts_Monsters_or_Beasts_Dieing_pixie.wav', 0, 1.36, {'fo': 0.45}),
+  'huff_1': ('breathing-tired_breathing_tired.wav', 0, 3.16, {'fo': 0.4, 'fi': 0.05, 'hp': 350}),   # (a mains hum under it)
+  'huff_2': ('80-cc0-creature-sfx_80-CC0-creature-SFX_0_breath.ogg', 0, 0.6, {'fo': 0.25}),
+  'huff_3': ('80-cc0-creture-sfx-2_80-CC0-creature-sfx-2_breath_02.ogg', 0, 0, {'fo': 0.12}),
+  **{f'hum_{i + 1}': ('ghostly-humming_ghostly_humming.ogg', a, b, {'peak': -4, 'fo': 0.8, 'fi': 0.3}) for i, (a, b) in enumerate([(0.55, 4.1), (5.4, 4.2), (19.65, 2.6)])},
   'growl_1': ('monster-snarls_monster-snarl-attack.ogg', 8.74, 0.95, {'fo': 0.2, 'fi': 0.02}),
   'growl_2': ('monster-snarls_monster-snarl-attack.ogg', 10.6, 1.2, {'fo': 0.25, 'fi': 0.02}),
   'growl_3': ('monster-snarls_monster-snarl-attack.ogg', 12.6, 1.3, {'fo': 0.25, 'fi': 0.02}),
@@ -119,6 +136,10 @@ def make(name, spec):
     a = int(start * SR); b = len(x) if not dur else min(len(x), a + int(dur * SR))
     y = x[a:b].astype(np.float64)
     y -= y.mean()                                            # no DC offset
+    af = ','.join(f for f in [o.get('hp') and f"highpass=f={o['hp']},highpass=f={o['hp']}", o.get('lp') and f"lowpass=f={o['lp']},lowpass=f={o['lp']}"] if f)
+    if af:
+        p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f64le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', af, '-f', 'f64le', '-'], input=y.tobytes(), capture_output=True, check=True)
+        y = np.frombuffer(p.stdout, dtype=np.float64).copy()
     if o.get('loop'):
         n = int(o['loop'] * SR); n = min(n, len(y) // 3)
         t = np.linspace(0, 1, n)

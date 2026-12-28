@@ -3,8 +3,9 @@
 // index.html is up to date with src/. Every floor of a few seeds can be finished (every cell reachable, fuses, box and
 // exit placed), and the hand-built sets build. Then on a computer and on a phone: the title, the opening scene (played
 // through, and skipped), walking without going through walls, the fuses, the fuse box, the exit and the stairs down to
-// the next floor, the Tenant spotting you, chasing and catching you, trying again, the lifts and the ending in the rain,
-// notes, water, and no page errors.
+// the next floor, the Tenant spotting you, chasing and catching you (and its voice: every sound loads; it breathes or
+// hums close by, wails or screams like a woman far off, screams when it sees you and when it gets you), trying again,
+// the lifts and the ending in the rain, notes, water, and no page errors.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { launch, newPage, pageUrl, closeServer, REPO_ROOT } from '../libs/tools/pw.mjs';
@@ -118,8 +119,34 @@ try {
     await page.evaluate(() => game.step(0.2));
     await shot('f1-play');
 
-    // ---- the Tenant: it spots you, chases, catches ----
-    await page.evaluate(() => game.god(false));
+    // ---- the Tenant: its voice, then it spots you, chases, catches ----
+    if (view === 'desktop') {
+      await page.waitForFunction(() => Sound.loaded, null, { timeout: 30000 }).catch(() => {});
+      const missing = await page.evaluate(() => Sound.missing);
+      ok(!missing.length, 'every sound loads and decodes', missing.slice(0, 6));
+      // put it somewhere open about `d` metres from you, not knowing where you are, with something to say
+      const say = (near) => page.evaluate(async near => {
+        await new Promise(r => setTimeout(r, 2700));   // (they take turns: one voice every 2.5 s of real time)
+        const L = game.level(), T = game.G.tenants[0], P = game.P; game.G.grace = 999; game.step(0.05);
+        let best = null;
+        for (let i = 0; i < 600; i++) {
+          const x = 1 + Math.random() * (L.W - 2), z = 1 + Math.random() * (L.W - 2), d = Math.hypot(x - P.x, z - P.z);
+          if (L.solidAt(x, z, 0.35) || (near ? d < 3 || d > 7 : d < 25)) continue;
+          if (!best || (!near && d > best.d)) best = { x, z, d };
+          if (near) break;
+        }
+        if (!best) return 'no spot';
+        Object.assign(T, { x: best.x, z: best.z, state: 'wander', vState: 'wander', goal: null, pause: 99, aware: 0, voiceT: 0 });
+        Sound.heard.length = 0;
+        game.step(0.05, { noDraw: true });
+        return Sound.heard.slice();
+      }, near);
+      let h = await say(true);
+      ok(Array.isArray(h) && (h.includes('huff') || h.includes('hum')), 'close by, not knowing where you are, it breathes or hums', h);
+      h = await say(false);
+      ok(Array.isArray(h) && (h.includes('mimic') || h.includes('wail')), 'far off it wails, or screams like a woman', h);
+    }
+    await page.evaluate(() => { game.god(false); Sound.heard.length = 0; });
     const spot = await page.evaluate(() => {
       const L = game.level(), T = game.G.tenants[0]; game.G.grace = 0;
       // stand in a lamp's light, in plain view of it, 6 m away
@@ -138,6 +165,7 @@ try {
     let states = [];
     for (let i = 0; i < 30 && spot; i++) { const t = await page.evaluate(() => { game.step(0.1, { noDraw: true }); return game.state().tenants[0].state; }); states.push(t); if (t === 'chase') break; }
     ok(states.includes('chase'), 'standing in its sight with your light on, it sees you and gives chase', states.join(','));
+    if (view === 'desktop') { const h = await page.evaluate(() => Sound.heard.slice()); ok(h.includes('scream') && h.includes('roar'), 'and screams as it comes', h); }
     await page.evaluate(() => game.step(0.05));
     await shot('f1-spotted');
     // it catches you if you stand still
@@ -147,6 +175,7 @@ try {
     for (let i = 0; i < 20; i++) { const st = await page.evaluate(() => game.step(0.1, { noDraw: true }).state); if (st === 'dead') break; }
     s = await page.evaluate(() => game.state());
     ok(s.state === 'dead' && s.deaths === 1, 'standing still, you are caught', s);
+    if (view === 'desktop') { const h = await page.evaluate(() => Sound.heard.slice()); ok(h.includes('scare_scream'), 'with its scream right in your ears', h); }
     ok(await page.evaluate(() => document.getElementById('dead').classList.contains('show')), 'the caught screen shows');
     await shot('dead');
     await page.evaluate(() => document.querySelector('#deadButtons .btn').click());

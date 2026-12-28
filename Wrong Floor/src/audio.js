@@ -4,15 +4,18 @@
    low chase drone under the recorded one.
    play(name, opts) picks one of name_1, name_2... at random (or name itself), with a little pitch variation, at a place
    in the world (HRTF) or in your head; a convolver gives each floor its own room. update() drives the loops: hum, the
-   floor's ambience, chase music, heartbeat, breathing and the odd distant noise. */
+   floor's ambience, chase music, heartbeat, breathing and the odd distant noise.
+   The Tenant's voice: scream() when it sees you, growls and shrieks as it runs, roar() when it loses you; huff()
+   (breathing) and hum() close by while it doesn't know where you are, moan() and wail() further off, and mimic(), the
+   screams it copies, from far away. scare() is the scream when it gets you, the one sound the ducking leaves alone. */
 'use strict';
 const Sound = (() => {
-  let ctx = null, master, duck, dry, wet, verb, noise, comp;
-  const loops = {}, buf = {}, groups = {};
+  let ctx = null, master, duck, dry, loud, wet, verb, noise, comp;
+  const loops = {}, buf = {}, groups = {}, heard = [];   // heard: the last few things played (for the tests)
   let kind = 'rooms', nextBeat = 0, nextBreath = 0, nextAmb = 6, muted = false, loaded = false;
   const lastL = [0, 0, 0];
   const now = () => ctx.currentTime;
-  const NAMES = ('amb_aircon amb_rain amb_rumble amb_tick amb_wind bank boom_1 boom_2 boom_3 breath_1 breath_2 buzz chalk_1 chalk_2 clang_1 clang_2 click_1 click_2 crack_1 crack_2 crack_3 crack_4 crackle creak_1 creak_2 creak_3 deny door_close door_open door_unlock drink drink_2 drip_1 drip_2 drone drone_2 fall_air fuse_in fuse_take gasp glitch_1 glitch_2 growl_1 growl_2 growl_3 growl_4 heart horn lift_ding lift_door lift_door_old lift_start light_off light_on moan_1 moan_2 paper phone_buzz power_off power_on screech_1 screech_2 screech_3 snarl_long splash_1 splash_2 static step_carpet_1 step_carpet_2 step_carpet_3 step_carpet_4 step_concrete_1 step_concrete_2 step_concrete_3 step_concrete_4 step_metal_1 step_metal_2 step_metal_3 step_metal_4 sting thud typing whisper_1 whisper_2 whisper_3 whisper_4 whisper_5 whisper_6 whoosh').split(' ');
+  const NAMES = ('amb_aircon amb_rain amb_rumble amb_tick amb_wind bank boom_1 boom_2 boom_3 breath_1 breath_2 buzz chalk_1 chalk_2 clang_1 clang_2 click_1 click_2 crack_1 crack_2 crack_3 crack_4 crackle creak_1 creak_2 creak_3 deny door_close door_open door_unlock drink drink_2 drip_1 drip_2 drone drone_2 fall_air fuse_in fuse_take gasp glitch_1 glitch_2 growl_1 growl_2 growl_3 growl_4 heart horn huff_1 huff_2 huff_3 hum_1 hum_2 hum_3 lift_ding lift_door lift_door_old lift_start light_off light_on mimic_1 mimic_2 mimic_3 mimic_4 mimic_5 mimic_6 moan_1 moan_2 paper phone_buzz power_off power_on roar scare_scream scream_1 scream_2 scream_3 scream_4 scream_5 scream_6 snarl_long splash_1 splash_2 static step_carpet_1 step_carpet_2 step_carpet_3 step_carpet_4 step_concrete_1 step_concrete_2 step_concrete_3 step_concrete_4 step_metal_1 step_metal_2 step_metal_3 step_metal_4 sting thud typing wail_1 wail_2 wail_3 wail_4 whisper_1 whisper_2 whisper_3 whisper_4 whisper_5 whisper_6 whoosh').split(' ');
   for (const n of NAMES) { const g = n.replace(/_\d+$/, ''); (groups[g] = groups[g] || []).push(n); }
   // start fetching straight away (decoding needs the AudioContext, which needs a click)
   const fetched = {};
@@ -37,6 +40,7 @@ const Sound = (() => {
     comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
     duck.connect(master); master.connect(comp); comp.connect(ctx.destination);
     dry = ctx.createGain(); dry.connect(duck);
+    loud = ctx.createGain(); loud.connect(master);   // past the ducking (the scream when it gets you)
     verb = ctx.createConvolver(); wet = ctx.createGain(); wet.gain.value = 0.3; verb.connect(wet); wet.connect(duck);
     noise = makeNoise(2);
     setRoom(kind);
@@ -80,7 +84,7 @@ const Sound = (() => {
     else { L.setPosition(x, y, z); L.setOrientation(fx, 0, fz, 0, 1, 0); }
   }
   // an output: at a place in the world (pos), or in your head; `send` of it goes to the room
-  function out(pos, send = 0.3, ref = 1.3, roll = 1.3) {
+  function out(pos, send = 0.3, ref = 1.3, roll = 1.3, bus = dry) {
     const g = ctx.createGain();
     let node = g;
     if (pos) {
@@ -88,19 +92,21 @@ const Sound = (() => {
       if (p.positionX) { p.positionX.value = pos[0]; p.positionY.value = pos[1]; p.positionZ.value = pos[2]; } else p.setPosition(pos[0], pos[1], pos[2]);
       g.connect(p); node = p;
     }
-    node.connect(dry);
+    node.connect(bus);
     if (send > 0) { const s = ctx.createGain(); s.gain.value = send; node.connect(s); s.connect(verb); }
     return g;
   }
   const ok = () => !!ctx;
-  // play a recording. opts: pos [x,y,z], gain, rate (and jitter: random pitch spread), send, at (start time), lp (low-pass Hz)
+  // play a recording. opts: pos [x,y,z], gain, rate (and jitter: random pitch spread), send, at (start time), lp (low-pass Hz),
+  // ref / roll (how it fades with distance), over (past the ducking)
   function play(name, o = {}) {
     if (!ok()) return null;
     const list = groups[name] || [name], n = list[Math.floor(Math.random() * list.length)], b = buf[n];
     if (!b) return null;
+    heard.push(name); if (heard.length > 40) heard.shift();
     const s = ctx.createBufferSource(); s.buffer = b;
     s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * (o.jitter != null ? o.jitter : 0.06));
-    const g = out(o.pos, o.send != null ? o.send : 0.25, o.ref, o.roll); g.gain.value = o.gain != null ? o.gain : 1;
+    const g = out(o.pos, o.send != null ? o.send : 0.25, o.ref, o.roll, o.over ? loud : dry); g.gain.value = o.gain != null ? o.gain : 1;
     let head = s;
     if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; s.connect(f); head = f; }
     head.connect(g);
@@ -154,13 +160,27 @@ const Sound = (() => {
   function tenantClick(x, y, z) { if (ok()) play('click', { pos: [x, y, z], gain: 0.7, rate: 0.75, jitter: 0.2, send: 0.3 }); }
   function growl(x, y, z, big) { if (ok()) play(big ? 'snarl_long' : 'growl', { pos: [x, y, z], gain: big ? 0.9 : 0.75, rate: 0.72, jitter: 0.08, send: 0.4 }); }
   function moan(x, y, z) { if (ok()) play('moan', { pos: [x, y, z], gain: 0.55, rate: 0.6, jitter: 0.08, send: 0.5, lp: 2500 }); }
-  function screech(x, y, z) {
+  // it's seen you: a scream with a roar under it (short: a shriek as it runs)
+  function scream(x, y, z, short) {
     if (!ok()) return;
-    play('screech', { pos: [x, y, z], gain: 1, rate: 0.62, jitter: 0.06, send: 0.6 });
-    play('growl', { pos: [x, y, z], gain: 0.7, rate: 0.55, send: 0.5, at: now() + 0.35 });
+    if (short) { play('scream', { pos: [x, y, z], gain: 0.8, rate: 0.9, jitter: 0.1, send: 0.5 }); return; }
+    play('scream', { pos: [x, y, z], gain: 1.25, rate: 0.88, jitter: 0.05, send: 0.6, ref: 2 });
+    play('roar', { pos: [x, y, z], gain: 0.7, rate: 0.95, jitter: 0.05, send: 0.5, at: now() + 0.12 });
     play('sting', { gain: 0.9, send: 0.5, jitter: 0 });
     play('boom', { gain: 0.8, send: 0.4, jitter: 0 });
   }
+  function roar(x, y, z) { if (ok()) play('roar', { pos: [x, y, z], gain: 0.8, rate: 0.85, jitter: 0.08, send: 0.7, ref: 2.5, lp: 2200 }); }
+  // close by, while it doesn't know where you are: slow wet breathing, a hum
+  function huff(x, y, z) { if (ok()) play('huff', { pos: [x, y, z], gain: 0.75, rate: 0.72, jitter: 0.08, send: 0.25, ref: 1, roll: 1.4, lp: 3200 }); }
+  function hum(x, y, z) { if (ok()) play('hum', { pos: [x, y, z], gain: 0.55, rate: 0.8, jitter: 0.03, send: 0.45, ref: 1.5, roll: 1.2, lp: 2600 }); }
+  // further off: wails; far away (far): the same, carried through the rooms, or a scream it copies, a woman's
+  function wail(x, y, z, far) { if (ok()) play('wail', { pos: [x, y, z], gain: far ? 0.95 : 0.6, rate: 0.8, jitter: 0.08, send: far ? 0.9 : 0.5, ref: far ? 6 : 2, roll: 1, lp: far ? 2800 : 4000 }); }
+  function mimic(x, y, z) { if (ok()) play('mimic', { pos: [x, y, z], gain: 0.95, rate: 0.97, jitter: 0.05, send: 0.95, ref: 7, roll: 1, lp: 4500 }); }
+  // how far a place is from your ears
+  function dist(x, z) { return Math.hypot(x - lastL[0], z - lastL[2]); }
+  // true (and the clock starts again) if no Tenant has said anything for `gap` seconds: they take turns
+  let lastVoice = -99;
+  function quiet(gap) { if (!ok() || now() - lastVoice < gap) return false; lastVoice = now(); return true; }
   function pickup(what) {
     if (!ok()) return;
     if (what === 'fuse') play('fuse_take', { gain: 0.8 });
@@ -200,12 +220,13 @@ const Sound = (() => {
   function buzz(x, y, z) { if (ok()) play('crackle', { pos: [x, y, z], gain: 0.22, rate: 0.7, jitter: 0.25, send: 0.05, ref: 0.6, roll: 1.6 }); }
   function scare() {
     if (!ok()) return;
-    play('screech', { gain: 1.3, rate: 0.7, jitter: 0, send: 0.4 });
-    play('snarl_long', { gain: 1.1, rate: 0.8, send: 0.4 });
-    play('static', { gain: 0.8, jitter: 0 });
-    play('boom', { gain: 1.2, jitter: 0 });
-    play('crack', { gain: 1, at: now() + 0.25 });
-    duckAll(0.15, 1.6);
+    duckAll(0.15, 1.6);   // everything else drops away; these don't
+    play('scare_scream', { gain: 1.2, rate: 0.92, jitter: 0, send: 0.35, over: true });
+    play('scream', { gain: 0.9, rate: 0.78, jitter: 0.05, send: 0.4, over: true, at: now() + 0.04 });
+    play('snarl_long', { gain: 0.9, rate: 0.8, send: 0.4, over: true, at: now() + 0.45 });
+    play('static', { gain: 0.7, jitter: 0, over: true });
+    play('boom', { gain: 1.2, jitter: 0, over: true });
+    play('crack', { gain: 1, at: now() + 0.25, over: true });
   }
   function duckAll(level, seconds) { if (!ok()) return; const t = now(); duck.gain.cancelScheduledValues(t); duck.gain.setValueAtTime(duck.gain.value, t); duck.gain.linearRampToValueAtTime(level, t + 0.05); duck.gain.setValueAtTime(level, t + seconds); duck.gain.linearRampToValueAtTime(1, t + seconds + 1.5); }
   function sting() { if (ok()) play('boom', { gain: 0.8, send: 0.6, rate: 0.8, jitter: 0 }); }
@@ -242,6 +263,6 @@ const Sound = (() => {
     nextAmb -= dt;
     if (s.playing && nextAmb <= 0) { distant(); nextAmb = 8 + Math.random() * 14; }
   }
-  return { init, setRoom, setVolume, mute, listener, update, play, step, stepAt, tenantStep, tenantClick, growl, moan, screech, pickup, fuseIn, powerUp, door, whisper, distant, crackle, buzz, steam, carAlarm, scare, sting, duckAll,
-    get ctx() { return ctx; }, get loaded() { return loaded; }, NAMES };
+  return { init, setRoom, setVolume, mute, listener, update, play, step, stepAt, tenantStep, tenantClick, growl, moan, scream, roar, huff, hum, wail, mimic, dist, quiet, heard, pickup, fuseIn, powerUp, door, whisper, distant, crackle, buzz, steam, carAlarm, scare, sting, duckAll,
+    get ctx() { return ctx; }, get loaded() { return loaded; }, get missing() { return NAMES.filter(n => !buf[n]); }, NAMES };
 })();

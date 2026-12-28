@@ -83,6 +83,10 @@ host: they press **Start** when everyone's in, and their difficulty setting is t
   run 14 m, a splash 11 m (carpet takes a quarter off, steam three quarters). If it is far away too long it relocates
   nearer, out of your sight, and every minute or two it "hears something" near you. Powering the exit is heard by all of
   them. Spotting you gives you a few seconds of adrenaline (stamina back, faster sprint).
+- **Its voice** tells you where it is: it screams when it spots you (a roar under it) and shrieks and growls as it runs,
+  roars when it loses you, and its scream is the one sound left loud when it gets you (everything else ducks). While it
+  doesn't know where you are you hear it breathe, slow and wet, and sometimes hum, when it's within about 9 m; moans and
+  wails further off; and from far away, now and then, a woman's scream: it copies them. Several Tenants take turns.
 - **Finding your way**: chalk arrows on the floor (G; the last 16 stay), and writing on the walls from whoever was here
   before you, in marker (some of it is good advice). Fuses buzz now and then: you can hear one before you see it.
 - **Car alarms**: run into a car on Floor −1 and its alarm goes off for 9 seconds, lights flashing. Everything hears it.
@@ -102,11 +106,12 @@ host: they press **Start** when everyone's in, and their difficulty setting is t
   for every surface, adds the phone's light, fogs and tone-maps. The scene is drawn at the quality setting's scale and a
   last pass adds lens warp, colour fringes, grain, vignette and the fear and calm effects.
 - **Sound** (`src/audio.js`): recorded sounds (`src/sfx/`, made by `tools/make-sfx.py`) played through Web Audio with
-  HRTF positioning and a reverb per floor: footsteps per surface, the Tenant's thuds, cracking joints, clicks, growls,
-  moans and screams, room tone and ambience beds, rain, chanting, heartbeat and breathing. The lamps' hum and the chase
-  drone are still synthesised.
-- **Props** are Poly Haven models (`src/models/`, made by `tools/make-models.mjs`: one small colour texture each, simplified
-  and quantised, 870 KB for all 27): boxes, chairs, wet-floor signs, fire alarms, clocks, the fuse box, covered cars,
+  HRTF positioning and a reverb per floor: footsteps per surface, the Tenant's thuds, cracking joints, clicks, its voice
+  (above), room tone and ambience beds, rain, chanting, heartbeat and breathing. The lamps' hum and the chase drone are
+  still synthesised.
+- **Props** are Poly Haven models (`src/models/`, made by `tools/make-models.mjs`: one colour texture each, 512 px for
+  most, with the ambient occlusion baked in; meshes simplified only as far as keeps their shape, 1,500 to 6,000
+  triangles, and quantised; 2.2 MB for all 27): boxes, chairs, wet-floor signs, fire alarms, clocks, the fuse box, covered cars,
   tyres, barriers, barrels, crates, lamps. `src/model-sizes.js` has their sizes, so the floor plan places them before
   they load. Security cameras turn to follow you.
 - The game saves the floor you reached (Carry on), the run's time and catches, notes found, and your best escape.
@@ -150,8 +155,9 @@ node "Wrong Floor/test-coop.mjs"             # playing together; screenshots in 
 
 The test checks 36 generated floors (everything reachable, fuses, fuse box, exit, a clear start, the Tenant far away) and
 that every set builds, then on a computer and a phone: the opening (played through and skipped), walking without going
-through walls, water, notes, fuses, the fuse box, the exit and the stairs, being spotted and chased and caught, trying
-again, hiding behind a car, both lifts and the ending, and no page errors.
+through walls, water, notes, fuses, the fuse box, the exit and the stairs, being spotted and chased and caught, its
+voice (every sound loads; breathing or humming close by, wails or a woman's scream far off, the scream when it sees you
+and when it gets you), trying again, hiding behind a car, both lifts and the ending, and no page errors.
 
 `test-coop.mjs` plays a whole run together in two to three browsers over a local relay (the sandbox can't reach the
 public ones): making and joining a room (by code and by link), names shown as text, only the host starting and
