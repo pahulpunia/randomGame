@@ -16,11 +16,15 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) =>
 export { sub, cross, norm, dot };
 
 export class Jet {
-  constructor(name, L, cg, detail = 1) { this.name = name; this.L = L; this.cg = cg; this.k = detail; this.parts = {}; this.lines = { top: [], bot: [], side: [] }; this.info = { L, cg, points: {} }; }
+  constructor(name, L, cg, detail = 1) { this.name = name; this.L = L; this.cg = cg; this.k = detail; this.parts = {}; this.lines = { top: [], bot: [], side: [] }; this.info = { L, cg, points: {} }; this.zn = null; this.spans = {}; }
+  /* Which part of the aircraft the shapes made in f belong to, so that it can be shot off: 1 wing, 3 tail, 5 fin (9: a fin in the middle), 7 canard;
+     everything else is the body, 0. The left half gets the next number. a, b: where the part starts and where its tip is [x, y]. */
+  zone(id, a, b, f) { const was = this.zn; if (a) this.spans[id] = { a, b }; const q = this.spans[id]; this.zn = q ? { id, ...q } : null; f(); this.zn = was; }
+  along(p) { const z = this.zn; if (!z) return [0, clamp(p[2] / this.L, 0, 1)]; const dx = z.b[0] - z.a[0], dy = z.b[1] - z.a[1]; return [z.id, clamp(((p[0] - z.a[0]) * dx + (p[1] - z.a[1]) * dy) / (dx * dx + dy * dy), 0, 1)]; }
   part(n, pivot, axis) { const p = this.parts[n] || (this.parts[n] = { T: [], pivot: [0, 0, 0], axis: [1, 0, 0] }); if (pivot) p.pivot = [pivot[0], pivot[1], pivot[2] - this.cg]; if (axis) p.axis = norm(axis); return p; }
   n(v, min = 3) { return Math.max(min, Math.round(v * this.k)); }                                  // how many steps, at this level of detail
   // triangles, given as [x, y, s] points; crease: sharper angles than this (degrees) stay sharp
-  tri(p, a, b, c, m, crease = 38) { if (len(cross(sub(b, a), sub(c, a))) < 1e-9) return; this.part(p).T.push({ p: [a, b, c].map(q => [q[0], q[1], q[2] - this.cg]), m, cr: Math.cos(crease * Math.PI / 180) }); }
+  tri(p, a, b, c, m, crease = 38) { if (len(cross(sub(b, a), sub(c, a))) < 1e-9) return; const u = [a, b, c].map(q => this.along(q)); this.part(p).T.push({ p: [a, b, c].map(q => [q[0], q[1], q[2] - this.cg]), m, cr: Math.cos(crease * Math.PI / 180), z: u[0][0], u: u.map(q => q[1]) }); }
   quad(p, a, b, c, d, m, cr) { this.tri(p, a, b, c, m, cr); this.tri(p, a, c, d, m, cr); }
   // a grid of points [row][column] skinned with quads; flip turns it inside out; skip(row, column) leaves a hole; m may be a function
   skin(p, G, m, { flip = false, skip = null, crease = 38 } = {}) { for (let i = 0; i < G.length - 1; i++) for (let j = 0; j < G[i].length - 1; j++) { if (skip && skip(i, j)) continue; const a = G[i][j], b = G[i][j + 1], c = G[i + 1][j + 1], d = G[i + 1][j], k = typeof m === 'function' ? m(i, j, a) : m; if (flip) this.quad(p, a, b, c, d, k, crease); else this.quad(p, a, d, c, b, k, crease); } }
@@ -37,7 +41,8 @@ export class Jet {
 
   /* A wing, fin or tail: stations from root to tip, each { x, y, le, te, t } (t = thickness as a share of the chord). flaps: [{ from, to, h, part }]
      (from, to = share of the span, h = share of the chord where the hinge is) become their own moving parts. */
-  wing(p, st, { m = M.paint, nc = 12, per = 5, flaps = [], slats = null, round = true, tip = true, half = false, droop = 0, line = 'top', edge = M.paint } = {}) {
+  wing(p, st, { m = M.paint, nc = 12, per = 5, flaps = [], slats = null, round = true, tip = true, half = false, droop = 0, line = 'top', edge = M.paint, zone = 0 } = {}) {
+    if (zone) { const a = st[0], b = st[st.length - 1], o = arguments[2]; let r; this.zone(zone, [a.x, a.y], [b.x, b.y], () => { r = this.wing(p, st, { ...o, zone: 0 }); }); return r; }
     const SD = half ? [-1] : [1, -1];
     const U = [0]; for (let i = 1; i < st.length; i++) U.push(U[i - 1] + Math.hypot(st[i].x - st[i - 1].x, st[i].y - st[i - 1].y)); const T = U[U.length - 1], us = U.map(u => u / T);
     const at = u => { let i = 0; while (i < st.length - 2 && u > us[i + 1]) i++; const k = (u - us[i]) / (us[i + 1] - us[i] || 1), a = st[i], b = st[i + 1], q = {}; for (const e of ['x', 'y', 'le', 'te', 't']) q[e] = lerp(a[e], b[e], k); const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; q.nx = -dy / l; q.ny = dx / l; return q; };
@@ -115,7 +120,7 @@ export function finish(jet, { rays = 72, reach = 3.2 } = {}) {
   for (const [name, part] of Object.entries(jet.parts)) {
     const at = new Map(); for (const t of part.T) for (let i = 0; i < 3; i++) { const k = key(t.p[i]); (at.get(k) || at.set(k, []).get(k)).push(t); }
     const V = [], I = [], seen = new Map(); for (const t of part.T) for (let i = 0; i < 3; i++) { const p = t.p[i], k = key(p); let n = [0, 0, 0]; for (const o of at.get(k)) { if (dot(o.n, t.n) < Math.max(t.cr, o.cr) - 1e-6) continue; const j = o.p.findIndex(q => key(q) === k), e = norm(sub(o.p[(j + 1) % 3], o.p[j])), f = norm(sub(o.p[(j + 2) % 3], o.p[j])), w = Math.acos(clamp(dot(e, f), -1, 1)) * Math.sqrt(o.a); n = [n[0] + o.n[0] * w, n[1] + o.n[1] * w, n[2] + o.n[2] * w]; }
-      if (Math.abs(p[0]) < 1e-4 && Math.abs(t.n[0]) < 0.9) n[0] = 0; n = norm(n); const q = k + '|' + n.map(v => Math.round(v * 60)).join() + '|' + t.m; let id = seen.get(q); if (id === undefined) { id = V.length; seen.set(q, id); V.push({ p, n, m: t.m, ao: 1 }); } I.push(id); }
+      if (Math.abs(p[0]) < 1e-4 && Math.abs(t.n[0]) < 0.9) n[0] = 0; n = norm(n); const q = k + '|' + n.map(v => Math.round(v * 60)).join() + '|' + t.m + '|' + t.z; let id = seen.get(q); if (id === undefined) { id = V.length; seen.set(q, id); V.push({ p, n, m: t.m, ao: 1, z: t.z, u: t.u[i] }); } I.push(id); }
     parts[name] = { V, I, pivot: part.pivot, axis: part.axis };
   }
   if (rays) bake(all, parts, rays, reach); return parts;
@@ -128,9 +133,9 @@ function bake(tris, parts, rays, reach) {
   const dirs = []; for (let i = 0; i < rays; i++) { const u = (i + 0.5) / rays, a = i * 2.399963, r = Math.sqrt(u); dirs.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - u)]); }
   for (const p of Object.values(parts)) for (const v of p.V) { const w = v.n, u = norm(cross(w, Math.abs(w[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), q = cross(w, u), o = [0, 1, 2].map(k => v.p[k] + w[k] * 0.012); let open = 0; for (const d of dirs) { const t = hit(o, [0, 1, 2].map(k => u[k] * d[0] + q[k] * d[1] + w[k] * d[2]), reach); open += t ? clamp(t / reach, 0, 1) * 0.6 : 1; } v.ao = open / rays; }
 }
-// one file: a JSON head, then for every part: positions (int16), normals (int8), material and openness (uint8), triangles (uint16)
+// one file: a JSON head, then for every part: positions (int16), normals (int8), material, openness, zone and how far along it (uint8), triangles (uint16)
 export function pack(levels, info) {
   const head = { info, lod: [] }, bufs = []; let at = 0; const put = b => { const o = at; bufs.push(b); at += b.length; const pad = (4 - at % 4) % 4; if (pad) { bufs.push(Buffer.alloc(pad)); at += pad; } return o; };
-  for (const parts of levels) { const L = {}; for (const [n, p] of Object.entries(parts)) { const nv = p.V.length; if (nv > 65535) throw new Error('too many points in ' + n); let big = 0; for (const v of p.V) for (const c of v.p) big = Math.max(big, Math.abs(c)); const k = big / 32767, P = new Int16Array(nv * 3), N = new Int8Array(nv * 3), A = new Uint8Array(nv * 2); p.V.forEach((v, i) => { for (let c = 0; c < 3; c++) { P[i * 3 + c] = Math.round(v.p[c] / k); N[i * 3 + c] = Math.round(v.n[c] * 127); } A[i * 2] = v.m; A[i * 2 + 1] = Math.round(clamp(v.ao, 0, 1) * 255); }); const B = t => Buffer.from(t.buffer); L[n] = { nv, ni: p.I.length, k, pivot: p.pivot.map(v => +v.toFixed(4)), axis: p.axis.map(v => +v.toFixed(4)), p: put(B(P)), n: put(B(N)), a: put(B(A)), i: put(B(new Uint16Array(p.I))) }; } head.lod.push(L); }
+  for (const parts of levels) { const L = {}; for (const [n, p] of Object.entries(parts)) { const nv = p.V.length; if (nv > 65535) throw new Error('too many points in ' + n); let big = 0; for (const v of p.V) for (const c of v.p) big = Math.max(big, Math.abs(c)); const k = big / 32767, P = new Int16Array(nv * 3), N = new Int8Array(nv * 3), A = new Uint8Array(nv * 4); p.V.forEach((v, i) => { for (let c = 0; c < 3; c++) { P[i * 3 + c] = Math.round(v.p[c] / k); N[i * 3 + c] = Math.round(v.n[c] * 127); } A[i * 4] = v.m; A[i * 4 + 1] = Math.round(clamp(v.ao, 0, 1) * 255); A[i * 4 + 2] = v.z; A[i * 4 + 3] = Math.round(v.u * 255); }); const B = t => Buffer.from(t.buffer); L[n] = { nv, ni: p.I.length, k, pivot: p.pivot.map(v => +v.toFixed(4)), axis: p.axis.map(v => +v.toFixed(4)), p: put(B(P)), n: put(B(N)), a: put(B(A)), i: put(B(new Uint16Array(p.I))) }; } head.lod.push(L); }
   let js = Buffer.from(JSON.stringify(head)); while (js.length % 4) js = Buffer.concat([js, Buffer.from(' ')]); const h = Buffer.alloc(8); h.write('JET1', 0); h.writeUInt32LE(js.length, 4); return Buffer.concat([h, js, ...bufs]);
 }

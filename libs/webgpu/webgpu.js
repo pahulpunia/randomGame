@@ -57,12 +57,12 @@
   class Renderer {
     constructor(canvas, adapter, device) {
       this.domElement = canvas; this.adapter = adapter; this.isWebGPU = true; this.autoClear = false; this.shadowMap = { enabled: false }; this.capabilities = { getMaxAnisotropy: () => 16, maxTextureSize: device.limits.maxTextureDimension2D }; this.info = { autoReset: false, render: { calls: 0, triangles: 0 }, memory: { textures: 0, geometries: 0 }, programs: [], reset() { this.render.calls = this.render.triangles = 0; } };
-      this.ctx = canvas.getContext('webgpu'); this.format = navigator.gpu.getPreferredCanvasFormat(); this.frustum = new T.Frustum(); this.vp = new T.Matrix4(); this.sphere = new T.Sphere(); this.onLost = null; this.use(device);
+      this.ctx = canvas.getContext('webgpu'); this.format = navigator.gpu.getPreferredCanvasFormat(); this.frustum = new T.Frustum(); this.vp = new T.Matrix4(); this.sphere = new T.Sphere(); this.onLost = this.onError = null; this.use(device);
     }
     // everything made on the graphics card hangs off here, so that a new device (after a driver restart) starts clean
     use(device) {
       this.device = device; this.ctx.configure({ device, format: this.format, alphaMode: 'opaque' }); this.textures = new WeakMap(); this.targets = new WeakMap(); this.buffers = new WeakMap(); this.sources = new Map(); this.progs = new Map(); this.pipes = new Map(); this.waiting = new Map(); this.samplers = new Map(); this.blits = {}; this.chunks = []; this.chunk = 0; this.trash = []; this.enc = null; this.target = null; this.toClear = null;
-      this.none = device.createBindGroupLayout({ entries: [] }); this.empty = device.createBindGroup({ layout: this.none, entries: [] }); device.addEventListener('uncapturederror', e => { if (device === this.device) console.error('WebGPU: ' + e.error.message.split('\n').slice(0, 6).join(' ')); }); device.lost.then(i => { if (device === this.device && i.reason !== 'destroyed' && this.onLost) this.onLost(i); });
+      this.none = device.createBindGroupLayout({ entries: [] }); this.empty = device.createBindGroup({ layout: this.none, entries: [] }); device.addEventListener('uncapturederror', e => { if (device === this.device) this.fail(e.error.message.split('\n').slice(0, 6).join(' ')); }); device.lost.then(i => { if (device === this.device && i.reason !== 'destroyed' && this.onLost) this.onLost(i); });
     }
     encoder() { return this.enc || (this.enc = this.device.createCommandEncoder()); }
     setPixelRatio() {} getPixelRatio() { return 1; }
@@ -118,7 +118,7 @@
       const flip = this.target ? 1 : 0, dw = m.depthTest && m.depthWrite, k = `${p.id};${shape.k};${T_.sig};${flip}${m.side}${m.blending}${m.transparent ? 1 : 0}${m.premultipliedAlpha ? 1 : 0}${m.depthTest ? 1 : 0}${dw ? 1 : 0}${m.depthFunc}${m.colorWrite ? 1 : 0}${m.blending === T.CustomBlending ? [m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha, m.blendEquation, m.blendEquationAlpha].join() : ''}`; let r = this.pipes.get(k); if (r) return r; if (soon && this.waiting.has(k)) return this.waiting.get(k);
       const b = blendOf(m), d = { label: p.s.name, layout: p.layout, vertex: { module: p.vs, buffers: shape.list, constants: { FLIP: flip ? -1 : 1 } }, primitive: { topology: 'triangle-list', frontFace: flip ? 'cw' : 'ccw', cullMode: m.side === T.DoubleSide ? 'none' : m.side === T.BackSide ? 'front' : 'back' }, multisample: { count: T_.n } };
       if (T_.colors.length) d.fragment = { module: p.fs, targets: T_.colors.map(format => ({ format, blend: b || undefined, writeMask: m.colorWrite ? 15 : 0 })) }; if (T_.depth) d.depthStencil = { format: T_.depth, depthWriteEnabled: dw, depthCompare: m.depthTest ? DEPTH[m.depthFunc] : 'always' };
-      if (soon) { const w = this.device.createRenderPipelineAsync(d).then(q => { this.pipes.set(k, q); this.waiting.delete(k); }, e => { this.waiting.delete(k); console.error('WebGPU: ' + e.message); }); this.waiting.set(k, w); return w; } r = this.device.createRenderPipeline(d); this.pipes.set(k, r); return r;
+      if (soon) { const w = this.device.createRenderPipelineAsync(d).then(q => { this.pipes.set(k, q); this.waiting.delete(k); }, e => { this.waiting.delete(k); this.fail(e.message); }); this.waiting.set(k, w); return w; } r = this.device.createRenderPipeline(d); this.pipes.set(k, r); return r;
     }
 
     // ---- a pass ----
@@ -153,6 +153,8 @@
     bindTextures(p, m) {
       let k = ''; const es = p.tex.map(t => { const u = m.uniforms[t.name], v = u ? u.value : null, e = this.texture(v, t.depth ? 'depth' : t.type), s = t.depth ? null : this.sampler(v || BLANK); k += e.id + (s ? '.' + s.id : '') + ','; return { e, s }; }); let b = p.binds.get(k); if (b) return b; if (p.binds.size > 80) p.binds.clear(); b = this.device.createBindGroup({ layout: p.g1, entries: es.flatMap(({ e, s }, i) => [{ binding: i * 2, resource: e.view }, ...(s ? [{ binding: i * 2 + 1, resource: s.s }] : [])]) }); p.binds.set(k, b); return b;
     }
+    // the driver refused something; the page can decide what to do without
+    fail(m) { console.error('WebGPU: ' + m); if (this.onError) this.onError(m); }
     submit() {
       const q = this.device.queue; for (let i = 0; i <= this.chunk && i < this.chunks.length; i++) { const c = this.chunks[i]; if (c.at) q.writeBuffer(c.buf, 0, c.f.buffer, 0, c.at); c.at = 0; } this.chunk = 0; if (this.enc) { q.submit([this.enc.finish()]); this.enc = null; } for (const t of this.trash) t.destroy(); this.trash.length = 0;
     }

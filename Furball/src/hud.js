@@ -80,7 +80,16 @@ const Hud = {
   // the jet itself, going from green to red as it is hit
   damage(G, p, s) {
     const m = p.view && p.view.model; if (!m) return; const c = this.x, touch = Input.touch, f = p.hp / p.hpMax, z = (touch ? 62 : 104) * s, X = touch ? this.w / 2 - z / 2 : 30 * s + 148 * s + 22 * s, Y = touch ? this.h - z - 6 * s : this.h - 30 * s - z - 20 * s, col = f > 0.66 ? HC.ink : f > 0.33 ? HC.warn : HC.hot;
-    c.globalAlpha = 0.4; c.drawImage(this.tinted(m, '#04140a'), X - 2, Y - 2, z + 4, z + 4); c.globalAlpha = f > 0.33 || this.blink % 0.4 < 0.25 ? 0.92 : 0.45; c.drawImage(this.tinted(m, col), X, Y, z, z); c.globalAlpha = 1; if (!touch) this.text(Math.max(0, Math.ceil(f * 100)) + '%', X + z / 2, Y + z + 13 * s, 14 * s, col, 'center');
+    c.globalAlpha = 0.4; c.drawImage(this.tinted(m, '#04140a'), X - 2, Y - 2, z + 4, z + 4); c.globalAlpha = f > 0.33 || this.blink % 0.4 < 0.25 ? 0.92 : 0.45; c.drawImage(this.state(p, HC.ink), X, Y, z, z); c.globalAlpha = 1; if (!touch) this.text(Math.max(0, Math.ceil(f * 100)) + '%', X + z / 2, Y + z + 13 * s, 14 * s, col, 'center');
+  },
+  // the jet from above, part by part: fine, hurt, about to come off, gone. Drawn again only when something changes
+  state(p, ink) {
+    const D = p.dmg, m = p.view.model, H = HAS[m.id], f = p.hp / p.hpMax, L = []; for (let z = 0; z < PARTS; z++) { const d = z ? D.d[z] : (1 - f) * 0.9; L.push(!H[z] && z ? '-' : (d < 0.22 ? 0 : d < 0.6 ? 1 : 2) + ':' + Math.round(D.cut[z] * 16)); } const k = m.id + ink + L.join(); if (p.hudK === k) return p.hudC;
+    const c = p.hudC || (p.hudC = document.createElement('canvas')); c.width = c.height = 160; const x = c.getContext('2d'), col = [ink, HC.warn, HC.hot]; L.forEach((q, z) => { if (q === '-') return; const [d, cut] = q.split(':').map(Number); if (cut < 16) { x.globalAlpha = 0.28; x.drawImage(this.piece(m, z, 16, HC.hot), 0, 0); x.globalAlpha = 1; } x.drawImage(this.piece(m, z, cut, col[d]), 0, 0); }); p.hudK = k; return c;
+  },
+  piece(m, z, cut, col) {
+    const key = m.id + 'z' + z + '/' + cut + col; if (this.sil[key]) return this.sil[key]; const S = 160, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), J = JETS[m.id], k = S / (Math.max(J.len, J.span) * 1.04), g = m.lods[1].body.g, P = g.attributes.position.array, A = g.attributes.aM.array, I = g.index.array, mid = J.len / 2 - m.info.cg; x.fillStyle = x.strokeStyle = col; x.lineWidth = 0.6; x.beginPath();
+    for (let i = 0; i < I.length; i += 3) { if (A[I[i] * 4 + 2] !== z || (A[I[i] * 4 + 3] + A[I[i + 1] * 4 + 3] + A[I[i + 2] * 4 + 3]) / 765 > cut / 16) continue; for (let n = 0; n < 3; n++) { const X = S / 2 + P[I[i + n] * 3] * k, Y = S / 2 + (P[I[i + n] * 3 + 2] - mid) * k; n ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.closePath(); } x.fill(); x.stroke(); return this.sil[key] = c;
   },
   // the whole sky from above, north at the top, with the ground drawn in
   relief(W) {

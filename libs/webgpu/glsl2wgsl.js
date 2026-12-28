@@ -185,7 +185,7 @@
     }
     // one statement with what has to happen before and after it
     lifted(f) { const pre = this.pre, post = this.post; this.pre = []; this.post = []; const r = f(), out = [...this.pre, ...r, ...this.post]; this.pre = pre; this.post = post; return out; }
-    declare(name, t, more = {}) { const c = name + '_'; this.scopes[this.scopes.length - 1].set(name, { t, c, ...more }); return c; }
+    declare(name, t, more = {}) { const c = name + '_'; if (this.scopes[this.scopes.length - 1].has(name)) this.err(null, `"${name}" is declared twice`); this.scopes[this.scopes.length - 1].set(name, { t, c, ...more }); return c; }
     body(s) { this.scopes.push(new Map()); const r = s.k === 'block' ? s.s.flatMap(x => this.st(x)) : this.st(s); this.scopes.pop(); return r; }
     st(s) {
       if (s.line) this.line = s.line;

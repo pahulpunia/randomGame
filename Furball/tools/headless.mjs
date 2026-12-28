@@ -5,7 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SRC = path.join(HERE, '..', 'src');
-export function load(files = ['core.js', 'jets.js', 'sim.js', 'ai.js']) {
+export function load(files = ['core.js', 'jets.js', 'jet-parts.js', 'damage.js', 'sim.js', 'ai.js']) {
   const ctx = { console, performance, setTimeout, clearTimeout }; ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(HERE, '..', '..', 'libs', 'three', 'three.global.min.js'), 'utf8'), ctx, { filename: 'three' });
   const code = files.filter(f => fs.existsSync(path.join(SRC, f))).map(f => fs.readFileSync(path.join(SRC, f), 'utf8').replace("'use strict';", '')).join('\n;\n');

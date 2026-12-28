@@ -24,7 +24,7 @@ class Plane {
     this.msl = J.msl; this.mslT = 0; this.mslCd = 0; this.rails = Array(J.msl).fill(true);
     this.flr = J.flr; this.flrT = 0; this.flrCd = 0; this.flrQ = 0; this.flrN = 0;
     this.tgt = null; this.lockT = 0; this.locked = false; this.seeing = false;
-    this.hitBy = new Map(); this.lastHit = null; this.safeT = 0; this.age = 0; this.agl = 1000; this.track = null;
+    this.dmg = freshDamage(); this.life = (this.life || 0) + 1; this.hitBy = new Map(); this.lastHit = null; this.safeT = 0; this.age = 0; this.agl = 1000; this.track = null;
   }
   // put it in the air at pos, flying along dir at speed v
   place(pos, dir, v) {
@@ -47,36 +47,37 @@ function liftAt(J, a) {
 function fly(p, dt) {
   const J = p.jet, c = p.ctl, v = p.vel, V = Math.max(1, v.length()), h = p.pos.y, air = airAt(h), Qr = air * (V / J.vc) ** 2, M = V / SOUND;
   _qi.copy(p.q).conjugate(); _vb.copy(v).applyQuaternion(_qi);
-  const al = Math.atan2(-_vb.y, -_vb.z), be = Math.asin(clamp(_vb.x / V, -1, 1)), sick = p.hp < p.hpMax * 0.35 ? 0.84 : 1;
+  const al = Math.atan2(-_vb.y, -_vb.z), be = Math.asin(clamp(_vb.x / V, -1, 1)), sick = p.hp < p.hpMax * 0.35 ? 0.84 : 1, D = p.dmg;
   p.alpha = al; p.beta = be; p.V = V; p.M = M; p.Qr = Qr; p.vh.copy(v).multiplyScalar(1 / V);
   // ---- forces, per kg ----
   p.pow = damp(p.pow, c.thr, 2.6, dt); p.abk = damp(p.abk, c.ab ? 1 : 0, c.ab ? 3.4 : 5, dt); p.brk = damp(p.brk, c.brk, 7, dt);
-  const push = thrustAt(h, V) * sick * lerp(J.mil * Math.max(0.05, p.pow), J.ab, p.abk);
-  const slim = 1 - 0.22 * ss(0.95, 1.35, M), cl = liftAt(J, al), nz = J.gMax * Qr * slim * cl, sa = Math.sin(al) / Math.sin(J.aMaxR), sb = Math.sin(be);
+  const push = thrustAt(h, V) * sick * D.push * lerp(J.mil * Math.max(0.05, p.pow), J.ab, p.abk);
+  const slim = 1 - 0.22 * ss(0.95, 1.35, M), cl = liftAt(J, al), nz = J.gMax * Qr * slim * cl * D.lift, sa = Math.sin(al) / Math.sin(J.aMaxR), sb = Math.sin(be);
   // pulling costs speed: with the square of the lift, and past the best angle with how much of the wing is held against the air
-  const drag = J.cd0 * V * V * air * waveDrag(M) + J.bleed * Qr * Math.max(cl * cl, sa * sa) + p.brk * 0.00034 * V * V * air + 40 * Qr * sb * sb;
+  const drag = J.cd0 * D.drag * V * V * air * waveDrag(M) + J.bleed * Qr * Math.max(cl * cl, sa * sa) + p.brk * 0.00034 * V * V * air + 40 * Qr * sb * sb;
   p.lift.copy(p.r).cross(p.vh).normalize();
   const a = p.acc.copy(p.lift).multiplyScalar(nz * G0).addScaledVector(p.f, push).addScaledVector(p.vh, -drag).addScaledVector(p.r, -5.6 * J.gMax * Qr * sb);
   a.y -= G0;
   // ---- how fast the flight path itself is turning, in the plane's own axes ----
   _om.copy(v).cross(a).multiplyScalar(1 / (V * V)).applyQuaternion(_qi);
   // ---- the flight computer ----
-  const hard = c.hard && p.black < 0.8, tired = p.black > 0.9 ? 5 : 99, gl = Math.min(hard ? J.gHard : J.gMax, c.glim, tired) , top = J.gMax * Qr * slim;
+  const hard = c.hard && p.black < 0.8, tired = p.black > 0.9 ? 5 : 99, gl = Math.min(hard ? J.gHard : Math.min(J.gMax, D.gMax), c.glim, tired) , top = J.gMax * Qr * slim * D.lift;
   const need = gl / top, aHi = need >= 1 ? (hard ? J.aHardR : J.aMaxR) : J.aMaxR * 2 / Math.PI * Math.asin(need);
   const nl = (p.human ? 3.9 : 2.8) / top, aLo = -(nl >= 1 ? J.aMaxR * 0.5 : J.aMaxR * 2 / Math.PI * Math.asin(nl));
-  const au = Math.max(J.tvc ? 0.6 : 0, ss(38, 105, V * Math.sqrt(air))), cap = (hard ? 2 : 1.2) * au, ka = 5.6;
-  let wx = clamp(c.wx, _om.x + ka * (aLo - al), _om.x + ka * (aHi - al)); wx = clamp(wx, -cap, cap);
+  const au = Math.max(J.tvc ? 0.6 : 0, ss(38, 105, V * Math.sqrt(air))), cap = (hard ? 2 : 1.2) * au * D.pitch, ka = 5.6;
+  let wx = clamp(c.wx, _om.x + ka * (aLo - al), _om.x + ka * (aHi * (0.3 + 0.7 * D.pitch) - al)); wx = clamp(wx, -cap, cap);
   wx = lerp(_om.x - 1.5 * al, wx, au);                                    // too slow for the controls to bite: the nose falls through to where it is going
-  const wy = _om.y + 3.4 * (-c.rud * 7.5 * DEG - be) * Math.max(0.35, au);
-  const rs = c.roll * J.rollR * clamp(Math.sqrt(Qr) * 1.15, J.tvc ? 0.45 : 0.22, 1) * (1 - 0.5 * clamp(al / J.aHardR, 0, 1)) * (sick < 1 ? 0.8 : 1);
+  const wy = _om.y + 3.4 * (-c.rud * 7.5 * DEG - be) * Math.max(0.35, au) * D.yaw + (D.yaw < 0.8 ? (1 - D.yaw) * 0.5 * Math.sin(p.age * 1.9 + p.id) : 0);
+  const rs = c.roll * J.rollR * clamp(Math.sqrt(Qr) * 1.15, J.tvc ? 0.45 : 0.22, 1) * (1 - 0.5 * clamp(al / J.aHardR, 0, 1)) * (sick < 1 ? 0.8 : 1) * D.rollK
+    + (D.roll ? D.roll * Math.min(1, Qr) * (0.28 + 0.62 * clamp(nz / J.gMax, 0, 1.1)) : 0);   // the wing with holes in it drops, more so the harder it is pulled
   // roll about the way it is going, not about the nose, so a roll never turns into a slide
   _wd.copy(_vb).multiplyScalar(rs / V); _wd.x += wx; _wd.y += wy;
-  p.w.x = damp(p.w.x, _wd.x, 1 / (J.snap * 1.05), dt); p.w.y = damp(p.w.y, _wd.y, 1 / (J.snap * 1.5), dt); p.w.z = damp(p.w.z, _wd.z, 1 / J.snap, dt);
+  p.w.x = damp(p.w.x, _wd.x, D.pitch / (J.snap * 1.05), dt); p.w.y = damp(p.w.y, _wd.y, 1 / (J.snap * 1.5), dt); p.w.z = damp(p.w.z, _wd.z, 1 / J.snap, dt);
   // ---- move ----
   p.pos.addScaledVector(v, dt).addScaledVector(a, dt * dt / 2); v.addScaledVector(a, dt);
   const wl = p.w.length(); if (wl > 1e-6) { _dq.setFromAxisAngle(_a.copy(p.w).multiplyScalar(1 / wl), wl * dt); p.q.multiply(_dq).normalize(); }
   axes(p);
-  p.g = nz; p.gs = damp(p.gs, nz, 7, dt); p.buf = ss(0.72, 1.05, al / J.aMaxR) * Math.min(1, Qr);
+  p.g = nz; p.gs = damp(p.gs, nz, 7, dt); p.buf = (ss(0.72, 1.05, al / J.aMaxR) + (p.dmg.any ? (1 - p.dmg.lift) * 1.5 : 0)) * Math.min(1, Qr);
   // ---- the pilot ----
   if (!J.drone) {
     if (p.human) p.black += (p.gs > 8 ? (p.gs - 8) * 0.045 : p.gs < 5 ? -0.55 : -0.25) * dt; else if (p.gs > 6.6) p.black += (p.gs - 6.6) ** 2 * 0.0175 * dt; else p.black -= (p.gs < 4 ? 0.42 : 0.16) * dt;
@@ -178,6 +179,7 @@ class World {
       const gy = this.ground(p.pos.x, p.pos.z); p.agl = p.pos.y - gy;
       if (p.agl < 2.5) { p.pos.y = gy + 1; this.kill(p, 'ground'); continue; }
       if (p.safeT > 0) p.safeT -= dt;
+      if (p.dmg.weak) { const D = p.dmg; D.over = p.gs > D.gMax + 1.5 ? D.over + dt : 0; if (D.over > 0.3) { const z = D.d[1] > D.d[2] ? 1 : 2; D.over = 0; this.tear(p, z, clamp(D.at[z], 0.2, 0.7), p.lastHit && p.lastHit.by, 'gun'); if (!p.alive) continue; } }
       this.weapons(p, dt);
     }
     this.bump(); this.moveBullets(dt); this.moveFlares(dt); for (let i = 0; i < 2; i++) this.moveMissiles(dt / 2);
@@ -198,7 +200,7 @@ class World {
     if (p.tgt && p.msl > 0) { const d = p.pos.distanceTo(t.pos); if (d > LOCK.min && d < LOCK.max * clamp(0.45 + heatOf(t, p.pos) * 0.75, 0.4, 1.25) && offNose(p, t) < p.jet.seek * DEG * (p.locked ? 1.35 : 1)) { if ((this.n + p.id) % 10 === 0) p.losOk = this.clear(p.pos, t.pos); see = p.losOk !== false; } }
     p.seeing = see; p.lockT = clamp(p.lockT + (see ? dt / (LOCK.time * (p.lockSlow || 1)) : -dt * 2.4), 0, 1); const was = p.locked; p.locked = p.lockT >= 1; if (p.locked && !was) this.emit('lock', { p, q: t });
     // missiles: they come back on the rails one at a time
-    p.mslCd -= dt; if (p.msl < p.jet.msl) { p.mslT += dt; if (p.mslT > 15) { p.mslT = 0; p.msl++; p.rails[p.rails.indexOf(false)] = true; this.emit('reload', { p }); } }
+    p.mslCd -= dt; if (p.msl < p.jet.msl && p.rails.includes(false)) { p.mslT += dt; if (p.mslT > 15) { p.mslT = 0; p.msl++; p.rails[p.rails.indexOf(false)] = true; this.emit('reload', { p }); } }
     if (c.msl && p.msl > 0 && p.mslCd <= 0 && p.locked) { p.mslCd = 0.9; this.launch(p, p.tgt); }
     // flares: a burst is six of them
     p.flrCd -= dt; if (p.flr < p.jet.flr) { p.flrT += dt; if (p.flrT > 17) { p.flrT = 0; p.flr++; } }
@@ -222,7 +224,7 @@ class World {
         // the shell's path as seen from the target, against a slab round its body and wings
         _qi.copy(q.q).conjugate(); _a.copy(b.old).sub(q.pos).addScaledVector(q.vel, dt).applyQuaternion(_qi); _b.copy(b.pos).sub(q.pos).applyQuaternion(_qi);
         const pad = b.own.human ? 1.6 - 0.9 * ss(0.5, 1.3, b.t) : 0.7, J = q.jet; if (!slab(_a, _b, J.span * 0.46 + pad, 1.5 + pad, J.len * 0.5 + pad)) continue;
-        dead = true; b.own.hits++; this.hurt(q, b.dmg * Math.pow(Math.min(1, bv / b.v0), 1.6), b.own, 'gun', b.pos); break;
+        dead = true; b.own.hits++; this.hurt(q, b.dmg * Math.pow(Math.min(1, bv / b.v0), 1.6), b.own, 'gun', b.pos, false, spotOn(q, _a, _b)); break;
       }
       if (!dead && b.pos.y < 2600 && (i + this.n) % 3 === 0) { const g = this.ground(b.pos.x, b.pos.z); if (b.pos.y < g) { dead = true; this.emit('splash', { pos: b.pos.clone().setY(g), water: g <= 0.01 }); } }
       if (dead) { B[i] = B[B.length - 1]; B.pop(); if (this.spare.length < 900) this.spare.push(b); }
@@ -269,18 +271,41 @@ class World {
     for (const f of this.flares) { if (f.own.team === m.team || !f.heat) continue; const e = _d.copy(f.pos).sub(m.pos).length(); if (e > d * 1.35 + 60) continue; const off = Math.acos(clamp(_d.dot(_a) / (e * d), -1, 1)); if (off > 0.085 + 9 / d) continue; const h = f.heat / (e * e); if (h > hot) { hot = h; which = f; } }
     if (!which) return; const r = hot / (ht * (m.own.jet.gen === 'Near future' ? 1.5 : 1)); if (this.rand() < 0.72 * r / (1.8 + r) * dt) { m.tgt = which; m.fooled = true; this.emit('fooled', { m, q: t }); }
   }
+  // a warhead goes off beside a jet: most of it goes into one part, splinters into everything on that side
   blast(m, t, near) {
-    m.hit = true; m.own.mslHits++; this.emit('boom', { pos: _b.clone().add(t.pos), size: 1, m, vel: t.vel.clone() });
-    this.hurt(t, 84 * (1 - 0.6 * ss(2.5, MSL.near, near)), m.own, 'missile', m.pos);
-    for (const q of this.planes) if (q !== t && q.alive && q.team !== m.team) { const d = q.pos.distanceTo(m.pos); if (d < 22) this.hurt(q, 30 * (1 - d / 22), m.own, 'missile', m.pos); }
+    m.hit = true; m.own.mslHits++; const at = _b.clone().add(t.pos); this.emit('boom', { pos: at, size: 1, m, vel: t.vel.clone() });
+    _qi.copy(t.q).conjugate(); const L = _b.clone().applyQuaternion(_qi), r = this.rand, H = HAS[t.jet.id], s = L.x + (r() - 0.5) * 2.5 > 0 ? 0 : 1, k = r(), tail = H[3] && t.dmg.cut[3 + s] > 0.3 ? 3 + s : H[7] ? 7 + s : 5, zone = k < 0.64 ? 1 + s : k < 0.78 ? tail : k < 0.86 ? (H[6] ? 5 + s : 5) : 0, p = spotIn(t, zone, zone ? 0.12 + r() * 0.62 : 0.5 + r() * 0.35);
+    p.big = true; p.bits = []; for (let i = 0; i < 9; i++) { const q = spotOn(t, _a.copy(L).normalize().multiplyScalar(9), _b.set((r() - 0.5) * t.jet.span * 0.8, (r() - 0.5) * 1.5, (r() - 0.5) * t.jet.len * 0.9), {}); p.bits.push([q.x, q.y, q.z]); }
+    this.hurt(t, 84 * (1 - 0.6 * ss(2.5, MSL.near, near)), m.own, 'missile', at, false, p);
+    for (const q of this.planes) if (q !== t && q.alive && q.team !== m.team) { const d = q.pos.distanceTo(m.pos); if (d < 22) { _qi.copy(q.q).conjugate(); this.hurt(q, 30 * (1 - d / 22), m.own, 'missile', m.pos, false, spotOn(q, _a.copy(m.pos).sub(q.pos).applyQuaternion(_qi), _b.set(0, 0, 0))); } }
   }
 
-  hurt(p, dmg, by, how, pos, told) {
+  // s: the place it was hit (spotOn). told: another machine worked it out
+  hurt(p, dmg, by, how, pos, told, s) {
     if (!p.alive || p.safeT > 0) return; if (this.net && !told && (how === 'gun' ? by && by.remote : p.remote)) return; // online: that is decided elsewhere
     if (by) { if (!told) dmg *= by.hits_ || 1; by.hurtDone += Math.min(dmg, p.hp); }
-    const tell = { p, by, how, dmg, pos: pos ? pos.clone() : p.pos.clone() }; if (!this.auth(p, by)) { this.emit('claim', tell); return; }
+    const tell = { p, by, how, dmg, pos: pos ? pos.clone() : p.pos.clone(), s: s || null }; if (!this.auth(p, by)) { this.emit('claim', tell); return; }
     p.hp -= dmg; if (by) { p.hitBy.set(by, (p.hitBy.get(by) || 0) + dmg); p.lastHit = { by, t: this.t, how }; } this.emit('hit', tell);
-    if (p.hp <= 0) this.kill(p, how, by);
+    if (s) this.wear(p, s, dmg * (how === 'missile' ? 1.35 : 1), by, how); if (p.alive && p.hp <= 0) this.kill(p, how, by);
+  }
+  // the part that was hit gets weaker, until it comes off
+  wear(p, s, dmg, by, how) {
+    const D = p.dmg, z = s.zone, k = dmg / (HOLD[z] * p.hpMax); D.at[z] = (D.at[z] * D.d[z] + s.u * k) / (D.d[z] + k || 1); D.d[z] += k; if (!z && s.z > p.jet.len * 0.08) D.eng = Math.min(1, D.eng + dmg / (0.6 * p.hpMax)); feel(p);
+    if (z && D.d[z] >= 1) this.tear(p, z, clamp(D.at[z] + (this.rand() - 0.5) * 0.12, 0.1, 0.85), by, how);
+  }
+  // off it comes, from u of the way along to where it ended before. Without most of a wing, or without any tail, nothing flies
+  tear(p, z, u, by, how, told) {
+    const D = p.dmg, from = D.cut[z]; if (u > from - 0.05) u = from * 0.5; if (from < 0.12 || u < 0) return false; D.cut[z] = u; D.d[z] = Math.min(D.d[z], 0.7); D.at[z] = u * 0.6; feel(p); this.emit('tear', { p, zone: z, u, from, by });
+    // whatever hung from it is gone too
+    if (z < 3) { for (let i = z - 1; i < p.rails.length; i += 2) p.rails[i] = null; p.msl = p.rails.filter(r => r === true).length; }
+    if (!told && p.alive && (z < 3 && u < 0.5 || z > 2 && z < 5 && D.cut[3] < 0.4 && D.cut[4] < 0.4)) this.kill(p, how || 'gun', by); return true;
+  }
+  tearQuiet(p, z, u) { const D = p.dmg, from = D.cut[z]; if (u >= from) return; D.cut[z] = u; feel(p); this.emit('tear', { p, zone: z, u, from, quiet: true }); if (z < 3) for (let i = z - 1; i < p.rails.length; i += 2) p.rails[i] = null; }
+  /* How it goes down: 'wing' (it lost one, and rolls into the ground), 'tail' (the back comes off, end over end), 'burst' (in pieces at once),
+     'burn' (whole, on fire). */
+  loss(p, how) {
+    const D = p.dmg, r = this.rand(); if (how === 'ground' || how === 'bump') return 'burst'; if (D.cut[1] < 0.5 || D.cut[2] < 0.5) return 'wing'; const w = D.d[1] > D.d[2] ? 1 : 2, d = D.d[w];
+    if (how === 'missile' ? r < 0.42 : d > 0.4 ? r < 0.6 : r < 0.14) { this.tear(p, d > 0.05 ? w : r < 0.1 ? 1 : 2, d > 0.05 ? clamp(D.at[w], 0.1, 0.42) : 0.16 + r * 0.4, null, how, true); return 'wing'; } const k = this.rand(); return k < (how === 'missile' ? 0.55 : 0.36) ? 'burst' : k < 0.68 ? 'tail' : 'burn';
   }
   kill(p, how, by, told) {
     if (!p.alive) return; p.alive = false; p.hp = 0; p.deaths++; p.ctl.gun = false; if (p.gunOn) { p.gunOn = false; this.emit('gunOff', { p }); }
@@ -288,16 +313,17 @@ class World {
     if (!by && p.lastHit && this.t - p.lastHit.t < 14) by = p.lastHit.by;
     if (!by && how === 'ground' && !told) { let best = 1500; for (const q of this.foes(p)) { const d = q.pos.distanceTo(p.pos); if (d < best && offNose(q, p) < 0.6) { best = d; by = q; } } }
     const helped = told ? told.helped : []; if (by && !told) { by.kills++; for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }
-    const r = this.rand, whole = told ? told.whole : how === 'ground' || how === 'bump' || (how === 'missile' ? r() < 0.45 : r() < 0.25);
-    p.wreck = { t: 0, spin: v3((r() - 0.5) * 2.4, (r() - 0.5) * 2, (r() < 0.5 ? -1 : 1) * (2 + r() * 5)), burst: whole, life: 7 + r() * 5 };
-    this.emit('kill', { p, by, how, helped, burst: whole, pos: p.pos.clone(), vel: p.vel.clone() }); if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
+    const r = this.rand, loss = told ? told.loss : this.loss(p, how), whole = loss === 'burst', D = p.dmg, side = D.cut[1] < D.cut[2] ? -1 : D.cut[2] < D.cut[1] ? 1 : r() < 0.5 ? -1 : 1;
+    // without a wing it rolls towards the side that is missing; without a tail it goes over its nose
+    p.wreck = { t: 0, loss, drag: loss === 'tail' ? 0.42 : 0.16, spin: loss === 'wing' ? v3((r() - 0.5) * 1.2, (r() - 0.5) * 1.4, side * (4.2 + r() * 3.4)) : loss === 'tail' ? v3((r() < 0.75 ? -1 : 1) * (2.6 + r() * 2.4), (r() - 0.5) * 2, (r() - 0.5) * 2.5) : v3((r() - 0.5) * 2.4, (r() - 0.5) * 2, (r() < 0.5 ? -1 : 1) * (2 + r() * 5)), burst: whole, life: 7 + r() * 5 };
+    this.emit('kill', { p, by, how, helped, loss, burst: whole, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
     for (const q of this.planes) if (q.tgt === p) { q.tgt = null; q.lockT = 0; q.locked = false; }
   }
   // a dead plane tumbles down burning until it hits something
   fall(p, dt) {
-    const w = p.wreck, V = p.vel.length(); w.t += dt; p.vel.multiplyScalar(Math.exp(-0.16 * dt)); p.vel.y -= G0 * dt * 1.4; p.pos.addScaledVector(p.vel, dt); p.w.lerp(w.spin, 1 - Math.exp(-1.2 * dt));
+    const w = p.wreck, V = p.vel.length(); w.t += dt; p.vel.multiplyScalar(Math.exp(-w.drag * dt)); p.vel.y -= G0 * dt * 1.4; p.pos.addScaledVector(p.vel, dt); p.w.lerp(w.spin, 1 - Math.exp(-1.2 * dt));
     _dq.setFromAxisAngle(_a.copy(p.w).normalize(), p.w.length() * dt); p.q.multiply(_dq).normalize(); axes(p); p.V = V; p.abk = 0; p.pow = 0;
-    const g = this.ground(p.pos.x, p.pos.z); if (p.pos.y < g + 1) { p.pos.y = g + 1; p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (w.t > w.life) { p.gone = true; p.wreck = null; this.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); }
+    const g = this.ground(p.pos.x, p.pos.z); if (p.pos.y < g + 1) { p.pos.y = g + 1; p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (w.t > w.life) { p.gone = true; p.wreck = null; this.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); }
   }
   // two enemies in the same place
   bump() {

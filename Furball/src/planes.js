@@ -7,8 +7,8 @@ const Models = {
   async load(id) {
     const b = await (await fetch(asset(`models/${id}.jet`))).arrayBuffer(), n = new DataView(b).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), at = 8 + n, lods = head.lod.map((L, li) => {
       const out = {}; for (const [name, q] of Object.entries(L)) {
-        const P = new Int16Array(b.slice(at + q.p, at + q.p + q.nv * 6)), N = new Int8Array(b.slice(at + q.n, at + q.n + q.nv * 3)), A = new Uint8Array(b.slice(at + q.a, at + q.a + q.nv * 2)), I = new Uint16Array(b.slice(at + q.i, at + q.i + q.ni * 2)), side = /R$/.test(name);
-        const geo = (both, flip) => { const m = both ? 2 : 1, p = new Float32Array(q.nv * 3 * m), nn = new Int8Array(q.nv * 4 * m), a = new Uint8Array(q.nv * 4 * m), ix = new Uint32Array(q.ni * m); for (let c = 0; c < m; c++) { const mir = both ? c === 1 : flip, o = c * q.nv; for (let i = 0; i < q.nv; i++) { const s = mir ? -1 : 1; p[(o + i) * 3] = P[i * 3] * q.k * s; p[(o + i) * 3 + 1] = P[i * 3 + 1] * q.k; p[(o + i) * 3 + 2] = P[i * 3 + 2] * q.k; nn[(o + i) * 4] = N[i * 3] * s; nn[(o + i) * 4 + 1] = N[i * 3 + 1]; nn[(o + i) * 4 + 2] = N[i * 3 + 2]; a[(o + i) * 4] = mir && A[i * 2] === 15 ? 14 : A[i * 2]; a[(o + i) * 4 + 1] = A[i * 2 + 1]; } for (let i = 0; i < q.ni; i += 3) { ix[c * q.ni + i] = I[i] + o; ix[c * q.ni + i + 1] = I[i + (mir ? 2 : 1)] + o; ix[c * q.ni + i + 2] = I[i + (mir ? 1 : 2)] + o; } }
+        const P = new Int16Array(b.slice(at + q.p, at + q.p + q.nv * 6)), N = new Int8Array(b.slice(at + q.n, at + q.n + q.nv * 3)), A = new Uint8Array(b.slice(at + q.a, at + q.a + q.nv * 4)), I = new Uint16Array(b.slice(at + q.i, at + q.i + q.ni * 2)), side = /R$/.test(name);
+        const geo = (both, flip) => { const m = both ? 2 : 1, p = new Float32Array(q.nv * 3 * m), nn = new Int8Array(q.nv * 4 * m), a = new Uint8Array(q.nv * 4 * m), ix = new Uint32Array(q.ni * m); for (let c = 0; c < m; c++) { const mir = both ? c === 1 : flip, o = c * q.nv; for (let i = 0; i < q.nv; i++) { const s = mir ? -1 : 1; p[(o + i) * 3] = P[i * 3] * q.k * s; p[(o + i) * 3 + 1] = P[i * 3 + 1] * q.k; p[(o + i) * 3 + 2] = P[i * 3 + 2] * q.k; nn[(o + i) * 4] = N[i * 3] * s; nn[(o + i) * 4 + 1] = N[i * 3 + 1]; nn[(o + i) * 4 + 2] = N[i * 3 + 2]; const z = A[i * 4 + 2]; a[(o + i) * 4] = mir && A[i * 4] === 15 ? 14 : A[i * 4]; a[(o + i) * 4 + 1] = A[i * 4 + 1]; a[(o + i) * 4 + 2] = z === 9 ? 5 : z && mir ? z + 1 : z; a[(o + i) * 4 + 3] = A[i * 4 + 3]; } for (let i = 0; i < q.ni; i += 3) { ix[c * q.ni + i] = I[i] + o; ix[c * q.ni + i + 1] = I[i + (mir ? 2 : 1)] + o; ix[c * q.ni + i + 2] = I[i + (mir ? 1 : 2)] + o; } }
           const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(a, 4)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g; };
         if (side) { const base = name.slice(0, -1); out[base + 'R'] = { g: geo(false, false), pivot: q.pivot, axis: q.axis }; out[base + 'L'] = { g: geo(false, true), pivot: [-q.pivot[0], q.pivot[1], q.pivot[2]], axis: [q.axis[0], -q.axis[1], -q.axis[2]] }; } else out[name] = { g: geo(true), pivot: q.pivot, axis: q.axis };
       } return out;
@@ -70,48 +70,80 @@ const PAINTS = {
 };
 const MATS = [[0.5, 0.5, 0.5, 0.42, 0], [0.16, 0.15, 0.145, 0.42, 0.9], [0.13, 0.135, 0.14, 0.5, 0], [0.02, 0.02, 0.022, 0.6, 0], [0.05, 0.052, 0.055, 0.8, 0], [0.045, 0.047, 0.05, 0.5, 0], [0.32, 0.33, 0.33, 0.6, 0], [0.30, 0.42, 0.16, 0.5, 0], [0.42, 0.43, 0.42, 0.28, 0], [0.62, 0.62, 0.6, 0.45, 0], [0.09, 0.08, 0.075, 0.5, 0.8], [0.012, 0.010, 0.008, 0.06, 0.3], [0.085, 0.10, 0.065, 0.9, 0], [0.018, 0.02, 0.022, 0.5, 0], [0.5, 0.02, 0.01, 0.3, 0], [0.01, 0.4, 0.06, 0.3, 0], [0.02, 0.02, 0.02, 0.6, 0], [0.42, 0.42, 0.41, 0.3, 0.9], [0.4, 0.01, 0.01, 0.2, 0]];
 const PLANE_VERT = `
-  precision highp float; in vec4 aM; out vec3 vO, vN, vW, vG; out vec2 vM; flat out int vK;
-  void main() { vO = position; vG = normal; vK = int(aM.x + .5); vM = vec2(aM.y / 255., 0.); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
+  precision highp float; in vec4 aM; out vec3 vO, vN, vW, vG; out vec2 vM; flat out int vK, vZ; uniform vec4 uPart[9];
+  void main() { vO = position; vG = normal; vK = int(aM.x + .5); vZ = int(aM.z + .5); vM = vec2(aM.y, aM.w) / 255.; if (uPart[vZ].x > 1.4) { gl_Position = vec4(0., 0., 2., 1.); return; } vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const PLANE_FRAG = `
-  precision highp float; precision highp sampler2D; in vec3 vO, vN, vW, vG; in vec2 vM; flat in int vK; out vec4 o; ${AIR_GLSL}
-  uniform sampler2D uSkin, uMarks; uniform highp sampler2D uShadow; uniform mat4 uShM; uniform float uShOn, uShPx, uLit, uPow, uBurn, uHurt, uSeed, uPat, uDetail, uWarn; uniform vec4 uSp, uSq; uniform vec3 uC[4]; uniform vec4 uMat[19]; uniform float uMet[19]; uniform vec4 uDp[8], uDq[8]; uniform mat3 uRot; uniform float uFuture, uCabin;
+  precision highp float; precision highp sampler2D; precision highp sampler3D; in vec3 vO, vN, vW, vG; in vec2 vM; flat in int vK, vZ; out vec4 o; ${AIR_GLSL}
+  // uPart: which stretch of each part there is (from, to), how hot its torn edge still is, how uneven the edge is. uDmg: where it has been hit
+  uniform vec4 uPart[9], uNoz[2]; uniform sampler3D uDmg; uniform vec3 uBox, uBoxK; uniform float uWorn;
+  uniform sampler2D uSkin, uMarks; uniform highp sampler2D uShadow; uniform mat4 uShM; uniform float uShOn, uShPx, uLit, uPow, uBurn, uHurt, uSeed, uPat, uDetail, uWarn; uniform vec4 uSp, uSq; uniform vec3 uC[4]; uniform vec4 uMat[19]; uniform float uMet[19]; uniform vec4 uDp[8], uDq[8]; uniform mat3 uRot; uniform float uFuture, uCabin, uFlick, uFine;
   float h31(vec3 p) { p = fract(p * vec3(.1031, .1130, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
   float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   float shadow(vec3 w, float nl) { if (uShOn < .5) return 1.; vec4 q = uShM * vec4(w, 1.); vec3 p = q.xyz * .5 + .5; if (p.x < 0. || p.y < 0. || p.x > 1. || p.y > 1. || p.z > 1.) return 1.; float s = 0., b = .0012 + .0022 * (1. - nl); for (int i = 0; i < 9; i++) s += step(p.z - b, texture(uShadow, p.xy + (vec2(i % 3, i / 3) - 1.) * uShPx * 1.3).r); return s / 9.; }
+  // the paint at one place: how much of the second colour, how much belly, the coloured tip of the fin, the matt black ahead of the windscreen
+  vec4 coat(vec3 O) {
+    vec3 p = O * .55 + uSeed; float under = (1. - smoothstep(-.35, .1, vG.y - max(0., O.y) * .3)), n = vn(p * vec3(1.3, 1.6, .9)) * .62 + vn(p * vec3(3.4, 3.2, 2.4)) * .38, k = 0.;
+    if (uPat < .5) k = smoothstep(.35, .65, vn(p * .7)) * .8; else if (uPat < 1.5) k = smoothstep(.485, .515, n); else if (uPat < 2.5) { vec2 q = vec2(O.z * .42 + abs(O.x) * .30, O.x * .62 - O.z * .16 + O.y * .5); vec2 c = floor(q), f = fract(q); float a = h31(vec3(c, 3.)); k = step(.5, a) ; float cutd = f.x + f.y * (a * 1.4 - .4) - .55 - a * .3; if (cutd > 0.) k = step(.5, h31(vec3(c, 9.))); }
+    else if (uPat < 3.5) { float w = O.z * 1.25 + abs(O.x) * .85 + (vn(O * 1.4) - .5) * 1.5, s = abs(fract(w * .5) - .5) * 2., wid = .20 + .30 * smoothstep(-2., 6., O.z) * smoothstep(-.6, .6, vG.y + O.y * .8 + .35) + .25 * smoothstep(1.2, 2.4, O.y); k = smoothstep(1. - wid - .02, 1. - wid + .02, s) * step(-1.8, O.z); under *= 1. - smoothstep(1.2, 1.8, O.y); }
+    else if (uPat < 4.5) { vec3 c = floor(O * 4.) / 4. * .55 + uSeed; k = step(.5, vn(c * vec3(1.6, 1.6, 1.1)) * .6 + vn(c * 4.2) * .4); } else k = step(O.y * .5 + O.z * .12, .1);
+    float fin = smoothstep(uSq.w - .02, uSq.w + .02, O.y); float glare = (1. - smoothstep(.27, .30, abs(O.x) - (O.z - uFuture) * .02)) * smoothstep(.35, .5, vG.y) * smoothstep(uFuture - 1.9, uFuture - 1.86, O.z) * smoothstep(uFuture + .5, uFuture + .45, O.z) * step(O.y, 1.05);
+    return vec4(k, under, fin, glare);
+  }
   void main() {
-    vec3 N = normalize(vN), rel = vW - uCam; float d = length(rel); if (d < uCabin) discard; vec3 V = -rel / d; if (!gl_FrontFacing) N = -N; vec3 g = abs(vG); vec4 mt = uMat[vK]; vec3 alb = mt.rgb; float rough = mt.w, met = uMet[vK], ao = vM.x; vec3 emi = vec3(0.);
+    vec3 N = normalize(vN), rel = vW - uCam; float d = length(rel); if (d < uCabin) discard; vec3 V = -rel / d; if (!gl_FrontFacing) N = -N;
+    // torn off here: nothing past a ragged edge
+    vec4 pt = uPart[vZ]; float edge = 9.; if (pt.x > -.5 || pt.y < 1.5) { float j = vM.y + (vn(vO * 2.3 + 4.) * .6 + vn(vO * 7.3) * .4 - .5) * pt.w; if (j < pt.x || j > pt.y) discard; edge = min(j - pt.x, pt.y - j) / pt.w; } vec3 g = abs(vG); vec4 mt = uMat[vK]; vec3 alb = mt.rgb; float rough = mt.w, met = uMet[vK], ao = vM.x; vec3 emi = vec3(0.);
     // the skin picture, seen from the side this bit of the aircraft faces
     float u = (vO.z - uSp.x) / uSp.y; bool side = g.x > g.y * 1.15; vec2 uv = side ? vec2(u, uSq.y + (vO.y - uSp.z) / uSp.w * uSq.z) : vec2(u, (vG.y > 0. ? 0. : .36) + abs(vO.x) / uSq.x * .36); vec2 dx = vec2(dFdx(vO.z) / uSp.y, side ? dFdx(vO.y) / uSp.w * uSq.z : dFdx(abs(vO.x)) / uSq.x * .36), dy = vec2(dFdy(vO.z) / uSp.y, side ? dFdy(vO.y) / uSp.w * uSq.z : dFdy(abs(vO.x)) / uSq.x * .36);
-    vec4 sk = textureGrad(uSkin, uv, dx, dy); float wear = 0.;
+    vec4 sk = textureGrad(uSkin, uv, dx, dy); vec3 oX = dFdx(vO), oY = dFdy(vO);
     if (vK == 0 || vK == 2 || vK == 5) {
       if (vK == 0) {
-        vec3 p = vO * .55 + uSeed; float under = (1. - smoothstep(-.35, .1, vG.y - max(0., vO.y) * .3)), n = vn(p * vec3(1.3, 1.6, .9)) * .62 + vn(p * vec3(3.4, 3.2, 2.4)) * .38, k = 0.;
-        if (uPat < .5) k = smoothstep(.35, .65, vn(p * .7)) * .8; else if (uPat < 1.5) k = smoothstep(.485, .515, n); else if (uPat < 2.5) { vec2 q = vec2(vO.z * .42 + abs(vO.x) * .30, vO.x * .62 - vO.z * .16 + vO.y * .5); vec2 c = floor(q), f = fract(q); float a = h31(vec3(c, 3.)); k = step(.5, a) ; float cutd = f.x + f.y * (a * 1.4 - .4) - .55 - a * .3; if (cutd > 0.) k = step(.5, h31(vec3(c, 9.))); }
-        else if (uPat < 3.5) { float w = vO.z * 1.25 + abs(vO.x) * .85 + (vn(vO * 1.4) - .5) * 1.5, s = abs(fract(w * .5) - .5) * 2., wid = .20 + .30 * smoothstep(-2., 6., vO.z) * smoothstep(-.6, .6, vG.y + vO.y * .8 + .35) + .25 * smoothstep(1.2, 2.4, vO.y); k = smoothstep(1. - wid - .02, 1. - wid + .02, s) * step(-1.8, vO.z); under *= 1. - smoothstep(1.2, 1.8, vO.y); }
-        else if (uPat < 4.5) { vec3 c = floor(vO * 4.) / 4. * .55 + uSeed; k = step(.5, vn(c * vec3(1.6, 1.6, 1.1)) * .6 + vn(c * 4.2) * .4); } else k = step(vO.y * .5 + vO.z * .12, .1);
+        // where two colours meet, one look per pixel gives steps: take four
+        vec4 ct; if (uFine > .5) ct = (coat(vO + oX * .125 + oY * .375) + coat(vO - oX * .125 - oY * .375) + coat(vO + oX * .375 - oY * .125) + coat(vO - oX * .375 + oY * .125)) * .25; else ct = coat(vO); float k = ct.x, under = ct.y;
         alb = mix(mix(uC[0], uC[1], k), mix(uC[2], uC[1], uPat > 2.5 && uPat < 3.5 ? k * .85 : 0.), under * (uPat > 2.5 && uPat < 3.5 ? .85 : 1.)); rough = .46 + .1 * k;
         // coloured fin tips and leading edges in the squadron's colour; matt black ahead of the windscreen
-        float fin = smoothstep(uSq.w - .02, uSq.w + .02, vO.y); alb = mix(alb, uC[3], fin); float glare = (1. - smoothstep(.27, .30, abs(vO.x) - (vO.z - uFuture) * .02)) * smoothstep(.35, .5, vG.y) * smoothstep(uFuture - 1.9, uFuture - 1.86, vO.z) * smoothstep(uFuture + .5, uFuture + .45, vO.z) * step(vO.y, 1.05); alb = mix(alb, vec3(.018), glare); rough = mix(rough, .85, glare);
+        alb = mix(alb, uC[3], ct.z); float glare = ct.w; alb = mix(alb, vec3(.018), glare); rough = mix(rough, .85, glare);
       } else if (vK == 2) alb = mix(alb, uC[0] * .55, .45);
       // squadron marks and numbers
       if (d < 700. && vK == 0) for (int i = 0; i < 8; i++) { vec4 a = uDp[i], b = uDq[i]; if (a.z <= 0.) continue; float ax = b.z; vec2 q; if (ax < 1.5) { if (vG.y * (ax < .5 ? 1. : -1.) < .5) continue; q = vec2((vO.x - a.y) * (ax < .5 ? 1. : -1.), vO.z - a.x); } else { if (g.x < .55) continue; q = vec2((vO.z - a.x) * sign(vG.x) * -1., -(vO.y - a.y)); } q /= a.zw; if (max(abs(q.x), abs(q.y)) > .5) continue; if (b.w > 0.) { if (q.x > 0.) b.x = b.w - 1.; q.x = (abs(q.x * 2. - sign(q.x) * .5) < .5 ? (q.x * 2. - sign(q.x) * .5) : .5) * .68; } vec2 m = (q + .5 + vec2(mod(b.x, 8.), floor(b.x / 8.))) / 8.; float t = texture(uMarks, m).a; alb = mix(alb, b.y < .5 ? uC[3] : b.y < 1.5 ? vec3(.62) : vec3(.03), t * .94); }
       float sh = sk.r * 2.; alb *= mix(1., sh * sh * .6 + sh * .4, uDetail); rough += (sk.b - .5) * .22 * uDetail;
       // small dents and seams; scuffed bare metal along sharp edges
       vec2 e = vec2(1. / 2048.); float hz = textureGrad(uSkin, uv + vec2(e.x, 0.), dx, dy).g - textureGrad(uSkin, uv - vec2(e.x, 0.), dx, dy).g, hv = textureGrad(uSkin, uv + vec2(0., e.y), dx, dy).g - textureGrad(uSkin, uv - vec2(0., e.y), dx, dy).g; vec3 bn = vec3(side ? 0. : hv * sign(vO.x), side ? hv : 0., hz) * .85 * uDetail; N = normalize(N - uRot * bn);
-      // battle damage: holes and scorching where it has been hit
-      if (uHurt > .02) { float b = vn(vO * 2.3 + uSeed * 3.) * .6 + vn(vO * 9.) * .4, t = smoothstep(.80 - uHurt * .34, .84 - uHurt * .30, b); alb = mix(alb, vec3(.018, .016, .015), smoothstep(.62 - uHurt * .30, .9 - uHurt * .2, b) * .85); if (t > .5) { alb = vec3(.10, .095, .09); rough = .35; met = .7; ao *= .6; } }
+      if (uHurt > .9) { float b = vn(vO * 2.3 + uSeed * 3.) * .6 + vn(vO * 9.) * .4; alb = mix(alb, vec3(.018, .016, .015), smoothstep(.3, .75, b) * .8); }
     }
+    // ---- battle damage ----
+    bool skin = vK == 0 || vK == 2 || vK == 5; float acr = side ? vO.y : vO.x;
+    if (uWorn > .5 && (skin || vK == 1)) {
+      vec3 q = (vO - uBox) * uBoxK; float dm = textureLod(uDmg, q, 0.).r, st = max(textureLod(uDmg, q - vec3(0., 0., .7 * uBoxK.z), 0.).r, textureLod(uDmg, q - vec3(0., 0., 1.6 * uBoxK.z), 0.).r * .75);
+      // oil and soot blown back from every hole
+      alb *= 1. - .62 * smoothstep(.08, .55, st) * smoothstep(.38, .66, vn(vec3(acr * 9., vG.x * 3., vO.z * .55)) * .7 + vn(vec3(acr * 27., 1., vO.z * 1.3)) * .3);
+      if (dm > .015) {
+        float n = vn(vO * vec3(3.4, 3.4, 2.7) + uSeed) * .48 + vn(vO * 9.1) * .32 + vn(vO * 24.) * .20, rip = dm * 1.3 + n - 1.13;
+        alb = mix(alb, vec3(.022, .02, .019), smoothstep(.04, .5, dm + (n - .5) * .55) * .82); rough = mix(rough, .82, smoothstep(.1, .5, dm));
+        // the paint has gone round the hole and the metal is bent out
+        float rim = smoothstep(-.15, -.05, rip); alb = mix(alb, mix(vec3(.09), vec3(.46, .45, .43), step(.48, vn(vO * 31.))), rim * .85); met = mix(met, .75, rim); rough = mix(rough, .36, rim); N = normalize(N + (vec3(vn(vO * 21.), vn(vO * 19. + 3.), vn(vO * 23. + 7.)) - .5) * 1.5 * smoothstep(-.3, -.04, rip));
+        if (rip > 0.) { // no skin left: the ribs it was fixed to, then nothing
+          float ra = abs(fract(acr * 2.05) - .5), rz = abs(fract(vO.z * 1.55 + .3) - .5); bool rib = min(ra, rz) < .062 + .02 * n; if (vZ > 0 && (!rib || rip > .34)) discard;
+          alb = rib ? vec3(.20, .21, .105) * (.4 + .8 * n) : vec3(.014, .014, .012); met = rib ? .35 : 0.; rough = .62; ao *= rib ? .7 : .3; }
+      }
+    }
+    if (edge < 1.6) { float n = vn(vO * 13.) * .6 + vn(vO * 31.) * .4; alb = mix(alb, vec3(.02, .018, .016), smoothstep(1.5, .2, edge + (n - .5)) * .88); if (edge < .13 + n * .1) { alb = vec3(.42, .41, .39) * n; met = .8; rough = .4; } emi += vec3(15., 4.2, .7) * pt.z * pt.z * smoothstep(.55, 0., edge + n * .2) * n; }
+    // looking at the inside of the skin, through a hole or past a torn edge: green primer, frames and dark
+    if (!gl_FrontFacing && (skin || vK == 1)) { float fr = min(abs(fract(acr * 2.05) - .5), abs(fract(vO.z * 1.55 + .3) - .5)); alb = vec3(.115, .125, .055) * (fr < .07 ? 1.5 : .55); met = 0.; rough = .8; ao = .34; }
     if (vK == 1 || vK == 10) { float heat = vn(vec3(vO.x * 9., vO.y * 9., vO.z * 2.)); alb *= .7 + .6 * heat; alb = mix(alb, alb * vec3(1.3, .95, .7), smoothstep(.4, .8, heat) * .6); float in_ = vK == 10 ? 1. : 0.; emi += vec3(1., .22, .04) * in_ * (uPow * uPow * .25 + uBurn * 5.) * (.5 + .5 * ao); }
-    if (vK == 16) emi += mix(vec3(1.2, .25, .05) * uPow * 1.2, vec3(24., 11., 5.), uBurn); if (vK == 7) emi += vec3(.42, .60, .20) * .35 * uWarn; if (vK == 13) { vec2 q = vec2(abs(vO.x) * 5.6, vO.y * 5.2 + vO.z * 3.); vec2 f = abs(fract(q) - .5); float on = step(max(f.x, f.y), .36); emi += on * mix(vec3(.01, .07, .045), vec3(.02, .05, .09), step(.5, h31(floor(vec3(q, 1.))))) * (.4 + .9 * step(.62, vn(vec3(q * 9., uSeed)))) ; } if (vK == 18) emi += vec3(3.2, .10, .05); if (vK == 14 || vK == 15) emi += mt.rgb * 26. * step(fract(uTime * .9 + uSeed), .5);
+    if (vK == 16) { // looking up the jet pipe: the turbine, dark blades against the fire behind them; with the burner lit, rings of flame
+      vec2 h = vO.xy - uNoz[0].xy; if (uNoz[1].w > 0.) { vec2 h1 = vO.xy - uNoz[1].xy; if (dot(h1, h1) < dot(h, h)) h = h1; } float r = length(h) / max(uNoz[0].w, .1) * 1.35, an = atan(h.y, h.x), bl = smoothstep(.25, .75, abs(fract(an * 3.82 + r * .9) - .5) * 2.), ring = exp(-pow((r - .52) * 9., 2.)) + exp(-pow((r - .86) * 10., 2.)) * .8;
+      emi += vec3(1.5, .34, .05) * uPow * uPow * (.10 + .75 * bl * smoothstep(.12, .5, r)) * smoothstep(1.25, .75, r) + mix(vec3(9., 4.6, 4.2), vec3(26., 15., 9.), ring) * uBurn; } if (vK == 7) emi += vec3(.42, .60, .20) * .35 * uWarn; if (vK == 13) { vec2 q = vec2(abs(vO.x) * 5.6, vO.y * 5.2 + vO.z * 3.); vec2 f = abs(fract(q) - .5); float on = step(max(f.x, f.y), .36); emi += on * mix(vec3(.01, .07, .045), vec3(.02, .05, .09), step(.5, h31(floor(vec3(q, 1.))))) * (.4 + .9 * step(.62, vn(vec3(q * 9., uSeed)))) ; } if (vK == 18) emi += vec3(3.2, .10, .05); if (vK == 14 || vK == 15) emi += mt.rgb * 26. * step(fract(uTime * .9 + uSeed), .5);
     // light
     float nl = max(dot(N, uSunDir), 0.), sun = uLit * (nl > 0. ? shadow(vW + N * .02, nl) : 0.); vec3 H = normalize(uSunDir + V), R = reflect(-V, N); float nv = max(dot(N, V), 1e-3), nh = max(dot(N, H), 0.), vh = max(dot(V, H), 0.), a = rough * rough, a2 = a * a, q = nh * nh * (a2 - 1.) + 1.; vec3 f0 = mix(vec3(.04), alb, met), F = f0 + (1. - f0) * pow(1. - vh, 5.); float D = a2 / (3.1416 * q * q), k = (rough + 1.) * (rough + 1.) / 8., G = 1. / ((nl * (1. - k) + k) * (nv * (1. - k) + k)) * .25;
     vec3 diff = alb * (1. - met), amb = mix(uAmbLow, uAmb, N.y * .5 + .5), c = diff * (uSunE * nl * sun + amb * ao) + uSunE * 3.1416 * nl * sun * D * G * F;
     // what it reflects: sky above, land below, blurred by how rough it is
     vec3 rf = R.y > 0. ? skyAt(normalize(vec3(R.x, max(R.y, .02), R.z))) : mix(skyAt(normalize(vec3(R.x, .02, R.z))), uAmbLow * 1.4, smoothstep(0., .35, -R.y)); rf = mix(rf, amb, rough * .75); vec3 fr = f0 + (max(vec3(1. - rough), f0) - f0) * pow(1. - nv, 5.); c += rf * fr * mix(ao, 1., .25) * smoothstep(-.3, .3, ao - .2);
+    if (uBurn > .01) { vec3 g0 = gl_FrontFacing ? vG : -vG; float e = 0.; for (int i = 0; i < 2; i++) { if (uNoz[i].w <= 0.) continue; for (int k = 0; k < 2; k++) { vec3 l = uNoz[i].xyz + vec3(0., 0., .5 + 2.6 * float(k)) - vO; float r2 = dot(l, l); e += max(0., dot(g0, l) / sqrt(r2) * .75 + .25) * uNoz[i].w / (uNoz[i].w * uNoz[i].w + r2) * (k == 0 ? 1. : .6); } } c += (diff + f0 * .4) * vec3(34., 14.5, 5.2) * e * uBurn * uFlick * mix(ao, 1., .3); }
     c += emi * 2.; o = vec4(withAir(c, rel), 1.);
   }`;
 const GLASS_FRAG = `
-  precision highp float; precision highp sampler2D; in vec3 vO, vN, vW, vG; in vec2 vM; flat in int vK; out vec4 o; ${AIR_GLSL} uniform float uLit, uHud;
+  precision highp float; precision highp sampler2D; in vec3 vO, vN, vW, vG; in vec2 vM; flat in int vK, vZ; out vec4 o; ${AIR_GLSL} uniform float uLit, uHud;
   void main() { vec3 N = normalize(vN), rel = vW - uCam; float d = length(rel); vec3 V = -rel / d; if (dot(N, V) < 0.) N = -N; float nv = max(dot(N, V), 0.); vec3 R = reflect(-V, N), H = normalize(uSunDir + V); if (vK == 1) { o = vec4(vec3(.05, .32, .14) * .16, .10); return; }
     float f = .07 + .93 * pow(1. - nv, 4.); vec3 rf = R.y > 0. ? skyAt(normalize(vec3(R.x, max(R.y, .02), R.z))) : mix(skyAt(normalize(vec3(R.x, .02, R.z))), uAmbLow * 1.3, smoothstep(0., .3, -R.y)); vec3 c = rf * f * 1.1 + uSunE * 3.1416 * uLit * (pow(max(dot(N, H), 0.), 900.) * 60. + pow(max(dot(N, H), 0.), 60.) * .35) * (f + .04); c += vec3(.55, .36, .10) * .03 * uAmb; c += vec3(.012, .014, .016) * uSunE; float a = clamp(f * 1.1 + .30, 0., 1.); o = vec4(withAir(c / max(a, .01), rel), a); }`;
 
@@ -122,10 +154,14 @@ const Shade = {
   draw(view) { if (!this.rt || !view) { this.on = false; return; } const r = JETS[view.id].len * 0.62, c = this.cam; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 2 + 40; c.position.copy(view.group.position).addScaledVector(U.uSunDir.value, r + 20); c.up.set(0, 0, 1); c.lookAt(view.group.position); c.updateProjectionMatrix(); c.updateMatrixWorld(); c.layers.set(3); view.group.updateMatrixWorld(true); this.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); scene.overrideMaterial = this.mat; renderer.setRenderTarget(this.rt); renderer.clear(true, true, false); renderer.render(scene, c); scene.overrideMaterial = null; this.on = true; }
 };
 const _hex = h => new THREE.Color(h);
+/* Where a jet has been hit: a small box of numbers round it (0 untouched .. 255 gone), which the shader reads at every point of the skin. */
+const WORN = { X: 44, Y: 14, Z: 60 };
+const NO_WEAR = (() => { const t = new THREE.Data3DTexture(new Uint8Array(1), 1, 1, 1); Object.assign(t, { format: THREE.RedFormat, type: THREE.UnsignedByteType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true }); return t; })();
+const wholeParts = () => Array.from({ length: PARTS }, () => new THREE.Vector4(-1, 2, 0, 0.2));
 class PlaneView {
   constructor(model, paint, no = 0) {
     this.model = model; this.id = model.id; this.no = no; this.group = new THREE.Group(); this.lod = -1; this.lods = []; this.sm = { el: 0, ai: 0, ru: 0, fl: 0, br: 0 }; if (!Models.marks) Models.marks = drawMarks(); const sp = skinSpace(model), I = model.info, eye = I.points && I.points.eye || [0, 0.9, -4];
-    this.u = Object.assign({ uSkin: { value: model.skin }, uMarks: { value: Models.marks }, uShadow: { value: null }, uShM: { value: Shade.m }, uShOn: { value: 0 }, uShPx: { value: 1 / 2048 }, uLit: { value: 1 }, uPow: { value: 0.7 }, uBurn: { value: 0 }, uHurt: { value: 0 }, uSeed: { value: no * 3.71 }, uPat: { value: 0 }, uDetail: { value: 1 }, uWarn: { value: 1 }, uFuture: { value: eye[2] - 0.75 }, uCabin: { value: 0 },
+    this.u = Object.assign({ uSkin: { value: model.skin }, uMarks: { value: Models.marks }, uShadow: { value: null }, uShM: { value: Shade.m }, uShOn: { value: 0 }, uShPx: { value: 1 / 2048 }, uLit: { value: 1 }, uPow: { value: 0.7 }, uBurn: { value: 0 }, uHurt: { value: 0 }, uSeed: { value: no * 3.71 }, uPat: { value: 0 }, uDetail: { value: 1 }, uWarn: { value: 1 }, uFuture: { value: eye[2] - 0.75 }, uCabin: { value: 0 }, uFlick: { value: 1 }, uWorn: { value: 0 }, uDmg: { value: NO_WEAR }, uBox: { value: v3() }, uBoxK: { value: v3(1, 1, 1) }, uPart: { value: wholeParts() }, uNoz: { value: [0, 1].map(i => { const N = (I.nozzles || []).flatMap(n => n[0] > 0.01 ? [n, [-n[0], ...n.slice(1)]] : [n])[i]; return N ? new THREE.Vector4(N[0], N[1], N[2], N[3] * 1.6) : new THREE.Vector4(); }) },
       uSp: { value: new THREE.Vector4(sp.z0, sp.zl, sp.y0, sp.yl) }, uSq: { value: new THREE.Vector4(sp.x1, SKIN.side[0], SKIN.side[1], I.finTip || 2.75) }, uC: { value: [_hex('#888'), _hex('#444'), _hex('#aaa'), _hex('#f80')] }, uMat: { value: MATS.map(m => new THREE.Vector4(m[0], m[1], m[2], m[3])) }, uMet: { value: MATS.map(m => m[4]) }, uDp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uDq: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uRot: { value: new THREE.Matrix3() }, uHud: { value: 0 } }, U);
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: PLANE_VERT, fragmentShader: PLANE_FRAG, side: THREE.DoubleSide }); this.glass = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: PLANE_VERT, fragmentShader: GLASS_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.NormalBlending });
     model.lods.forEach((L, i) => { const g = new THREE.Group(), parts = {}; for (const [n, q] of Object.entries(L)) { const m = new THREE.Mesh(q.g, n === 'glass' ? this.glass : this.mat); m.renderOrder = n === 'glass' ? 60 : 20; m.matrixAutoUpdate = false; if (i === 0 && n !== 'glass') m.layers.enable(3); parts[n] = { m, pivot: v3(...q.pivot), axis: v3(...q.axis).normalize(), at: 0 }; g.add(m); } g.visible = false; this.group.add(g); this.lods.push({ g, parts }); }); this.paint(paint); scene.add(this.group);
@@ -136,11 +172,32 @@ class PlaneView {
     D.push([[m.wing[1], -m.wing[0], 1.15, 1.15], [a ? 11 : 10, 1, 0]], [[m.wing[1], m.wing[0], 1.15, 1.15], [a ? 11 : 10, 2, 1]], [[m.fin[0], m.fin[1], m.fin[2], m.fin[2]], [a ? 13 : 12, P.pat === 3 || P.pat === 2 ? 1 : 0, 2]], [[m.num[0], m.num[1], m.num[2] * 1.3, m.num[2]], [+no[0], 1, 2, +no[1] + 1]]);
     for (let i = 0; i < 8; i++) { const d = D[i]; if (d) { u.uDp.value[i].set(...d[0]); u.uDq.value[i].set(d[1][0], d[1][1], d[1][2], d[1][3] || 0); } else u.uDp.value[i].set(0, 0, 0, 0); }
   }
+  // ---- damage ----
+  // the rough edge of a tear is about half a metre deep, whatever the part's length
+  jag(z) { const S = this.model.info.spans, k = z ? S && S[z === 5 ? (S[9] ? 9 : 5) : z & 1 ? z : z - 1] : null; return z ? 0.75 / (k ? Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]) : 3) : 0.9 / this.model.info.L; }
+  // wear the skin down round a point (its own axes, metres): k = how much (0.45 is a shell), r = how far
+  wear(x, y, z, k, r) {
+    const { X, Y, Z } = WORN, u = this.u, sp = skinSpace(this.model); if (!this.worn) { this.worn = new Uint8Array(X * Y * Z); this.wearTex = new THREE.Data3DTexture(this.worn, X, Y, Z); Object.assign(this.wearTex, { format: THREE.RedFormat, type: THREE.UnsignedByteType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1 }); this.wearTex.users = 1; u.uDmg.value = this.wearTex; u.uWorn.value = 1; u.uBox.value.set(-sp.x1, sp.y0, sp.z0); u.uBoxK.value.set(1 / (2 * sp.x1), 1 / sp.yl, 1 / sp.zl); }
+    const cx = (x + sp.x1) / (2 * sp.x1) * X - 0.5, cy = (y - sp.y0) / sp.yl * Y - 0.5, cz = (z - sp.z0) / sp.zl * Z - 0.5, sx = 2 * sp.x1 / X, sy = sp.yl / Y, sz = sp.zl / Z, W = this.worn; for (let c = Math.max(0, Math.floor(cz - r * 2 / sz)); c <= Math.min(Z - 1, cz + r * 2 / sz + 1); c++) for (let b = Math.max(0, Math.floor(cy - r * 2 / sy)); b <= Math.min(Y - 1, cy + r * 2 / sy + 1); b++) for (let a = Math.max(0, Math.floor(cx - r * 2 / sx)); a <= Math.min(X - 1, cx + r * 2 / sx + 1); a++) { const e = ((a - cx) * sx) ** 2 + (Math.max(0, Math.abs(b - cy) * sy - 0.3)) ** 2 + ((c - cz) * sz) ** 2, i = (c * Y + b) * X + a; W[i] = Math.min(255, W[i] + 255 * k * Math.exp(-e / (r * r))); }
+    this.wearTex.needsUpdate = true;
+  }
+  letGo(t) { if (t && --t.users <= 0) t.dispose(); }
+  // good as new (a fresh jet). Pieces still falling keep the old picture of what hit them
+  clean() { this.letGo(this.wearTex); this.worn = this.wearTex = null; const u = this.u; u.uDmg.value = NO_WEAR; u.uWorn.value = 0; for (const q of u.uPart.value) q.set(-1, 2, 0, 0.2); this.lifeSeen = null; if (this.fx) this.fx.heal(); }
+  // it was hit: s = where (spotOn), how hard. Holes there, and what comes out of them
+  hurt(s, dmg, how) {
+    const r = Math.random, big = how === 'missile', W = this.fx && this.fx.wounds; if (big) { this.wear(s.x, s.y, s.z, 0.9, 0.75); for (const q of s.bits || []) this.wear(q[0], q[1], q[2], 0.35 + r() * 0.3, 0.2 + r() * 0.2); } else this.wear(s.x, s.y, s.z, 0.30 + clamp(dmg / 30, 0, 0.4), 0.28 + clamp(dmg / 50, 0, 0.25) + r() * 0.1);
+    if (!W) return; if (s.zone === 1 || s.zone === 2) { if (big ? r() < 0.8 : r() < 0.16 + dmg / 90) W.open(big && r() < 0.6 ? 'fire' : 'fuel', s.x, s.y, s.z, s.zone, s.u, big ? 12 : 9 + r() * 12); } else if (s.zone === 0 && s.z > this.model.info.L * 0.08 && r() < (big ? 0.9 : 0.12)) W.open(big ? 'fire' : 'smoke', s.x * 0.8, s.y, s.z, 0, 0.7, big ? 9 : 14);
+  }
+  // a part came off (or, quiet, had already come off before we saw it)
+  tear(z, u, from, p, quiet) { const S = spotIn(p, z, Math.max(0.03, u - 0.04), {}); if (!quiet) Debris.tore(this, z, u, from, p); this.cutAt(z, u, quiet ? 0 : 1); if (!this.fx) return; const W = this.fx.wounds; W.cut(z, u); this.fx.off(); if (z < 3) W.open(quiet ? 'smoke' : 'fire', S.x, S.y, S.z + 0.4, z, u - 0.05, quiet ? 6 : 14); }
+  // part z ends at u from now on (or, for the body, everything behind u is gone)
+  cutAt(z, u, hot = 1) { const q = this.u.uPart.value[z]; q.y = u; q.z = hot; q.w = this.jag(z); }
   set hero(on) { this.isHero = on; }
   // take over a plane's place, attitude and controls. dist: how far from the camera
   update(p, dt, dist, scale = 1) {
-    const G = this.group, u = this.u, s = this.sm, J = p.jet; G.visible = !p.gone; if (p.gone) return; G.position.copy(p.pos); G.quaternion.copy(p.q); G.scale.setScalar(scale); const px = dist / scale, l = px < 260 || this.isHero ? 0 : px < 900 ? 1 : 2; if (l !== this.lod) { this.lod = l; this.lods.forEach((L, i) => L.g.visible = i === l); }
-    u.uLit.value = damp(u.uLit.value, this.lit === undefined ? 1 : this.lit, 6, dt); u.uPow.value = p.pow; u.uBurn.value = p.abk; u.uHurt.value = p.alive ? clamp(1 - p.hp / p.hpMax, 0, 1) * 0.8 : 1; u.uDetail.value = 1 - ss(60, 420, px) * 0.75; u.uShOn.value = this.isHero && Shade.on ? 1 : 0; u.uShadow.value = Shade.rt ? Shade.rt.depthTexture : null; u.uShPx.value = 1 / (Shade.n || 2048); u.uRot.value.setFromMatrix4(_m4.makeRotationFromQuaternion(p.q)); u.uWarn.value = Gfx.night || 0.25;
+    const G = this.group, u = this.u, s = this.sm, J = p.jet; G.visible = !p.gone; if (this.lifeSeen !== p.life) { if (this.lifeSeen) this.clean(); this.lifeSeen = p.life; } if (p.gone) return; G.position.copy(p.pos); G.quaternion.copy(p.q); G.scale.setScalar(scale); const px = dist / scale, l = px < 260 || this.isHero ? 0 : px < 900 ? 1 : 2; if (l !== this.lod) { this.lod = l; this.lods.forEach((L, i) => L.g.visible = i === l); }
+    u.uLit.value = damp(u.uLit.value, this.lit === undefined ? 1 : this.lit, 6, dt); u.uPow.value = p.pow; u.uBurn.value = p.abk; u.uHurt.value = p.alive ? clamp(1 - p.hp / p.hpMax, 0, 1) * 0.8 : 1; u.uFlick.value = 0.82 + Math.random() * 0.32; for (const q of u.uPart.value) if (q.z > 0) q.z = Math.max(0, q.z - dt * 0.28); u.uDetail.value = 1 - ss(60, 420, px) * 0.75; u.uShOn.value = this.isHero && Shade.on ? 1 : 0; u.uShadow.value = Shade.rt ? Shade.rt.depthTexture : null; u.uShPx.value = 1 / (Shade.n || 2048); u.uRot.value.setFromMatrix4(_m4.makeRotationFromQuaternion(p.q)); u.uWarn.value = Gfx.night || 0.25;
     if (l) return; const k = dt * 14, el = clamp(p.w.x * 0.5 - p.alpha * 0.5 + (p.ctl.wx || 0) * 0.08, -0.42, 0.42), ai = clamp((p.ctl.roll || 0) * 0.32, -0.35, 0.35), ru = clamp((p.ctl.rud || 0) * 0.4 - p.beta * 1.5, -0.4, 0.4); s.el = damp(s.el, el, 14, dt); s.ai = damp(s.ai, ai, 16, dt); s.ru = damp(s.ru, ru, 14, dt); s.fl = damp(s.fl, ss(0.18, 0.5, p.alpha) * 0.3 + ss(150, 95, p.V) * 0.22, 4, dt); s.br = damp(s.br, p.brk, 8, dt); this.pose(s);
   }
   pose(s) {
@@ -148,6 +205,6 @@ class PlaneView {
     // el > 0: nose up. Trailing edges behind the middle go up, canards ahead of it tip nose up. Both flaps' axes point outwards on the right
     set('flapR', -s.el * 0.7 + s.ai * 0.6 + s.fl); set('flapL', -s.el * 0.7 - s.ai * 0.6 + s.fl); set('ailR', s.ai - s.br * 0.5 + s.fl * 0.4); set('ailL', -s.ai - s.br * 0.5 + s.fl * 0.4); set('canR', s.el * 0.9); set('canL', s.el * 0.9); set('elvR', -s.el + s.ai * 0.35); set('elvL', -s.el - s.ai * 0.35); set('rudC', s.ru); set('rudR', s.ru + s.br * 0.45); set('rudL', s.ru - s.br * 0.45); set('brkC', s.br * 0.9); set('nozR', -s.el * 0.8); set('nozL', -s.el * 0.8);
   }
-  dispose() { scene.remove(this.group); this.mat.dispose(); this.glass.dispose(); }
+  dispose() { this.letGo(this.wearTex); this.wearTex = null; scene.remove(this.group); this.mat.dispose(); this.glass.dispose(); }
 }
 const _m4 = new THREE.Matrix4();

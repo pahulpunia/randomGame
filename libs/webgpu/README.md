@@ -40,6 +40,8 @@ assignments inside expressions, `#define` with parameters. The error says which 
 - `renderer.isWebGPU`, `renderer.device`, `renderer.encoder()`: this frame's command encoder, for compute passes before you render.
 - `attribute.gpuBuffer = buffer`: draw from a buffer a compute shader fills (usage `VERTEX | STORAGE`).
 - `await renderer.warm(scene, camera)`: get every shader in a scene ready for the current target while something is loading, hidden things too.
+- `renderer.onError = message => ...` when the driver refuses something (a frame with an error in it isn't drawn at all, so do without that
+  part, or reload with WebGL).
 - `renderer.onLost = () => ...` when the graphics driver restarts; `const a = await GPU3.open(); renderer.use(a.device)` sends everything again.
 - `await renderer.read(target)`: the numbers in a render target (tests, photos).
 

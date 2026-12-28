@@ -1,11 +1,12 @@
 /* Flying with friends, through libs/netroom (no server of our own). Everybody's machine flies their own jet, and the host's also flies the
    computer pilots; the others are told where each one is about ten times a second and work out the rest in between (Mover). Gun hits are
    decided where the shooter sits (what you see is what you hit), missiles where the target sits (so flares and hard turns count), and going
-   down where the jet's own pilot sits. The score, who flies what and when it ends live in the room's shared state, which the host keeps. */
+   down where the jet's own pilot sits. That machine also tells the others where the jet has holes ('d') and what came off it ('t').
+   The score, who flies what and when it ends live in the room's shared state, which the host keeps. */
 'use strict';
 const ownKey = (T, k, or) => typeof k === 'string' && Object.hasOwn(T, k) ? k : or, plainName = s => String(s || 'Pilot').replace(/[<>&"]/g, '').slice(0, 16) || 'Pilot';
 const Net = window.Net = {
-  room: null, live: false, code: '', picks: {}, pick: { t: null }, auto: true, made: false, round: 0, clk: 0, clkR: 0, clkT: 0, clkOff: 0, seatT: 0, joined: 0, sendT: 0, aiT: 0, claims: new Map(), claimT: 0, copied: 0,
+  room: null, live: false, code: '', picks: {}, pick: { t: null }, auto: true, made: false, round: 0, clk: 0, clkR: 0, clkT: 0, clkOff: 0, seatT: 0, joined: 0, sendT: 0, aiT: 0, claims: new Map(), marks: [], claimT: 0, copied: 0,
   o: Object.assign({ map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'normal', fill: true, listed: true }, store.get('room', {})),
   RATE: { mqtt: 10, peer: 14, torrent: 14, rtdb: 5, nostr: 4 },
   name() { const n = String(settings.name || (RG && RG.playerName && RG.playerName()) || '').trim().slice(0, 16); return n || 'Pilot ' + (10 + Math.floor(this.luck * 89)); }, luck: Math.random(),
@@ -58,13 +59,19 @@ const Net = window.Net = {
   // ---- while flying ----
   frame(dt) {
     const B = Game.battle, W = Game.world, r = this.room; if (!this.live || !r || !W || !B.slots) return; const hz = this.RATE[this.type()] || 8; this.sendT -= dt; this.aiT -= dt; this.claimT -= dt;
-    if (this.claimT <= 0 && this.claims.size) { this.claimT = 0.1; const L = ['h']; for (const [k, d] of this.claims) L.push(...k.split(':').map(Number), Math.round(d * 10)); this.claims.clear(); r.emit(L); }
+    if (this.claimT <= 0 && this.claims.size) { this.claimT = 0.1; const L = ['h']; for (const [k, q] of this.claims) L.push(...k.split(':').map(Number), Math.round(q.d * 10), ...this.where(q.s)); this.claims.clear(); r.emit(L); }
+    if (this.claimT <= 0.05 && this.marks.length) { r.emit(['d', ...this.marks.splice(0, 60)]); }
     const own = this.sendT <= 0, ai = this.aiT <= 0 && r.isHost(); if (!own && !ai) return; const L = ['s', Math.round(this.ms())]; for (const p of W.planes) { if (p.remote || (p === Game.me ? !own : !ai) || p.slot === undefined) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; this.pack(p, L); }
     if (own) this.sendT = 1 / hz; if (ai) this.aiT = 1.5 / hz; if (L.length > 2) r.emit(L);
   },
-  // one jet in fourteen whole numbers
-  pack(p, L) { const q = p.q.w < 0 ? -1 : 1, c = p.ctl; L.push(p.slot, (p.gunOn ? 1 : 0) | (p.abk > 0.4 ? 2 : 0) | (p.brk > 0.3 ? 4 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (Math.round(clamp(p.pow, 0, 1) * 7) << 5), p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 10), Math.round(p.pos.y * 10), Math.round(p.pos.z * 10), Math.round(p.vel.x * 10), Math.round(p.vel.y * 10), Math.round(p.vel.z * 10), Math.round(p.q.x * q * 1e4), Math.round(p.q.y * q * 1e4), Math.round(p.q.z * q * 1e4), Math.round(100 * p.hp / p.hpMax)); },
-  N: 13,
+  // a place on a jet in four whole numbers (its own axes, centimetres; which part and how far along), and back again
+  where(s) { return s ? [Math.round(s.x * 100), Math.round(s.y * 100), Math.round(s.z * 100), s.zone * 128 + Math.round(clamp(s.u, 0, 0.99) * 127)] : [0, 0, 0, 0]; },
+  place(d, i) { const z = Math.min(PARTS - 1, d[i + 3] >> 7); return { x: clamp(d[i] / 100, -9, 9), y: clamp(d[i + 1] / 100, -3, 5), z: clamp(d[i + 2] / 100, -14, 14), zone: Math.max(0, z), u: (d[i + 3] & 127) / 127 }; },
+  // how much is left of every part, three bits each: 7 is all of it
+  cuts(p) { let k = 0; for (let z = 1; z < PARTS; z++) k = k * 8 + Math.round(clamp(p.dmg.cut[z], 0, 1) * 7); return k; },
+  // one jet in fifteen whole numbers
+  pack(p, L) { const q = p.q.w < 0 ? -1 : 1, c = p.ctl; L.push(p.slot, (p.gunOn ? 1 : 0) | (p.abk > 0.4 ? 2 : 0) | (p.brk > 0.3 ? 4 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (Math.round(clamp(p.pow, 0, 1) * 7) << 5), p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 10), Math.round(p.pos.y * 10), Math.round(p.pos.z * 10), Math.round(p.vel.x * 10), Math.round(p.vel.y * 10), Math.round(p.vel.z * 10), Math.round(p.q.x * q * 1e4), Math.round(p.q.y * q * 1e4), Math.round(p.q.z * q * 1e4), Math.round(100 * p.hp / p.hpMax), this.cuts(p)); },
+  N: 14,
   msg(d, f) {
     if (!Array.isArray(d)) return; const r = this.room, k = d[0]; if (!r) return;
     if (k === 'me') { this.picks[f] = { t: d[1] === 0 || d[1] === 1 ? d[1] : null, j: this.jet(d[2]), p: ownKey(PAINTS, d[3], 'alley'), auto: !!d[4] }; if (UI.page === 'room') UI.room('peers'); return; }
@@ -72,8 +79,11 @@ const Net = window.Net = {
     const B = Game.battle, W = Game.world, S = this.S; if (!this.live || !B || !B.slots || !W || !S.crew) return; const owns = i => { const c = S.crew[i]; return !!c && (c.id ? c.id === f : f === r.hostId()); }, P = i => B.slots[i], num = (a, b) => { for (let i = a; i < b; i++) if (!Number.isFinite(d[i])) return false; return true; };
     switch (k) {
       case 's': for (let i = 2; i + this.N <= d.length; i += this.N) { const p = P(d[i]); if (p && p.remote && owns(d[i]) && num(i, i + this.N)) p.remote.push(d[1], d, i, W); } break;
-      case 'h': for (let i = 1; i + 2 < d.length; i += 3) { const by = P(d[i]), p = P(d[i + 1]); if (by && p && !p.remote && by.remote && owns(d[i])) W.hurt(p, clamp(d[i + 2] / 10, 0, 400), by, 'gun', p.pos, true); } break;
-      case 'k': { const p = P(d[1]); if (!p || !p.remote || !owns(d[1]) || !p.alive) break; if (num(6, 12)) { p.pos.set(d[6], d[7], d[8]); p.vel.set(d[9], d[10], d[11]); } W.kill(p, String(d[3]), P(d[2]) || null, { helped: (d[4] || []).map(P).filter(Boolean), whole: !!d[5] }); break; }
+      case 'h': for (let i = 1; i + 6 < d.length; i += 7) { const by = P(d[i]), p = P(d[i + 1]); if (by && p && !p.remote && by.remote && owns(d[i]) && num(i, i + 7)) { const s = this.place(d, i + 3); if (p.dmg.cut[s.zone] < s.u) s.u = p.dmg.cut[s.zone]; W.hurt(p, clamp(d[i + 2] / 10, 0, 400), by, 'gun', p.pos, true, s); } } break;
+      // holes in somebody else's jet, told by whoever flies it. Those I made myself I have already seen
+      case 'd': for (let i = 1; i + 6 < d.length; i += 7) { const p = P(d[i]), by = P(d[i + 1]); if (p && p.remote && owns(d[i]) && num(i, i + 7) && !(by && !by.remote && d[i + 2] < 400)) W.emit('mark', { p, how: d[i + 2] >= 400 ? 'missile' : 'gun', dmg: clamp(d[i + 2] / 10, 0, 90), s: this.place(d, i + 3) }); } break;
+      case 't': { const p = P(d[1]); if (p && p.remote && owns(d[1]) && num(2, 4) && d[2] > 0 && d[2] < PARTS) W.tear(p, d[2] | 0, clamp(d[3] / 100, 0.02, 0.95), null, '', true); break; }
+      case 'k': { const p = P(d[1]); if (!p || !p.remote || !owns(d[1]) || !p.alive) break; if (num(6, 12)) { p.pos.set(d[6], d[7], d[8]); p.vel.set(d[9], d[10], d[11]); } W.kill(p, String(d[3]), P(d[2]) || null, { helped: (d[4] || []).map(P).filter(Boolean), loss: ['burn', 'burst', 'wing', 'tail'][d[5] | 0] || 'burn' }); break; }
       case 'b': { const p = P(d[1]); if (p && p.remote && owns(d[1])) p.remote.back(W); break; }
       case 'm': { const p = P(d[2]), t = P(d[3]); if (!p || !t || !p.remote || !owns(d[2]) || !num(4, 11)) break; const m = W.launch(p, t, d[4]), age = clamp((this.ms() - d[1]) / 1000, 0, 0.6); m.vel.set(d[8], d[9], d[10]); m.dir.copy(m.vel).normalize(); m.pos.set(d[5], d[6], d[7]).addScaledVector(m.vel, age); break; }
       case 'e': { const m = W.missiles.find(m => m.id === d[1]); if (!m || !m.who || !m.who.remote || !owns(m.who.slot)) break; if (d[2]) { W.emit('boom', { pos: m.who.pos.clone(), size: 1, m, vel: m.who.vel.clone() }); m.hit = true; m.t = 99; } else m.lost = m.lost || m.t; break; }
@@ -85,7 +95,7 @@ const Net = window.Net = {
 
 /* What the host's machine keeps for everybody: seats, score, the end. */
 const NET_GAME = {
-  id: 'furball', app: 'randomgame', title: 'Furball', min: 1, max: 12,
+  id: 'furball2', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
   init(players, rand, prev) {
     const o = { ...Net.o }, side = [[], []], mix = L => L.map(v => [rand(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), F = FLEET[o.fleet] || FLEET.modern, names = [mix(CATS), mix(DOGS)];
     for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley' }); }
@@ -116,8 +126,10 @@ class Mover {
     const late = Net.ms() - t; this.skew = late < -400 || late > 1500 ? late - 120 : 0; const fl = d[i + 1], alive = !!(fl & 8), v = _mv.set(d[i + 6] / 10, d[i + 7] / 10, d[i + 8] / 10), x = d[i + 9] / 1e4, y = d[i + 10] / 1e4, z = d[i + 11] / 1e4, q = _mq.set(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))).normalize();
     if (this.s && dt > 0 && dt < 0.9 && !this.fresh) { this.acc.copy(v).sub(this.vel).multiplyScalar(1 / dt).clampLength(0, 120); const r = _mr.copy(this.q).conjugate().premultiply(q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const a = 2 * Math.acos(clamp(r.w, -1, 1)), s = Math.sqrt(Math.max(1e-9, 1 - r.w * r.w)); this.w.set(r.x / s, r.y / s, r.z / s).multiplyScalar(a > 1e-4 ? clamp(a / dt, 0, 5) : 0); } else { this.acc.set(0, 0, 0); this.w.set(0, 0, 0); }
     this.t = t; this.s = true; this.silent = 0; this.pos.set(d[i + 3] / 10, d[i + 4] / 10, d[i + 5] / 10); this.vel.copy(v); this.q.copy(q); this.fl = fl; this.hp = d[i + 12] / 100; this.tg = d[i + 2];
+    // parts that are gone over there and still here: we came later, or the message was lost
+    if (alive && p.alive) { let k = d[i + 13] | 0; for (let z = PARTS - 1; z > 0; z--) { const c = (d[i + 13] / 8 ** (PARTS - 1 - z)) % 8 | 0; if (c < 7 && p.dmg.cut[z] > c / 7 + 0.12) { if ((this.gone = (this.gone || 0) + 1) > 3) { this.gone = 0; W.tearQuiet(p, z, Math.max(0.05, c / 7)); } } } }
     // told by the numbers alone, in case the message about it got lost
-    if (alive && !p.alive && (this.dead += dt) > 0.35) this.back(W); if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.35) W.kill(p, 'gun', null, { helped: [], whole: true }); if (alive === p.alive) this.dead = 0; if (alive && p.alive && p.gone) { p.gone = false; this.fresh = true; }
+    if (alive && !p.alive && (this.dead += dt) > 0.35) this.back(W); if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.35) W.kill(p, 'gun', null, { helped: [], loss: 'burst' }); if (alive === p.alive) this.dead = 0; if (alive && p.alive && p.gone) { p.gone = false; this.fresh = true; }
   }
   back(W) { const p = this.p; if (p.wreck) W.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; p.reset(); p.gone = !this.s; p.safeT = 3; this.fresh = true; this.dead = 0; W.emit('back', { p }); }
   step(dt, W) {
@@ -164,8 +176,9 @@ class NetBattle extends Battle {
   event(e) {
     const r = Net.room, p = e.p; if (!r || this.over) return; const A = v => [v.x, v.y, v.z].map(n => Math.round(n * 10) / 10);
     switch (e.t) {
-      case 'kill': if (p.remote) break; this.queue.push({ p, t: p === this.me ? 5.2 : 6 + this.r() * 3 }); r.emit(['k', p.slot, e.by ? e.by.slot : -1, e.how, e.helped.map(h => h.slot), e.burst ? 1 : 0, ...A(e.pos), ...A(e.vel)]); r.act({ k: [p.slot, e.by ? e.by.slot : -1, e.helped.map(h => h.slot)] }); break;
-      case 'claim': { const k = e.by.slot + ':' + p.slot; Net.claims.set(k, (Net.claims.get(k) || 0) + e.dmg); break; }
+      case 'kill': if (p.remote) break; this.queue.push({ p, t: p === this.me ? 5.2 : 6 + this.r() * 3 }); r.emit(['k', p.slot, e.by ? e.by.slot : -1, e.how, e.helped.map(h => h.slot), Math.max(0, ['burn', 'burst', 'wing', 'tail'].indexOf(e.loss)), ...A(e.pos), ...A(e.vel)]); r.act({ k: [p.slot, e.by ? e.by.slot : -1, e.helped.map(h => h.slot)] }); break;
+      case 'claim': { const k = e.by.slot + ':' + p.slot, q = Net.claims.get(k) || { d: 0 }; q.d += e.dmg; q.s = e.s; Net.claims.set(k, q); break; }
+      case 'hit': if (!p.remote && e.s) Net.marks.push(p.slot, e.by ? e.by.slot : -1, Math.round(e.how === 'missile' ? Math.max(400, e.dmg * 10) : Math.min(399, e.dmg * 10)), ...Net.where(e.s)); break; case 'tear': if (!p.remote) r.emit(['t', p.slot, e.zone, Math.round(e.u * 100)]); break;
       case 'launch': if (!p.remote) r.emit(['m', Math.round(Net.ms()), p.slot, e.q.slot, e.m.id, ...A(e.m.pos), ...A(e.m.vel)]); break;
       case 'mslEnd': if (e.m.who && !e.m.who.remote) r.emit(['e', e.m.id, e.m.hit ? 1 : 0]); break; case 'flares': if (!p.remote) r.emit(['f', p.slot]); break;
     }
