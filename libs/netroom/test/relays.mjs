@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 
-export async function startRelays({ mqtt = [9101, 9102], peer = 9000, nostr = [], torrent = [] } = {}) {
+export async function startRelays({ mqtt = [9101, 9102], peer = 9000, nostr = [], torrent = [], rtdb = [] } = {}) {
   const { Aedes } = await import('aedes');
   const brokers = new Map();
   for (const port of mqtt) {
@@ -82,6 +82,10 @@ export async function startRelays({ mqtt = [9101, 9102], peer = 9000, nostr = []
     await new Promise(r => wss.on('listening', r));
     trackers.set(port, wss);
   }
+  // Firebase Realtime Database stand-ins (rtdb.mjs): for the 'rtdb' route
+  const { startRtdb } = await import('./rtdb.mjs');
+  const dbs = new Map();
+  for (const port of rtdb) dbs.set(port, await startRtdb(port));
   const stopMqtt = (port) => {
     const b = brokers.get(port); if (!b) return;
     for (const c of b.wss.clients) c.terminate();
@@ -90,9 +94,11 @@ export async function startRelays({ mqtt = [9101, 9102], peer = 9000, nostr = []
   return {
     mqttUrls: mqtt.map(p => `ws://127.0.0.1:${p}/mqtt`),
     stopMqtt,
+    rtdb: (port) => dbs.get(port || rtdb[0]),
     async close() {
       for (const p of [...brokers.keys()]) stopMqtt(p);
       for (const w of [...nostrs.values(), ...trackers.values()]) { for (const c of w.clients) c.terminate(); w.close(); }
+      for (const d of dbs.values()) await d.close();
       if (peerServer) await new Promise(r => { try { peerServer.closeAllConnections?.(); peerServer.close(() => r()); } catch (e) { r(); } setTimeout(r, 500); });
     }
   };

@@ -14,6 +14,7 @@ everyone on Auto along. The routes, in the order Auto prefers them for a new roo
 | --- | --- |
 | EMQX, HiveMQ, Mosquitto | Public MQTT brokers used as message relays (ports 8084, 8884, 8081). |
 | Eclipse | The Eclipse public MQTT broker on port 443, which gets through networks that block the ports above (schools, offices). |
+| Firebase | The site's own Firebase Realtime Database (Google's servers, port 443) as a message relay, through its REST API (no SDK): players sign in anonymously, each writes into its own small node of the room, and the rules in `libs/account/database.rules.json` keep it tidy. |
 | Nostr Damus, Nostr nos.lol, Nostr Primal | Public Nostr relays (port 443) used as message relays: each message is an ephemeral, signed event (throwaway key, BIP-340 Schnorr in plain JS). |
 | PeerJS | A direct WebRTC link between browsers, set up through the PeerJS cloud server. |
 | WebTorrent, WebTorrent 2 | Direct WebRTC links between every pair of players, set up through public WebTorrent trackers (what Grinwell's uses). |
@@ -29,6 +30,7 @@ fail between some home and school networks, so Auto tries relays first (real-tim
 | `demo.html` | A complete two-player tic-tac-toe in about 60 lines. Start here. |
 | `check.html` | "Can I play online here?": tries every route from this network and shows which work (send it to a friend whose school network blocks games: https://pahulpunia.github.io/randomGame/libs/netroom/check.html). |
 | `test/relays.mjs` | Local stand-in relays (2 MQTT brokers and a PeerJS server) for testing, because the sandbox can't reach the public ones. |
+| `test/firebase.mjs` | The Firebase route against local stand-ins (`test/rtdb.mjs`, a Realtime Database; Firebase's Auth emulator from `libs/account/test`): messages, bursts, two tabs, the rules, clean-up, a whole demo game. |
 | `test/run.mjs` | End-to-end test: headless browsers play full games with all relays, MQTT only, PeerJS only, a relay dying mid-game, and the host leaving. |
 
 ## Adding multiplayer to a game

@@ -104,8 +104,10 @@
     if (!newPass) throw fail('rg/empty');
     await A.updatePassword(user, newPass);
   }
-  async function deleteAccount(pass) {
+  // before(): runs once the password is right, while still signed in (e.g. to delete the player's saved data)
+  async function deleteAccount(pass, before) {
     await init(); await reauth(pass);
+    if (before) { try { await before(); } catch (e) { console.warn(e); } }
     await A.deleteUser(user);
     user = null; emit();
   }

@@ -35,7 +35,7 @@
 <script>
 // For each route: open it on a throwaway room and time how long until it's ready (relays: our own test message came
 // back; PeerJS: registered with its server; trackers: the tracker answered). 10 seconds each, all at once.
-const KIND = { mqtt: 'relay (MQTT)', nostr: 'relay (Nostr)', peer: 'direct (PeerJS)', torrent: 'direct (WebTorrent)' };
+const KIND = { mqtt: 'relay (MQTT)', nostr: 'relay (Nostr)', rtdb: 'relay (Firebase)', peer: 'direct (PeerJS)', torrent: 'direct (WebTorrent)' };
 const q = new URLSearchParams(location.search);
 if (q.get('local')) NetRoom.configure({ routes: q.get('local').split(',').map((p, i) => ({ name: 'Local ' + (i + 1), type: 'mqtt', url: `ws://127.0.0.1:${p}/mqtt` })) });
 function check() {

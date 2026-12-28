@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import { launch, newPage, pageUrl, closeServer } from '../libs/tools/pw.mjs';
 import { startRelays } from '../libs/netroom/test/relays.mjs';
-import { startEmulator, useFirebase } from '../libs/account/test/emulator.mjs';
+import { startEmulator, useFirebase, TEST_CONFIG } from '../libs/account/test/emulator.mjs';
 
 const SHOTS = '/tmp/home-test';
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -16,17 +16,20 @@ const shot = async (page, name) => { await page.waitForTimeout(350); await page.
 // Firebase answers a wrong password with HTTP 400: expected here, not a page error
 const real = (errors) => errors.filter((e) => !/http 400: .*identitytoolkit/.test(e));
 
-const MQTT = 9161, NOSTR = 9261, DEAD = 9169;
+const MQTT = 9161, NOSTR = 9261, DEAD = 9169, RTDB = 9361;
+const relays = await startRelays({ mqtt: [MQTT], peer: 0, nostr: [NOSTR], rtdb: [RTDB] });
+const db = relays.rtdb(RTDB);
+const emu = await startEmulator();
+await emu.clear();
 const ROUTES = [
   { name: 'Local MQTT', type: 'mqtt', url: `ws://127.0.0.1:${MQTT}/mqtt` },
+  { name: 'Local Firebase', type: 'rtdb', url: db.url, key: 'demo-key', auth: emu.url },
   { name: 'Local Nostr', type: 'nostr', url: `ws://127.0.0.1:${NOSTR}` },
   { name: 'Dead relay', type: 'mqtt', url: `ws://127.0.0.1:${DEAD}/mqtt` }
 ];
+const CONFIG = { ...TEST_CONFIG, databaseURL: db.url };
 const SEEN = 'rg-home-seen:pahulpunia/randomGame';
 
-const relays = await startRelays({ mqtt: [MQTT], peer: 0, nostr: [NOSTR] });
-const emu = await startEmulator();
-await emu.clear();
 const browser = await launch({ gl: false });
 const url = await pageUrl('index.html');
 
@@ -35,13 +38,15 @@ async function open(view = 'desktop', { config, ctx } = {}) {
   if (ctx) { const page = await ctx.newPage(); p = { ctx, page, errors: [] }; page.on('pageerror', (e) => p.errors.push(e.message)); }
   else {
     p = await newPage(browser, view, { init: [`localStorage.setItem('netroom:override', ${JSON.stringify(JSON.stringify({ routes: ROUTES }))})`] });
-    await useFirebase(p.ctx, emu, config === undefined ? {} : { config });
+    await useFirebase(p.ctx, emu, { config: config === undefined ? CONFIG : config });
   }
   await p.page.goto(url);
   await p.page.waitForSelector('.slot', { timeout: 20000 });
   return p;
 }
 const text = (page, sel) => page.locator(sel).first().textContent({ timeout: 10000 });
+const until = (page, fn, arg, ms = 10000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('rg-settings') || '{}').v || {});
 async function submit(page, form, fields) {
   for (const [k, v] of Object.entries(fields)) await page.fill(`form[data-form=${form}] input[name=${k}]`, v);
   await page.click(`form[data-form=${form}] button[type=submit]`);
@@ -68,9 +73,10 @@ console.log('Settings');
   const row = (n) => rows.find((r) => r.name === n) || {};
   check(/\bok\b/.test(row('Local MQTT').cls) && /ms/.test(row('Local MQTT').res), 'a working MQTT relay shows as working, with its time');
   check(/\bok\b/.test(row('Local Nostr').cls), 'a working Nostr relay shows as working');
+  check(/\bok\b/.test(row('Local Firebase').cls), 'the Firebase route (the site\'s own database) shows as working: ' + row('Local Firebase').res);
   check(/\bbad\b/.test(row('Dead relay').cls), 'a dead relay shows as not working: ' + row('Dead relay').res);
   check(/uses Local MQTT/.test(row('Auto').res), 'Auto says which route it would use');
-  check(/2 of 3 work here/.test(await text(page, '#netSum')), 'the summary counts what works: ' + await text(page, '#netSum'));
+  check(/3 of 4 work here/.test(await text(page, '#netSum')), 'the summary counts what works: ' + await text(page, '#netSum'));
   await shot(page, 'settings-tested');
 
   await page.click('.rt:has-text("Local Nostr")');
@@ -88,6 +94,29 @@ console.log('Settings');
   check(await page.evaluate(() => [...document.querySelectorAll('#grid video')].every((v) => v.paused)), '...and not playing on their own');
   await page.click('label[for=cl-auto]');
 
+  // the settings every game shares (libs/settings)
+  check(/this browser/.test(await text(page, '#setWhere')), 'signed out: settings say they\'re saved in this browser');
+  await page.locator('#volume').fill('0.3');
+  await page.click('label[for=sound]');
+  await page.click('label[for=q-low]');
+  await page.locator('#sens').fill('1.5');
+  await page.click('label[for=invertY]');
+  await page.click('label[for=reduceFlash]');
+  await page.fill('#pname', 'Harshan');
+  await page.locator('#pname').blur();
+  const v = await stored(page);
+  check(v.volume === 0.3 && v.muted === true && v.quality === 'low' && v.sens === 1.5 && v.invertY === true && v.reduceFlash === true && v.name === 'Harshan',
+    'Sound, Volume, Graphics, Look speed, Invert, Fewer flashes and Name are saved for every game', v);
+  check(/30%/.test(await text(page, '[data-show=volume]')) && /1\.5/.test(await text(page, '[data-show=sens]')), 'the sliders show their values');
+  {
+    const tab = await ctx.newPage();
+    await tab.goto(url); await tab.waitForSelector('.slot');
+    check(await tab.evaluate(() => RGSettings.get('volume') === 0.3 && RGSettings.playerName() === 'Harshan'), 'another page of the site (any game) reads them');
+    await tab.evaluate(() => RGSettings.set('volume', 0.6));
+    check(await until(page, () => document.getElementById('volume').value === '0.6'), 'a change made in another page shows here straight away');
+    await tab.close();
+  }
+  await shot(page, 'settings-games');
   await page.click('label[for=th-light]');
   check(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'light theme applies at once');
   await shot(page, 'settings-light');
@@ -147,6 +176,36 @@ console.log('Account');
   await page.waitForSelector('.me-name', { timeout: 15000 });
   check(await text(page, '.me-name') === 'Harshan_1', 'still signed in after a reload');
 
+  // settings follow the account (Realtime Database users/<uid>/settings)
+  const uid = await page.evaluate(() => JSON.parse(localStorage.getItem('rg-account')).uid);
+  await page.keyboard.press('Escape');
+  await page.click('#setBtn');
+  check(await until(page, () => /account/.test(document.getElementById('setWhere').textContent)), 'signed in: settings say they\'re saved to your account');
+  await page.locator('#volume').fill('0.25');
+  await page.waitForTimeout(2200);
+  check(db.get(`users/${uid}/settings/v/volume`) === 0.25, 'a change goes to your account', db.get(`users/${uid}`));
+  await page.keyboard.press('Escape');
+  {
+    const dev2 = await open('desktop');
+    await dev2.page.click('#accBtn');
+    await submit(dev2.page, 'in', { user: 'harshan_1', pass: 'secret12' });
+    await dev2.page.waitForSelector('.me-name', { timeout: 15000 });
+    check(await until(dev2.page, () => RGSettings.get('volume') === 0.25), 'signing in on another device brings your settings');
+    await dev2.page.keyboard.press('Escape');
+    await dev2.page.click('#setBtn');
+    await dev2.page.click('label[for=th-light]');
+    await dev2.page.waitForTimeout(2200);
+    check(db.get(`users/${uid}/settings/v/theme`) === 'light', 'a change on the other device goes up too');
+    check(real(dev2.errors).length === 0, 'no page errors on the other device' + (real(dev2.errors).length ? ': ' + real(dev2.errors).join(' | ') : ''));
+    await dev2.ctx.close();
+  }
+  await page.reload();
+  await page.waitForSelector('.slot');
+  check(await until(page, () => document.documentElement.dataset.theme === 'light'), '...and reaches the first device on its next visit');
+  await page.evaluate(() => RGSettings.set('theme', 'dark'));
+  await page.click('#accBtn');
+  await page.waitForSelector('.me-name', { timeout: 15000 });
+
   await page.click('[data-act=pass]');
   await submit(page, 'pass', { old: 'nope123', pass: 'newpass1', pass2: 'newpass1' });
   check(/Wrong password/.test(await errOf(page, 'pass')), 'change password: a wrong current password is caught');
@@ -185,6 +244,7 @@ console.log('Account');
   await submit(page, 'delete', { pass: 'newpass1' });
   await page.waitForSelector('form[data-form=in]', { timeout: 15000 });
   check(/deleted/.test(await text(page, '.okmsg')), 'delete account: signed out and told');
+  check(db.get('users/' + uid) === null, 'deleting the account deletes its saved settings', db.get('users/' + uid));
   await tab2.page.waitForFunction(() => !document.querySelector('#accBtn .av'), null, { timeout: 10000 });
   check(true, 'the other tab notices the sign-out');
   await submit(page, 'in', { user: 'Harshan_1', pass: 'newpass1' });

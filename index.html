@@ -7,10 +7,11 @@
 <meta name="description" content="A shelf of small browser games. Pick one and play.">
 <meta name="theme-color" content="#101114">
 <script>
-// Theme before the first paint (Settings → Theme; same key as the settings code at the bottom)
+// Theme before the first paint (Settings → Theme, kept by libs/settings)
 (function () { try {
-  var s = JSON.parse(localStorage.getItem('rg-home-settings') || '{}') || {};
-  var t = s.theme === 'light' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+  var r = JSON.parse(localStorage.getItem('rg-settings') || 'null'), o = JSON.parse(localStorage.getItem('rg-home-settings') || 'null') || {};
+  var th = (r && r.v && r.v.theme) || o.theme;
+  var t = th === 'light' || (th === 'auto' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
   document.documentElement.dataset.theme = t;
   if (t === 'light') document.querySelector('meta[name=theme-color]').content = '#f3f4f7';
 } catch (e) {} })();
@@ -184,6 +185,14 @@ label.row{cursor:pointer}
 .rt-res svg{width:14px;height:14px}
 .rt-res.ok{color:var(--ok)} .rt-res.bad{color:var(--bad)} .rt-res.wait{color:var(--muted)}
 .netbar{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.range{display:inline-flex;align-items:center;gap:10px}
+.range input{width:150px;accent-color:#30a46c;cursor:pointer}
+.range output{min-width:38px;text-align:right;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.textin{font:inherit;font-size:15px;color:var(--fg);background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:7px 11px;width:170px;outline:none}
+.textin:focus{border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 25%,transparent)}
+.textin::placeholder{color:var(--muted)}
+.hint.where{margin:3px 0 0;font-size:12.5px}
+.row small{font-size:12px;margin-left:6px}
 .netsum{font-size:13.5px;color:var(--muted)}
 .netsum.ok{color:var(--ok)} .netsum.bad{color:var(--bad)}
 
@@ -270,25 +279,43 @@ label.row{cursor:pointer}
 </div>
 
 <dialog class="sheet" id="setDlg" aria-labelledby="setTitle">
-  <div class="sheet-head"><h2 id="setTitle">Settings</h2><button class="iconbtn sm" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
+  <div class="sheet-head"><div><h2 id="setTitle">Settings</h2><p class="hint where" id="setWhere"></p></div><button class="iconbtn sm" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
   <div class="sheet-body">
     <section class="sec">
       <h3>Home screen</h3>
       <div class="row"><span id="thL">Theme</span>
         <div class="seg" role="radiogroup" aria-labelledby="thL">
-          <input type="radio" name="theme" id="th-dark" value="dark"><label for="th-dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></svg>Dark</label>
-          <input type="radio" name="theme" id="th-light" value="light"><label for="th-light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>Light</label>
-          <input type="radio" name="theme" id="th-auto" value="auto"><label for="th-auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10"/><path d="M7 20h10"/><path d="M9 16v4"/><path d="M15 16v4"/></svg>Auto</label>
+          <input type="radio" name="theme" id="th-dark" value="dark" data-set="theme"><label for="th-dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></svg>Dark</label>
+          <input type="radio" name="theme" id="th-light" value="light" data-set="theme"><label for="th-light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>Light</label>
+          <input type="radio" name="theme" id="th-auto" value="auto" data-set="theme"><label for="th-auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10"/><path d="M7 20h10"/><path d="M9 16v4"/><path d="M15 16v4"/></svg>Auto</label>
         </div>
       </div>
       <div class="row"><span id="clL">Preview clips</span>
         <div class="seg" role="radiogroup" aria-labelledby="clL">
-          <input type="radio" name="clips" id="cl-auto" value="auto"><label for="cl-auto">Play</label>
-          <input type="radio" name="clips" id="cl-hover" value="hover"><label for="cl-hover">On hover</label>
-          <input type="radio" name="clips" id="cl-off" value="off"><label for="cl-off">Off</label>
+          <input type="radio" name="clips" id="cl-auto" value="auto" data-set="clips"><label for="cl-auto">Play</label>
+          <input type="radio" name="clips" id="cl-hover" value="hover" data-set="clips"><label for="cl-hover">On hover</label>
+          <input type="radio" name="clips" id="cl-off" value="off" data-set="clips"><label for="cl-off">Off</label>
         </div>
       </div>
-      <label class="row" for="badges"><span>Mark new games</span><span class="sw"><input type="checkbox" id="badges" role="switch"><i></i></span></label>
+      <label class="row" for="badges"><span>Mark new games</span><span class="sw"><input type="checkbox" id="badges" role="switch" data-set="badges"><i></i></span></label>
+      <label class="row" for="stats"><span>Count my visits <small class="hint" style="margin:0">anonymous</small></span><span class="sw"><input type="checkbox" id="stats" role="switch" data-set="stats"><i></i></span></label>
+    </section>
+    <section class="sec">
+      <h3>In every game</h3>
+      <label class="row" for="sound"><span>Sound</span><span class="sw"><input type="checkbox" id="sound" role="switch" data-set="muted" data-not><i></i></span></label>
+      <label class="row" for="volume"><span>Volume</span><span class="range"><input type="range" id="volume" min="0" max="1" step="0.05" data-set="volume"><output data-show="volume"></output></span></label>
+      <div class="row"><span id="qL">Graphics</span>
+        <div class="seg" role="radiogroup" aria-labelledby="qL">
+          <input type="radio" name="quality" id="q-auto" value="auto" data-set="quality"><label for="q-auto">Auto</label>
+          <input type="radio" name="quality" id="q-low" value="low" data-set="quality"><label for="q-low">Low</label>
+          <input type="radio" name="quality" id="q-medium" value="medium" data-set="quality"><label for="q-medium">Medium</label>
+          <input type="radio" name="quality" id="q-high" value="high" data-set="quality"><label for="q-high">High</label>
+        </div>
+      </div>
+      <label class="row" for="sens"><span>Look speed</span><span class="range"><input type="range" id="sens" min="0.3" max="2.5" step="0.1" data-set="sens"><output data-show="sens"></output></span></label>
+      <label class="row" for="invertY"><span>Invert looking up and down</span><span class="sw"><input type="checkbox" id="invertY" role="switch" data-set="invertY"><i></i></span></label>
+      <label class="row" for="reduceFlash"><span>Fewer flashes and shakes</span><span class="sw"><input type="checkbox" id="reduceFlash" role="switch" data-set="reduceFlash"><i></i></span></label>
+      <label class="row" for="pname"><span>Name in online games</span><input class="textin" type="text" id="pname" maxlength="16" autocomplete="nickname" spellcheck="false" data-set="name"></label>
     </section>
     <section class="sec" id="netSec">
       <h3>Online play</h3>
@@ -307,6 +334,7 @@ label.row{cursor:pointer}
   <div class="sheet-body" id="accBody" aria-live="polite"></div>
 </dialog>
 
+<script src="libs/settings/settings.js"></script>
 <script>
 (() => {
   // ---- Which repo are we? Worked out from the address, so forks and renames keep working.
@@ -343,17 +371,15 @@ label.row{cursor:pointer}
     set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   };
 
-  // ---- Settings (the gear button; saved on this device only)
-  const SET_KEY = 'rg-home-settings';
-  const S = Object.assign({ theme: 'dark', clips: 'auto', badges: true }, store.get(SET_KEY) || {});
-  const saveSettings = () => store.set(SET_KEY, S);
+  // ---- Settings: libs/settings (shared with every game; saved in this browser, and to your account when signed in)
+  const RS = window.RGSettings;
   const lightMQ = matchMedia('(prefers-color-scheme: light)');
   function applyTheme(){
-    const t = S.theme === 'light' || (S.theme === 'auto' && lightMQ.matches) ? 'light' : 'dark';
+    const th = RS.get('theme'), t = th === 'light' || (th === 'auto' && lightMQ.matches) ? 'light' : 'dark';
     document.documentElement.dataset.theme = t;
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f3f4f7' : '#101114';
   }
-  if (lightMQ.addEventListener) lightMQ.addEventListener('change', () => { if (S.theme === 'auto') applyTheme(); });
+  if (lightMQ.addEventListener) lightMQ.addEventListener('change', () => { if (RS.get('theme') === 'auto') applyTheme(); });
 
   const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
   const pretty = name => name.replace(/[-_]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\s+/g,' ').trim()
@@ -473,8 +499,8 @@ label.row{cursor:pointer}
     }
     $grid.innerHTML = list.map(g => {
       const pat = PATTERNS[hash(g.folder) % PATTERNS.length];
-      const isNew = S.badges && !firstVisit && !seen.has(g.folder);
-      const clips = S.clips === 'off' || saveData ? [] : g.previews;
+      const isNew = RS.get('badges') && !firstVisit && !seen.has(g.folder);
+      const clips = RS.get('clips') === 'off' || saveData ? [] : g.previews;
       return `
       <div class="slot${g.download.length ? ' has-dl' : ''}">
       <a class="card" href="${folderUrl(g.folder)}" style="--c:${esc(g.color)};--ink:${esc(g.ink)}">
@@ -507,7 +533,7 @@ label.row{cursor:pointer}
   // Data-saver visitors keep the still cover.
   const saveData = navigator.connection && navigator.connection.saveData;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let autoplayOK = !reduced && S.clips === 'auto';
+  let autoplayOK = !reduced && RS.get('clips') === 'auto';
   // Clips play in a shuffled order that never repeats the same clip twice in a row
   function nextClip(v){
     if (!v._queue || !v._queue.length) {
@@ -559,7 +585,7 @@ label.row{cursor:pointer}
   }
   // After the first interaction most browsers allow playback: start everything that's on screen
   const unlock = () => {
-    if (reduced || S.clips !== 'auto') return;
+    if (reduced || RS.get('clips') !== 'auto') return;
     autoplayOK = true; onScreen.forEach(tryPlay);
     removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock);
   };
@@ -718,7 +744,7 @@ label.row{cursor:pointer}
 
   // ---- Online play: test every NetRoom route from this network, and pick the one every game uses here
   const Net = (() => {
-    const KIND = { mqtt: 'relay', nostr: 'relay', peer: 'direct', torrent: 'direct' };
+    const KIND = { mqtt: 'relay', nostr: 'relay', rtdb: 'relay', peer: 'direct', torrent: 'direct' };
     const $routes = document.getElementById('routes'), $sum = document.getElementById('netSum'), $btn = document.getElementById('netTest');
     let lib = null, results = {}, testing = false;
     const load = () => lib ? Promise.resolve(lib) : loadScript('libs/netroom/netroom.js').then(() => (lib = window.NetRoom));
@@ -772,26 +798,130 @@ label.row{cursor:pointer}
     return { show, choose, test };
   })();
 
-  // ---- Settings panel
+  // ---- Settings panel: every control with data-set="<setting>" shows and changes that setting (libs/settings)
   const $setDlg = document.getElementById('setDlg');
+  const SHOW = { volume: (v) => Math.round(v * 100) + '%', sens: (v) => '×' + v.toFixed(1) };
+  function fillSettings(){
+    for (const el of $setDlg.querySelectorAll('[data-set]')) {
+      const v = RS.get(el.dataset.set);
+      if (el.type === 'radio') el.checked = el.value === v;
+      else if (el.type === 'checkbox') el.checked = 'not' in el.dataset ? !v : !!v;
+      else if (el !== document.activeElement) el.value = v;
+    }
+    for (const o of $setDlg.querySelectorAll('[data-show]')) o.textContent = SHOW[o.dataset.show](RS.get(o.dataset.show));
+    const pn = document.getElementById('pname'); pn.placeholder = RS.playerName() || 'Player';
+    document.getElementById('setWhere').textContent = Sync.active() ? 'Saved to your account' : 'Saved in this browser. Sign in to take them to your other devices.';
+  }
   function openSettings(){
-    for (const [n, v] of [['theme', S.theme], ['clips', S.clips]]) { const el = $setDlg.querySelector(`input[name="${n}"][value="${v}"]`); if (el) el.checked = true; }
-    document.getElementById('badges').checked = !!S.badges;
+    fillSettings();
     openSheet($setDlg);
     Net.show();
   }
   document.getElementById('setBtn').addEventListener('click', openSettings);
-  $setDlg.addEventListener('change', e => {
+  function fromControl(el){
+    const k = el.dataset.set;
+    if (!k) return;
+    let v;
+    if (el.type === 'radio') { if (!el.checked) return; v = el.value; }
+    else if (el.type === 'checkbox') v = 'not' in el.dataset ? !el.checked : el.checked;
+    else if (el.type === 'range') v = +el.value;
+    else v = el.value.trim().slice(0, 16);
+    RS.set(k, v);
+    const o = $setDlg.querySelector(`[data-show="${k}"]`); if (o) o.textContent = SHOW[k](RS.get(k));
+  }
+  $setDlg.addEventListener('input', (e) => { if (e.target.type === 'range' || e.target.type === 'text') fromControl(e.target); });
+  $setDlg.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.name === 'theme') { S.theme = t.value; saveSettings(); applyTheme(); }
-    else if (t.name === 'clips') { S.clips = t.value; saveSettings(); autoplayOK = !reduced && S.clips === 'auto'; if (games.length) render(); }
-    else if (t.id === 'badges') { S.badges = t.checked; saveSettings(); if (games.length) render(); }
-    else if (t.name === 'route') Net.choose(t.value);
+    if (t.name === 'route') Net.choose(t.value);
+    else fromControl(t);
+  });
+  // a setting changed here, in another tab, in a game, or from your account
+  RS.on('*', (v, k, from) => {
+    if (k === 'theme') applyTheme();
+    else if (k === 'clips') { autoplayOK = !reduced && v === 'auto'; if (games.length) render(); }
+    else if (k === 'badges') { if (games.length) render(); }
+    else if (k === 'stats') Stats.update();
+    if ($setDlg.open && from !== 'here') fillSettings();
   });
   document.getElementById('netLink').addEventListener('click', () => {
     openSettings();
     document.getElementById('netSec').scrollIntoView({ block: 'start' });
     Net.test();
+  });
+
+  // ---- Your settings on your account: users/<uid>/settings in the Realtime Database, through its REST API
+  //      (no SDK). Signed in: pull and merge (the newer change of each setting wins), then send changes as they happen.
+  const Sync = (() => {
+    let lib = null, uid = null, timer = null, pending = {};
+    const db = () => { const c = window.RG_FIREBASE_CONFIG || {}; return c.databaseURL ? c.databaseURL.replace(/\/+$/, '') : ''; };
+    async function req(method, body){
+      const tok = await lib.token();
+      if (!tok || !uid) throw new Error('signed out');
+      const res = await fetch(`${db()}/users/${uid}/settings.json?auth=${encodeURIComponent(tok)}${method === 'GET' ? '' : '&print=silent'}`,
+        { method, body: body ? JSON.stringify(body) : undefined, keepalive: method !== 'GET' });
+      if (!res.ok) throw new Error('database said ' + res.status);
+      return method === 'GET' ? res.json() : null;
+    }
+    function queue(pairs, now){ Object.assign(pending, pairs); clearTimeout(timer); timer = setTimeout(flush, now ? 0 : 1200); }
+    async function flush(){
+      clearTimeout(timer);
+      const keys = Object.keys(pending);
+      if (!uid || !keys.length) return;
+      const body = {}, sent = pending; pending = {};
+      for (const k of keys) { body['v/' + k] = sent[k][0]; body['t/' + k] = sent[k][1]; }
+      try { await req('PATCH', body); }
+      catch (e) { pending = Object.assign(sent, pending); console.warn('Settings sync:', e.message); }
+    }
+    RS.on('*', (v, k, from) => { if (uid && from !== 'sync') queue({ [k]: [v, RS.stored().t[k] || Date.now()] }); });
+    addEventListener('pagehide', flush);
+    return {
+      start(l, u){
+        lib = l;
+        const was = uid; uid = u && db() ? u.uid : null;
+        if (!uid) { pending = {}; return; }
+        if (uid !== was) req('GET').then(remote => { const ours = RS.merge(remote); if (ours) queue(ours, true); if ($setDlg.open) fillSettings(); })
+          .catch(e => console.warn('Settings sync:', e.message));
+      },
+      active: () => !!uid,
+      async wipe(){   // deleting the account: take its saved settings away too
+        if (!uid) return;
+        pending = {}; clearTimeout(timer);
+        const tok = await lib.token();
+        await fetch(`${db()}/users/${uid}.json?print=silent&auth=${encodeURIComponent(tok)}`, { method: 'DELETE' });
+      }
+    };
+  })();
+
+  // ---- Visits (Google Analytics, in the Firebase project): page views, which games get opened and downloaded.
+  //      Off with Settings → Count my visits, when the browser asks sites not to track, and away from github.io.
+  const Stats = (() => {
+    let id = null, started = false;
+    const allowed = () => RS.get('stats') && navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl && location.hostname.endsWith('.github.io');
+    function start(){
+      if (started || !allowed()) return;
+      loadScript('libs/account/config.js').then(() => {
+        id = (window.RG_FIREBASE_CONFIG || {}).measurementId;
+        if (!id || started || !allowed()) return;
+        started = true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function(){ window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', id, { allow_google_signals: false, allow_ad_personalization_signals: false });
+        const el = document.createElement('script'); el.async = true; el.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+        document.head.appendChild(el);
+      }).catch(() => {});
+    }
+    return {
+      start,
+      update(){ if (id) window['ga-disable-' + id] = !RS.get('stats'); if (RS.get('stats')) start(); },
+      event(name, params){ if (started && window.gtag && RS.get('stats')) window.gtag('event', name, params); }
+    };
+  })();
+  $grid.addEventListener('click', e => {
+    const card = e.target.closest('a.card');
+    if (card) Stats.event('select_content', { content_type: 'game', item_id: decodeURIComponent(card.getAttribute('href').replace(/^\.\/|\/$/g, '')) });
+    const dl = e.target.closest('.dl');
+    if (dl) Stats.event('file_download', { file_name: dl.dataset.folder, link_text: 'Download' });
   });
 
   // ---- Account (libs/account: one Firebase sign-in shared by every page on this site)
@@ -810,7 +940,7 @@ label.row{cursor:pointer}
       if (lib) return Promise.resolve(lib);
       return loadScript('libs/account/config.js').then(() => loadScript('libs/account/account.js')).then(() => {
         lib = window.RGAccount;
-        lib.onChange(u => { paintButton(u); if ($dlg.open && !busy) { panel = ''; render(); } });
+        lib.onChange(u => { paintButton(u); Sync.start(lib, u); if ($dlg.open && !busy) { panel = ''; render(); } });
         return lib;
       });
     }
@@ -870,7 +1000,7 @@ label.row{cursor:pointer}
       getLib().then(l => {
         if (!l.configured() || status === 'ready') { render(); return; }
         status = 'connecting'; render();
-        return l.ready().then(() => { status = 'ready'; render(); }, err => { status = 'error'; lastErr = l.niceError(err); render(); });
+        return l.ready().then(u => { status = 'ready'; Sync.start(l, u); render(); }, err => { status = 'error'; lastErr = l.niceError(err); render(); });
       }, () => { $body.innerHTML = msg('<p class="err">Can’t reach the account server. Check your internet.</p><button class="btn" type="button" data-act="retry">Try again</button>'); });
     }
     $body.addEventListener('click', async e => {
@@ -904,7 +1034,7 @@ label.row{cursor:pointer}
         if (kind === 'in') { await lib.signIn(v('user'), v('pass')); note = ''; }
         else if (kind === 'up') { const u = await lib.signUp(v('user'), v('pass')); note = 'Welcome, ' + u.name + '!'; }
         else if (kind === 'pass') { await lib.changePassword(v('old'), v('pass')); note = 'Password changed.'; }
-        else if (kind === 'delete') { await lib.deleteAccount(v('pass')); note = 'Your account was deleted.'; tab = 'in'; }
+        else if (kind === 'delete') { await lib.deleteAccount(v('pass'), () => Sync.wipe()); note = 'Your account was deleted.'; tab = 'in'; }
         busy = false; panel = ''; render();
       } catch (err) {
         busy = false; btn.disabled = false; btn.innerHTML = label;
@@ -915,10 +1045,10 @@ label.row{cursor:pointer}
     paintButton(cachedUser());
     addEventListener('storage', e => { if (e.key === 'rg-account' && !lib) paintButton(cachedUser()); });   // signed in or out in another tab
     // someone is signed in on this device: check with Firebase in the background that they still are
-    return { boot(){ if (cachedUser()) getLib().then(l => l.configured() && l.ready()).catch(() => {}); } };
+    return { boot(){ if (cachedUser()) getLib().then(l => l.configured() && l.ready().then(u => Sync.start(l, u))).catch(() => {}); } };
   })();
 
-  load().finally(() => Acc.boot());
+  load().finally(() => { Acc.boot(); Stats.start(); });
 })();
 </script>
 </body>

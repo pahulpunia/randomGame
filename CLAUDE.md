@@ -10,7 +10,7 @@ they contradict what you expect).
 | `Puzzle Hub/` | NYT-style daily puzzles + multiplayer. `src/` + `data/` are built into one `index.html` by `python3 "Puzzle Hub/build.py"`. |
 | other game folders | Built from `src/` by `node libs/tools/build.mjs "Name"` (or their own `build.js`). |
 | `index.html` (root) | Home screen: every folder with an `index.html` and a `game.json` (fields: comment at its top). `games.json` is written by a GitHub Action: don't edit it. New game: `node libs/tools/newgame.mjs "Name"`. |
-| `libs/` | Shared code and tools, see `libs/README.md`: three.js, `game2d` (use it for new 2D games), `netroom` (multiplayer), `account` (sign-in), `icons`, `shell` (loading screen every build adds), `exact-cover` (puzzle solver), build/test/push tools. |
+| `libs/` | Shared code and tools, see `libs/README.md`: three.js, `game2d` (use it for new 2D games), `netroom` (multiplayer), `account` (sign-in), `settings` (RGSettings: shared settings, in every build), `icons`, `shell` (loading screen every build adds), `exact-cover` (puzzle solver), build/test/push tools. |
 
 Each game's README explains its files. Never edit a built `index.html` by hand.
 

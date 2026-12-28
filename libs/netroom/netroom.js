@@ -32,6 +32,7 @@
       { name: 'HiveMQ', type: 'mqtt', url: 'wss://broker.hivemq.com:8884/mqtt' },
       { name: 'Eclipse', type: 'mqtt', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
       { name: 'Mosquitto', type: 'mqtt', url: 'wss://test.mosquitto.org:8081/mqtt' },
+      { name: 'Firebase', type: 'rtdb', url: 'https://random-games-52288-default-rtdb.firebaseio.com', key: 'AIzaSyB9x-0_duqK9fJQWh4XFdQry4Jt2qYfCdI' },
       { name: 'Nostr Damus', type: 'nostr', url: 'wss://relay.damus.io' },
       { name: 'Nostr nos.lol', type: 'nostr', url: 'wss://nos.lol' },
       { name: 'Nostr Primal', type: 'nostr', url: 'wss://relay.primal.net' },
@@ -469,13 +470,139 @@
     if (!id) { id = randId(10); try { sessionStorage.setItem(k, id); } catch (e) {} }
     return id;
   }
+  /* --- Firebase Realtime Database as a message relay (the site's own Firebase project, https on port 443) ---
+     REST only, no SDK: an EventSource stream of relay/<room>, and one PATCH per batch of messages into this link's
+     own node, whose 8 slots are reused in turn (a room never grows; a late joiner sees at most the last few).
+     Signs in anonymously with Identity Toolkit's REST API; the refresh token stays in localStorage, so a browser is
+     one anonymous user. The rules (libs/account/database.rules.json) let anyone signed in read a room, write only
+     their own node, and clear a node nobody has written to for an hour. Ready once our first write is accepted.
+     Route: { name, type: 'rtdb', url: database URL, key: web API key, auth: Auth emulator URL (tests only) }    */
+  const fbAuth = (() => {
+    const mem = {}, STORE = 'netroom:fb-anon';   // api key -> { id, uid, exp } or { wait }
+    const load = (k) => { try { return (JSON.parse(localStorage.getItem(STORE)) || {})[k] || null; } catch (e) { return null; } };
+    const save = (k, v) => { try { const o = JSON.parse(localStorage.getItem(STORE)) || {}; o[k] = v; localStorage.setItem(STORE, JSON.stringify(o)); } catch (e) {} };
+    const host = (r, h) => (r.auth ? String(r.auth).replace(/\/+$/, '') + '/' + h : 'https://' + h);
+    async function post(url, body, form) {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: form ? new URLSearchParams(body).toString() : JSON.stringify(body) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + res.status);
+      return j;
+    }
+    async function fresh(r) {
+      const refresh = load(r.key);
+      if (refresh) {
+        try {
+          const j = await post(host(r, 'securetoken.googleapis.com') + '/v1/token?key=' + r.key, { grant_type: 'refresh_token', refresh_token: refresh }, true);
+          save(r.key, j.refresh_token);
+          return { id: j.id_token, uid: j.user_id, exp: Date.now() + (+j.expires_in || 3600) * 1000 };
+        } catch (e) { /* that anonymous user is gone: make a new one */ }
+      }
+      const j = await post(host(r, 'identitytoolkit.googleapis.com') + '/v1/accounts:signUp?key=' + r.key, { returnSecureToken: true });
+      save(r.key, j.refreshToken);
+      return { id: j.idToken, uid: j.localId, exp: Date.now() + (+j.expiresIn || 3600) * 1000 };
+    }
+    return function token(r, renew) {
+      const m = mem[r.key];
+      if (m && m.wait) return m.wait;
+      if (m && m.id && !renew && m.exp > Date.now() + 120000) return Promise.resolve(m);
+      const wait = fresh(r).then((t) => (mem[r.key] = t), (e) => { delete mem[r.key]; throw e; });
+      mem[r.key] = { wait };
+      return wait;
+    };
+  })();
+  class FirebaseLink {
+    constructor(r, topic, onMsg, onChange) {
+      Object.assign(this, { name: r.name, r, onMsg, onChange, up: false, failed: false, closed: false, tries: 0, seq: 0, out: [], busy: false });
+      this.base = String(r.url || '').replace(/\/+$/, '') + '/relay/' + hex(sha256(enc.encode(topic))).slice(0, 32);
+      this.connect();
+    }
+    async connect() {
+      if (this.closed) return;
+      let t;
+      try { t = await fbAuth(this.r); } catch (e) { this.lost(null); return; }
+      if (this.closed) return;
+      if (!this.me) this.me = t.uid + '_' + randId(8);
+      let es;
+      try { es = new EventSource(this.base + '.json?auth=' + encodeURIComponent(t.id)); } catch (e) { this.lost(null); return; }
+      this.es = es; this.first = true;
+      clearTimeout(this.giveUp);
+      this.giveUp = setTimeout(() => { if (this.es === es && (this.first || !this.up)) this.lost(es); }, 9000);
+      es.addEventListener('put', (e) => this.event(es, e.data));
+      es.addEventListener('patch', (e) => this.event(es, e.data));
+      es.addEventListener('cancel', () => this.lost(es));                 // not allowed any more
+      es.addEventListener('auth_revoked', () => this.lost(es, true));    // the token ran out: straight back with a new one
+      es.onerror = () => this.lost(es);
+    }
+    event(es, raw) {
+      if (this.es !== es) return;
+      let ev; try { ev = JSON.parse(raw); } catch (e) { return; }
+      if (!ev || typeof ev.path !== 'string') return;
+      if (this.first) {   // the room as it is now: clear nodes nobody has written to for an hour, then say we're here
+        this.first = false;
+        const room = (ev.path === '/' && ev.data) || {}, now = Date.now();
+        for (const [k, n] of Object.entries(room)) if (k !== this.me && n && typeof n.t === 'number' && now - n.t > 3700000) this.req('DELETE', '/' + k).catch(() => {});
+        this.req('PATCH', '/' + this.me, { t: { '.sv': 'timestamp' } }).then(() => {
+          if (this.es !== es) return;
+          clearTimeout(this.giveUp); this.tries = 0;
+          if (!this.up) { this.up = true; this.failed = false; this.onChange(); }
+          this.flush();
+        }, () => this.lost(es));
+        return;
+      }
+      const p = ev.path.split('/').filter(Boolean), got = [];
+      const take = (who, slot, v) => { if (who !== this.me && /^[0-7]$/.test(slot) && v && typeof v.m === 'string') got.push([+v.s || 0, v.m]); };
+      if (p.length === 0) { for (const [w, n] of Object.entries(ev.data || {})) for (const [k, v] of Object.entries(n || {})) take(w, k, v); }
+      else if (p.length === 1) { for (const [k, v] of Object.entries(ev.data || {})) take(p[0], k, v); }
+      else if (p.length === 2) take(p[0], p[1], ev.data);
+      got.sort((a, b) => a[0] - b[0]).forEach(([, m]) => { try { this.onMsg(m); } catch (e) {} });
+    }
+    async req(method, path, body) {
+      for (let i = 0; i < 2; i++) {
+        const t = await fbAuth(this.r, i > 0);
+        const res = await fetch(this.base + path + '.json?print=silent&auth=' + encodeURIComponent(t.id), { method, body: body === undefined ? undefined : JSON.stringify(body), keepalive: method === 'DELETE' });
+        if (res.ok) return;
+        if (res.status !== 401 || i) throw new Error('HTTP ' + res.status);
+      }
+    }
+    send(text) {
+      if (!this.up || text.length > 16000) return;
+      this.out.push(text); this.flush();
+    }
+    flush() {
+      if (this.busy || !this.up || !this.out.length) return;
+      this.busy = true;
+      const body = { t: { '.sv': 'timestamp' } };
+      for (const m of this.out.splice(0, 8)) { const s = ++this.seq; body[s % 8] = { m, s }; }
+      this.req('PATCH', '/' + this.me, body).catch(() => {}).then(() => { this.busy = false; this.flush(); });
+    }
+    lost(es, renew) {
+      if (es && this.es !== es) return;
+      clearTimeout(this.giveUp);
+      if (this.es) { try { this.es.close(); } catch (e) {} this.es = null; }
+      if (renew && !this.closed) { fbAuth(this.r, true).then(() => this.connect(), () => this.lost(null)); return; }   // stays up meanwhile
+      if (this.up) { this.up = false; this.onChange(); } else if (!this.failed) { this.failed = true; this.onChange(); }
+      if (this.closed) return;
+      this.tries++;
+      clearTimeout(this.rt);
+      this.rt = setTimeout(() => this.connect(), Math.min(20000, 1500 * this.tries) + Math.random() * 800);
+    }
+    get ready() { return this.up; }
+    close() {
+      const was = this.up && this.me;
+      this.closed = true; this.up = false; clearTimeout(this.rt); clearTimeout(this.giveUp);
+      if (this.es) { try { this.es.close(); } catch (e) {} this.es = null; }
+      if (was) this.req('DELETE', '/' + this.me).catch(() => {});   // take our node away
+    }
+  }
+
   // the link types, by route type: each has name, ready (reached its server), up (can deliver now), failed (its
   // last try didn't connect), send(text), close(); ctx = { topic, hub, onMsg(text), onChange() }
   const LINKS = {
     mqtt: (r, c) => new MqttLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
     peer: (r, c) => new PeerLink(c.hub, c.onMsg, c.onChange, r.name),
     nostr: (r, c) => new NostrLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
-    torrent: (r, c) => new TorrentLink(r.name, r.url, c.topic, c.onMsg, c.onChange)
+    torrent: (r, c) => new TorrentLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
+    rtdb: (r, c) => new FirebaseLink(r, c.topic, c.onMsg, c.onChange)
   };
   // opts: { app: 'mygame' (namespace, keep it unique per project), game: 'mode', code: 'ABCD', onMsg(m), onLinks() }
   // onMsg gets { f: senderId, k: kind, d: data } for every message from someone else. onLinks() runs when the

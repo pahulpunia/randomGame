@@ -35,6 +35,8 @@ export function addShell(html, gameDir) {
   const ink = hex(meta.ink) || (lum(bg) > 0.55 ? [20, 20, 24] : [248, 248, 250]);
   const deep = css(bg.map(v => v * 0.42)), mid = css(bg.map(v => v * 0.8)), inkc = css(ink);
   const arrow = fs.readFileSync(path.join(HERE, '..', 'icons', 'outline', 'arrow-left.svg'), 'utf8').replace(/\s*xmlns="[^"]*"/, '').replace(/width="24" height="24"/, 'width="22" height="22" aria-hidden="true"');
+  // the settings every game shares (libs/settings): RGSettings is there from the first script on
+  const settingsJs = fs.readFileSync(path.join(HERE, '..', 'settings', 'settings.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
   const insertAt = body.index + body[0].length;
   // progress marks in front of every later top-level script: what share of the page has arrived by then
   const marks = scriptStarts(html, insertAt);
@@ -44,7 +46,7 @@ export function addShell(html, gameDir) {
   marks.forEach((i, k) => { out += html.slice(last, i) + `<script>GameShell.at(${k})</script>`; last = i; });
   out += html.slice(last);
   const block = `
-${START} (libs/shell, added by the build: a loading screen with a back arrow, and the Ctrl+W check) -->
+${START} (libs/shell, added by the build: a loading screen with a back arrow, the Ctrl+W check, and RGSettings from libs/settings) -->
 <style>
 #gs-load{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 38%,${mid},${deep});color:${inkc};font:600 15px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;animation:gs-in .25s .15s both;transition:opacity .3s}
 #gs-load.gs-out{opacity:0;pointer-events:none}
@@ -61,6 +63,8 @@ ${START} (libs/shell, added by the build: a loading screen with a back arrow, an
 <a id="gs-back" href="../" title="All games" aria-label="Back to all games">${arrow}</a>
 <div class="gs-mid"><div class="gs-name">${esc(title)}</div><div class="gs-bar"><i></i></div><div class="gs-pct">Loading</div></div>
 </div>
+<script>
+${settingsJs}</script>
 <script>
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns

@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.provider === 'password'",
+        ".write": "auth != null && auth.uid === $uid && auth.provider === 'password'",
+        "settings": {
+          "v": { "$k": { ".validate": "$k.length <= 24 && (newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 32))" } },
+          "t": { "$k": { ".validate": "$k.length <= 24 && newData.isNumber()" } },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "relay": {
+      "$room": {
+        ".read": "auth != null && $room.length <= 40",
+        "$node": {
+          ".write": "auth != null && ($node.beginsWith(auth.uid + '_') || (!newData.exists() && data.child('t').val() < now - 3600000))",
+          ".validate": "$node.length <= 64 && newData.hasChild('t')",
+          "t": { ".validate": "newData.val() === now" },
+          "$slot": { ".validate": "$slot.matches(/^[0-7]$/) && newData.hasChildren(['m', 's']) && newData.child('m').isString() && newData.child('m').val().length <= 16000 && newData.child('s').isNumber()" }
+        }
+      }
+    }
+  }
+}
