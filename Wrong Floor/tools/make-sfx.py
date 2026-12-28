@@ -54,6 +54,13 @@ SFX = {
   'huff_2': ('80-cc0-creture-sfx-2_80-CC0-creature-sfx-2_breath_02.ogg', 0, 0, {'fo': 0.12}),
   # a loose fuse fizzing (looped)
   'fizz': ('electric-buzz_buzz_0.ogg', 0, 1.09, {'peak': -6, 'loop': 0.25}),
+  # Floor −2's valves: a shut one leaks (a thin hiss, looped), each push on a wheel groans (a rusty hinge, in three
+  # pieces), and one that's open sends water banging through the pipes
+  'leak': ('compressed-gas-leak-sfx_compressed_gas_leak_0.ogg', 0.05, 1.9, {'peak': -6, 'loop': 0.4, 'hp': 1800, 'lp': 9000}),
+  'valve_1': ('creaky-door-hinge-spooky_creaky_door_hinge.wav', 0.18, 1.0, {'peak': -2, 'fi': 0.03, 'fo': 0.18}),
+  'valve_2': ('creaky-door-hinge-spooky_creaky_door_hinge.wav', 1.12, 1.0, {'peak': -2, 'fi': 0.05, 'fo': 0.18}),
+  'valve_3': ('creaky-door-hinge-spooky_creaky_door_hinge.wav', 2.08, 1.02, {'peak': -2, 'fi': 0.05, 'fo': 0.2}),
+  'pipe_rush': ('50-free-scifi-soundfx-192khz-64-bit-24576kbps-wav_50-Free-SciFi-SFX-blacklodgegames.com__50-Free-SciFi-SFX-blacklodgegames.com_blg_background_water_pipes_01.wav', 0, 0, {'peak': -2, 'fo': 0.45}),
   'growl_1': ('monster-snarls_monster-snarl-attack.ogg', 8.74, 0.95, {'fo': 0.2, 'fi': 0.02}),
   'growl_2': ('monster-snarls_monster-snarl-attack.ogg', 10.6, 1.2, {'fo': 0.25, 'fi': 0.02}),
   'growl_3': ('monster-snarls_monster-snarl-attack.ogg', 12.6, 1.3, {'fo': 0.25, 'fi': 0.02}),

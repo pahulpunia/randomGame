@@ -42,6 +42,19 @@ try {
         RGSettings.set('quality', 'high'); const q = SETTINGS.quality; RGSettings.set('quality', 'auto'); RGSettings.set('sens', 1); UI.menu(); return { a, b, q };
       });
       ok(sh.a === 1.7 && sh.b === 0.9 && sh.q === 2, 'look speed and picture follow the site-wide settings, both ways', sh);
+      // signed in (a stand-in account here): a newer save online is taken on the title screen, and saving sends it
+      // back up, at most every 30 s
+      const cl = await page.evaluate(async () => {
+        const keep = JSON.stringify(SAVE), was = { configured: RGAccount.configured, current: RGAccount.current, ready: RGAccount.ready, saves: RGAccount.saves }, sent = [];
+        Object.assign(RGAccount, { configured: () => true, current: () => ({ uid: 'u1', name: 'Tess' }), ready: async () => ({ uid: 'u1', name: 'Tess' }) });
+        RGAccount.saves = { save: async (g, d) => { sent.push([g, JSON.parse(JSON.stringify(d))]); }, load: async () => ({ data: { floor: 2, started: true, notes: [0, 6], best: 0, escapes: 0, runTime: 300, deaths: 2 }, t: Date.now() + 60000 }) };
+        const r = { how: await game.cloudLoad(), floor: SAVE.floor, menu: document.getElementById('menuButtons').textContent };
+        saveGame(); saveGame(); await new Promise(f => setTimeout(f, 50));
+        r.sent = sent.length; r.what = sent[0] && sent[0][0]; r.sentFloor = sent[0] && sent[0][1].floor;
+        Object.assign(RGAccount, was); for (const k of Object.keys(SAVE)) delete SAVE[k]; Object.assign(SAVE, JSON.parse(keep)); saveGame(); UI.menu();
+        return r;
+      });
+      ok(cl.how === 'loaded' && cl.floor === 2 && /Carry on\s*FLOOR −2/.test(cl.menu) && cl.sent === 1 && cl.what === 'Wrong Floor' && cl.sentFloor === 2, 'signed in, the save is kept online too: the newer copy is used, and saving sends it (not too often)', cl);
     }
 
     if (view === 'desktop') {
@@ -51,12 +64,15 @@ try {
         for (let f = 0; f < 3; f++) for (let seed = 1; seed <= 12; seed++) {
           const L = makeFloor(FLOORS[f], seed * 7919);
           const reach = L.dist.reduce((n, d, i) => n + (d >= 0 && !L.blocked[i] ? 1 : 0), 0), free = L.N * L.N - L.cars.length;
-          const fuses = L.items.filter(i => i.type === 'fuse').length, exit = L.items.find(i => i.type === 'exit'), box = L.items.find(i => i.type === 'fusebox');
-          const fuseCells = L.items.filter(i => i.type === 'fuse').map(i => L.cellOf(i.x, i.z));
+          const fuses = L.items.filter(i => i.type === 'fuse').length, exit = L.items.find(i => i.type === 'exit'), box = L.items.find(i => i.type === (FLOORS[f].valves ? 'gauge' : 'fusebox'));
+          // valves (Floor −2): the right number, each on a wall (solid just behind it), with room to stand in front of it
+          const valves = L.items.filter(i => i.type === 'valve'), F = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          const onWalls = valves.every(v => { const d = F[v.face]; return L.solidAt(v.x - d[0] * 0.06, v.z - d[1] * 0.06, 0.01) && !L.solidAt(v.x + d[0] * 0.75, v.z + d[1] * 0.75, PLAYER_R); });
+          const fuseCells = L.items.filter(i => i.type === 'fuse' || i.type === 'valve').map(i => L.cellOf(i.ix, i.iz));
           const reachable = fuseCells.every(c => L.dist[L.idx(c.x, c.z)] >= 0) && L.dist[L.idx(L.exit.x, L.exit.z)] >= 0;
           const startFree = !L.solidAt(L.start.x, L.start.z, PLAYER_R);
           const tenantsFar = L.tenantCells.every(c => L.dist[L.idx(c.x, c.z)] >= 4);
-          if (reach !== free || fuses !== FLOORS[f].fuses || !exit || !box || !reachable || !startFree || !tenantsFar) bad.push({ f, seed, reach, free, fuses, exit: !!exit, box: !!box, reachable, startFree, tenantsFar });
+          if (reach !== free || fuses !== FLOORS[f].fuses || valves.length !== (FLOORS[f].valves || 0) || !onWalls || !exit || !box || !reachable || !startFree || !tenantsFar) bad.push({ f, seed, reach, free, fuses, valves: valves.length, onWalls, exit: !!exit, box: !!box, reachable, startFree, tenantsFar });
         }
         // the car park: no car in another, or in a wall or a pillar; every tyre lies flat
         const ov = (a, b) => a.x0 < b.x1 - 0.02 && b.x0 < a.x1 - 0.02 && a.z0 < b.z1 - 0.02 && b.z0 < a.z1 - 0.02;
@@ -67,7 +83,7 @@ try {
         }
         return bad;
       });
-      ok(gen.length === 0, 'every floor of 12 seeds: all reachable, the right fuses, a box and an exit, a clear start, the Tenant far off', gen.slice(0, 3));
+      ok(gen.length === 0, 'every floor of 12 seeds: all reachable, the right fuses (Floor -2: valves on walls), a fuse box (a gauge) and an exit, a clear start, the Tenant far off', gen.slice(0, 3));
       const sets = await page.evaluate(() => Object.keys(SETS).map(n => { const L = makeSet(n); return [n, L.boxes.length >= 4 && L.lamps.length > 0 && L.light.some(v => v > 0)]; }).filter(([, good]) => !good).map(([n]) => n));
       ok(sets.length === 0, 'every hand-built set (office, stairs, lift, outside) builds, with walls and light', sets);
     }
@@ -144,6 +160,8 @@ try {
     s = await page.evaluate(() => game.state());
     ok(s.fuses === 3, 'all three fuses picked up', s);
     if (view === 'desktop') ok((await page.evaluate(() => { game.step(0.1, { noDraw: true }); return Sound.fizzing; })) === 0, 'and none of them fizz any more');
+    // (it ignores noise while it's peeking at you, staring or searching: make sure it's only wandering, so it can hear)
+    await page.evaluate(() => { for (const T of game.G.tenants) if (T.state !== 'chase') { T.state = 'wander'; T.peek = null; } });
     used = await page.evaluate(() => game.use('fusebox'));
     s = await page.evaluate(() => game.state());
     ok(used === 'fusebox' && s.fusesIn === 3 && s.powered, 'the fuse box takes them and the exit has power', [used, s]);
@@ -243,11 +261,36 @@ try {
     // ---- through Floor -1 and Floor -2 to the lift and the ending ----
     for (const f of [1, 2]) {
       await page.evaluate(() => { game.god(true); game.G.grace = 999; });
-      const n = await page.evaluate(() => game.level().fusesNeeded);
-      for (let k = 0; k < n; k++) await page.evaluate(() => game.use('fuse'));
-      await page.evaluate(() => game.use('fusebox'));
-      s = await page.evaluate(() => game.state());
-      ok(s.powered, `Floor -${f}: ${n} fuses power the lift`, s);
+      if (f === 1) {
+        const n = await page.evaluate(() => game.level().fusesNeeded);
+        for (let k = 0; k < n; k++) await page.evaluate(() => game.use('fuse'));
+        await page.evaluate(() => game.use('fusebox'));
+        s = await page.evaluate(() => game.state());
+        ok(s.powered, `Floor -${f}: ${n} fuses power the lift`, s);
+      } else {
+        // Floor −2: no fuses; valves on the walls, a gauge by the lift. Hold use on a valve to turn it open.
+        const v = await page.evaluate(() => {
+          const L = game.level(), shut = () => L.items.filter(i => i.type === 'valve' && !i.open).length;
+          game.step(0.1, { noDraw: true });
+          const r = { fuses: L.items.filter(i => i.type === 'fuse' || i.type === 'fusebox').length, valves: shut(), gauge: !!L.items.find(i => i.type === 'gauge'), hiss: Sound.fizzing, wisps: Gfx.dyn.valves.length };
+          // a tap doesn't do it: it turns only while held, and keeps how far it got
+          game.press('Use', true); r.used = game.use('valve'); game.step(1, { noDraw: true }); r.label = Player.findTarget(L); game.press('Use', false); game.step(0.5, { noDraw: true });
+          const it = L.items.find(i => i.type === 'valve' && !i.open && i.turn > 0); r.part = it ? +it.turn.toFixed(2) : 0; r.openEarly = L.valvesOpen;
+          r.groans = Sound.heard.filter(h => h.startsWith('valve')).length;
+          game.press('Use', true); game.use('valve', { filter: i => i === it }); game.step(2.2, { noDraw: true }); game.press('Use', false);
+          r.one = L.valvesOpen; r.first = it.open; game.step(0.1, { noDraw: true }); r.hissAfter = Sound.fizzing;
+          // the rest
+          for (let k = 0; k < 6 && shut(); k++) { game.press('Use', true); game.use('valve'); game.step(3.1, { noDraw: true }); game.press('Use', false); }
+          r.all = L.valvesOpen; r.powered = L.powered; r.objective = document.getElementById('objText').textContent;
+          return r;
+        });
+        ok(v.fuses === 0 && v.valves === 4 && v.gauge, 'Floor -2 has 4 valves and a pressure gauge, no fuses or fuse box', v);
+        ok(v.hiss === 4 && v.wisps === 4, 'every shut valve hisses (and steams a little), so you can find it', v);
+        ok(v.used === 'valve' && /^Keep turning the valve \(3\d%\)$/.test(v.label) && v.part > 0.3 && v.part < 0.4 && v.openEarly === 0 && v.groans >= 1, 'holding use turns a valve (it groans as it goes); let go and it stays part turned', v);
+        ok(v.first && v.one === 1 && v.hissAfter === 3, 'held long enough it opens: the gauge counts it and its hiss stops', v);
+        ok(v.all === 4 && v.powered, 'all four open gives the lift pressure', v);
+        s = await page.evaluate(() => game.state());
+      }
       if (f === 1) {
         const alarm = await page.evaluate(() => {
           const L = game.level(), c = L.cars.find(c => [1, -1].some(k => !L.solidAt(c.x + (c.alongX ? 0 : k * 1.5), c.z + (c.alongX ? k * 1.5 : 0), 0.35)));

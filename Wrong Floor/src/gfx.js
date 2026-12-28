@@ -360,6 +360,28 @@ void main() {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
 
+  // the pressure gauge's face: a cream dial with a tick for every valve, the last stretch green, and some grime
+  function gaugeTex(need) {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), r = rng(need * 7 + 3), cx = 128, cy = 128;
+    x.fillStyle = '#d9d2bb'; x.beginPath(); x.arc(cx, cy, 124, 0, TAU); x.fill();
+    x.lineWidth = 7; x.strokeStyle = '#26221c'; x.beginPath(); x.arc(cx, cy, 120, 0, TAU); x.stroke();
+    const ang = q => -Math.PI / 2 - 2.3 + 4.6 * q;   // (canvas angles, clockwise from +x; q = 0 down-left round to 1 down-right)
+    x.lineWidth = 14; x.strokeStyle = '#3f8a3a'; x.beginPath(); x.arc(cx, cy, 92, ang((need - 0.5) / need), ang(1)); x.stroke();
+    x.strokeStyle = '#a3241a'; x.beginPath(); x.arc(cx, cy, 92, ang(0), ang(0.5 / need)); x.stroke();
+    x.fillStyle = '#26221c'; x.strokeStyle = '#26221c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 26px Arial, sans-serif';
+    for (let k = 0; k <= need * 4; k++) {
+      const a = ang(k / (need * 4)), big = k % 4 === 0, r0 = big ? 78 : 88;
+      x.lineWidth = big ? 5 : 2.5; x.beginPath(); x.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); x.lineTo(cx + Math.cos(a) * 104, cy + Math.sin(a) * 104); x.stroke();
+      if (big) x.fillText(String(k / 4), cx + Math.cos(a) * 60, cy + Math.sin(a) * 60);
+    }
+    x.font = 'bold 19px Arial, sans-serif'; x.fillText('VALVES', cx, cy + 50); x.font = '15px Arial, sans-serif'; x.fillText('LIFT PRESSURE', cx, cy - 44);
+    x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(cx, cy, 9, 0, TAU); x.fill();
+    x.save(); x.beginPath(); x.arc(cx, cy, 122, 0, TAU); x.clip();
+    for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(70, 50, 25, ${0.05 + r() * 0.12})`; x.beginPath(); x.arc(cx + (r() - 0.5) * 220, cy + (r() - 0.5) * 220, 4 + r() * 22, 0, TAU); x.fill(); }
+    x.restore();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
   // ---- geometry builder: boxes and cylinders with vertex colours into one BufferGeometry ----
   class Geo {
     constructor() { this.p = []; this.n = []; this.c = []; this.uv = []; }
@@ -404,6 +426,17 @@ void main() {
       }
       return this;
     }
+    // a ring (a torus) round the z axis, centred on (cx, cy, cz): R to the middle of its tube, r the tube's radius; col
+    // can be a function of the segment (worn paint)
+    ring(cx, cy, cz, R, r, col, seg = 18, tube = 6) {
+      const P = (a, b) => [cx + Math.cos(a) * (R + Math.cos(b) * r), cy + Math.sin(a) * (R + Math.cos(b) * r), cz + Math.sin(b) * r];
+      const Nm = (a, b) => [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
+      for (let i = 0; i < seg; i++) {
+        const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU, C = typeof col === 'function' ? col(i) : col;
+        for (let j = 0; j < tube; j++) { const b0 = j / tube * TAU, b1 = (j + 1) / tube * TAU; this.quad(P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1), Nm((a0 + a1) / 2, (b0 + b1) / 2), C); }
+      }
+      return this;
+    }
     tri(a, b, c2, nrm, col) { for (const P of [a, b, c2]) { this.p.push(P[0], P[1], P[2]); this.n.push(nrm[0], nrm[1], nrm[2]); this.c.push(col[0], col[1], col[2]); this.uv.push(0, 0); } }
     build() {
       const g = new THREE.BufferGeometry();
@@ -417,7 +450,7 @@ void main() {
 
   // ---- a floor's meshes ----
   let world = null, lmTex = null, lmData = null, lampMesh = null, dust = null, steam = null;
-  const dyn = { fuses: [], banks: [], notes: [], coolers: [], sign: null, fuseLamp: null, fuseSlots: [], doors: [], vents: [] };
+  const dyn = { fuses: [], banks: [], notes: [], coolers: [], sign: null, fuseLamp: null, fuseSlots: [], doors: [], vents: [], valves: [], gauge: null };
   const STYLE = {
     rooms: { wall: 'wallpaper', wallScale: 1 / 0.75, tint: [1, 1, 1], baseH: 0.1, baseCol: [0.17, 0.12, 0.05], band: 0, bandCol: [0, 0, 0], hazard: 0, grime: 1,
       floor: 'carpet', floorScale: 1, floorKind: 0, ceil: 'ceiling', ceilScale: 1 / 1.2, bounce: 0.36, lampGlow: 3.2, lamp: 'panel' },
@@ -497,6 +530,11 @@ void main() {
     // props with vertex colours (static)
     const pr = new Geo();
     const ROT = [1, 3, 0, 2];   // face 0 (+x), 1 (-x), 2 (+z), 3 (-z) as quarter turns from facing +z
+    const DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]];   // the same faces as the way they point
+    // the fuse box model (power_box_01): its box is 0.345 m wide and 0.094 deep with the door hanging open past one side,
+    // so placed by its whole footprint the box sits 0.058 m along the wall from the middle; squashed to sz deep, its front
+    // is `face` out from the wall. The fuse slots go in a row across its lower half.
+    const FB = { x: 0.058, sz: 0.6, face: 0.094 * 0.6, slot: (k, n) => 0.058 + (k - (n - 1) / 2) * Math.min(0.075, 0.24 / Math.max(1, n - 1)) };
     for (const it of L.items) {
       const r = ROT[it.face] || 0, o = { rot: r, ox: it.x, oz: it.z };
       if (it.type === 'box') {
@@ -508,10 +546,29 @@ void main() {
         pr.cyl(it.x, 1.15, it.z, 0.15, 0.4, [0.18, 0.3, 0.42], 'y', 12);
         pr.cbox(it.x, 0.75, it.z + 0.18, 0.12, 0.08, 0.03, [0.1, 0.1, 0.1], o);
       } else if (it.type === 'fusebox') {
-        if (MODELS.power_box_01) models.push({ name: 'power_box_01', x: it.x, z: it.z, y: 1.02, rot: [Math.PI / 2, -Math.PI / 2, 0, Math.PI][it.face], anchor: 'wall', s: [1.0, 1.15, 0.32] });
-        else pr.box(it.x - 0.2, 1.08, it.z - 0.02, it.x + 0.2, 1.62, it.z + 0.12, [0.25, 0.26, 0.25], o);
-        pr.box(it.x - 0.008, 0.0, it.z, it.x + 0.008, 1.04, it.z + 0.03, [0.1, 0.1, 0.1], o);   // conduit
-        for (let k = 0; k < it.slots; k++) { const sx = it.x - 0.13 + k * (0.26 / Math.max(1, it.slots - 1)); pr.box(sx - 0.025, 1.2, it.z + 0.12, sx + 0.025, 1.45, it.z + 0.125, [0.04, 0.04, 0.04], { rot: r, ox: it.x, oz: it.z }); }
+        // the model's box (its door hangs open to one side, so the box itself is FB.x along the wall from the middle)
+        if (MODELS.power_box_01) models.push({ name: 'power_box_01', x: it.x, z: it.z, y: 1.02, rot: [Math.PI / 2, -Math.PI / 2, 0, Math.PI][it.face], anchor: 'wall', s: [1.0, 1.15, FB.sz] });
+        else pr.box(it.x + FB.x - 0.17, 1.02, it.z, it.x + FB.x + 0.17, 1.6, it.z + FB.face, [0.25, 0.26, 0.25], o);
+        pr.box(it.x + FB.x - 0.008, 0.0, it.z, it.x + FB.x + 0.008, 1.03, it.z + 0.03, [0.1, 0.1, 0.1], o);   // conduit
+        for (let k = 0; k < it.slots; k++) { const sx = it.x + FB.slot(k, it.slots); pr.box(sx - 0.024, 1.12, it.z + FB.face, sx + 0.024, 1.3, it.z + FB.face + 0.006, [0.04, 0.04, 0.04], o); }
+      } else if (it.type === 'valve') {
+        // a pipe from floor to ceiling on two brackets, the valve's flanged body on it, its bonnet, packing nut and stem
+        // out to the wheel (the wheel is its own mesh: main.js turns it)
+        const f = DIR[it.face], at = d => [it.x + f[0] * d, it.z + f[1] * d], ax = f[0] ? 'x' : 'z', P = at(VALVE_PIPE);
+        pr.cyl(P[0], L.H / 2, P[1], 0.05, L.H, [0.13, 0.1, 0.08], 'y', 10, false);
+        for (const y of [0.35, L.H - 0.35]) pr.box(it.x - 0.07, y - 0.025, it.z, it.x + 0.07, y + 0.025, it.z + VALVE_PIPE + 0.055, [0.07, 0.07, 0.07], o);
+        pr.cyl(P[0], VALVE_Y, P[1], 0.078, 0.22, [0.11, 0.095, 0.085], 'y', 12);
+        for (const dy of [-0.12, 0.12]) pr.cyl(P[0], VALVE_Y + dy, P[1], 0.096, 0.024, [0.085, 0.075, 0.07], 'y', 12);
+        const B = at(0.195), Nt = at(0.243), St = at(VALVE_WHEEL);
+        pr.cyl(B[0], VALVE_Y, B[1], 0.034, 0.08, [0.12, 0.1, 0.09], ax, 10);
+        pr.cyl(Nt[0], VALVE_Y, Nt[1], 0.03, 0.022, [0.2, 0.19, 0.17], ax, 6);
+        pr.cyl(St[0], VALVE_Y, St[1], 0.011, 0.08, [0.32, 0.31, 0.28], ax, 6);
+      } else if (it.type === 'gauge') {
+        // the lift's pressure gauge: a plate on the wall, a thin pipe up into the dial's case (its face and needle are dyn)
+        const f = DIR[it.face], at = d => [it.x + f[0] * d, it.z + f[1] * d], ax = f[0] ? 'x' : 'z';
+        pr.box(it.x - 0.2, 1.1, it.z, it.x + 0.2, 1.74, it.z + 0.025, [0.07, 0.075, 0.07], o);
+        const Pp = at(0.06); pr.cyl(Pp[0], 0.64, Pp[1], 0.02, 1.28, [0.13, 0.1, 0.08], 'y', 8, false);
+        const D = at(0.06); pr.cyl(D[0], 1.42, D[1], 0.145, 0.07, [0.1, 0.1, 0.095], ax, 20);
       } else if (it.type === 'exit') {
         const w = it.w, h = it.h, lift = def.kind !== 'rooms';
         pr.box(it.x - w / 2 - 0.1, 0, it.z, it.x + w / 2 + 0.1, h + 0.1, it.z + 0.04, lift ? [0.2, 0.21, 0.22] : [0.22, 0.17, 0.1], o);   // frame
@@ -525,9 +582,9 @@ void main() {
     const CARS = [['car_skipjack', [0.9, 0.92, 0.917]], ['car_quickstep', [0.88, 0.95, 0.886]], ['car_broadside', [0.83, 0.88, 0.768]]];
     for (const c of L.cars) {
       const rot = (c.alongX ? Math.PI / 2 : 0) + ((c.seed % 2) ? Math.PI : 0);
-      if (c.covered && MODELS.covered_car) { models.push({ name: 'covered_car', x: c.x, z: c.z, rot, s: [1.0, 1.02, 0.9] }); continue; }
+      if (c.covered && MODELS.covered_car) { models.push(c.model = { name: 'covered_car', x: c.x, z: c.z, rot, s: [1.0, 1.02, 0.9] }); continue; }
       const [name, s] = CARS[(c.seed >> 3) % CARS.length];
-      if (MODELS[name]) { const R = rng(c.seed); models.push({ name, x: c.x, z: c.z, rot, s, paint: CAR[c.color].map(v => v * R.range(0.75, 1.0) * 1.15) }); continue; }
+      if (MODELS[name]) { const R = rng(c.seed); models.push(c.model = { name, x: c.x, z: c.z, rot, s, paint: CAR[c.color].map(v => v * R.range(0.75, 1.0) * 1.15) }); continue; }
       const R = rng(c.seed), body = CAR[c.color].map(v => v * R.range(0.7, 1.0)), o = { rot: c.alongX ? 1 : 0, ox: c.x, oz: c.z }, glass = [0.03, 0.035, 0.04];
       pr.box(c.x - 0.88, 0.28, c.z - 1.92, c.x + 0.88, 0.86, c.z + 1.92, body, o);
       pr.box(c.x - 0.78, 0.86, c.z - 0.95, c.x + 0.78, 1.38, c.z + 0.85, glass, o);
@@ -564,7 +621,10 @@ void main() {
     world.add(prM, fxM);
 
     // things that change: fuses, power banks, notes, the exit sign, the fuse box lamp and its fuses
-    dyn.fuses = []; dyn.banks = []; dyn.notes = []; dyn.fuseSlots = [];
+    dyn.fuses = []; dyn.banks = []; dyn.notes = []; dyn.fuseSlots = []; dyn.valves = []; dyn.gauge = null;
+    // a valve's wheel: a red ring with worn patches, four spokes and a hub, facing +z (turned to face the room)
+    const wr = rng(17), wheelGeo = new Geo().ring(0, 0, 0, 0.15, 0.016, () => { const k = wr(); return k < 0.2 ? [0.16, 0.07, 0.04] : [0.42 * (0.8 + k * 0.2), 0.05, 0.03]; }, 20, 6)
+      .cbox(0, 0, 0, 0.3, 0.02, 0.014, [0.36, 0.045, 0.03]).cbox(0, 0, 0, 0.02, 0.3, 0.014, [0.36, 0.045, 0.03]).cyl(0, 0, 0, 0.032, 0.045, [0.2, 0.05, 0.035], 'z', 10).build();
     const fuseGeo = new Geo().cyl(0, 0, 0, 0.028, 0.08, [0.85, 0.83, 0.78], 'x', 10).cyl(-0.05, 0, 0, 0.032, 0.022, [0.55, 0.4, 0.12], 'x', 10).cyl(0.05, 0, 0, 0.032, 0.022, [0.55, 0.4, 0.12], 'x', 10).build();
     const bankGeo = new Geo().cbox(0, 0.012, 0, 0.075, 0.024, 0.15, [0.03, 0.03, 0.035]).cbox(0, 0.025, 0.055, 0.02, 0.003, 0.01, [0.1, 0.4, 1.0]).build();
     const noteGeo = new Geo().cbox(0, 0.002, 0, 0.21, 0.003, 0.29, [0.72, 0.7, 0.62]).build();
@@ -585,13 +645,32 @@ void main() {
         m.position.set(it.x + FACE[0] * 0.05, it.h + 0.3, it.z + FACE[1] * 0.05); m.rotation.y = [Math.PI / 2, -Math.PI / 2, 0, Math.PI][it.face];
         world.add(m); dyn.sign = sign; it.mesh = m;
         if (lift) { const btn = glowMat(0xff3a1a, 0.5); btn.userData.ownMat = true; const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), btn); b.userData.ownMat = true; const side = [[0, -1], [0, 1], [1, 0], [-1, 0]][it.face], off = it.w / 2 + 0.26; b.position.set(it.x + side[0] * off + FACE[0] * 0.06, 1.2, it.z + side[1] * off + FACE[1] * 0.06); world.add(b); dyn.liftBtn = btn; }
+      } else if (it.type === 'valve') {
+        const g = new THREE.Group(), m = new THREE.Mesh(wheelGeo, propMat), f = DIR[it.face]; m.userData.shared = true; g.add(m);
+        g.position.set(it.ix, VALVE_Y, it.iz); g.rotation.y = Math.atan2(f[0], f[1]); world.add(g); it.wheel = m; dyn.valves.push(it);
+      } else if (it.type === 'gauge') {
+        // its face (a printed dial), its needle (turned by main.js as valves open) and a lamp that goes green
+        const f = DIR[it.face], ry = Math.atan2(f[0], f[1]);
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.27), decalMat(gaugeTex(it.need))); face.userData.ownMat = true;
+        face.position.set(it.x + f[0] * 0.097, 1.42, it.z + f[1] * 0.097); face.rotation.y = ry; world.add(face);
+        const nm = glowMat(0xc81a0c, 0.8); nm.userData.ownMat = true;
+        const ng = new THREE.BoxGeometry(0.008, 0.105, 0.003); ng.translate(0, 0.035, 0);
+        const needle = new THREE.Mesh(ng, nm); needle.userData.ownMat = true;
+        const pivot = new THREE.Group(); pivot.position.set(it.x + f[0] * 0.1, 1.42, it.z + f[1] * 0.1); pivot.rotation.y = ry; pivot.add(needle); world.add(pivot);
+        needle.rotation.z = 2.3; dyn.gauge = { it, needle, a: 2.3 };
+        const lampM = glowMat(0xff2010, 0.9); lampM.userData.ownMat = true;
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), lampM); l.userData.ownMat = true;
+        const r = ROT[it.face], lx = 0.15, lz = 0.03, [a, b] = r === 0 ? [lx, lz] : r === 1 ? [lz, -lx] : r === 2 ? [-lx, -lz] : [-lz, lx];
+        l.position.set(it.x + a, 1.66, it.z + b); world.add(l); dyn.fuseLamp = lampM;
       } else if (it.type === 'fusebox') {
-        const FACE = [[1, 0], [-1, 0], [0, 1], [0, -1]][it.face], lampM = glowMat(0xff2010, 0.9); lampM.userData.ownMat = true;
-        const l = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), lampM); l.userData.ownMat = true; l.position.set(it.x + FACE[0] * 0.13, 1.54, it.z + FACE[1] * 0.13); world.add(l); dyn.fuseLamp = lampM;
+        // its lamp (top corner of the box) and the fuses once they're in (standing in their slots), placed the way the
+        // box itself is: (x along the wall, out from it) turned like the wall
+        const at = (lx, lz) => { const r = ROT[it.face]; const [a, b] = r === 0 ? [lx, lz] : r === 1 ? [lz, -lx] : r === 2 ? [-lx, -lz] : [-lz, lx]; return [it.x + a, it.z + b]; };
+        const lampM = glowMat(0xff2010, 0.9); lampM.userData.ownMat = true;
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), lampM); l.userData.ownMat = true; const lp = at(FB.x + 0.12, FB.face + 0.012); l.position.set(lp[0], 1.53, lp[1]); world.add(l); dyn.fuseLamp = lampM;
         for (let k = 0; k < it.slots; k++) {
-          const along = it.face < 2 ? [0, 1] : [1, 0], off = -0.13 + k * (0.26 / Math.max(1, it.slots - 1)), sgn = it.face === 0 || it.face === 3 ? -1 : 1;
-          const f = new THREE.Mesh(fuseGeo, propMat); f.userData.shared = true; f.rotation.z = Math.PI / 2; f.rotation.y = it.face < 2 ? Math.PI / 2 : 0;
-          f.position.set(it.x + along[0] * off * sgn + FACE[0] * 0.14, 1.32, it.z + along[1] * off * sgn + FACE[1] * 0.14); f.visible = false; world.add(f); dyn.fuseSlots.push(f);
+          const f = new THREE.Mesh(fuseGeo, propMat), fp = at(FB.slot(k, it.slots), FB.face + 0.03); f.userData.shared = true; f.rotation.z = Math.PI / 2;
+          f.position.set(fp[0], 1.21, fp[1]); f.visible = false; world.add(f); dyn.fuseSlots.push(f);
         }
       }
     }
@@ -599,7 +678,7 @@ void main() {
     // floating dust (rooms, car park) or steam (pipeworks)
     dust = def.kind === 'outside' ? null : makeDust(def.kind === 'pipes' ? 160 : 360, def.kind === 'carpark' ? [0.7, 0.75, 0.8] : [1, 0.95, 0.8]);
     if (dust) world.add(dust);
-    steam = def.kind === 'pipes' ? makeSteam(L.vents) : null;
+    steam = def.kind === 'pipes' ? makeSteam(L.vents, L.items.filter(i => i.type === 'valve')) : null;
     if (steam) world.add(steam.points);
     scene.add(world);
     return world;
@@ -611,12 +690,13 @@ void main() {
     const m = particleMat.clone(); for (const k in U) m.uniforms[k] = U[k]; m.uniforms.uTint.value.set(...tint); m.uniforms.uSize.value = 9; m.uniforms.uAlpha.value = 0.55;
     const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.userData = { base: p.slice(), ownMat: true }; return pts;
   }
-  function makeSteam(vents) {
-    const per = 40, n = Math.max(1, vents.length * per), g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n), a = new Float32Array(n), life = new Float32Array(n), vel = new Float32Array(n * 3);
+  // steam: puffs from the vents, and a thin wisp from every valve that's still shut
+  function makeSteam(vents, valves = []) {
+    const per = 40, perV = 10, n = Math.max(1, vents.length * per + valves.length * perV), g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n), a = new Float32Array(n), life = new Float32Array(n), vel = new Float32Array(n * 3);
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(s, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(a, 1));
     const m = particleMat.clone(); for (const k in U) m.uniforms[k] = U[k]; m.uniforms.uTint.value.set(0.9, 0.85, 0.8); m.uniforms.uSize.value = 150; m.uniforms.uAlpha.value = 0.3; m.uniforms.uGlow.value = 0.025;
     const points = new THREE.Points(g, m); points.frustumCulled = false; points.userData.ownMat = true;
-    return { points, per, p, s, a, life, vel, r: rng(5) };
+    return { points, per, perV, valves, p, s, a, life, vel, r: rng(5) };
   }
   // per frame: dust wraps around the camera; steam puffs from vents that are on
   function updateParticles(dt, L) {
@@ -641,6 +721,19 @@ void main() {
           S.p[i * 3] += S.vel[i * 3] * dt; S.p[i * 3 + 1] = Math.min(L.H - 0.1, S.p[i * 3 + 1] + S.vel[i * 3 + 1] * dt); S.p[i * 3 + 2] += S.vel[i * 3 + 2] * dt;
           S.vel[i * 3] *= 0.98; S.vel[i * 3 + 2] *= 0.98;
           S.s[i] = 0.5 + age * 1.2; S.a[i] = clamp(S.life[i], 0, 1) * 0.6;
+        }
+      });
+      S.valves.forEach((it, vi) => {
+        const f = [[1, 0], [-1, 0], [0, 1], [0, -1]][it.face];
+        for (let k = 0; k < S.perV; k++) {
+          const i = L.vents.length * S.per + vi * S.perV + k;
+          if (S.life[i] <= 0) {
+            if (!it.open && S.r() < dt * 5) { S.life[i] = 1.3 + S.r() * 0.8; S.p[i * 3] = it.x + f[0] * 0.2; S.p[i * 3 + 1] = VALVE_Y + 0.03; S.p[i * 3 + 2] = it.z + f[1] * 0.2; S.vel[i * 3] = f[0] * 0.12 + (S.r() - 0.5) * 0.08; S.vel[i * 3 + 1] = 0.22 + S.r() * 0.2; S.vel[i * 3 + 2] = f[1] * 0.12 + (S.r() - 0.5) * 0.08; }
+            else { S.a[i] = 0; continue; }
+          }
+          S.life[i] -= dt; const age = 2.1 - S.life[i];
+          S.p[i * 3] += S.vel[i * 3] * dt; S.p[i * 3 + 1] = Math.min(L.H - 0.1, S.p[i * 3 + 1] + S.vel[i * 3 + 1] * dt); S.p[i * 3 + 2] += S.vel[i * 3 + 2] * dt;
+          S.s[i] = 0.14 + age * 0.32; S.a[i] = clamp(S.life[i], 0, 1) * 0.45;
         }
       });
       pos.needsUpdate = true; S.points.geometry.attributes.aSize.needsUpdate = true; S.points.geometry.attributes.aAlpha.needsUpdate = true;
@@ -730,11 +823,29 @@ void main() {
     if (world) world.add(m); return m;
   }
   // a car's indicators, flashing while its alarm goes
+  // a car alarm's flashing lights (main.js blinks the group): the car's own lamps lit (indicators orange, headlights,
+  // tail lights red), or, under a cover, light leaking out round it onto the floor
+  let leakTex = null;
   function carLights(c) {
-    const g = new THREE.Group(), m = glowMat(0xffa024, 3.2); m.userData.ownMat = true;
-    for (const [a, b] of [[-0.62, 1.95], [0.62, 1.95], [-0.62, -1.95], [0.62, -1.95]]) {
-      const q = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.04), m), p = c.alongX ? [c.x + b, c.z + a] : [c.x + a, c.z + b];
-      q.position.set(p[0], 0.7, p[1]); if (c.alongX) q.rotation.y = Math.PI / 2; g.add(q);
+    const g = new THREE.Group(), it = c.model, M = it && !c.covered && MODELS[it.name];
+    if (M && M.lamps.length) {
+      const P = placeMatrix(it.name, it), mats = {}, size = new THREE.Vector3(), mid = new THREE.Vector3();
+      for (const l of M.lamps) {
+        const m = mats[l.kind] || (mats[l.kind] = glowMat({ signal: 0xffa024, headlight: 0xfff0d0, taillight: 0xff2a14 }[l.kind], l.kind === 'headlight' ? 2.4 : 3.4));
+        m.userData.ownMat = true;
+        l.box.getSize(size).addScalar(0.014); l.box.getCenter(mid);
+        const q = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), m); q.userData.ownMat = true;
+        q.matrixAutoUpdate = false; q.matrix.copy(P).multiply(new THREE.Matrix4().makeTranslation(mid.x, mid.y, mid.z)); g.add(q);
+      }
+    } else {
+      if (!leakTex) {
+        const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const x = cv.getContext('2d');
+        for (let i = 0; i < 24; i++) { const k = i / 24; x.fillStyle = `rgba(255,255,255,${0.05 + 0.05 * k})`; x.beginPath(); x.roundRect(4 + k * 18, 4 + k * 18, 56 - k * 36, 120 - k * 36, 18 - k * 10); x.fill(); }
+        leakTex = new THREE.CanvasTexture(cv);
+      }
+      const m = new THREE.MeshBasicMaterial({ map: leakTex, color: 0xffa024, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }); m.userData.ownMat = true;
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 4.8), m); q.userData.ownMat = true;
+      q.rotation.x = -Math.PI / 2; if (c.alongX) q.rotation.z = Math.PI / 2; q.position.set(c.x, 0.025, c.z); g.add(q);
     }
     if (world) world.add(g); return g;
   }
@@ -753,9 +864,17 @@ void main() {
             if (tex) { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); }
             else if (col) m.uniforms.uTint.value.set(col.r, col.g, col.b);   // no map: its colour
             const paint = o.material && o.material.name === 'paint';
-            parts.push({ geo: o.geometry, mat: m, m4: o.matrixWorld.clone(), paint: paint ? paintMat(col ? [col.r, col.g, col.b] : [1, 1, 1]) : null });
+            parts.push({ geo: o.geometry, mat: m, m4: o.matrixWorld.clone(), paint: paint ? paintMat(col ? [col.r, col.g, col.b] : [1, 1, 1]) : null, kind: o.material ? o.material.name : '' });
           });
-          const sz = MODEL_SIZES[n]; MODELS[n] = { parts, lo: new THREE.Vector3(...sz.lo), hi: new THREE.Vector3(...sz.hi) };
+          // a car's lamps, in the model's own space: one box per corner for each kind (an alarm lights them, carLights)
+          const lamps = [], v = new THREE.Vector3();
+          for (const p of parts) {
+            if (!/^(signal|headlight|taillight)$/.test(p.kind)) continue;
+            const pos = p.geo.attributes.position, q = {};
+            for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(p.m4); const k = (v.x < 0 ? 'l' : 'r') + (v.z < 0 ? 'b' : 'f'); (q[k] || (q[k] = new THREE.Box3())).expandByPoint(v); }
+            for (const b of Object.values(q)) lamps.push({ kind: p.kind, box: b });
+          }
+          const sz = MODEL_SIZES[n]; MODELS[n] = { parts, lamps, lo: new THREE.Vector3(...sz.lo), hi: new THREE.Vector3(...sz.hi) };
         }
         return MODELS;
       });

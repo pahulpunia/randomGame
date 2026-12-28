@@ -15,6 +15,7 @@ Recordings from these [OpenGameArt](https://opengameart.org) entries, cut and mi
 | [18 random video game sound effects](https://opengameart.org/content/18-random-video-game-sound-effects) | bart |
 | [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia |
 | [4 Door Closes](https://opengameart.org/content/4-door-closes) | StarNinjas |
+| [50 Free SciFi SoundFX - 192kHz, 64-bit 24,576kbps WAV](https://opengameart.org/content/50-free-scifi-soundfx-192khz-64-bit-24576kbps-wav) | blacklodgegames |
 | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney |
 | [51 UI sound effects (buttons, switches and clicks)](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | Kenney |
 | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck |
@@ -23,14 +24,16 @@ Recordings from these [OpenGameArt](https://opengameart.org) entries, cut and mi
 | [Bones rattle](https://opengameart.org/content/bones-rattle) | congusbongus |
 | [Car Sound Effects Pack (Low Quality)](https://opengameart.org/content/car-sound-effects-pack-low-quality) | GGBotNet |
 | [CC0 Deep Monster Roar](https://opengameart.org/content/cc0-deep-monster-roar) | trazzz123 |
+| [Compressed Gas Leak SFX](https://opengameart.org/content/compressed-gas-leak-sfx) | 0new4y |
+| [Creaky Door Hinge Spooky](https://opengameart.org/content/creaky-door-hinge-spooky) | w.forster.1 |
 | [Creepy Incoherent Chanting](https://opengameart.org/content/creepy-incoherent-chanting) | OwlishMedia |
 | [Dark Ambiences](https://opengameart.org/content/dark-ambiences) | Ogrebane |
 | [Deep Bone Crack/Break SFX](https://opengameart.org/content/deep-bone-crackbreak-sfx) | Zane Little Music |
 | [Dog-O SFX](https://opengameart.org/content/dog-o-sfx) | troutsneeze |
 | [Door Lock Sounds](https://opengameart.org/content/door-lock-sounds) | Cough-E |
 | [drawing with chalk](https://opengameart.org/content/drawing-with-chalk) | sinny |
-| [Electricity Game Sound Pack](https://opengameart.org/content/electricity-game-sound-pack) | faxcorp |
 | [Electric Buzz](https://opengameart.org/content/electric-buzz) | themightyglider |
+| [Electricity Game Sound Pack](https://opengameart.org/content/electricity-game-sound-pack) | faxcorp |
 | [Elevator ding](https://opengameart.org/content/elevator-ding) | fvcalderan |
 | [Elevator_Door](https://opengameart.org/content/elevatordoor) | PagDev |
 | [Evil Screech 1](https://opengameart.org/content/evil-screech-1) | Nocturnal_Vanguard |

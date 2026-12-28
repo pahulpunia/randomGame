@@ -41,7 +41,7 @@ const MODELS = {
   metal_office_desk: [4000, 512], modern_arm_chair_01: [4500, 512], SchoolChair_01: [3000, 256], office_notepads: [700, 256], stationery_supplies: [4500, 512],
   // the parked cars: no textures, a colour per material; the glass kept (as dark windows) and the paint white, so the
   // game paints each car its own colour
-  car_skipjack: [3000, 0, 0.02, null, { car: true }], car_quickstep: [3000, 0, 0.02, null, { car: true }], car_broadside: [3000, 0, 0.02, null, { car: true }],
+  car_skipjack: [3000, 0, 0.01, null, { car: true }], car_quickstep: [3000, 0, 0.01, null, { car: true }], car_broadside: [3000, 0, 0.01, null, { car: true }],
 };
 const only = process.argv.slice(3);
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
@@ -67,8 +67,7 @@ for (const [name, [tris, tex, err, keep, opt = {}]] of Object.entries(MODELS)) {
       if (m.getName() === 'paint') m.setBaseColorFactor([1, 1, 1, 1]);
       if (m.getName() === 'glass') m.setBaseColorFactor([0.05, 0.06, 0.07, 1]);
     }
-    // nobody sees the seats through dark windows
-    for (const me of doc.getRoot().listMeshes()) for (const p of me.listPrimitives()) { const m = p.getMaterial(); if (m && m.getName() === 'interior') p.dispose(); }
+    // (the interior stays: the pillars between the windows are part of it, and without them you see through the car)
   }
   // the ambient occlusion (the red of Poly Haven's ARM map) multiplied into the colour, once per colour map
   const baked = new Set();
@@ -87,7 +86,9 @@ for (const [name, [tris, tex, err, keep, opt = {}]] of Object.entries(MODELS)) {
   await doc.transform(prune(), dedup(), flatten(), join(), weld());
   const count = () => doc.getRoot().listMeshes().reduce((n, me) => n + me.listPrimitives().reduce((k, p) => k + (p.getIndices() ? p.getIndices().getCount() : p.getAttribute('POSITION').getCount()) / 3, 0), 0);
   const before = count();
-  if (before > tris) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: tris / before, error: err || 0.008, lockBorder: false }));
+  // (a car keeps the edges of its open parts, the window panes and seams: simplified freely the thin pillar between
+  // two side windows went, and you could see through the car)
+  if (before > tris) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: tris / before, error: err || 0.008, lockBorder: !!opt.car }));
   await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [tex, tex], quality: 80 }), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12 }));
   const after = count();
   // size in metres (from the accessors' bounds, in the scene's units)

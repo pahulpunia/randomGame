@@ -123,7 +123,7 @@ const UI = (() => {
     if (!picker && typeof NetRoom !== 'undefined' && Net.room) { picker = NetRoom.picker(Net.room); const r = $('roomRoute'); r.textContent = 'Connection '; r.append(picker); }
     const list = [];
     if (info.host && info.phase === 'lobby') list.push({ label: 'Start', note: (DIFFICULTY[SETTINGS.difficulty] || DIFFICULTY[1]).name.toUpperCase(), go: () => { Sound.init(); Net.start(); } });
-    list.push({ label: 'Copy the link', go: () => { const u = location.origin + location.pathname + '?room=' + info.code; try { navigator.clipboard.writeText(u); toast('Link copied.', 2); } catch (e) { prompt('The link to this room:', u); } } });
+    list.push({ label: 'Copy the link', go: () => { const u = location.origin + (NetRoom.linkTo ? NetRoom.linkTo(info.code, Net.id) : location.pathname + '?room=' + info.code); try { navigator.clipboard.writeText(u); toast('Link copied.', 2); } catch (e) { prompt('The link to this room:', u); } } });
     list.push({ label: 'Leave', go: () => { Net.leave(); picker = null; $('roomRoute').textContent = ''; menu(); } });
     const sig = JSON.stringify(list.map(b => b.label + (b.note || '')));
     if ($('roomButtons').dataset.sig !== sig) { buttons($('roomButtons'), list); $('roomButtons').dataset.sig = sig; }
@@ -209,6 +209,9 @@ const UI = (() => {
     if (s.prompt) last.promptHtml = $('prompt').innerHTML;
     set('prompt', 'show', !!s.prompt);
     set('cross', 'use', !!s.prompt);
+    // turning a valve: how far it's open, round the crosshair
+    set('ring', 'show', s.turn != null);
+    if (s.turn != null && last.turnP !== Math.round(s.turn * 200)) { last.turnP = Math.round(s.turn * 200); $('ring').style.setProperty('--p', s.turn.toFixed(3)); }
     if (IS_TOUCH) { set('tbUse', 'on', !!s.prompt); set('tbLight', 'on', s.flash); set('tbCrouch', 'on', s.crouch); }
   }
   let toastT = 0;

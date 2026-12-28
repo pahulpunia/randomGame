@@ -2,7 +2,7 @@
 // Tests playing together:  node "Wrong Floor/test-coop.mjs"   (once per session first: cd libs/netroom/test && npm install)
 // Two browsers (then a third) through a local relay: making a room and joining it by link, the shared opening (only the
 // host can skip it), the same floor on both screens, seeing each other move, the Tenant on both screens, fuses one finds
-// counting for all, the fuse box, chalk, someone's light, being taken and watching the others, the exit when everyone
+// counting for all, the fuse box, valves (a friend's turning shows, an open one counts for all), chalk, someone's light, being taken and watching the others, the exit when everyone
 // left is through, the stairs together, everyone taken and the floor starting again, a friend joining halfway, the host
 // leaving (the next one carries on, Tenant and all, and their seat is freed), the lift up and the ending together, and no page errors.
 import fs from 'node:fs';
@@ -145,10 +145,26 @@ try {
   // the rest of Floor -1 and all of -2, quickly: fuses, the box, both through
   for (const f of [1, 2]) {
     await B2.ev(() => { game.G.grace = 999; for (const T of game.G.tenants) { T.x = 1; T.z = 1; T.state = 'wander'; T.pause = 99; T.goal = null; } });
-    const n = await B2.ev(() => game.level().fusesNeeded - game.level().fusesIn - game.P.fuses);
-    for (let k = 0; k < n; k++) { await B2.ev(() => game.use('fuse')); await tick(0.4, SAFE); }
-    await until(B2, () => game.P.fuses + game.level().fusesIn >= game.level().fusesNeeded, 5, null, SAFE);
-    await B2.ev(() => game.use('fusebox')); await until(C, () => game.level().powered, 6, null, SAFE);
+    if (f === 1) {
+      const n = await B2.ev(() => game.level().fusesNeeded - game.level().fusesIn - game.P.fuses);
+      for (let k = 0; k < n; k++) { await B2.ev(() => game.use('fuse')); await tick(0.4, SAFE); }
+      await until(B2, () => game.P.fuses + game.level().fusesIn >= game.level().fusesNeeded, 5, null, SAFE);
+      await B2.ev(() => game.use('fusebox')); await until(C, () => game.level().powered, 6, null, SAFE);
+    } else {
+      // valves, not fuses: Cy turns one (Bo sees the wheel go round), then Bo the rest; the lift has pressure for both
+      const vi = await C.ev(() => { game.press('Use', true); game.use('valve'); return game.level().items.indexOf(game.P.turning); });
+      await tick(1.2, SAFE);
+      r = await B2.ev(i => { const v = game.level().items[i]; return v ? [+v.turn.toFixed(2), v.open] : null; }, vi);
+      ok(vi >= 0 && r && r[0] > 0.2 && !r[1], 'Floor -2: a friend turning a valve turns it on your screen too', [vi, r]);
+      await tick(2.2, SAFE); await C.ev(() => game.press('Use', false)); await tick(0.6, SAFE);
+      r = await Promise.all([B2, C].map(p => p.ev(i => [game.level().items[i].open, game.level().valvesOpen], vi)));
+      ok(r.every(x => x[0] && x[1] === 1), 'and once it\'s open it counts for both of you', r);
+      for (let k = 0; k < 6; k++) {
+        if (!(await B2.ev(() => game.level().items.some(i => i.type === 'valve' && !i.open)))) break;
+        await B2.ev(() => { game.press('Use', true); game.use('valve'); }); await tick(3.1, SAFE); await B2.ev(() => game.press('Use', false)); await tick(0.3, SAFE);
+      }
+      ok(await until(C, () => game.level().powered && game.level().valvesOpen === 4, 6, null, SAFE) && await B2.ev(() => game.level().powered), 'all four open: the lift has pressure on both screens', await C.ev(() => [game.level().valvesOpen, game.level().powered]));
+    }
     await C.ev(() => game.use('exit')); await tick(0.5, SAFE);
     ok(await C.ev(() => game.G.state === 'watch' && /in the lift|through the door/i.test(document.getElementById('watch').textContent)), `Floor -${f}: the first one through waits for the others`);
     await B2.ev(() => game.use('exit'));
@@ -160,6 +176,11 @@ try {
   r = await C.ev(() => [document.getElementById('endStats').textContent, [...document.querySelectorAll('#endButtons .btn')].map(b => b.textContent)]);
   ok(/Bo/.test(r[0]) && /Cy/.test(r[0]) && !/Ann/.test(r[0]) && r[1].some(t => /Go again/.test(t)), 'with who you got out with (not Ann, who left), and Go again', r);
   await tick(1.5); await C.shot('ending');
+  // a Join button's link (the home screen's open rooms, a friend's): straight into that room, no menu
+  const E = await open('Eve', 'desktop', '&join=zztop&game=coop');
+  ok(await until(E, () => game.Net.room && game.Net.code === 'ZZTOP' && game.Net.state && game.Net.state.phase === 'lobby' && /ROOM ZZTOP/.test(document.getElementById('roomLed').textContent) && document.getElementById('room').classList.contains('show'), 15), 'a Join link goes straight into its room', await E.ev(() => [game.Net.code, document.getElementById('roomLed').textContent]));
+  r = await E.ev(() => { let u = ''; const w = navigator.clipboard; try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { u = t; return Promise.resolve(); } }, configurable: true }); } catch (e) {} [...document.querySelectorAll('#roomButtons .btn')].find(b => /Copy the link/.test(b.textContent)).click(); return u; });
+  ok(/\?join=ZZTOP&game=coop$/.test(r), 'and the room\'s own link is one of those', r);
   await C.page.tap('#endButtons .btn:has-text("Go again")');
   ok(await until(B2, () => game.G.state === 'play' && game.G.fi === 0, 15, null, SAFE) && await until(C, () => game.G.state === 'play' && game.G.fi === 0, 8, null, SAFE), 'Go again starts you both on Floor 0');
 

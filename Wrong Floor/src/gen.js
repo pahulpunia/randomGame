@@ -2,12 +2,14 @@
    The plan is a grid of cells with thin walls on their edges: a maze first (so every cell can be reached), then most of
    its walls knocked out, a few halls carved, doorways cut and pillars stood where nothing meets. On top of that: the
    ceiling lamps and how far each one's light reaches (worked out once, against the walls, into a lightmap), the exit and
-   its fuse box, the fuses on cardboard boxes, water coolers, power banks, notes, and kind-specific things (cars and
+   its fuse box, the fuses on cardboard boxes (or on Floor −2 valves on the walls and a pressure gauge), water coolers, power banks, notes, and kind-specific things (cars and
    puddles in the car park, pipes and steam vents in the pipeworks).
    Also everything about space: collision boxes bucketed per cell (resolve), an occupancy grid for lines of sight
    (los), and walking distances over the cell graph (bfs). Nothing here touches three.js. */
 'use strict';
 const PLAYER_R = 0.28, OCC_RES = 0.2, LM_RES = 0.4;
+// a valve (Floor −2): its pipe's centre and its wheel's, out from the wall (m), how far its solid box reaches, the wheel's height
+const VALVE_PIPE = 0.08, VALVE_WHEEL = 0.27, VALVE_OUT = 0.32, VALVE_Y = 1.12;
 const KIND = {
   rooms: { wallT: 0.14, pillar: 0.5, door: 1.05, doorH: 2.1, exitW: 1.0, exitH: 2.1 },
   carpark: { wallT: 0.26, pillar: 0.62, door: 1.4, doorH: 2.2, exitW: 1.5, exitH: 2.15 },
@@ -206,8 +208,16 @@ function makeFloor(def, seed) {
   const items = [];
   // fuses, each on a cardboard box; far from the start, apart from each other, not all next to the exit
   const fuseScore = (x, z, d) => d / maxD * 10 + (openCount(x, z) === 1 ? 4 : 0) + Math.min(exitDist[idx(x, z)], 6);
-  const fuseCells = darkZones.length ? take(1, (x, z, d) => (inDark(x, z) ? 30 : 0) + fuseScore(x, z, d), 1) : [];
+  const fuseCells = def.fuses && darkZones.length ? take(1, (x, z, d) => (inDark(x, z) ? 30 : 0) + fuseScore(x, z, d), 1) : [];
   fuseCells.push(...take(def.fuses - fuseCells.length, (x, z, d) => fuseScore(x, z, d) - (inDark(x, z) ? 3 : 0), Math.max(3, Math.floor(N / 3.4))));
+  // or valves (Floor −2), the same way but on walls: a wheel on a pipe that runs floor to ceiling, facing into the room
+  const walled = (x, z) => [0, 1, 2, 3].some(k => wallAt(x, z, k) === 1);
+  if (def.valves) {
+    const valveScore = (x, z, d) => fuseScore(x, z, d) + (walled(x, z) ? 0 : -60);
+    const cells = darkZones.length ? take(1, (x, z, d) => (inDark(x, z) ? 30 : 0) + valveScore(x, z, d), 1) : [];
+    cells.push(...take(def.valves - cells.length, (x, z, d) => valveScore(x, z, d) - (inDark(x, z) ? 3 : 0), Math.max(3, Math.floor(N / 3.4))));
+    for (const c of cells) { const s = spot(c.x, c.z, 0); items.push({ type: 'valve', x: s.x, z: s.z, face: s.face, turn: 0, open: false }); }
+  }
   const decoyCells = take(def.boxes, (x, z, d) => d / maxD * 4 + (openCount(x, z) <= 2 ? 2 : 0), 3);
   for (const c of fuseCells) { const s = spot(c.x, c.z, 0.3); items.push({ type: 'box', x: s.x, z: s.z, face: s.face, size: 0.5, fuse: true }); }
   for (const c of decoyCells) { const s = spot(c.x, c.z, 0.3); items.push({ type: 'box', x: s.x, z: s.z, face: s.face, size: R.range(0.4, 0.55), stack: R.chance(0.35) }); }
@@ -241,18 +251,21 @@ function makeFloor(def, seed) {
   const exitAt = wallPoint(exit, exit.side, 0), fbAt = wallPoint(fuseBoxCell, exit.side, 0);
   const facing = [1, 0, 3, 2][exit.side];   // the way the door and box face (into the room)
   items.push({ type: 'exit', x: exitAt.x, z: exitAt.z, face: facing, w: K.exitW, h: K.exitH });
-  items.push({ type: 'fusebox', x: fbAt.x, z: fbAt.z, face: facing, slots: def.fuses, filled: 0 });
-  // solid props: boxes, coolers (the fuse box hangs on the wall and needs no box)
+  // the fuse box, or on a valve floor the pressure gauge that tells you how many are open
+  items.push(def.valves ? { type: 'gauge', x: fbAt.x, z: fbAt.z, face: facing, need: def.valves } : { type: 'fusebox', x: fbAt.x, z: fbAt.z, face: facing, slots: def.fuses, filled: 0 });
+  // solid props: boxes, coolers, valves (the fuse box hangs on the wall and needs no box)
   for (const it of items) {
     if (it.type === 'box') footprint(it.x, it.z, BW * it.bs, BD * it.bs, it.rot, it.top);
     if (it.type === 'cooler') addBox(it.x - 0.19, it.z - 0.19, it.x + 0.19, it.z + 0.19, 0, 1.25, 'prop');
+    if (it.type === 'valve') { const f = [[1, 0], [-1, 0], [0, 1], [0, -1]][it.face], ex = f[0] * VALVE_OUT, ez = f[1] * VALVE_OUT, wx = f[1] ? 0.2 : 0, wz = f[0] ? 0.2 : 0; addBox(Math.min(it.x, it.x + ex) - wx, Math.min(it.z, it.z + ez) - wz, Math.max(it.x, it.x + ex) + wx, Math.max(it.z, it.z + ez) + wz, 0, 1.4, 'prop'); }
   }
   // interaction points: where you have to be looking (stand in front of wall things)
   const FACE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   for (const it of items) {
     it.ix = it.x; it.iz = it.z; it.iy = it.y !== undefined ? it.y : 0.6;
     if (it.type === 'cooler') it.iy = 1.0;
-    if (it.type === 'exit' || it.type === 'fusebox') { it.ix = it.x + FACE[it.face][0] * 0.12; it.iz = it.z + FACE[it.face][1] * 0.12; it.iy = it.type === 'exit' ? 1.2 : 1.35; }
+    if (it.type === 'exit' || it.type === 'fusebox' || it.type === 'gauge') { it.ix = it.x + FACE[it.face][0] * 0.12; it.iz = it.z + FACE[it.face][1] * 0.12; it.iy = it.type === 'exit' ? 1.2 : 1.35; }
+    if (it.type === 'valve') { it.ix = it.x + FACE[it.face][0] * VALVE_WHEEL; it.iz = it.z + FACE[it.face][1] * VALVE_WHEEL; it.iy = VALVE_Y; }
   }
 
   // ---- decor: real models (gfx.js draws them; sizes in model-sizes.js). Things on walls face into the room. ----
@@ -333,9 +346,13 @@ function makeFloor(def, seed) {
     for (let x = 0; x < N - 1; x++) { let a = -1; for (let z = 0; z <= N; z++) { const w = z < N && E[idx(x, z)] === 1; if (w && a < 0) a = z; if (!w && a >= 0) { runs.push({ vertical: true, line: (x + 1) * C, a: a * C, b: z * C, sides: [-1, 1] }); a = -1; } } }
     for (let z = 0; z < N - 1; z++) { let a = -1; for (let x = 0; x <= N; x++) { const w = x < N && S[idx(x, z)] === 1; if (w && a < 0) a = x; if (!w && a >= 0) { runs.push({ vertical: false, line: (z + 1) * C, a: a * C, b: x * C, sides: [-1, 1] }); a = -1; } } }
     runs.push({ vertical: true, line: 0, a: 0, b: W, sides: [1] }, { vertical: true, line: W, a: 0, b: W, sides: [-1] }, { vertical: false, line: 0, a: 0, b: W, sides: [1] }, { vertical: false, line: W, a: 0, b: W, sides: [-1] });
+    // none across the lift and the gauge beside it: that stretch of the outer wall stays bare
+    const along = exit.side < 2 ? 'z' : 'x', bare0 = Math.min(exit[along], fuseBoxCell[along]) * C - 0.3, bare1 = (Math.max(exit[along], fuseBoxCell[along]) + 1) * C + 0.3;
+    const outer = runs.find(rn => rn.vertical === exit.side < 2 && rn.line === (exit.side === 0 || exit.side === 2 ? W : 0));
+    runs.splice(runs.indexOf(outer), 1, Object.assign({}, outer, { b: bare0 }), Object.assign({}, outer, { a: bare1 }));
     for (const rn of runs) for (const side of rn.sides) {
       const len = rn.b - rn.a;
-      if (!R.chance(len > C * 2 ? 0.75 : 0.4)) continue;
+      if (len < 0.5 || !R.chance(len > C * 2 ? 0.75 : 0.4)) continue;
       const r = R.range(0.05, 0.1), y = R.range(1.78, 2.2), off = (T / 2 + r + 0.03) * side, m = (rn.a + rn.b) / 2;
       const p = rn.vertical ? { x: rn.line + off, z: m } : { x: m, z: rn.line + off };
       pipes.push({ x: p.x, z: p.z, y, r, len: len - 0.06, alongX: !rn.vertical, col: R.int(3) });
@@ -374,7 +391,7 @@ function makeFloor(def, seed) {
     def, seed, N, C, H, W, T, K, E, S, blocked, hall, idx, inside, wallAt, passable, bfs, DIRS,
     start: { x: (start.x + 0.5) * C, z: (start.z + 0.5) * C, yaw, cell: start }, exit, fuseBoxCell, dist,
     boxes, pillars, cars, items, lamps, cellLamp, pipes, vents, tenantCells, decor, cams, darkZones, writing, openCellOf,
-    fusesNeeded: def.fuses, fusesHeld: 0, fusesIn: 0, powered: false,
+    fusesNeeded: def.fuses, fusesHeld: 0, fusesIn: 0, valvesNeeded: def.valves || 0, valvesOpen: 0, powered: false,
   });
 }
 

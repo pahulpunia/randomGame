@@ -19,7 +19,7 @@ const Net = (() => {
   const tsnap = [];               // the Tenants as the host last told us: [{ at, list }]
 
   // ---- the run, as the host keeps it ----
-  const runState = (floor, run) => ({ floor, seed: 1 + ((Math.random() * 1e6) | 0), run, taken: [], by: {}, held: 0, fusesIn: 0, powered: false, down: [], out: [], wiped: 0 });
+  const runState = (floor, run) => ({ floor, seed: 1 + ((Math.random() * 1e6) | 0), run, taken: [], by: {}, held: 0, fusesIn: 0, turned: [], turnedBy: {}, powered: false, down: [], out: [], wiped: 0 });
   const Def = {
     id: 'coop', app: 'wrong-floor', min: 1, max: MAX,
     init(players, rand, prev) { return Object.assign(runState(0, ((prev && prev.run) || 0) + 1), { scene: prev ? null : 'intro', sceneAt: Date.now(), diff: SETTINGS.difficulty, t0: Date.now(), deaths: 0 }); },
@@ -29,6 +29,12 @@ const Net = (() => {
       if (a.take != null) {
         if (s.taken.includes(a.take)) return null;
         return Object.assign({}, s, { taken: [...s.taken, a.take], by: Object.assign({}, s.by, { [a.take]: pid }), held: s.held + (a.fuse ? 1 : 0) });
+      }
+      // a valve opened (Floor −2): all of them open gives the lift its pressure
+      if (a.turn != null) {
+        if ((s.turned || []).includes(a.turn) || s.powered) return null;
+        const turned = [...(s.turned || []), a.turn];
+        return Object.assign({}, s, { turned, turnedBy: Object.assign({}, s.turnedBy, { [a.turn]: pid }), powered: turned.length >= (FLOORS[s.floor].valves || Infinity), fitBy: pid });
       }
       if (a.fit) { if (!s.held || s.powered) return null; const fusesIn = Math.min(needed, s.fusesIn + s.held); return Object.assign({}, s, { fusesIn, held: 0, powered: fusesIn >= needed, fitBy: pid }); }
       if (a.out) { if (!s.powered || s.out.includes(pid) || s.down.includes(pid)) return null; return advance(Object.assign({}, s, { out: [...s.out, pid] })); }
@@ -61,7 +67,8 @@ const Net = (() => {
     if (typeof NetRoom === 'undefined') return false;
     close();
     lastRun = -1; lastScene = null; joinAt = 0; others.clear(); fields.clear(); tsnap.length = 0;
-    room = NetRoom.session(Def, code.toUpperCase(), myName(), why => changed(why), { onEvent: (d, from) => onEvent(d, from) });
+    // (title: its name on the home screen's list of open rooms)
+    room = NetRoom.session(Def, code.toUpperCase(), myName(), why => changed(why), { onEvent: (d, from) => onEvent(d, from), title: 'Wrong Floor' });
     wasHost = false;
     return true;
   }
@@ -113,6 +120,18 @@ const Net = (() => {
       else if (it.type === 'fuse' && who === room.me) UI.toast(s.held + s.fusesIn >= L.fusesNeeded ? 'That\'s all the fuses. Now the fuse box by the exit.' : `A fuse (${s.held + s.fusesIn} of ${L.fusesNeeded}).`);
     }
     P.fuses = s.held;
+    // valves: the ones friends opened open here too (the gauge climbs; the last one gives the lift its pressure)
+    if (L.valvesNeeded && s.turned) {
+      let who = '';
+      for (const i of s.turned) {
+        const it = L.items[i]; if (!it || it.type !== 'valve' || it.open) continue;
+        it.open = true; it.turn = 1; if (H.P.turning === it) H.P.turning = null;
+        Sound.valveOpen(it.ix, VALVE_Y, it.iz); who = s.turnedBy[i] === room.me ? '' : nameOf(s.turnedBy[i]);
+      }
+      H.valvesCounted(who, s.turned.length);
+      const g = L.items.find(i => i.type === 'gauge');
+      if (s.powered && !L.powered && g) H.powerOn(g);
+    }
     if (s.fusesIn > L.fusesIn) {
       for (let k = L.fusesIn; k < s.fusesIn; k++) { const slot = Gfx.dyn.fuseSlots[k]; if (slot) slot.visible = true; }
       const box = L.items.find(i => i.type === 'fusebox'); L.fusesIn = s.fusesIn; if (box) { box.filled = s.fusesIn; Sound.fuseIn(box.x, 1.3, box.z); }
@@ -171,6 +190,7 @@ const Net = (() => {
     o.heard = performance.now();
     if (o.av.root.parent !== Gfx.world && Gfx.world) Gfx.world.add(o.av.root);
     o.snaps.push({ at: G0().time, x: d.x, z: d.z, e: d.e, y: d.y, p: d.p, f: !!d.f, c: d.c || 0, s: d.s || 0, sp: !!d.sp, l: d.l || 0 });
+    o.valve = d.v != null ? d.v : -1; o.valveAt = G0().time;
     if (o.snaps.length > 8) o.snaps.shift();
   }
   // a new floor: everyone's body goes into the new world
@@ -188,7 +208,8 @@ const Net = (() => {
     if (sendT <= 0) {
       sendT = SEND;
       const me = myStatus ? (mine || { x: P.x, z: P.z, e: P.eye, y: P.yaw, p: P.pitch }) : { x: P.x, z: P.z, e: P.eye, y: P.yaw, p: P.pitch };
-      emit({ t: 'p', x: r2(me.x), z: r2(me.z), e: r2(me.e), y: r2(me.y), p: r2(me.p), f: myStatus ? 0 : P.flash ? 1 : 0, c: myStatus ? 0 : r2(P.crouchT), s: myStatus, sp: P.sprinting ? 1 : 0, l: myStatus ? 0 : r2(P.leanK) });
+      const v = !myStatus && P.turning ? G.L.items.indexOf(P.turning) : -1;   // the valve I'm turning (so friends see and hear it)
+      emit(Object.assign({ t: 'p', x: r2(me.x), z: r2(me.z), e: r2(me.e), y: r2(me.y), p: r2(me.p), f: myStatus ? 0 : P.flash ? 1 : 0, c: myStatus ? 0 : r2(P.crouchT), s: myStatus, sp: P.sprinting ? 1 : 0, l: myStatus ? 0 : r2(P.leanK) }, v >= 0 ? { v } : {}));
     }
     people(dt);
     // the host: tell everyone where the Tenants are; now and then check whether the floor is done
@@ -209,6 +230,7 @@ const Net = (() => {
   // the others: smooth them along their messages, pose their bodies, their footsteps, their lights
   function people(dt) {
     const G = G0(), L = G.L, now = G.time - LAG, s = S(), lights = [];
+    for (const it of L.items) if (it.friend > 0) it.friend -= dt;   // (a friend's hands on a valve: see below)
     for (const o of others.values()) {
       if (!room.present(o.id)) { o.av.root.visible = false; continue; }
       const sn = o.snaps; if (!sn.length) continue;
@@ -226,6 +248,12 @@ const Net = (() => {
       av.root.position.set(o.x, 0, o.z); av.root.rotation.y = o.yaw + Math.PI;
       People.pose(av, dt, { speed: o.speed, crouch: o.crouch, flash: o.flash, pitch: o.pitch, sprint: o.sprint, lean: o.lean || 0, down: o.downAt ? G.time - o.downAt : 0 });
       if (out || o.st === 2 || (watching === o && G.state === 'watch')) av.root.visible = false;   // (and not the one whose eyes you're looking through)
+      // a valve they're turning: it turns here too, and groans with every push (their screen says when it's open)
+      const tv = o.valve >= 0 && G.time - o.valveAt < SEND * 3 + 0.2 ? L.items[o.valve] : null;
+      if (tv && tv.type === 'valve' && !tv.open && !down && !out) {
+        tv.turn = Math.min(0.97, tv.turn + dt / VALVE_TURN); tv.friend = 0.3;
+        o.pushT = (o.pushT || 0) - dt; if (o.pushT <= 0) { o.pushT = 0.85; Sound.valvePush(tv.ix, VALVE_Y, tv.iz); }
+      } else o.pushT = 0;
       // their steps, where they are
       if (!down && !out) {
         o.stepAcc += moved;
@@ -316,9 +344,10 @@ const Net = (() => {
 
   // ---- what this screen does ----
   function take(it) { const L = G0().L, i = L.items.indexOf(it); if (i < 0) return; room.act({ take: i, fuse: it.type === 'fuse' }); }
+  function turn(it) { const L = G0().L, i = L.items.indexOf(it); if (i >= 0) room.act({ turn: i }); }
   const api = {
     get on() { return playing(); }, get room() { return room; }, get isHost() { return isHost(); }, get code() { return room ? room.code : ''; },
-    get state() { return S(); }, get others() { return others; }, get status() { return myStatus; }, get watching() { return watching; },
+    get state() { return S(); }, get others() { return others; }, id: Def.id, get status() { return myStatus; }, get watching() { return watching; },
     hooks(h) { H = h; },
     create() { return open(NetRoom.newCode(4)); },
     join(code) { return open(String(code || '').replace(/[^a-z0-9]/gi, '').slice(0, 8)); },
@@ -327,7 +356,7 @@ const Net = (() => {
     again() { if (room) room.act({ rematch: true }); },
     toLobby() { if (room && isHost()) room.act({ lobby: true }); },
     skip() { if (room && isHost()) room.act({ skip: true }); },
-    tick, runTenants, sync, newWorld, take,
+    tick, runTenants, sync, newWorld, take, turn,
     fit() { room.act({ fit: true }); },
     out() { const P = H.P; mine = { x: P.x, z: P.z, e: P.eye, y: P.yaw, p: P.pitch }; myStatus = 2; room.act({ out: true }); },
     down() { const P = H.P; mine = { x: P.x, z: P.z, e: P.eye, y: P.yaw, p: P.pitch }; myStatus = 1; if (isHost()) room.act({ down: room.me }); },

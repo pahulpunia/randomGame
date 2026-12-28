@@ -11,12 +11,12 @@
    fizz(list): each loose fuse in the list fizzes where it lies, a buzz you can follow from about 16 m. */
 'use strict';
 const Sound = (() => {
-  let ctx = null, master, duck, dry, loud, wet, verb, noise, comp;
+  let ctx = null, master, duck, dry, loud, harsh, wet, verb, noise, comp;
   const loops = {}, buf = {}, groups = {}, heard = [];   // heard: the last few things played (for the tests)
   let kind = 'rooms', nextBeat = 0, nextBreath = 0, nextAmb = 6, muted = false, loaded = false;
   const lastL = [0, 0, 0];
   const now = () => ctx.currentTime;
-  const NAMES = ('amb_aircon amb_rain amb_rumble amb_tick amb_wind bank boom_1 boom_2 boom_3 breath_1 breath_2 buzz chalk_1 chalk_2 clang_1 clang_2 click_1 click_2 crack_1 crack_2 crack_3 crack_4 crackle creak_1 creak_2 creak_3 deny door_close door_open door_unlock drink drink_2 drip_1 drip_2 drone drone_2 fall_air fuse_in fuse_take gasp glitch_1 glitch_2 fizz growl_1 growl_2 growl_3 growl_4 heart horn huff_1 huff_2 lift_ding lift_door lift_door_old lift_start light_off light_on mimic_1 mimic_2 mimic_3 mimic_4 mimic_5 mimic_6 moan_1 moan_2 paper phone_buzz power_off power_on roar scare_scream scream_1 scream_2 scream_3 scream_4 scream_5 scream_6 snarl_long splash_1 splash_2 static step_carpet_1 step_carpet_2 step_carpet_3 step_carpet_4 step_concrete_1 step_concrete_2 step_concrete_3 step_concrete_4 step_metal_1 step_metal_2 step_metal_3 step_metal_4 sting thud typing wail_1 wail_2 whisper_1 whisper_2 whisper_3 whisper_4 whisper_5 whisper_6 whoosh').split(' ');
+  const NAMES = ('amb_aircon amb_rain amb_rumble amb_tick amb_wind bank boom_1 boom_2 boom_3 breath_1 breath_2 buzz chalk_1 chalk_2 clang_1 clang_2 click_1 click_2 crack_1 crack_2 crack_3 crack_4 crackle creak_1 creak_2 creak_3 deny door_close door_open door_unlock drink drink_2 drip_1 drip_2 drone drone_2 fall_air fuse_in fuse_take gasp glitch_1 glitch_2 fizz leak growl_1 growl_2 growl_3 growl_4 heart horn huff_1 huff_2 lift_ding lift_door lift_door_old lift_start light_off light_on mimic_1 mimic_2 mimic_3 mimic_4 mimic_5 mimic_6 moan_1 moan_2 paper phone_buzz pipe_rush power_off power_on roar scare_scream scream_1 scream_2 scream_3 scream_4 scream_5 scream_6 snarl_long splash_1 splash_2 static step_carpet_1 step_carpet_2 step_carpet_3 step_carpet_4 step_concrete_1 step_concrete_2 step_concrete_3 step_concrete_4 step_metal_1 step_metal_2 step_metal_3 step_metal_4 sting thud typing valve_1 valve_2 valve_3 wail_1 wail_2 whisper_1 whisper_2 whisper_3 whisper_4 whisper_5 whisper_6 whoosh').split(' ');
   for (const n of NAMES) { const g = n.replace(/_\d+$/, ''); (groups[g] = groups[g] || []).push(n); }
   // start fetching straight away (decoding needs the AudioContext, which needs a click)
   const fetched = {};
@@ -41,7 +41,12 @@ const Sound = (() => {
     comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
     duck.connect(master); master.connect(comp); comp.connect(ctx.destination);
     dry = ctx.createGain(); dry.connect(duck);
-    loud = ctx.createGain(); loud.connect(master);   // past the ducking (the scream when it gets you)
+    loud = ctx.createGain(); loud.connect(master);   // past the ducking (the Tenant's screams)
+    // and torn: a scream through this comes out distorted (the low layer under each of its screams)
+    harsh = ctx.createWaveShaper(); harsh.oversample = '2x';
+    { const n = 1024, c = new Float32Array(n), k = 4; for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } harsh.curve = c; }
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 160; const hg = ctx.createGain(); hg.gain.value = 0.7;
+    harsh.connect(hp); hp.connect(hg); hg.connect(loud);
     verb = ctx.createConvolver(); wet = ctx.createGain(); wet.gain.value = 0.3; verb.connect(wet); wet.connect(duck);
     noise = makeNoise(2);
     setRoom(kind);
@@ -99,7 +104,7 @@ const Sound = (() => {
   }
   const ok = () => !!ctx;
   // play a recording. opts: pos [x,y,z], gain, rate (and jitter: random pitch spread), send, at (start time), lp (low-pass Hz),
-  // ref / roll (how it fades with distance), over (past the ducking)
+  // ref / roll (how it fades with distance), over (past the ducking), harsh (past it and distorted)
   function play(name, o = {}) {
     if (!ok()) return null;
     const list = groups[name] || [name], n = list[Math.floor(Math.random() * list.length)], b = buf[n];
@@ -107,7 +112,7 @@ const Sound = (() => {
     heard.push(name); if (heard.length > 40) heard.shift();
     const s = ctx.createBufferSource(); s.buffer = b;
     s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * (o.jitter != null ? o.jitter : 0.06));
-    const g = out(o.pos, o.send != null ? o.send : 0.25, o.ref, o.roll, o.over ? loud : dry); g.gain.value = o.gain != null ? o.gain : 1;
+    const g = out(o.pos, o.send != null ? o.send : 0.25, o.ref, o.roll, o.harsh ? harsh : o.over ? loud : dry); g.gain.value = o.gain != null ? o.gain : 1;
     let head = s;
     if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; s.connect(f); head = f; }
     head.connect(g);
@@ -161,13 +166,17 @@ const Sound = (() => {
   function tenantClick(x, y, z) { if (ok()) play('click', { pos: [x, y, z], gain: 0.7, rate: 0.75, jitter: 0.2, send: 0.3 }); }
   function growl(x, y, z, big) { if (ok()) play(big ? 'snarl_long' : 'growl', { pos: [x, y, z], gain: big ? 0.9 : 0.75, rate: 0.72, jitter: 0.08, send: 0.4 }); }
   function moan(x, y, z) { if (ok()) play('moan', { pos: [x, y, z], gain: 0.55, rate: 0.6, jitter: 0.08, send: 0.5, lp: 2500 }); }
-  // it's seen you: a scream with a roar under it
+  // it's seen you: a scream that carries (from where it is), the same an octave down and torn under it, a roar, a
+  // stinger and a boom; everything else drops away while it screams
   function scream(x, y, z) {
     if (!ok()) return;
-    play('scream', { pos: [x, y, z], gain: 0.95, rate: 0.88, jitter: 0.05, send: 0.6, ref: 1.6 });
-    play('roar', { pos: [x, y, z], gain: 0.6, rate: 0.95, jitter: 0.05, send: 0.5, at: now() + 0.12 });
-    play('sting', { gain: 0.9, send: 0.5, jitter: 0 });
-    play('boom', { gain: 0.8, send: 0.4, jitter: 0 });
+    const p = [x, y, z], t = now();
+    duckAll(0.3, 1.0);
+    play('scream', { pos: p, gain: 1.6, rate: 0.86, jitter: 0.05, send: 0.7, ref: 4, roll: 0.9, over: true });
+    play('scream', { pos: p, gain: 0.9, rate: 0.58, jitter: 0.03, send: 0.5, ref: 4, roll: 0.9, harsh: true, at: t + 0.03 });
+    play('roar', { pos: p, gain: 1.0, rate: 0.9, jitter: 0.05, send: 0.5, ref: 3, roll: 0.9, over: true, at: t + 0.1 });
+    play('sting', { gain: 1.1, send: 0.5, jitter: 0, over: true });
+    play('boom', { gain: 1.1, send: 0.4, jitter: 0, over: true });
   }
   function roar(x, y, z) { if (ok()) play('roar', { pos: [x, y, z], gain: 0.8, rate: 0.85, jitter: 0.08, send: 0.7, ref: 2.5, lp: 2200 }); }
   // close by, while it doesn't know where you are: a low snort through its nose, out in the room (not in your ear)
@@ -189,6 +198,22 @@ const Sound = (() => {
     else if (what === 'deny') play('deny', { gain: 0.8 });
     else if (what === 'light_on') play('light_on', { gain: 0.6, jitter: 0.02 });
     else if (what === 'light_off') play('light_off', { gain: 0.6, jitter: 0.02 });
+  }
+  // a valve: every push on its wheel groans (a rusty hinge, slowed down); fully open it clanks and water bangs through
+  // the pipes; the gauge's needle ticks up; the last one: the whole run of pipes bangs, and the lift wakes
+  function valvePush(x, y, z) { if (ok()) play('valve', { pos: [x, y, z], gain: 0.85, rate: 0.7, jitter: 0.08, send: 0.35, ref: 1.6, roll: 1 }); }
+  function valveOpen(x, y, z) {
+    if (!ok()) return;
+    play('clang', { pos: [x, y, z], gain: 0.9, rate: 0.6, send: 0.5 });
+    play('pipe_rush', { pos: [x, y + 0.8, z], gain: 0.9, rate: 0.85, send: 0.6, ref: 2, roll: 0.9, at: now() + 0.12 });
+  }
+  function gaugeTick(x, y, z) { if (ok()) { play('click', { pos: [x, y, z], gain: 0.7, rate: 0.8, ref: 2 }); play('pipe_rush', { pos: [x, y + 0.6, z], gain: 0.5, rate: 0.75, send: 0.5, ref: 2, roll: 0.9, at: now() + 0.6 }); } }
+  function pressureUp(x, y, z) {
+    if (!ok()) return; const t = now();
+    play('pipe_rush', { pos: [x, y, z], gain: 1, rate: 0.62, send: 0.7, ref: 3, roll: 0.8, jitter: 0 });
+    play('boom', { gain: 0.7, at: t + 0.1, jitter: 0 });
+    for (let k = 0; k < 3; k++) play('clang', { pos: [x, y + 0.8, z], gain: 0.7, rate: 0.5 + k * 0.12, send: 0.6, at: t + 0.3 + k * 0.4 });
+    play('lift_start', { pos: [x, y, z], gain: 0.8, send: 0.5, ref: 3, at: t + 1.4, jitter: 0 });
   }
   function fuseIn(x, y, z) { if (!ok()) return; play('fuse_in', { pos: [x, y, z], gain: 0.9 }); play('buzz', { pos: [x, y, z], gain: 0.25, at: now() + 0.15 }); }
   function powerUp(x, y, z) {
@@ -218,32 +243,43 @@ const Sound = (() => {
   }
   function crackle(x, y, z, big) { if (!ok()) return; play('crackle', { pos: [x, y, z], gain: big ? 0.8 : 0.35, jitter: 0.2, send: 0.1 }); if (big && Math.random() < 0.6) play('glitch', { pos: [x, y, z], gain: 0.5 }); }
   function buzz(x, y, z) { if (ok()) play('crackle', { pos: [x, y, z], gain: 0.5, rate: 0.75, jitter: 0.25, send: 0.15, ref: 1.5, roll: 1 }); }
-  // the loose fuses' fizz: one looped voice per fuse in `list` (things with x, y, z), fading out by 16 m; the rest stop
-  const fizzes = new Map();
+  // the loose fuses' fizz and the shut valves' hiss: one looped voice per thing in `list` (a fuse's x, y, z; a valve's
+  // wheel), fading out by 16 m (the hiss by 14 m); the rest stop
+  const fizzes = new Map(), LOOPS = { fuse: ['fizz', 0.55, 16], valve: ['leak', 0.42, 14] };
   function fizz(list) {
-    if (!ok() || !buf.fizz) return;
+    if (!ok()) return;
     for (const it of list) {
       if (fizzes.has(it)) continue;
-      const s = ctx.createBufferSource(); s.buffer = buf.fizz; s.loop = true; s.playbackRate.value = 0.85 + Math.random() * 0.3;
-      const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.refDistance = 0.8; p.maxDistance = 16; p.rolloffFactor = 1;
-      if (p.positionX) { p.positionX.value = it.x; p.positionY.value = it.y; p.positionZ.value = it.z; } else p.setPosition(it.x, it.y, it.z);
-      const g = ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(0.55, now(), 0.4);
+      const [name, gain, far] = LOOPS[it.type] || LOOPS.fuse, b = buf[name]; if (!b) continue;
+      const x = it.type === 'valve' ? it.ix : it.x, y = it.type === 'valve' ? it.iy : it.y, z = it.type === 'valve' ? it.iz : it.z;
+      const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = 0.85 + Math.random() * 0.3;
+      const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.refDistance = 0.8; p.maxDistance = far; p.rolloffFactor = 1;
+      if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
+      const g = ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(gain, now(), 0.4);
       const sg = ctx.createGain(); sg.gain.value = 0.12;
       s.connect(g); g.connect(p); p.connect(dry); g.connect(sg); sg.connect(verb);
-      s.start(now(), Math.random() * buf.fizz.duration);
+      s.start(now(), Math.random() * b.duration);
       fizzes.set(it, { s, g });
     }
     for (const [it, f] of fizzes) if (!list.includes(it)) { f.g.gain.setTargetAtTime(0, now(), 0.06); f.s.stop(now() + 0.4); fizzes.delete(it); }
   }
+  // it's got you: its scream right in your face, the same an octave down and torn, a second scream, a roar, a snarl,
+  // static, a boom and a crack, everything else gone; then your ears ring
   function scare() {
     if (!ok()) return;
-    duckAll(0.15, 1.6);   // everything else drops away; these don't
-    play('scare_scream', { gain: 1.2, rate: 0.92, jitter: 0, send: 0.35, over: true });
-    play('scream', { gain: 0.9, rate: 0.78, jitter: 0.05, send: 0.4, over: true, at: now() + 0.04 });
-    play('snarl_long', { gain: 0.9, rate: 0.8, send: 0.4, over: true, at: now() + 0.45 });
-    play('static', { gain: 0.7, jitter: 0, over: true });
-    play('boom', { gain: 1.2, jitter: 0, over: true });
-    play('crack', { gain: 1, at: now() + 0.25, over: true });
+    const t = now();
+    duckAll(0.08, 2.0);
+    play('scare_scream', { gain: 1.6, rate: 0.9, jitter: 0, send: 0.35, over: true });
+    play('scare_scream', { gain: 0.9, rate: 0.6, jitter: 0, send: 0.2, harsh: true, at: t + 0.02 });
+    play('scream', { gain: 1.1, rate: 0.74, jitter: 0.05, send: 0.4, over: true, at: t + 0.04 });
+    play('roar', { gain: 1.0, rate: 0.8, jitter: 0, send: 0.3, over: true, at: t + 0.1 });
+    play('snarl_long', { gain: 0.9, rate: 0.8, send: 0.4, over: true, at: t + 0.5 });
+    play('static', { gain: 0.8, jitter: 0, over: true });
+    play('boom', { gain: 1.4, jitter: 0, over: true });
+    play('crack', { gain: 1, at: t + 0.25, over: true });
+    const o = ctx.createOscillator(), g = ctx.createGain(), a = t + 0.7;   // the ringing
+    o.frequency.value = 3400 + Math.random() * 600; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(0.03, a + 0.2); g.gain.exponentialRampToValueAtTime(0.0004, a + 3.2);
+    o.connect(g); g.connect(loud); o.start(a); o.stop(a + 3.3);
   }
   function duckAll(level, seconds) { if (!ok()) return; const t = now(); duck.gain.cancelScheduledValues(t); duck.gain.setValueAtTime(duck.gain.value, t); duck.gain.linearRampToValueAtTime(level, t + 0.05); duck.gain.setValueAtTime(level, t + seconds); duck.gain.linearRampToValueAtTime(1, t + seconds + 1.5); }
   function sting() { if (ok()) play('boom', { gain: 0.8, send: 0.6, rate: 0.8, jitter: 0 }); }
@@ -280,6 +316,6 @@ const Sound = (() => {
     nextAmb -= dt;
     if (s.playing && nextAmb <= 0) { distant(); nextAmb = 8 + Math.random() * 14; }
   }
-  return { init, setRoom, setVolume, mute, listener, update, play, step, stepAt, tenantStep, tenantClick, growl, moan, scream, roar, huff, wail, mimic, dist, quiet, heard, fizz, pickup, fuseIn, powerUp, door, whisper, distant, crackle, buzz, steam, carAlarm, scare, sting, duckAll,
+  return { init, setRoom, setVolume, mute, listener, update, play, step, stepAt, tenantStep, tenantClick, growl, moan, scream, roar, huff, wail, mimic, dist, quiet, heard, fizz, pickup, fuseIn, powerUp, valvePush, valveOpen, gaugeTick, pressureUp, door, whisper, distant, crackle, buzz, steam, carAlarm, scare, sting, duckAll,
     get ctx() { return ctx; }, get loaded() { return loaded; }, get missing() { return NAMES.filter(n => !buf[n]); }, get fizzing() { return fizzes.size; }, NAMES };
 })();

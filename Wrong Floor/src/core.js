@@ -48,13 +48,16 @@ const FLOORS = [
     fog: [0.015, 0.018, 0.022], fogDen: 0.085, exposure: 1.3,
     tenants: 1, chase: 3.45, stalk: 1.25, sight: 17, grace: 20, calmDrain: 1 / 520, battery: 1 / 300,
     coolers: 2, banks: 3, boxes: 3, cars: 0.42, puddles: true, darkZones: 2, darkR: [2.2, 3.2], surface: 'concrete', notes: [3, 4, 5] },
-  { n: -2, label: 'FLOOR −2', name: 'The Pipeworks', kind: 'pipes', cell: 2.0, size: 21, height: 2.5, fuses: 4,
+  { n: -2, label: 'FLOOR −2', name: 'The Pipeworks', kind: 'pipes', cell: 2.0, size: 21, height: 2.5, fuses: 0, valves: 4,
     wallsKept: 0.8, halls: 2, doorways: 0, pillars: 0,
     light: [1.0, 0.52, 0.26], amb: 0.025, lit: 0.34, reach: 5.0, power: 0.8, dead: 0.12, flicker: 0.22,
     fog: [0.04, 0.018, 0.01], fogDen: 0.09, exposure: 1.1,
     tenants: 2, chase: 3.45, stalk: 1.25, sight: 15, grace: 16, calmDrain: 1 / 480, battery: 1 / 320,
     coolers: 2, banks: 2, boxes: 4, steam: 7, darkZones: 2, darkR: [2.5, 3.5], surface: 'metal', notes: [6, 7, 8] },
 ];
+// Floor −2 has valves instead of fuses (`valves`: how many): the lift there runs on water pressure. Each takes this many
+// seconds of holding E on its wheel to open
+const VALVE_TURN = 2.8;
 
 // notes left by someone who came this way before you (each one is also a tip)
 const NOTES = [
@@ -64,8 +67,8 @@ const NOTES = [
   'Every car down here is unlocked and none of them has an engine. Crouch behind one and it walks right past.',
   'The splashing carries. It hears the puddles before it hears your feet. Walk round them.',
   'I keep my light off. It sees the light long before it sees me. The phone dies anyway.',
-  'The steam is loud. Loud enough that it can\'t hear you. Move while the pipes are screaming.',
-  'There\'s a lift at the bottom. Somebody wrote UP on the doors in marker. Somebody else crossed it out.',
+  'The steam is loud. Loud enough that it can\'t hear you. Move while the pipes are screaming. Turn the wheels while they scream too.',
+  'There\'s a lift at the bottom, and it runs on the water in these pipes. Every valve down here has to be open before it moves. Somebody wrote UP on the doors in marker. Somebody else crossed it out.',
   'If you\'re reading this, I didn\'t make it to the lift. There are two of them down here. Don\'t stop moving.',
 ];
 
@@ -106,5 +109,19 @@ for (const k of ['volume', 'muted', 'sens', 'invertY', 'reduceFlash', 'quality',
 if (RG && !SETTINGS.name && RG.playerName()) SETTINGS.name = RG.playerName().slice(0, 14);   // (the signed-in account's name)
 function shareSetting(k, v) { if (RG) try { RG.set(k, k === 'quality' ? RG_QUALITY[v] : v); } catch (e) { /* not for us */ } }
 // progress: the floor to continue from, the run's time and catches so far, notes found, the best escape
-const SAVE = Object.assign({ floor: 0, runTime: 0, deaths: 0, started: false, notes: [], best: 0, escapes: 0 }, store.get('save', {}));
-function saveGame() { store.set('save', SAVE); }
+// (t: when it was saved, to tell it from the online copy)
+const SAVE = Object.assign({ floor: 0, runTime: 0, deaths: 0, started: false, notes: [], best: 0, escapes: 0, t: 0 }, store.get('save', {}));
+function saveGame() { SAVE.t = Date.now(); store.set('save', SAVE); cloudSave(); }
+// signed in (libs/account), the save is kept online too, at most every 30 s (and when the page is put away); at start
+// main.js takes the online copy if it's newer than this browser's (cloudLoad)
+const signedIn = () => typeof RGAccount !== 'undefined' && !!(RGAccount.configured && RGAccount.configured() && RGAccount.current());
+let cloudAt = 0, cloudTimer = 0;
+function cloudSave() {
+  if (!signedIn()) return;
+  clearTimeout(cloudTimer); cloudTimer = 0;
+  const wait = cloudAt + 30000 - Date.now();
+  if (wait > 0) { cloudTimer = setTimeout(cloudSave, wait); return; }
+  cloudAt = Date.now();
+  try { Promise.resolve(RGAccount.saves.save('Wrong Floor', SAVE)).catch(() => {}); } catch (e) { /* offline */ }
+}
+addEventListener('visibilitychange', () => { if (document.hidden && cloudTimer) { cloudAt = 0; cloudSave(); } });

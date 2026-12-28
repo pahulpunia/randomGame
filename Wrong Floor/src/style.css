@@ -22,6 +22,11 @@ html, body { margin: 0; height: 100%; background: #0c0a05; color: var(--text); f
 #lightOn.on { background: #e9f4ff; box-shadow: 0 0 8px #bfe0ff; }
 #cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255, 245, 220, .55); }
 #cross.use { width: 10px; height: 10px; margin: -5px; background: none; border: 2px solid rgba(255, 210, 140, .85); }
+/* turning a valve: a ring round the crosshair that fills as it opens */
+#ring { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; opacity: 0; transition: opacity .15s;
+  background: conic-gradient(rgba(255, 196, 120, .95) calc(var(--p, 0) * 1turn), rgba(255, 245, 220, .16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
+#ring.show { opacity: 1; }
 #prompt { position: absolute; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px)); transform: translateX(-50%); padding: 4px 14px; background: var(--plate); border: 1px solid var(--edge); border-radius: 8px; font-size: 26px; white-space: nowrap; opacity: 0; transition: opacity .15s; }
 #prompt.show { opacity: 1; }
 #prompt kbd { font: inherit; color: var(--amber); text-shadow: 0 0 6px var(--amber-glow); margin-right: 8px; }
@@ -117,6 +122,7 @@ body.touch #skip kbd { display: none; }
 .tb svg { width: 30px; height: 30px; }
 #tbUse { right: max(26px, env(safe-area-inset-right)); bottom: max(110px, calc(env(safe-area-inset-bottom) + 96px)); width: 78px; height: 78px; opacity: .45; }
 #tbUse.on { opacity: 1; border-color: var(--amber); color: var(--amber); }
+#tbUse.held { background: rgba(255, 181, 74, .25); }
 #tbLight { right: max(118px, calc(env(safe-area-inset-right) + 100px)); bottom: max(40px, calc(env(safe-area-inset-bottom) + 26px)); }
 #tbLight.on { border-color: #cfe6ff; color: #e6f2ff; }
 #tbCrouch { right: max(26px, env(safe-area-inset-right)); bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); width: 58px; height: 58px; }

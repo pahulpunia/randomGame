@@ -14,14 +14,14 @@ const Input = (() => {
   addEventListener('keydown', e => {
     if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true;
-    if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') taps.push('use');
+    if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') { taps.push('use'); keys.Use = true; }
     if (e.code === 'KeyF') taps.push('light');
     if (e.code === 'KeyG') taps.push('chalk');
     if (e.code === 'KeyC') taps.push('crouch');
     if (e.code === 'Escape' || e.code === 'KeyP') taps.push('pause');
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   });
-  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('keyup', e => { keys[e.code] = false; if (!keys.KeyE && !keys.Enter && !keys.Space) keys.Use = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { look.dx += e.movementX; look.dy += e.movementY; } });
   canvas.addEventListener('click', () => { if (active) lock(); });
@@ -58,21 +58,24 @@ const Input = (() => {
   }
   // buttons held down (peeking): a key of their own while a finger is on them
   for (const b of document.querySelectorAll('[data-hold]')) {
-    const on = v => e => { e.preventDefault(); e.stopPropagation(); keys[b.dataset.hold] = v; b.classList.toggle('on', v); };
+    const on = v => e => { e.preventDefault(); e.stopPropagation(); keys[b.dataset.hold] = v; b.classList.toggle(b.dataset.tap ? 'held' : 'on', v); };   // (the hand button is both: tapped, and held to turn a valve)
     b.addEventListener('touchstart', on(true), { passive: false }); b.addEventListener('touchend', on(false)); b.addEventListener('touchcancel', on(false));
   }
-  return { keys, look, stick, taps, lock, unlock, get active() { return active; }, set active(v) { active = v; if (!v) { stick.id = null; stick.x = stick.y = stick.mag = 0; pad.classList.remove('on', 'run'); lookTouch.id = null; } }, take() { return taps.splice(0); }, clear() { taps.length = 0; look.dx = look.dy = 0; } };
+  // use held down (turning a valve): E, Enter or Space (keys.Use stays on while one is held, even after main.js clears
+  // KeyE so you don't peek), or a finger on the hand button
+  return { keys, look, stick, taps, lock, unlock, get using() { return !!(keys.Use || keys.UseTouch); }, get active() { return active; }, set active(v) { active = v; if (!v) { stick.id = null; stick.x = stick.y = stick.mag = 0; pad.classList.remove('on', 'run'); lookTouch.id = null; } }, take() { return taps.splice(0); }, clear() { taps.length = 0; look.dx = look.dy = 0; } };
 })();
 
 const Player = (() => {
   const P = { x: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, crouchT: 0, stamina: 1, exhausted: false, restT: 0, calm: 1, battery: 1, flash: false,
     fuses: 0, stepAcc: 0, bob: 0, moving: 0, sprinting: false, light: 0, hidden: false, adrenaline: 0, target: null, eye: 1.62, auto: null, shake: 0, flashFlicker: 0,
-    lean: 0, leanK: 0, leanX: 0, leanZ: 0, roll: 0 };
+    lean: 0, leanK: 0, leanX: 0, leanZ: 0, roll: 0, turning: null, pushT: 0 };
   const EYE = 1.62, EYE_LOW = 0.98, LEAN = 0.42;
   P.facingT = T => { const dx = T.x - P.x, dz = T.z - P.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / d; };
   function reset(L, keep) {
     Object.assign(P, { x: L.start.x, z: L.start.z, yaw: L.start.yaw, pitch: 0, vx: 0, vz: 0, crouch: false, crouchT: 0, stamina: 1, exhausted: false, fuses: 0, stepAcc: 0, adrenaline: 0, target: null, auto: null, shake: 0, lean: 0, leanK: 0, leanX: 0, leanZ: 0, roll: 0 });
     if (!keep) { P.calm = 1; P.battery = 1; }
+    P.turning = null; P.pushT = 0;
     P.calm = Math.max(P.calm, 0.75); P.flash = L.def.kind !== 'rooms' && P.battery > 0.05;
   }
   // one fixed step of moving. G: the game (level, noise(), surface...)
@@ -143,13 +146,15 @@ const Player = (() => {
     fuse: () => 'Take the fuse', bank: () => 'Take the power bank', note: () => 'Read the note',
     cooler: it => (it.cups > 0 ? `Drink some water (${it.cups} cup${it.cups > 1 ? 's' : ''} left)` : 'The bottle is empty'),
     fusebox: (it, L) => (L.powered ? 'The fuse box hums' : P.fuses > 0 ? `Fit ${P.fuses > 1 ? P.fuses + ' fuses' : 'the fuse'} (${L.fusesIn}/${L.fusesNeeded})` : `Fuse box: ${L.fusesIn} of ${L.fusesNeeded} fuses`),
-    exit: (it, L) => (L.powered ? (L.def.kind === 'rooms' ? 'Go through the door' : L.def.n === -2 ? 'Take the lift up' : 'Take the lift down') : 'No power'),
+    exit: (it, L) => (L.powered ? (L.def.kind === 'rooms' ? 'Go through the door' : L.def.n === -2 ? 'Take the lift up' : 'Take the lift down') : L.valvesNeeded ? 'No pressure' : 'No power'),
+    valve: it => (it.open ? '' : it.turn > 0 ? `Keep turning the valve (${Math.round(it.turn * 100)}%)` : 'Hold to turn the valve'),
+    gauge: (it, L) => (L.powered ? 'The needle is in the green' : `Pressure: ${L.valvesOpen} of ${L.valvesNeeded} valves open`),
   };
   function findTarget(L) {
     const fx = -Math.sin(P.yaw) * Math.cos(P.pitch), fy = Math.sin(P.pitch), fz = -Math.cos(P.yaw) * Math.cos(P.pitch);
     let best = null, bs = 1e9;
     for (const it of L.items) {
-      if (!LABEL[it.type] || it.taken) continue;
+      if (!LABEL[it.type] || it.taken || it.open) continue;
       const dx = it.ix - P.x, dy = it.iy - P.eye, dz = it.iz - P.z, dh = Math.hypot(dx, dz), d = Math.hypot(dh, dy);
       if (dh > 1.75 || d > 2.1) continue;
       const cos = (dx * fx + dy * fy + dz * fz) / (d || 1), lim = d < 0.9 ? 0.55 : 0.82;

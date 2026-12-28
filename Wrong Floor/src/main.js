@@ -39,7 +39,7 @@ const Game = (() => {
     UI.show(null); UI.clearMessages(); UI.hud(true); UI.touch(true); UI.closeNote(); UI.intro(G.def); UI.fade(false);
     Input.active = true; Input.clear(); Input.lock();
     Sound.init(); Sound.setRoom(G.def.kind); Sound.sting();
-    setTimeout(() => { if (G.state === 'play' && G.L === L && !G.demo) UI.toast(i === 0 ? 'Find the fuses. Put them in the fuse box by the exit.' : `${G.def.fuses} fuses this time. Keep quiet.`, 4.5); }, 4200);
+    setTimeout(() => { if (G.state === 'play' && G.L === L && !G.demo) UI.toast(i === 0 ? 'Find the fuses. Put them in the fuse box by the exit.' : G.def.valves ? `No fuses down here: the lift runs on the water in the pipes. Open all ${G.def.valves} valves. Listen for the hissing.` : `${G.def.fuses} fuses this time. Keep quiet.`, 4.5); }, 4200);
     if (!IS_TOUCH && document.pointerLockElement !== Gfx.canvas) setTimeout(() => { if (G.state === 'play' && G.L === L && document.pointerLockElement !== Gfx.canvas) UI.toast('Click to look around.', 3); }, 900);
   }
   function newRun(i, carry, intro) {
@@ -139,12 +139,19 @@ const Game = (() => {
   // ---- things the player does ----
   function noise(x, z, r) { if (!G.L) return; if (Net.on && !Net.isHost) { Net.noise(x, z, r); return; } Tenants.noise(G.L, G.tenants, x, z, r, P); }
   function steamNear(x, z) { return !!(G.L && G.L.vents.some(v => v.on > 0 && Math.hypot(v.x - x, v.z - z) < 5.5)); }
+  const noPower = L => (L.valvesNeeded ? `No pressure. ${L.valvesOpen} of ${L.valvesNeeded} valves are open.` : `No power. The fuse box has ${L.fusesIn} of ${L.fusesNeeded} fuses.`);
   function useTarget() {
     const L = G.L, it = P.target; if (!it) return;
+    // a valve: start turning it (turnValve keeps it going while use is held); the gauge: how many are open
+    if (it.type === 'valve') { if (!it.open) { P.turning = it; P.pushT = 0; } return; }
+    if (it.type === 'gauge') {
+      if (L.powered) { UI.toast('The needle is in the green. The lift has pressure. Go.'); return; }
+      const left = L.valvesNeeded - L.valvesOpen; Sound.pickup('deny'); UI.toast(`${left} more valve${left > 1 ? 's' : ''} to open. Listen for the hissing.`); return;
+    }
     if (Net.on) {
       if (it.type === 'fuse' || it.type === 'bank') { it.taken = true; it.mesh.visible = false; Sound.pickup(it.type); noise(P.x, P.z, 2); Net.take(it); return; }
       if (it.type === 'fusebox') { if (L.powered) return; if (!P.fuses) { Sound.pickup('deny'); UI.toast(`It needs ${L.fusesNeeded - L.fusesIn} more fuse${L.fusesNeeded - L.fusesIn > 1 ? 's' : ''}.`); return; } Net.fit(); noise(it.x, it.z, 9); return; }
-      if (it.type === 'exit') { if (!L.powered) { Sound.pickup('deny'); UI.toast(`No power. The fuse box has ${L.fusesIn} of ${L.fusesNeeded} fuses.`); return; } Sound.door(G.def.kind !== 'rooms'); toWatch(2); Net.out(); return; }   // (the host's own act can start the next scene at once)
+      if (it.type === 'exit') { if (!L.powered) { Sound.pickup('deny'); UI.toast(noPower(L)); return; } Sound.door(G.def.kind !== 'rooms'); toWatch(2); Net.out(); return; }   // (the host's own act can start the next scene at once)
     }
     if (it.type === 'fuse') {
       it.taken = true; it.mesh.visible = false; P.fuses++; Sound.pickup('fuse'); noise(P.x, P.z, 2);
@@ -170,9 +177,35 @@ const Game = (() => {
       if (L.fusesIn >= L.fusesNeeded) powerOn(it);
       else UI.toast(`${L.fusesNeeded - L.fusesIn} more to go.`);
     } else if (it.type === 'exit') {
-      if (!L.powered) { Sound.pickup('deny'); UI.toast(`No power. The fuse box has ${L.fusesIn} of ${L.fusesNeeded} fuses.`); return; }
+      if (!L.powered) { Sound.pickup('deny'); UI.toast(noPower(L)); return; }
       leave();
     }
+  }
+  // ---- valves (Floor −2): hold use on one and it turns; every push groans, and the Tenants hear it (much less while
+  // steam is roaring nearby). Open, it clanks, water bangs through the pipes and the gauge by the lift climbs. ----
+  const VALVE_TURNS = 1.25;   // the wheel's turns from shut to open
+  function turnValve(dt) {
+    const v = P.turning; if (!v) return;
+    if (v.open || P.target !== v || !Input.using) { P.turning = null; return; }
+    v.turn = Math.min(1, v.turn + dt / VALVE_TURN);
+    P.pushT -= dt;
+    if (P.pushT <= 0) { P.pushT = 0.85; Sound.valvePush(v.ix, VALVE_Y, v.iz); noise(v.x, v.z, steamNear(v.x, v.z) ? 2 : 7); }
+    if (v.turn >= 1) openValve(v);
+  }
+  function openValve(v) {
+    P.turning = null; v.open = true; v.turn = 1;
+    Sound.valveOpen(v.ix, VALVE_Y, v.iz); noise(v.x, v.z, steamNear(v.x, v.z) ? 4 : 10);
+    if (Net.on) { Net.turn(v); return; }   // the host counts it; Net.sync moves the gauge on every screen
+    valvesCounted();
+  }
+  // the gauge: count the open valves; all of them gives the lift its pressure. who: the friend who opened the last one
+  function valvesCounted(who, count) {   // (count: how many the host says are open, together)
+    const L = G.L, n = count != null ? count : L.items.filter(i => i.type === 'valve' && i.open).length, g = L.items.find(i => i.type === 'gauge');
+    if (n <= L.valvesOpen) return;
+    L.valvesOpen = n;
+    if (g) Sound.gaugeTick(g.x, 1.42, g.z);
+    if (n >= L.valvesNeeded) { if (g && !L.powered) powerOn(g); return; }
+    if (G.state === 'play') UI.toast(`${who ? who + ' opened a valve' : 'The valve is open'} (${n} of ${L.valvesNeeded}). Water bangs through the pipes.`);
   }
   // a chalk arrow on the floor just ahead, pointing the way you face (the last 16 stay)
   function chalk() {
@@ -209,12 +242,13 @@ const Game = (() => {
   }
   function powerOn(box) {
     const L = G.L; L.powered = true; G.surge = 1;
-    Sound.powerUp(box.x, 1.5, box.z); if (!Net.on || Net.isHost) noise(box.x, box.z, 999);
+    if (box.type === 'gauge') Sound.pressureUp(box.x, 1.42, box.z); else Sound.powerUp(box.x, 1.5, box.z);
+    if (!Net.on || Net.isHost) noise(box.x, box.z, 999);
     if (Gfx.dyn.fuseLamp) Gfx.dyn.fuseLamp.uniforms.uColor.value.set(0x40ff60);
     if (Gfx.dyn.liftBtn) Gfx.dyn.liftBtn.uniforms.uColor.value.set(0xffd080);
     // dead lamps come back for a moment
     for (const lp of L.lamps) if (lp.dead && Math.random() < 0.5) { lp.dead = false; lp.state = 'flicker'; }
-    UI.toast(L.def.kind === 'rooms' ? 'Something heavy clunks on. The exit has power. It heard that too. Go.' : 'The lift has power. It heard that too. Go.', 5);
+    UI.toast(L.def.kind === 'rooms' ? 'Something heavy clunks on. The exit has power. It heard that too. Go.' : box.type === 'gauge' ? 'The needle swings into the green. The lift has pressure. It heard that too. Go.' : 'The lift has power. It heard that too. Go.', 5);
   }
   function leave() {
     G.state = 'transition'; G.transT = 0; Sound.door(G.def.kind !== 'rooms'); UI.fade(true); UI.hud(false); UI.touch(false);
@@ -299,7 +333,8 @@ const Game = (() => {
     Gfx.U.uTime.value = G.time;
     if (Net.room) Net.tick(dt);
     // the loose fuses' fizz, while you're on the floor (or watching it)
-    Sound.fizz(G.L && !G.L.isSet && (G.state === 'play' || G.state === 'note' || G.state === 'watch') ? G.L.items.filter(it => it.type === 'fuse' && !it.taken) : []);
+    // (and the shut valves' hiss)
+    Sound.fizz(G.L && !G.L.isSet && (G.state === 'play' || G.state === 'note' || G.state === 'watch') ? G.L.items.filter(it => (it.type === 'fuse' && !it.taken) || (it.type === 'valve' && !it.open)) : []);
     if (G.L && (G.state !== 'ending' || G.L.isSet)) Gfx.updateParticles(dt, G.L);
     if (G.state === 'title') { titleTick(dt); return; }
     if (G.state === 'scene') { for (const t of Input.take()) if (t === 'pause') skipScene(); Scenes.tick(dt); if (G.L && G.state === 'scene') updateLamps(dt); return; }
@@ -327,6 +362,7 @@ const Game = (() => {
     if (G.menu) Input.clear();
     if (G.demo && G.demo.update) G.demo.update(dt);
     Player.update(dt, api);
+    turnValve(dt);
     // running into a car sets its alarm off: everything down here hears it
     if (P.sprinting && L.cars.length) for (const c of L.cars) {
       if (c.alarmed || !c.box) continue;
@@ -462,6 +498,10 @@ const Game = (() => {
       c.led.visible = Math.sin(G.time * 3 + c.base) > 0;
     }
     for (const it of Gfx.dyn.fuses || []) if (it.glint) it.glint.uniforms.uPower.value = 0.25 + 3.5 * Math.pow(Math.max(0, Math.sin(G.time * 2.1 + it.x)), 24) + (it.spark > 0 && !SETTINGS.reduceFlash ? 5 : 0);
+    // the valves' wheels (a little stick-slip while one's being turned) and the gauge's needle (it trembles in the green)
+    for (const it of Gfx.dyn.valves || []) if (it.wheel) it.wheel.rotation.z = it.turn * VALVE_TURNS * TAU + (P.turning === it || it.friend > 0 ? Math.sin(G.time * 23) * 0.012 : 0);
+    const gg = Gfx.dyn.gauge;
+    if (gg && L.valvesNeeded) { const want = 2.3 - 4.6 * (L.valvesOpen / L.valvesNeeded) + (L.powered ? Math.sin(G.time * 37) * 0.02 : Math.sin(G.time * 1.3) * 0.015); gg.a += (want - gg.a) * Math.min(1, dt * 2.2); gg.needle.rotation.z = gg.a; }
     if (Gfx.dyn.sign) Gfx.dyn.sign.uniforms.uPower.value = L.powered ? (G.surge > 0.6 && !SETTINGS.reduceFlash ? (Math.random() < 0.5 ? 0.3 : 2.6) : 2.6) : 0.05;
     Sound.listener(hx, P.eye, hz, -Math.sin(P.yaw), -Math.cos(P.yaw));
     if (G.state === 'scene') P.light = L.lightAt(P.x, P.z);
@@ -470,8 +510,9 @@ const Game = (() => {
     Gfx.render({ uFear: G.state === 'title' ? 0.15 : G.state === 'scene' ? 0 : G.fear, uCalm: G.state === 'title' || G.state === 'scene' ? 1 : P.calm, uHurt: caughtK * 0.45, uCaught: caughtK, uGrain: G.demo ? 0.012 : G.def && G.def.kind !== 'rooms' ? 0.075 : 0.06, uWarp: rf ? 0.5 : 1, uWhite: 0, uFade: 0 });
     if (G.state === 'play' && !G.demo) {
       const L2 = G.L, need = L2.fusesNeeded, have = P.fuses + L2.fusesIn;
-      const objective = L2.powered ? `<span class="go">${L2.def.kind === 'rooms' ? 'THE EXIT HAS POWER' : 'THE LIFT HAS POWER'}</span>` : have >= need ? 'FIT THE FUSES' : `FUSES ${have}/${need}`;
-      UI.hud(true, { floor: G.def.label, objective, battery: P.battery, flash: P.flash, stamina: P.stamina, exhausted: P.exhausted, prompt: Player.findTarget(L2), crouch: P.crouch });
+      const objective = L2.powered ? `<span class="go">${L2.def.kind === 'rooms' ? 'THE EXIT HAS POWER' : L2.valvesNeeded ? 'THE LIFT HAS PRESSURE' : 'THE LIFT HAS POWER'}</span>` : L2.valvesNeeded ? `VALVES ${L2.valvesOpen}/${L2.valvesNeeded}` : have >= need ? 'FIT THE FUSES' : `FUSES ${have}/${need}`;
+      const prompt = Player.findTarget(L2), tv = P.turning || (P.target && P.target.type === 'valve' && P.target.turn > 0 ? P.target : null);
+      UI.hud(true, { floor: G.def.label, objective, battery: P.battery, flash: P.flash, stamina: P.stamina, exhausted: P.exhausted, prompt, crouch: P.crouch, turn: tv ? tv.turn : null });
     }
   }
 
@@ -504,7 +545,7 @@ const Game = (() => {
     floor(i, seed, retry) { if (Scenes.on) Scenes.finish(true); if (G.state === 'title' || G.state === 'dead') UI.show(null); enterFloor(i, seed, retry || G.state === 'dead'); UI.watch(null); },
     ending() { ending(); },
     toLobby() { if (Scenes.on) Scenes.finish(true); G.state = 'title'; Input.active = false; Input.unlock(); UI.crew(null); UI.watch(null); UI.fade(false); startTitle(); UI.room(Net.lobbyInfo()); },
-    powerOn, carAlarm, chalkMark, wiped,
+    powerOn, carAlarm, chalkMark, wiped, valvesCounted,
     caughtByHost(T) { if (G.state === 'play') caught(T); },
     spotted() { onSpotted(); },
     blackout(idx, dur) { applyBlackout(idx, dur); },
@@ -516,11 +557,28 @@ const Game = (() => {
   const fontsReady = document.fonts && document.fonts.load ? document.fonts.load('120px Marker').catch(() => {}) : Promise.resolve();
   Promise.all([Gfx.loadModels().catch(e => console.warn(e)), fontsReady]).finally(() => {
     booted = true; startTitle(); UI.menu(); draw(0);
-    // a friend's link: ?room=CODE opens the join screen with the code in
-    const rc = new URLSearchParams(location.search).get('room'); if (rc && typeof NetRoom !== 'undefined') UI.friends(rc.replace(/[^a-z0-9]/gi, '').toUpperCase());
+    cloudLoad(); if (typeof RGAccount !== 'undefined' && RGAccount.onChange) RGAccount.onChange(u => { if (u) cloudLoad(); });
+    // a Join button (the home screen's "Playing now", a friend's): straight into that room. An older link
+    // (?room=CODE) opens the join screen with the code in.
+    const jl = typeof NetRoom !== 'undefined' && NetRoom.joinLink ? NetRoom.joinLink() : null;
+    if (jl && (!jl.game || jl.game === Net.id) && Net.join(jl.code)) UI.room(Net.lobbyInfo());
+    else { const rc = new URLSearchParams(location.search).get('room'); if (rc && typeof NetRoom !== 'undefined') UI.friends(rc.replace(/[^a-z0-9]/gi, '').toUpperCase()); }
     requestAnimationFrame(frame);
     window.game = gameApi;
   });
+
+  // signed in: the save kept online, if it's newer than this browser's (and you're still on the title screen); with
+  // nothing online yet, this browser's goes up
+  function cloudLoad() {
+    if (!signedIn()) return Promise.resolve(null);
+    return Promise.resolve(RGAccount.ready()).then(u => (u ? RGAccount.saves.load('Wrong Floor') : undefined)).then(c => {
+      if (c === null && SAVE.started) { saveGame(); return 'sent'; }
+      if (!c || !c.data || typeof c.data !== 'object' || !(c.t > (SAVE.t || 0)) || G.state !== 'title' || Net.room) return 'kept';
+      Object.assign(SAVE, c.data, { t: c.t }); store.set('save', SAVE);
+      if (UI.current === 'menu') UI.menu();
+      return 'loaded';
+    }).catch(() => null);
+  }
 
   // ---- scripted scenes for the home screen's preview clips and cover (game.demo('rooms' | 'chase' | 'pipes')) ----
   // a straight run of open cells: [{x, z}...] from (x, z) along k, as long as it lasts
@@ -595,7 +653,7 @@ const Game = (() => {
   // ---- for tests and the console ----
   const gameApi = {
     G, P, FLOORS,
-    state: () => ({ state: G.state, floor: G.fi, x: P.x, z: P.z, yaw: P.yaw, fuses: P.fuses, fusesIn: G.L ? G.L.fusesIn : 0, powered: G.L ? G.L.powered : false, calm: P.calm, battery: P.battery, stamina: P.stamina,
+    state: () => ({ state: G.state, floor: G.fi, x: P.x, z: P.z, yaw: P.yaw, fuses: P.fuses, fusesIn: G.L ? G.L.fusesIn : 0, valvesOpen: G.L ? G.L.valvesOpen || 0 : 0, powered: G.L ? G.L.powered : false, calm: P.calm, battery: P.battery, stamina: P.stamina,
       tenants: G.tenants.map(T => ({ x: T.x, z: T.z, state: T.state, aware: T.aware })), deaths: SAVE.deaths, best: SAVE.best, escapes: SAVE.escapes, prompt: P.target ? P.target.type : null }),
     level: () => G.L,
     start: (floor = 0, seed = 42) => { Sound.init(); SAVE.runTime = 0; SAVE.deaths = 0; SAVE.runNotes = []; enterFloor(floor, seed); return window.game.state(); },
@@ -607,8 +665,8 @@ const Game = (() => {
     lookAt(x, z, y = 1.2) { const dx = x - P.x, dz = z - P.z; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(y - P.eye, Math.hypot(dx, dz)); tick(1 / 60); return this.state(); },
     // walk up to an item and use it, as a player would (stand in front of it, look at it, press use)
     use(type, opts = {}) {
-      const L = G.L, it = L.items.find(i => i.type === type && !i.taken && (opts.filter ? opts.filter(i) : true)); if (!it) return null;
-      const f = it.face !== undefined && (it.type === 'exit' || it.type === 'fusebox' || it.type === 'cooler') ? FACE[it.face] : null;
+      const L = G.L, it = L.items.find(i => i.type === type && !i.taken && !i.open && (opts.filter ? opts.filter(i) : true)); if (!it) return null;
+      const f = it.face !== undefined && (it.type === 'exit' || it.type === 'fusebox' || it.type === 'cooler' || it.type === 'valve' || it.type === 'gauge') ? FACE[it.face] : null;
       let px = it.ix, pz = it.iz;
       if (f) { px = it.x + f[0] * 0.9; pz = it.z + f[1] * 0.9; } else { const a = Math.random() * TAU; for (let k = 0; k < 12; k++) { const aa = a + k * 0.52, qx = it.x + Math.cos(aa) * 0.75, qz = it.z + Math.sin(aa) * 0.75; if (!L.solidAt(qx, qz, PLAYER_R) && L.los(qx, qz, it.x, it.z)) { px = qx; pz = qz; break; } } }
       P.x = px; P.z = pz; P.crouch = false; P.crouchT = 0; P.eye = 1.62;
@@ -619,6 +677,8 @@ const Game = (() => {
       return was;
     },
     press(code, down = true) { Input.keys[code] = down; },
+    cloudLoad,
+    alarm(i) { const c = G.L.cars[i]; if (c) carAlarm(c); return !!c; },   // set a car's alarm off (by its place in L.cars)
     tap(name) { Input.taps.push(name); tick(1 / 60); return this.state(); },
     tenant(i = 0, x, z, state) { const T = G.tenants[i]; if (x !== undefined) { T.x = x; T.z = z; } if (state) { T.state = state; if (state === 'chase') { T.goal = { x: P.x, z: P.z }; T.lastSeen = { x: P.x, z: P.z }; T.seenAgo = 0; T.aware = 1.2; T.chaseT = 0; } } return { x: T.x, z: T.z, state: T.state, aware: T.aware }; },
     god(on = true) { G.god = on; },
