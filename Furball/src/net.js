@@ -61,7 +61,7 @@ const Net = window.Net = {
     const B = Game.battle, W = Game.world, r = this.room; if (!this.live || !r || !W || !B.slots) return; const hz = this.RATE[this.type()] || 8; this.sendT -= dt; this.aiT -= dt; this.claimT -= dt;
     if (this.claimT <= 0 && this.claims.size) { this.claimT = 0.1; const L = ['h']; for (const [k, q] of this.claims) L.push(...k.split(':').map(Number), Math.round(q.d * 10), ...this.where(q.s)); this.claims.clear(); r.emit(L); }
     if (this.claimT <= 0.05 && this.marks.length) { r.emit(['d', ...this.marks.splice(0, 60)]); }
-    const own = this.sendT <= 0, ai = this.aiT <= 0 && r.isHost(); if (!own && !ai) return; const L = ['s', Math.round(this.ms())]; for (const p of W.planes) { if (p.remote || (p === Game.me ? !own : !ai) || p.slot === undefined) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; this.pack(p, L); }
+    const own = this.sendT <= 0, ai = this.aiT <= 0 && r.isHost(); if (!own && !ai) return; const L = ['s', Math.round(this.ms())]; for (const p of W.units) { if (p.remote || (p === Game.me ? !own : !ai) || p.slot === undefined) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; this.pack(p, L); }
     if (own) this.sendT = 1 / hz; if (ai) this.aiT = 1.5 / hz; if (L.length > 2) r.emit(L);
   },
   // a place on a jet in four whole numbers (its own axes, centimetres; which part and how far along), and back again
@@ -150,7 +150,7 @@ class NetBattle extends Battle {
     this.ax = this.r() * TAU; w.net = true; w.auth = p => !p.remote; w.maxOnHuman = L.onYou + 1; w.maxMslHuman = L.msl + 1; w.missGap = L.missGap; w.humanPull = 0.2; this.slots = []; this.score = S.sc.slice(); Net.host1 = Net.host; const n = [0, 0];
     S.crew.forEach((c, i) => { const p = this.seat(c, i), k = n[c.t]++; if (!p.remote) this.place(p, k, S.sc[0] + S.sc[1] === 0 && Net.ms() < 15000); }); this.lead(); return w;
   }
-  seat(c, i) { const p = this.w.add(new Plane(c.j, c.t, c.n)); p.slot = i; this.slots[i] = p; this.give(p, c); return p; }
+  seat(c, i) { const p = this.w.add(new Unit(c.j, c.t, c.n)); p.slot = i; this.slots[i] = p; this.give(p, c); return p; }
   // who flies this one from now on
   give(p, c) {
     const L = this.L, mine = c.id ? c.id === Net.me : Net.host; p.pid = c.id; p.human = !!c.id; p.name = c.n; p.paint = c.p; p.no = c.id === Net.me ? 7 : 10 + p.slot * 3; p.tough = c.id ? 1.2 : 1; p.hits_ = c.id ? 1 : L.dmg; p.assist = 0;
@@ -164,11 +164,11 @@ class NetBattle extends Battle {
     if (s.phase === 'play' && !s.crew.some(c => c.id === Net.me) && performance.now() - Net.seatT > 3000) { Net.seatT = performance.now(); Net.join(); }
     this.S = s; this.score = s.sc.slice(); let again = false; s.crew.forEach((c, i) => {
       let p = this.slots[i]; if (!p) { p = this.seat(c, i); Game.addView(p); again = true; return; } const mine = c.id ? c.id === Net.me : Net.host, was = p.pid; if (was !== c.id || mine === !!p.remote) { this.give(p, c); again = true; if (!mine && was !== c.id && p.alive) { p.gone = true; } if (mine && !p.alive && !this.queue.some(q => q.p === p)) this.queue.push({ p, t: 3 }); if (mine && p.alive && p.gone) this.place(p, 0, false); }
-      if (p.jet.id !== c.j || p.paint !== c.p || was !== c.id) { p.want = c; if (p.remote || !p.alive) this.dress(p); }
+      if (p.spec.id !== c.j || p.paint !== c.p || was !== c.id) { p.want = c; if (p.remote || !p.alive) this.dress(p); }
     }); if (again) this.lead(); if (s.phase === 'over' && !this.over) this.end(s.w);
   }
   // a different jet or coat of paint: put on while nobody is in it
-  dress(p) { const c = p.want; if (!c) return; p.want = null; p.name = c.n; p.paint = c.p; if (p.jet.id !== c.j) { p.jet = JETS[c.j]; const h = p.hp / p.hpMax; p.reset(); p.hp = p.hpMax * (p.remote ? h : 1); } const v = Game.views.get(p); if (v) { v.fx.dispose(); v.dispose(); Game.views.delete(p); p.view = null; } Game.addView(p); }
+  dress(p) { const c = p.want; if (!c) return; p.want = null; p.name = c.n; p.paint = c.p; if (p.spec.id !== c.j) { p.spec = JETS[c.j]; const h = p.hp / p.hpMax; p.reset(); p.hp = p.hpMax * (p.remote ? h : 1); } const v = Game.views.get(p); if (v) { v.fx.dispose(); v.dispose(); Game.views.delete(p); p.view = null; } Game.addView(p); }
   step(dt) {
     this.t += dt; if (this.over) { this.overT += dt; return; } this.left = Math.max(0, this.T.min * 60 - Net.ms() / 1000); if (this.left <= 0 && Net.host && !this.called) { this.called = true; Net.room.act({ time: 1 }); }
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i], p = q.p; q.t -= dt; if (q.t > 0) continue; this.queue.splice(i, 1); if (p.remote) continue; if (p.wreck) { this.w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } if (p.want) this.dress(p); this.place(p, 0, false); this.w.emit('back', { p }); Net.room.emit(['b', p.slot]); }

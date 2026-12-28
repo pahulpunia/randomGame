@@ -8,16 +8,8 @@
    roll   roll rate (deg/s).   aMax / aHard  how far (deg) the nose can point away from where it is going, normally / limiter off.
    snap   how quickly it answers the stick (seconds, less is quicker).
    heat   how bright it is to a heat-seeker (1 = normal).   seek  how far off the nose (deg) its missiles can lock.
-   hp, len, span (m), msl (missiles carried), flr (flare bursts), gun (see GUNS). */
+   hp, len, span (m), msl (missiles carried), flr (flare bursts), gun (see GUNS in arms.js). */
 'use strict';
-const GUNS = {
-  // v: speed out of the barrel, drag: how fast the air slows a shell down (share of its speed per metre), reach: as far as it is worth firing
-  vulcan: { n: '20 mm cannon', rof: 58, v: 1050, dmg: 7.6, spread: 0.0036, ammo: 520, life: 1.7, drag: 0.00062, reach: 1000 },
-  revolver: { n: '27 mm cannon', rof: 32, v: 1080, dmg: 13.2, spread: 0.003, ammo: 300, life: 1.75, drag: 0.00056, reach: 1050 },
-  twin: { n: 'twin 30 mm cannon', rof: 30, v: 940, dmg: 15.8, spread: 0.0046, ammo: 280, life: 1.8, drag: 0.0005, reach: 950 },
-  coil: { n: 'coilgun', rof: 24, v: 1900, dmg: 14.5, spread: 0.0018, ammo: 260, life: 1.1, coil: true, drag: 0.0005, reach: 1300 },
-  sting: { n: 'light cannon', rof: 40, v: 1050, dmg: 5.5, spread: 0.0055, ammo: 400, life: 1.5, drag: 0.0007, reach: 850 }
-};
 const JETS = {
   // ---- modern ----
   ocelot: { n: 'Ocelot', role: 'Light fighter', side: 'cats', gen: 'Modern', blurb: 'Small, single engine, turns inside almost anything. The one to learn on.',
@@ -41,7 +33,7 @@ const JETS = {
     vc: 158, gMax: 12, gHard: 13, ab: 13, mil: 9.5, vmax: 400, bleed: 23, roll: 360, aMax: 26, aHard: 40, snap: 0.09, heat: 0.55, seek: 14, hp: 42, len: 8.6, span: 7.2, msl: 2, flr: 2, gun: 'sting' }
 };
 for (const k in JETS) {
-  const j = JETS[k]; j.id = k; j.aMaxR = j.aMax * DEG; j.aHardR = j.aHard * DEG; j.rollR = j.roll * DEG;
+  const j = JETS[k]; j.id = k; j.kind = 'jet'; j.aMaxR = j.aMax * DEG; j.aHardR = j.aHard * DEG; j.rollR = j.roll * DEG;
   // what its drag has to be for thrust and drag to balance at vmax
   j.cd0 = j.ab * thrustAt(0, j.vmax) / (j.vmax * j.vmax * waveDrag(j.vmax / SOUND));
 }

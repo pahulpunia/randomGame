@@ -17,7 +17,7 @@ const Cam = {
     const c = p.ctl, t = p.tgt && p.tgt.alive ? p.tgt : null; c.gun = !!I.gun; c.hard = !!I.hard; c.glim = 99; c.brk = 0;
     if (I.brake) { c.thr = 0.08; c.ab = false; c.brk = 1; } else if (I.boost) { c.thr = 1; c.ab = true; } else { c.thr = 0.86; c.ab = false; }
     // looking at the target: the jet keeps turning after it by itself
-    if (this.lookK > 0.5 && t && !I.free) { leadDir(p, t, GUNS[p.jet.gun].v * 1.6, _p5); this.aim.lerp(_p5, 1 - Math.exp(-6 * dt)).normalize(); }
+    if (this.lookK > 0.5 && t && !I.free) { leadDir(p, t, GUNS[p.spec.gun], _p5, 1.6); this.aim.lerp(_p5, 1 - Math.exp(-6 * dt)).normalize(); }
     _p2.copy(this.old).cross(this.aim).multiplyScalar(1 / dt); const l = _p2.length(); if (l > 0.42) _p2.multiplyScalar(0.42 / l); this.rate.lerp(_p2, 1 - Math.exp(-1.5 * dt)); this.old.copy(this.aim); // how the aim keeps moving, without its twitches
     p.pulling = false; const dir = _p4.copy(this.aim); if (settings.autoPull) { if (p.pos.y > W.ceil - 300 && dir.y > 0) dir.y *= 0.2; if (pullUp(p, W, dir, 34)) { steer(p, dir.normalize()); return; } }
     steerHand(p, dir, this.rate); if (I.roll) { c.roll = I.roll; if (p.off < 0.35) c.wx = Math.max(c.wx, 0.02); } if (I.yaw) c.rud = I.yaw;
@@ -32,7 +32,7 @@ const Cam = {
 
   /* Where the camera is. pos, q: the jet's place and attitude as drawn this frame. */
   place(p, pos, q, dt, t) {
-    const J = p.jet, k = 1 - Math.exp(-(Input.loose ? 1.7 : Input.kind === 'mouse' ? 9 : 8) * dt), cock = this.view === 2 && !J.drone; if (this.snap) { this.f.copy(this.aim); this.snap = false; } this.f.lerp(this.aim, k).normalize();
+    const J = p.spec, k = 1 - Math.exp(-(Input.loose ? 1.7 : Input.kind === 'mouse' ? 9 : 8) * dt), cock = this.view === 2 && !J.drone; if (this.snap) { this.f.copy(this.aim); this.snap = false; } this.f.lerp(this.aim, k).normalize();
     // the horizon comes back level by itself, slowly near straight up and down so that nothing ever spins round
     const r = this.right(_p1); this.up.copy(r).cross(this.f).normalize(); const w = ss(0.985, 0.7, Math.abs(this.f.y)); if (w > 0) { _p2.set(0, 1, 0).addScaledVector(this.f, -this.f.y).normalize(); const a = Math.atan2(_p2.dot(r), _p2.dot(this.up)); this.up.applyQuaternion(_dq.setFromAxisAngle(this.f, a * (1 - Math.exp(-3.2 * w * dt)))); }
     _p3.set(0, 0, -1).applyQuaternion(q); _p4.set(0, 1, 0).applyQuaternion(q);
@@ -56,4 +56,4 @@ const Cam = {
   mourn(at, killer, dt) { this.dead += dt; const a = this.orbit + this.dead * 0.35, d = 46 + this.dead * 9; _p1.set(Math.sin(a) * d, 13 + this.dead * 3, Math.cos(a) * d).add(at); const g = groundAt(_p1.x, _p1.z) + 6; if (_p1.y < g) _p1.y = g; camera.position.lerp(_p1, 1 - Math.exp(-3 * dt)); _p2.copy(at); if (killer && this.dead > 1.3) _p2.lerp(killer, ss(1.3, 2.2, this.dead) * 0.9); this.look.lerp(_p2.sub(camera.position).normalize(), 1 - Math.exp(-4 * dt)).normalize(); _m4.lookAt(_a.set(0, 0, 0), this.look, YUP); camera.quaternion.setFromRotationMatrix(_m4); this.fov = damp(this.fov, 50, 2, dt); camera.near = 1.2; camera.fov = this.fov; camera.updateProjectionMatrix(); UC.uNF.value.set(1.2, camera.far); }
 };
 // what to aim at next: the foe nearest the middle of the view that isn't the current one
-function nextTarget(p, W, dir, skip) { let best = null, top = 1e9; for (const q of W.planes) { if (!q.alive || q.gone || q.team === p.team || q === skip) continue; _p1.copy(q.pos).sub(p.pos); const d = _p1.length(), a = Math.acos(clamp(_p1.dot(dir) / d, -1, 1)), s = a * 2.2 + d / 3500 + (q.tgt === p ? -0.25 : 0); if (s < top) { top = s; best = q; } } return best || (skip && skip.alive ? skip : null); }
+function nextTarget(p, W, dir, skip) { let best = null, top = 1e9; for (const q of W.units) { if (!q.alive || q.gone || q.team === p.team || q === skip) continue; _p1.copy(q.pos).sub(p.pos); const d = _p1.length(), a = Math.acos(clamp(_p1.dot(dir) / d, -1, 1)), s = a * 2.2 + d / 3500 + (q.tgt === p ? -0.25 : 0); if (s < top) { top = s; best = q; } } return best || (skip && skip.alive ? skip : null); }
