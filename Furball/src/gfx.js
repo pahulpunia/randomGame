@@ -38,7 +38,8 @@ const fsMat = (frag, uniforms, o = {}) => new THREE.ShaderMaterial(Object.assign
 function fsDraw(mat, target) { fsQuad.m.material = mat; renderer.setRenderTarget(target || null); renderer.render(fsQuad.s, fsQuad.c); }
 
 const Gfx = {
-  q: null, name: '', scale: 1, w: 0, h: 0, exposure: 1, eyes: { black: 0, red: 0, hurt: 0, flash: 0, blur: 0, warp: 0 },
+  q: null, name: '', scale: 1, w: 0, h: 0, exposure: 1, screen: null, // screen: draw into this target instead of the page (tests)
+  eyes: { black: 0, red: 0, hurt: 0, flash: 0, blur: 0, warp: 0 },
   async start() {
     const asked = (/[?&](webgl|webgpu)\b/.exec(location.search) || [])[1], no = store.get('nogpu', null); this.pick = settings.engine; this.asked = asked; this.soft = asked === 'webgpu'; this.why = no && (no.crash ? Date.now() - no.t < 2.6e9 : no.at === document.lastModified || Math.abs(Date.now() - no.t) < 6e5) ? String(no.why) : ''; const pick = asked || (this.why ? 'webgl' : settings.engine); if (pick !== 'webgl') renderer = await GPU3.create({ canvas, software: this.soft });
     if (!renderer) { try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { document.body.classList.add('nogl'); if (no && Math.abs(Date.now() - no.t) < 18e4) this.wait(); throw e; } renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; }
@@ -98,7 +99,7 @@ const Gfx = {
     for (let i = this.glow.length - 1; i > 0; i--) { UB.tSrc.value = this.glow[i].texture; UB.uPx.value.set(1 / this.glow[i].width, 1 / this.glow[i].height); fsDraw(this.mUp, this.glow[i - 1]); }
     const e = this.eyes; UF.tHaze.value = this.haze.texture; UF.uHaze.value = Haze.on ? 1 : 0; UF.tScene.value = this.hdr.texture; UF.tGlow.value = this.glow[0].texture; UF.uExpo.value = this.exposure; UF.uEyes.value.set(e.black, e.red, e.hurt, e.flash); UF.uSpeed.value = e.blur; UF.uSeed.value = (UF.uSeed.value + 0.618) % 1;
     // shafts of sunlight: what the clouds and the hills leave of the sun, smeared away from it (only while it is near the view)
-    camera.getWorldDirection(_g1); const front = _g1.dot(this.sun); _g1.copy(this.sun).multiplyScalar(1e5).add(camera.position).project(camera); const x = _g1.x * 0.5 + 0.5, y = _g1.y * 0.5 + 0.5, out = Math.max(Math.abs(_g1.x), Math.abs(_g1.y)), k = Q.shafts && front > 0.05 ? ss(2.1, 1.1, out) : 0; UF.uShaft.value = k; if (k > 0) { UR.uSun.value.set(x, y); UR.uAsp.value = this.w / this.h; UR.tScene.value = this.main.depthTexture; UR.tCloud.value = Clouds.out.textures[0]; fsDraw(this.mShaft, this.shaft); } UF.tShaft.value = this.shaft.texture; UF.uSunCol.value.copy(U.uSunE.value); fsDraw(this.mFinal, null);
+    camera.getWorldDirection(_g1); const front = _g1.dot(this.sun); _g1.copy(this.sun).multiplyScalar(1e5).add(camera.position).project(camera); const x = _g1.x * 0.5 + 0.5, y = _g1.y * 0.5 + 0.5, out = Math.max(Math.abs(_g1.x), Math.abs(_g1.y)), k = Q.shafts && front > 0.05 ? ss(2.1, 1.1, out) : 0; UF.uShaft.value = k; if (k > 0) { UR.uSun.value.set(x, y); UR.uAsp.value = this.w / this.h; UR.tScene.value = this.main.depthTexture; UR.tCloud.value = Clouds.out.textures[0]; fsDraw(this.mShaft, this.shaft); } UF.tShaft.value = this.shaft.texture; UF.uSunCol.value.copy(U.uSunE.value); fsDraw(this.mFinal, this.screen);
   }
 };
 const _g1 = v3();
