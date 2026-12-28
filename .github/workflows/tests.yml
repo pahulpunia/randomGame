@@ -1,0 +1,40 @@
+# Runs every test in the repo after each push to main. GitHub emails the owner when one fails; the Actions tab
+# shows which (each test is its own job, named after it).
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths-ignore: [games.json, libs/tools/claims.json, '**/*.md']
+  workflow_dispatch:
+concurrency:
+  group: tests
+  cancel-in-progress: true
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.list.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list   # the home screen's, every lib's, and every game's own test
+        run: echo "tests=$(ls assets/test.mjs libs/*/test.mjs libs/netroom/test/run.mjs libs/netroom/test/firebase.mjs */test.mjs 2>/dev/null | sort -u | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+  test:
+    needs: find
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ${{ fromJson(needs.find.outputs.tests) }}
+    name: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tools the tests use
+        run: |
+          npm install -g playwright@1 > /dev/null
+          (cd libs/netroom/test && npm install --no-audit --no-fund > /dev/null)
+          (cd libs/account/test && npm install --no-audit --no-fund > /dev/null)
+      - name: Run
+        run: node "${{ matrix.test }}"

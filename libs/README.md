@@ -45,6 +45,8 @@ Older games keep their own build scripts (Chore Chaos `build.js`, Grinwell's `bu
 
 `node libs/tools/test.mjs` tests both tools (it makes and removes throwaway `_tools-test-*` games).
 
+**`claim.mjs`**: tell the other chats what you're working on: `node libs/tools/claim.mjs "Wrong Floor" "redoing the lighting"`, then `--done "Wrong Floor"`. Just a heads-up (nothing is blocked); claims show at the top of status.mjs and run out after 4 h (`--hours`). Every push to main also runs every test on GitHub (`.github/workflows/tests.yml`); a failure emails the owner.
+
 **`status.mjs`**: the whole repo at a glance: every game folder's last commit, how it's built and whether its
 `index.html` is older than its `src/`, its test, and any one-time note (`CLAUDE.md`) waiting in it.
 `node libs/tools/status.mjs` or `node libs/tools/status.mjs "Puzzle Hub"` (adds its last 5 commits).

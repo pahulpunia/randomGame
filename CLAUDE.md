@@ -18,6 +18,7 @@ Each game's README explains its files. Never edit a built `index.html` by hand.
 
 - Work only in the folder of the game you were asked about, plus `libs/`. Other sessions work on the other games at the same time.
 - Changing `libs/` affects every game: keep it backward compatible and say so in your commit.
+- Starting something big? `node libs/tools/claim.mjs "Folder" "what"` tells the other chats (a heads-up, shown by status.mjs; `--done "Folder"` when finished). Every push runs all the tests on GitHub (`.github/workflows/tests.yml`).
 - Push straight to `main` with `libs/tools/push.sh` (handles "remote has new commits" and shallow clones; `CLAUDE_MODEL` / `CLAUDE_SESSION` set the commit trailers).
 - Games are single pages served from GitHub Pages, desktop first (the owner plays on a PC), and must work on phones.
 - Only original characters, names and art; no copies of other games' branding or puzzles.

@@ -20,6 +20,9 @@ if (only && !folders.length) { console.error(`no game folder "${only}"`); proces
 const newest = dir => { let t = 0; const walk = d => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); const s = fs.statSync(p); if (s.isDirectory()) { if (f !== 'node_modules') walk(p); } else t = Math.max(t, s.mtimeMs); } }; if (fs.existsSync(dir)) walk(dir); return t; };
 const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
+// claims (libs/tools/claim.mjs): other chats saying what they're working on
+{ const { activeClaims, describe } = await import('./claim.mjs'); const c = activeClaims().filter(x => !only || x.path === only || x.path.startsWith(only + '/'));
+  if (c.length) console.log('Being worked on (claim.mjs, just a heads-up):\n' + c.map(x => '  ' + describe(x)).join('\n') + '\n'); }
 const dirty = git('status', '--porcelain');
 for (const f of folders) {
   const dir = path.join(ROOT, f), has = n => fs.existsSync(path.join(dir, n));
