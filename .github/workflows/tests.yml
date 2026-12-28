@@ -36,5 +36,17 @@ jobs:
           npm install -g playwright@1 > /dev/null
           (cd libs/netroom/test && npm install --no-audit --no-fund > /dev/null)
           (cd libs/account/test && npm install --no-audit --no-fund > /dev/null)
+      - name: Video tools (ffmpeg)
+        if: startsWith(matrix.test, 'libs/game2d') || startsWith(matrix.test, 'libs/tools')
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Build it fresh (a fresh checkout's file dates say nothing about what's up to date)
+        run: |
+          d="$(dirname "${{ matrix.test }}")"
+          if [ -f "$d/build.py" ]; then python3 "$d/build.py"
+          elif [ -f "$d/build.js" ]; then node "$d/build.js"
+          elif [ -d "$d/src" ] && [ -f "$d/game.json" ]; then node libs/tools/build.mjs "$d"
+          fi
+      - name: The page in the repo matches its source
+        run: git diff --stat --exit-code -- "$(dirname "${{ matrix.test }}")/index.html"
       - name: Run
         run: node "${{ matrix.test }}"
