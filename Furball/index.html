@@ -547,7 +547,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0099,0.8551,0.9503,0.9571,0.9575,0.9581,0.9614,0.964,0.9646,0.9655,0.9672,0.969,0.9707,0.972,0.9755,0.9791,0.9815,0.9825,0.9836,0.9864,0.9865,0.9884,0.9891,0.9901,0.9906,0.9917,0.9944,0.9946,0.9975,1],N=8728859,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0099,0.8551,0.9503,0.9571,0.9575,0.9581,0.9614,0.964,0.9646,0.9655,0.9672,0.969,0.9707,0.972,0.9755,0.9791,0.9815,0.9825,0.9836,0.9864,0.9865,0.9884,0.9891,0.9901,0.9906,0.9917,0.9944,0.9946,0.9975,1],N=8728878,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -7963,7 +7963,7 @@ const Cloud = {
   touch(k) { if (!this.KEYS.includes(k) || !this.who()) return; clearTimeout(this.wait); this.wait = setTimeout(() => { const d = {}; for (const k of this.KEYS) { const v = store.get(k); if (v !== undefined) d[k] = v; } RGAccount.saves.save('Furball', d).catch(() => {}); }, 2500); },
   // progress only ever adds up: an ace beaten anywhere stays beaten
   async load() {
-    if (!this.who()) return false; let s = null; try { await RGAccount.ready(); s = await RGAccount.saves.load('Furball'); } catch (e) { return false; } if (!s || !s.data) { this.touch('last'); return false; } const d = s.data, most = (k) => { const a = store.get(k, {}), b = d[k] || {}, o = { ...b }; for (const q in a) o[q] = Math.max(a[q] || 0, b[q] || 0); store.put(k, o); }; most('aces'); most('stats'); if (Array.isArray(d.taught)) { for (const t of d.taught) Hints.done.add(t); store.put('taught', [...Hints.done]); } if (d.last && !store.get('last')) { store.put('last', d.last); Object.assign(UI.set, d.last); } if (UI.page === 'title' || UI.page === 'duel') UI.show(UI.page, true); return true;
+    if (!this.who()) return false; let s = null; try { await RGAccount.ready(); s = await RGAccount.saves.load('Furball'); } catch (e) { return false; } if (!s || !s.data) { this.touch('last'); return false; } const d = s.data, most = (k) => { const a = store.get(k, {}), b = d[k] || {}, o = { ...b }; for (const q in a) o[q] = Math.max(a[q] || 0, b[q] || 0); store.put(k, o); }; most('aces'); most('stats'); if (Array.isArray(d.taught)) { for (const t of d.taught) Hints.done.add(t); store.put('taught', [...Hints.done]); } if (d.last && !store.get('last')) { store.put('last', d.last); Object.assign(UI.set, d.last); } if (UI.BASE[UI.page] && UI.page !== 'room') UI.show(UI.page, true); return true;
   }
 };
 </script>
@@ -7994,7 +7994,7 @@ const UI = {
   keep(f) { const all = () => [...this.box.querySelectorAll('.scroll, .lineup')], was = all().map(e => [e.scrollTop, e.scrollLeft]), y = this.box.scrollTop, i = [...this.box.querySelectorAll('button')].indexOf(document.activeElement); f(); all().forEach((e, j) => { if (was[j]) [e.scrollTop, e.scrollLeft] = was[j]; }); this.box.scrollTop = y; const b = i >= 0 && this.box.querySelectorAll('button')[i]; if (b) b.focus({ preventScroll: true }); },
   BASE: { title: 1, team: 1, duel: 1, friends: 1, room: 1 },
   show(page, quiet) {
-    if (page === 'title') page = this.last && this.last !== 'room' ? this.last : 'team'; if (this.BASE[page]) this.last = page; this.page = page; const on = !!page; document.body.classList.toggle('menu', on); document.body.classList.toggle('fight', !on); this.el.className = (on ? 'show ' : '') + (this.BASE[page] ? 'base ' : '') + 'p-' + (page || 'none'); document.getElementById('dead').className = ''; if (!on) { this.box.innerHTML = ''; return; } this.box.innerHTML = this.pages[page].call(this); if (!quiet) this.box.scrollTop = 0; if (page === 'room') this.room(); this.art(); this.measure();
+    if (page === 'title') page = this.last === 'room' ? (Net.room ? 'room' : 'friends') : this.last || 'team'; if (this.BASE[page]) this.last = page; this.page = page; const on = !!page; document.body.classList.toggle('menu', on); document.body.classList.toggle('fight', !on); this.el.className = (on ? 'show ' : '') + (this.BASE[page] ? 'base ' : '') + 'p-' + (page || 'none'); document.getElementById('dead').className = ''; if (!on) { this.box.innerHTML = ''; return; } this.box.innerHTML = this.pages[page].call(this); if (!quiet) this.box.scrollTop = 0; if (page === 'room') this.room(); this.art(); this.measure();
   },
   // the part of the screen the menu leaves free, so that the jet can sit in the middle of it
   free: { x0: 0, x1: 1, y0: 0, y1: 1 },
