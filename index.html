@@ -748,6 +748,15 @@ label.row{cursor:pointer}
     const $routes = document.getElementById('routes'), $sum = document.getElementById('netSum'), $btn = document.getElementById('netTest');
     let lib = null, results = {}, testing = false;
     const load = () => lib ? Promise.resolve(lib) : loadScript('libs/netroom/netroom.js').then(() => (lib = window.NetRoom));
+    // what a failed link said (only some kinds can tell), in words: the Firebase route knows exactly what's missing
+    const WHY = [
+      [/ADMIN_ONLY_OPERATION|OPERATION_NOT_ALLOWED/, 'anonymous sign-in is off'],
+      [/API.?key|API_KEY/i, 'the API key was refused'],
+      [/Permission denied/i, 'the database rules say no'],
+      [/HTTP 404|URL of your Firebase|instance/i, 'no database at that address'],
+      [/Failed to fetch|NetworkError|Load failed|unreachable|stream was refused/i, 'can’t reach it']
+    ];
+    const reason = (link) => { const w = link && link.why; const hit = w && WHY.find(([re]) => re.test(w)); return hit ? hit[1] : 'couldn’t connect'; };
     function paint(){
       const cur = lib.preferred() || 'auto', list = lib.routes();
       const tested = list.every(r => results[r.name] && !results[r.name].wait);
@@ -756,9 +765,9 @@ label.row{cursor:pointer}
         const x = results[r.name];
         if (!x) return ['', ''];
         if (x.wait) return ['wait', 'testing…'];
-        return x.ok ? ['ok', ICON.check + x.ms + ' ms'] : ['bad', esc(x.why)];
+        return x.ok ? ['ok', ICON.check + x.ms + ' ms'] : ['bad', esc(x.why), x.raw];
       };
-      const row = (value, name, kind, [cls, html]) => `<label class="rt"><input type="radio" name="route" value="${esc(value)}"${cur === value ? ' checked' : ''}><span class="rt-dot" aria-hidden="true"></span><span class="rt-name">${esc(name)}</span><span class="rt-kind">${esc(kind)}</span><span class="rt-res ${cls}">${html}</span></label>`;
+      const row = (value, name, kind, [cls, html, raw]) => `<label class="rt"><input type="radio" name="route" value="${esc(value)}"${cur === value ? ' checked' : ''}><span class="rt-dot" aria-hidden="true"></span><span class="rt-name">${esc(name)}</span><span class="rt-kind">${esc(kind)}</span><span class="rt-res ${cls}"${raw ? ` title="${esc(raw)}"` : ''}>${html}</span></label>`;
       const auto = testing ? ['wait', 'testing…'] : !tested ? ['', ''] : firstOk ? ['ok', 'uses ' + esc(firstOk.name)] : ['bad', 'nothing works'];
       $routes.innerHTML = row('auto', 'Auto', 'the first one that works', auto) + list.map(r => row(r.name, r.name, KIND[r.type] || r.type, res(r))).join('');
     }
@@ -779,12 +788,13 @@ label.row{cursor:pointer}
         const t0 = performance.now(); let link = null, over = false;
         const finish = (ok, why) => {
           if (over) return; over = true; clearTimeout(timer);
+          const raw = (link && link.why) || '';
           try { link && link.close(); } catch (e) {}
-          results[r.name] = { ok, why, ms: Math.round(performance.now() - t0) };
+          results[r.name] = { ok, why, raw, ms: Math.round(performance.now() - t0) };
           paint(); done();
         };
         const timer = setTimeout(() => finish(false, 'no answer'), 10000);
-        const check = () => { if (!link) return; if (link.ready) finish(true); else if (link.failed) finish(false, 'couldn’t connect'); };   // the server closed it: down, busy, or blocked
+        const check = () => { if (!link) return; if (link.ready) finish(true); else if (link.failed) finish(false, reason(link)); };   // most just close: down, busy, or blocked
         try { link = lib.LINKS[r.type](r, { topic, hub: 'nrcheck-' + lib.randId(12), onMsg(){}, onChange: check }); check(); }
         catch (e) { finish(false, 'not supported'); }
       })));
@@ -810,7 +820,12 @@ label.row{cursor:pointer}
     }
     for (const o of $setDlg.querySelectorAll('[data-show]')) o.textContent = SHOW[o.dataset.show](RS.get(o.dataset.show));
     const pn = document.getElementById('pname'); pn.placeholder = RS.playerName() || 'Player';
-    document.getElementById('setWhere').textContent = Sync.active() ? 'Saved to your account' : 'Saved in this browser. Sign in to take them to your other devices.';
+    const st = Sync.state();
+    document.getElementById('setWhere').textContent =
+      st === 'ok' ? 'Saved to your account' :
+      st === 'wait' ? 'Getting your account’s settings…' :
+      st === 'error' ? (/Permission denied/i.test(Sync.said()) ? 'Saved in this browser: your account’s database said no (are its rules in?)' : 'Saved in this browser: couldn’t reach your account’s settings') :
+      'Saved in this browser. Sign in to take them to your other devices.';
   }
   function openSettings(){
     fillSettings();
@@ -852,14 +867,15 @@ label.row{cursor:pointer}
   // ---- Your settings on your account: users/<uid>/settings in the Realtime Database, through its REST API
   //      (no SDK). Signed in: pull and merge (the newer change of each setting wins), then send changes as they happen.
   const Sync = (() => {
-    let lib = null, uid = null, timer = null, pending = {};
+    let lib = null, uid = null, timer = null, pending = {}, state = 'off', said = '';   // state: off | wait | ok | error
+    const set = (st, why) => { state = st; said = why || ''; if ($setDlg.open) fillSettings(); };
     const db = () => { const c = window.RG_FIREBASE_CONFIG || {}; return c.databaseURL ? c.databaseURL.replace(/\/+$/, '') : ''; };
     async function req(method, body){
       const tok = await lib.token();
       if (!tok || !uid) throw new Error('signed out');
       const res = await fetch(`${db()}/users/${uid}/settings.json?auth=${encodeURIComponent(tok)}${method === 'GET' ? '' : '&print=silent'}`,
         { method, body: body ? JSON.stringify(body) : undefined, keepalive: method !== 'GET' });
-      if (!res.ok) throw new Error('database said ' + res.status);
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'HTTP ' + res.status); }
       return method === 'GET' ? res.json() : null;
     }
     function queue(pairs, now){ Object.assign(pending, pairs); clearTimeout(timer); timer = setTimeout(flush, now ? 0 : 1200); }
@@ -869,8 +885,8 @@ label.row{cursor:pointer}
       if (!uid || !keys.length) return;
       const body = {}, sent = pending; pending = {};
       for (const k of keys) { body['v/' + k] = sent[k][0]; body['t/' + k] = sent[k][1]; }
-      try { await req('PATCH', body); }
-      catch (e) { pending = Object.assign(sent, pending); console.warn('Settings sync:', e.message); }
+      try { await req('PATCH', body); set('ok'); }
+      catch (e) { pending = Object.assign(sent, pending); console.warn('Settings sync:', e.message); set('error', e.message); }
     }
     RS.on('*', (v, k, from) => { if (uid && from !== 'sync') queue({ [k]: [v, RS.stored().t[k] || Date.now()] }); });
     addEventListener('pagehide', flush);
@@ -878,11 +894,15 @@ label.row{cursor:pointer}
       start(l, u){
         lib = l;
         const was = uid; uid = u && db() ? u.uid : null;
-        if (!uid) { pending = {}; return; }
-        if (uid !== was) req('GET').then(remote => { const ours = RS.merge(remote); if (ours) queue(ours, true); if ($setDlg.open) fillSettings(); })
-          .catch(e => console.warn('Settings sync:', e.message));
+        if (!uid) { pending = {}; set('off'); return; }
+        if (uid !== was) {
+          set('wait');
+          req('GET').then(remote => { const ours = RS.merge(remote); if (ours) queue(ours, true); set('ok'); })
+            .catch(e => { console.warn('Settings sync:', e.message); set('error', e.message); });
+        }
       },
-      active: () => !!uid,
+      state: () => state,
+      said: () => said,
       async wipe(){   // deleting the account: take its saved settings away too
         if (!uid) return;
         pending = {}; clearTimeout(timer);

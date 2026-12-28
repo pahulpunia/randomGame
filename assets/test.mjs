@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import { launch, newPage, pageUrl, closeServer } from '../libs/tools/pw.mjs';
 import { startRelays } from '../libs/netroom/test/relays.mjs';
 import { startEmulator, useFirebase, TEST_CONFIG } from '../libs/account/test/emulator.mjs';
+import { startRtdb } from '../libs/netroom/test/rtdb.mjs';
+import http from 'node:http';
 
 const SHOTS = '/tmp/home-test';
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -14,18 +16,26 @@ let fails = 0;
 const check = (cond, what) => { console.log((cond ? '  ok    ' : '  FAIL  ') + what); if (!cond) fails++; };
 const shot = async (page, name) => { await page.waitForTimeout(350); await page.screenshot({ path: `${SHOTS}/${name}.png` }); };   // after the panel's opening animation
 // Firebase answers a wrong password with HTTP 400: expected here, not a page error
-const real = (errors) => errors.filter((e) => !/http 400: .*identitytoolkit/.test(e));
+const real = (errors) => errors.filter((e) => !/http 400: .*identitytoolkit|http 40[01]: http:\/\/127\.0\.0\.1:936[23]\//.test(e));   // and the two broken stand-ins
 
-const MQTT = 9161, NOSTR = 9261, DEAD = 9169, RTDB = 9361;
+const MQTT = 9161, NOSTR = 9261, DEAD = 9169, RTDB = 9361, LOCKED = 9362, NOANON = 9363;
 const relays = await startRelays({ mqtt: [MQTT], peer: 0, nostr: [NOSTR], rtdb: [RTDB] });
 const db = relays.rtdb(RTDB);
+const locked = await startRtdb(LOCKED, { locked: true });            // a database whose rules aren't in yet
+const noAnon = http.createServer((req, res) => {                      // a project with Anonymous sign-in off
+  res.writeHead(req.method === 'OPTIONS' ? 204 : 400, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' });
+  res.end(req.method === 'OPTIONS' ? '' : JSON.stringify({ error: { code: 400, message: 'ADMIN_ONLY_OPERATION' } }));
+});
+await new Promise((r) => noAnon.listen(NOANON, '127.0.0.1', r));
 const emu = await startEmulator();
 await emu.clear();
 const ROUTES = [
   { name: 'Local MQTT', type: 'mqtt', url: `ws://127.0.0.1:${MQTT}/mqtt` },
   { name: 'Local Firebase', type: 'rtdb', url: db.url, key: 'demo-key', auth: emu.url },
   { name: 'Local Nostr', type: 'nostr', url: `ws://127.0.0.1:${NOSTR}` },
-  { name: 'Dead relay', type: 'mqtt', url: `ws://127.0.0.1:${DEAD}/mqtt` }
+  { name: 'Dead relay', type: 'mqtt', url: `ws://127.0.0.1:${DEAD}/mqtt` },
+  { name: 'Rules not in', type: 'rtdb', url: locked.url, key: 'demo-key', auth: emu.url },
+  { name: 'No anonymous', type: 'rtdb', url: db.url, key: 'demo-key', auth: `http://127.0.0.1:${NOANON}` }
 ];
 const CONFIG = { ...TEST_CONFIG, databaseURL: db.url };
 const SEEN = 'rg-home-seen:pahulpunia/randomGame';
@@ -76,7 +86,10 @@ console.log('Settings');
   check(/\bok\b/.test(row('Local Firebase').cls), 'the Firebase route (the site\'s own database) shows as working: ' + row('Local Firebase').res);
   check(/\bbad\b/.test(row('Dead relay').cls), 'a dead relay shows as not working: ' + row('Dead relay').res);
   check(/uses Local MQTT/.test(row('Auto').res), 'Auto says which route it would use');
-  check(/3 of 4 work here/.test(await text(page, '#netSum')), 'the summary counts what works: ' + await text(page, '#netSum'));
+  check(/3 of 6 work here/.test(await text(page, '#netSum')), 'the summary counts what works: ' + await text(page, '#netSum'));
+  check(row('Rules not in').res === 'the database rules say no', 'a Firebase database without its rules says so: ' + row('Rules not in').res);
+  check(row('No anonymous').res === 'anonymous sign-in is off', 'Firebase with Anonymous sign-in off says so: ' + row('No anonymous').res);
+  check(/ADMIN_ONLY_OPERATION/.test(await page.getAttribute('.rt:has-text("No anonymous") .rt-res', 'title') || ''), '...with Firebase\'s own words on hover');
   await shot(page, 'settings-tested');
 
   await page.click('.rt:has-text("Local Nostr")');
@@ -255,6 +268,19 @@ console.log('Account');
 
 console.log('Not set up yet / phone');
 {
+  // signed in, but the database refuses (its rules aren't in): settings say they're only in this browser
+  const { page, errors, ctx } = await open('desktop', { config: { ...TEST_CONFIG, databaseURL: locked.url } });
+  await page.click('#accBtn');
+  await page.click('[data-tab=up]');
+  await submit(page, 'up', { user: 'Locked_1', pass: 'secret12', pass2: 'secret12' });
+  await page.waitForSelector('.me-name', { timeout: 15000 });
+  await page.keyboard.press('Escape');
+  await page.click('#setBtn');
+  check(await until(page, () => /said no/.test(document.getElementById('setWhere').textContent)), 'if your account\'s database refuses, Settings says so instead of "Saved to your account"');
+  check(real(errors).filter((e) => !/http 401/.test(e)).length === 0, 'no page errors');
+  await ctx.close();
+}
+{
   const { page, errors, ctx } = await open('desktop', { config: null });
   await page.click('#accBtn');
   await page.waitForFunction(() => /coming soon/.test(document.getElementById('accBody').textContent), null, { timeout: 10000 });
@@ -286,5 +312,7 @@ await browser.close();
 await closeServer();
 await emu.stop();
 await relays.close();
+await locked.close();
+noAnon.close();
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
 process.exit(fails ? 1 : 0);

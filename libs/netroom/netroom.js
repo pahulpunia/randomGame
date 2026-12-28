@@ -476,7 +476,9 @@
      Signs in anonymously with Identity Toolkit's REST API; the refresh token stays in localStorage, so a browser is
      one anonymous user. The rules (libs/account/database.rules.json) let anyone signed in read a room, write only
      their own node, and clear a node nobody has written to for an hour. Ready once our first write is accepted.
-     Route: { name, type: 'rtdb', url: database URL, key: web API key, auth: Auth emulator URL (tests only) }    */
+     Route: { name, type: 'rtdb', url: database URL, key: web API key, auth: Auth emulator URL (tests only) }.
+     link.why says what went wrong last ('sign-in: ADMIN_ONLY_OPERATION' = Anonymous sign-in is off in the console,
+     'database: Permission denied' = the rules aren't in), for the connection checks.                               */
   const fbAuth = (() => {
     const mem = {}, STORE = 'netroom:fb-anon';   // api key -> { id, uid, exp } or { wait }
     const load = (k) => { try { return (JSON.parse(localStorage.getItem(STORE)) || {})[k] || null; } catch (e) { return null; } };
@@ -488,25 +490,26 @@
       if (!res.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + res.status);
       return j;
     }
+    const id = (r) => (r.auth ? r.auth + '|' : '') + r.key;   // one anonymous user per project (and per stand-in, in tests)
     async function fresh(r) {
-      const refresh = load(r.key);
+      const refresh = load(id(r));
       if (refresh) {
         try {
           const j = await post(host(r, 'securetoken.googleapis.com') + '/v1/token?key=' + r.key, { grant_type: 'refresh_token', refresh_token: refresh }, true);
-          save(r.key, j.refresh_token);
+          save(id(r), j.refresh_token);
           return { id: j.id_token, uid: j.user_id, exp: Date.now() + (+j.expires_in || 3600) * 1000 };
         } catch (e) { /* that anonymous user is gone: make a new one */ }
       }
       const j = await post(host(r, 'identitytoolkit.googleapis.com') + '/v1/accounts:signUp?key=' + r.key, { returnSecureToken: true });
-      save(r.key, j.refreshToken);
+      save(id(r), j.refreshToken);
       return { id: j.idToken, uid: j.localId, exp: Date.now() + (+j.expiresIn || 3600) * 1000 };
     }
     return function token(r, renew) {
-      const m = mem[r.key];
+      const k = id(r), m = mem[k];
       if (m && m.wait) return m.wait;
       if (m && m.id && !renew && m.exp > Date.now() + 120000) return Promise.resolve(m);
-      const wait = fresh(r).then((t) => (mem[r.key] = t), (e) => { delete mem[r.key]; throw e; });
-      mem[r.key] = { wait };
+      const wait = fresh(r).then((t) => (mem[k] = t), (e) => { delete mem[k]; throw e; });
+      mem[k] = { wait };
       return wait;
     };
   })();
@@ -519,9 +522,15 @@
     async connect() {
       if (this.closed) return;
       let t;
-      try { t = await fbAuth(this.r); } catch (e) { this.lost(null); return; }
+      try { t = await fbAuth(this.r); } catch (e) { this.why = 'sign-in: ' + (e.message || e); this.lost(null); return; }
       if (this.closed) return;
       if (!this.me) this.me = t.uid + '_' + randId(8);
+      // ask once without streaming first: a refusal then comes with its reason (an EventSource can't say why it failed)
+      try {
+        const res = await fetch(this.base + '.json?shallow=true&auth=' + encodeURIComponent(t.id));
+        if (!res.ok) { const j = await res.json().catch(() => ({})); this.why = 'database: ' + (j.error || 'HTTP ' + res.status); this.lost(null); return; }
+      } catch (e) { this.why = 'database: ' + (e.message || 'unreachable'); this.lost(null); return; }
+      if (this.closed) return;
       let es;
       try { es = new EventSource(this.base + '.json?auth=' + encodeURIComponent(t.id)); } catch (e) { this.lost(null); return; }
       this.es = es; this.first = true;
@@ -531,7 +540,7 @@
       es.addEventListener('patch', (e) => this.event(es, e.data));
       es.addEventListener('cancel', () => this.lost(es));                 // not allowed any more
       es.addEventListener('auth_revoked', () => this.lost(es, true));    // the token ran out: straight back with a new one
-      es.onerror = () => this.lost(es);
+      es.onerror = () => { if (this.first) this.why = 'database: the stream was refused'; this.lost(es); };
     }
     event(es, raw) {
       if (this.es !== es) return;
@@ -543,10 +552,10 @@
         for (const [k, n] of Object.entries(room)) if (k !== this.me && n && typeof n.t === 'number' && now - n.t > 3700000) this.req('DELETE', '/' + k).catch(() => {});
         this.req('PATCH', '/' + this.me, { t: { '.sv': 'timestamp' } }).then(() => {
           if (this.es !== es) return;
-          clearTimeout(this.giveUp); this.tries = 0;
+          clearTimeout(this.giveUp); this.tries = 0; this.why = null;
           if (!this.up) { this.up = true; this.failed = false; this.onChange(); }
           this.flush();
-        }, () => this.lost(es));
+        }, (e) => { this.why = 'database: ' + e.message; this.lost(es); });
         return;
       }
       const p = ev.path.split('/').filter(Boolean), got = [];
@@ -561,7 +570,7 @@
         const t = await fbAuth(this.r, i > 0);
         const res = await fetch(this.base + path + '.json?print=silent&auth=' + encodeURIComponent(t.id), { method, body: body === undefined ? undefined : JSON.stringify(body), keepalive: method === 'DELETE' });
         if (res.ok) return;
-        if (res.status !== 401 || i) throw new Error('HTTP ' + res.status);
+        if (res.status !== 401 || i) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'HTTP ' + res.status); }
       }
     }
     send(text) {

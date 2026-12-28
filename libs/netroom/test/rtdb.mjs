@@ -5,7 +5,7 @@
 // (the Auth emulator's are unsigned anyway). No dependencies.
 //
 //   import { startRtdb } from './rtdb.mjs';
-//   const db = await startRtdb(9301);    // http://127.0.0.1:9301
+//   const db = await startRtdb(9301);    // http://127.0.0.1:9301 ({ locked: true }: no rules yet, everything refused)
 //   db.get('relay'); db.set('relay/room/old_1', { t: 1 }); await db.close();
 import http from 'node:http';
 
@@ -27,7 +27,7 @@ function resolve(v, now) {
   return v;
 }
 
-export async function startRtdb(port) {
+export async function startRtdb(port, { locked = false } = {}) {
   let root = null;
   const streams = new Set();   // { parts, res }
   const at = (parts) => { let n = root; for (const k of parts) { if (!n || typeof n !== 'object') return null; n = n[k]; } return n === undefined ? null : n; };
@@ -52,13 +52,13 @@ export async function startRtdb(port) {
 
   // the rules (libs/account/database.rules.json), for the paths the site uses
   function canRead(p, u) {
-    if (!u) return false;
+    if (!u || locked) return false;
     if (p[0] === 'relay' && p.length >= 2) return p[1].length <= 40;
     if (p[0] === 'users' && p.length >= 2) return u.uid === p[1] && u.provider === 'password';
     return false;
   }
   function canWrite(p, u, next, prev, now) {
-    if (!u) return 'Permission denied';
+    if (!u || locked) return 'Permission denied';
     if (p[0] === 'relay' && p.length >= 3) {
       const mine = p[2].startsWith(u.uid + '_');
       const stale = p.length === 3 && next == null && prev && typeof prev.t === 'number' && prev.t < now - 3600000;
