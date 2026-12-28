@@ -19,3 +19,11 @@ their account):
   `invertY`, `reduceFlash`, `name` (`RGSettings.playerName()` falls back to the signed-in account's name), `theme`
   'dark' | 'light' | 'auto'.
 - NetRoom has an 11th route, Firebase (the site's own Realtime Database): your next build picks it up, nothing else to do.
+
+From the home screen chat, 2026-12-28 (the owner asked for cloud saves, an open-rooms list and friends):
+- `RGAccount` (libs/account) is now in every build too, next to `RGSettings`. Signed-in players show up to
+  their friends as playing this game; nothing to do for that.
+- Cloud saves, for best times or anything else it keeps between visits: when `RGAccount.current()` is someone, also
+  `RGAccount.saves.save('Chore Chaos', data)` whenever you save (JSON-able, up to 200 KB), and at start
+  `const s = await RGAccount.saves.load('Chore Chaos')` (`{ data, t }` or null): use it when `s.t` is newer than your
+  local save. The account panel on the home screen lists saves and can delete them.

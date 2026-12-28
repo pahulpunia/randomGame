@@ -266,6 +266,92 @@ console.log('Account');
   await ctx.close();
 }
 
+console.log('Friends, saved games, open rooms');
+{
+  const A = await open('desktop'), B = await open('desktop');
+  for (const x of [A, B]) x.page.on('dialog', (d) => d.accept());
+  async function signUp(x, name) {
+    await x.page.click('#accBtn');
+    await x.page.click('[data-tab=up]');
+    await submit(x.page, 'up', { user: name, pass: 'secret12', pass2: 'secret12' });
+    await x.page.waitForSelector('.me-name', { timeout: 15000 });
+    return x.page.evaluate(() => JSON.parse(localStorage.getItem('rg-account')).uid);
+  }
+  const ua = await signUp(A, 'Friend_A'), ub = await signUp(B, 'Friend_B');
+  check(await until(A.page, () => !document.querySelector('#accFriends .empty-note') || /No friends yet/.test(document.getElementById('accFriends').textContent)), 'the account panel shows a Friends section');
+  check(db.get('names/friend_a') === ua && db.get(`profiles/${ua}/n`) === 'Friend_A', 'your username can be found (names/, profiles/)');
+  check(!!(db.get('presence/' + ua) || {}).t, 'signed in on the home screen: you show as online');
+
+  await A.page.fill('input[name=friend]', 'nobody_here');
+  await A.page.click('form[data-form=friend] button');
+  check(await until(A.page, () => /Nobody has that username/.test(document.querySelector('[data-err=friend]').textContent)), 'adding a name nobody has says so');
+  await A.page.fill('input[name=friend]', 'friend_a');
+  await A.page.click('form[data-form=friend] button');
+  check(await until(A.page, () => /That’s you/.test(document.querySelector('[data-err=friend]').textContent)), 'adding yourself says so');
+  await A.page.fill('input[name=friend]', 'FRIEND_B');
+  await A.page.click('form[data-form=friend] button');
+  check(await until(A.page, () => /Asked/.test(document.querySelector('[data-err=friend]').textContent)), 'adding a friend sends them a request');
+  check(!!db.get(`requests/${ub}/${ua}`), '...in requests/', db.get('requests'));
+
+  await B.page.keyboard.press('Escape');
+  await B.page.reload(); await B.page.waitForSelector('.slot');
+  check(await until(B.page, () => !!document.querySelector('#accBtn .dot'), null, 15000), 'they get a red dot on their account button');
+  await B.page.click('#accBtn');
+  check(await until(B.page, () => /wants to be friends/.test(document.getElementById('accFriends').textContent), null, 15000), '...and the request in their panel');
+  await shot(B.page, 'account-friend-request');
+  await B.page.click('[data-act=accept]');
+  check(await until(B.page, () => /Friend_A/.test(document.getElementById('accFriends').textContent) && !/wants to be friends/.test(document.getElementById('accFriends').textContent)), 'accepting makes you friends');
+  check(db.get(`friends/${ua}/${ub}`) === true && db.get(`friends/${ub}/${ua}`) === true && !db.get(`requests/${ub}/${ua}`), '...on both sides, and the request goes');
+  check(await until(B.page, () => !document.querySelector('#accBtn .dot')), '...and the red dot goes');
+
+  // A sees B online; B "plays" a game in a room: A gets a Join button
+  await B.page.evaluate(() => { dispatchEvent(new CustomEvent('netroom:room', { detail: { link: '/Puzzle%20Hub/?join=ABCD&game=duel' } })); });
+  await A.page.keyboard.press('Escape');
+  await A.page.click('#accBtn');
+  check(await until(A.page, () => /on the home screen/.test(document.getElementById('accFriends').textContent), null, 15000), 'a friend shows where they are');
+  check(await until(A.page, () => { const a = document.querySelector('#accFriends a.btn'); return a && /join=ABCD/.test(a.getAttribute('href')); }), 'a friend in a room has a Join button');
+  await shot(A.page, 'account-friends');
+
+  // saved games
+  await A.page.evaluate(() => RGAccount.saves.save('Wrong Floor', { floor: 2, fuses: [1, 3] }));
+  const back = await A.page.evaluate(() => RGAccount.saves.load('Wrong Floor'));
+  check(back && back.data.floor === 2 && back.data.fuses[1] === 3 && back.t > 0, 'a game can save to your account and load it back', back);
+  await A.page.keyboard.press('Escape'); await A.page.click('#accBtn');
+  check(await until(A.page, () => /Wrong Floor/.test(document.getElementById('accSaves').textContent) && /saved just now/.test(document.getElementById('accSaves').textContent), null, 15000), 'the panel lists saved games');
+  const big = await A.page.evaluate(() => RGAccount.saves.save('Big', 'x'.repeat(250000)).then(() => 'saved', (e) => RGAccount.niceError(e)));
+  check(/too big/.test(big), 'a save over 200 KB is refused with a reason', big);
+  await A.page.click('[data-act=unsave]');
+  check(await until(A.page, () => /Nothing yet/.test(document.getElementById('accSaves').textContent)), 'deleting a save from the panel works');
+  check(db.get(`users/${ua}/saves`) === null, '...and it goes from the database');
+
+  // removing a friend
+  await A.page.click('[data-act=unfriend]');
+  check(await until(A.page, () => /No friends yet/.test(document.getElementById('accFriends').textContent)), 'removing a friend');
+  check(db.get(`friends/${ua}`) === null && db.get(`friends/${ub}`) === null, '...takes you off each other\'s lists');
+
+  // open rooms: a host lists its room, the home screen shows it with a Join button
+  const host = await newPage(browser, 'desktop', { init: [`localStorage.setItem('netroom:override', ${JSON.stringify(JSON.stringify({ routes: ROUTES.slice(0, 2) }))})`] });
+  await host.page.goto((await pageUrl('libs/netroom/demo.html')) + '?room=LIST&name=Hosty');
+  check(await until(A.page, () => !document.getElementById('rooms').hidden && /Hosty/.test(document.getElementById('roomsList').textContent), null, 20000), 'a room someone is hosting shows under "Playing now"');
+  const href = await A.page.getAttribute('#roomsList a.btn', 'href');
+  check(/demo\.html\?join=LIST&game=/.test(href || ''), 'with a Join link to that game and room', href);
+  await A.page.keyboard.press('Escape');
+  await shot(A.page, 'playing-now');
+  await host.page.close();
+  check(await until(A.page, () => document.getElementById('rooms').hidden, null, 15000), 'when the host leaves, the room goes from the list');
+
+  // deleting an account takes its name, profile, presence and friendships too
+  await B.page.keyboard.press('Escape');
+  await B.page.click('#accBtn');
+  await B.page.waitForSelector('[data-act=delete]');
+  await B.page.click('[data-act=delete]');
+  await submit(B.page, 'delete', { pass: 'secret12' });
+  await B.page.waitForSelector('form[data-form=in]', { timeout: 15000 });
+  check(!db.get('names/friend_b') && !db.get('profiles/' + ub) && !db.get('presence/' + ub) && !db.get('users/' + ub), 'deleting an account deletes its name, profile and online status', { n: db.get('names/friend_b'), p: db.get('profiles/' + ub), o: db.get('presence/' + ub) });
+  check(real(A.errors).length === 0 && real(B.errors).length === 0 && host.errors.length === 0, 'no page errors' + (real([...A.errors, ...B.errors]).length ? ': ' + real([...A.errors, ...B.errors]).join(' | ') : ''));
+  await A.ctx.close(); await B.ctx.close();
+}
+
 console.log('Not set up yet / phone');
 {
   // signed in, but the database refuses (its rules aren't in): settings say they're only in this browser

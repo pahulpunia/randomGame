@@ -39,6 +39,32 @@ const me = await RGAccount.ready();   // starts Firebase and checks: { uid, name
 - Without loading anything: `JSON.parse(localStorage['rg-account'] || 'null')` is `{ uid, name }` of whoever is
   signed in on this device (kept up to date by this file), e.g. to fill in a multiplayer name.
 
+## Saves, friends, online (the Realtime Database)
+
+Every built game has `RGAccount` (libs/shell pastes it in with its config). All of these need someone signed in
+(`RGAccount.current()`) and go through the database's REST API as that player:
+
+- **Saves**: `saves.save(game, data)` (JSON-able, up to 200 KB; use the game's folder name), `saves.load(game)` →
+  `{ data, t }` or null, `saves.list()` → `[{ game, t }]`, `saves.remove(game)`. A game that also saves locally
+  should use the cloud copy when its `t` is newer. The home screen's account panel lists them.
+- **Friends**: `friends.request(username)` ('sent', or 'friends' if they'd already asked), `friends.requests()`,
+  `friends.accept(uid)`, `friends.decline(uid)`, `friends.remove(uid)`, `friends.list()` →
+  `[{ uid, name, online, game, room, t }]` (`game`: the folder they're in, `''` = home screen; `room`: a link to join).
+- **Online**: `presence.start(folder)` keeps `presence/<uid>` fresh every minute (the shell and the home screen do it);
+  NetRoom's `netroom:room` event adds the room's Join link. Only friends can read it.
+- `db(method, path, body)` for anything else (with a rule for it in `database.rules.json`).
+
+| Path | What | Who |
+| --- | --- | --- |
+| `users/<uid>/settings`, `saves/<game>`, `saveIndex/<game>` | settings (libs/settings), saves | only that player |
+| `names/<username>` = uid, `profiles/<uid>/n` | finding people, the name as typed | signed-in players read; only the owner writes |
+| `requests/<to>/<from>`, `friends/<uid>/<friend>` | friend requests, friends (both sides) | the two players |
+| `presence/<uid>` = `{ g, r, t }` | which game, a room link, when | that player's friends |
+| `rooms/<id>` | open rooms (NetRoom) | everyone reads; hosts write their own |
+| `relay/<room>/<node>` | NetRoom's Firebase route | signed in (anonymously is fine) |
+
+Deleting an account deletes all of its rows, including its place in its friends' lists.
+
 ## Firebase project (done once, in the Firebase console)
 
 Project "Random Games" (`random-games-52288`): a web app (its config goes in `config.js`); Authentication →
@@ -55,8 +81,9 @@ wins) and sends changes a second after they're made. Deleting the account delete
 ## Testing
 
 `node assets/test.mjs` (the home screen's test) signs up, in and out, changes a password, syncs settings between two
-browsers (against `libs/netroom/test/rtdb.mjs`, a Realtime Database stand-in) and deletes an account, through
-this file against the Auth emulator. In your own Playwright script:
+browsers, makes two accounts friends, saves and deletes a game save, lists a hosted room and deletes accounts, all
+through this file against the Auth emulator and `libs/netroom/test/rtdb.mjs` (a Realtime Database stand-in that
+follows `database.rules.json`). In your own Playwright script:
 
 ```js
 import { startEmulator, useFirebase } from '../libs/account/test/emulator.mjs';

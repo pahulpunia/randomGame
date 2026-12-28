@@ -58,6 +58,7 @@
       });
       emit();
       api.app = app; api.auth = auth;
+      if (user) profile().catch(() => {});
       return info(user);
     })();
     ready.catch(() => { ready = null; });
@@ -76,6 +77,7 @@
       user = cred.user;
     } finally { creating = false; }
     emit();
+    profile().catch(() => {});
     return info(user);
   }
 
@@ -85,11 +87,13 @@
     await init();
     const cred = await A.signInWithEmailAndPassword(auth, emailOf(name), pass);
     user = cred.user; emit();
+    profile().catch(() => {});
     return info(user);
   }
 
   async function signOut() {
     await init();
+    await presenceStop(true);
     await A.signOut(auth);
     user = null; emit();
   }
@@ -104,13 +108,126 @@
     if (!newPass) throw fail('rg/empty');
     await A.updatePassword(user, newPass);
   }
-  // before(): runs once the password is right, while still signed in (e.g. to delete the player's saved data)
+  // Everything the account keeps goes with it: settings, saves, name, friends (and its place in theirs), requests.
+  // before(): runs once the password is right, while still signed in.
   async function deleteAccount(pass, before) {
     await init(); await reauth(pass);
     if (before) { try { await before(); } catch (e) { console.warn(e); } }
+    try { await wipe(); } catch (e) { console.warn('Account data:', e); }
     await A.deleteUser(user);
     user = null; emit();
   }
+
+  // ---- The project's Realtime Database (config.databaseURL), as the signed-in player, through its REST API (no SDK)
+  const dbBase = () => String((config() || {}).databaseURL || '').replace(/\/+$/, '');
+  const SV = { '.sv': 'timestamp' };
+  const keyOf = (s) => String(s).replace(/[.#$\[\]\/]/g, '_').slice(0, 40);
+  async function db(method, path, body) {
+    if (!dbBase()) throw fail('rg/no-database');
+    await init();
+    if (!user) throw fail('rg/signed-out');
+    const tok = await user.getIdToken();
+    const json = body === undefined ? undefined : JSON.stringify(body);
+    const res = await fetch(`${dbBase()}/${path}.json?auth=${encodeURIComponent(tok)}${method === 'GET' ? '' : '&print=silent'}`,
+      { method, body: json, keepalive: method !== 'GET' && (!json || json.length < 60000) });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw Object.assign(new Error(j.error || 'HTTP ' + res.status), { code: 'rg/db-' + res.status }); }
+    return method === 'GET' ? res.json() : null;
+  }
+  const me = () => (user ? user.uid : null);
+  const lowerName = () => String((user && user.email) || '').split('@')[0];
+
+  // names/<username> = uid (so friends can find you) and profiles/<uid> = { n: name as typed }
+  async function profile() {
+    if (!user || !dbBase()) return;
+    const k = 'rg-account:profile:' + user.uid, n = nameOf(user);
+    try { if (localStorage.getItem(k) === n) return; } catch (e) {}
+    await db('PATCH', '', { ['names/' + lowerName()]: user.uid, ['profiles/' + user.uid + '/n']: n });
+    try { localStorage.setItem(k, n); } catch (e) {}
+  }
+
+  async function wipe() {
+    if (!user || !dbBase()) return;
+    const uid = user.uid;
+    const [fr, rq] = await Promise.all([db('GET', 'friends/' + uid).catch(() => null), db('GET', 'requests/' + uid).catch(() => null)]);
+    const gone = { ['users/' + uid]: null, ['names/' + lowerName()]: null, ['profiles/' + uid]: null, ['presence/' + uid]: null };
+    for (const f of Object.keys(fr || {})) { gone[`friends/${uid}/${f}`] = null; gone[`friends/${f}/${uid}`] = null; }
+    for (const f of Object.keys(rq || {})) gone[`requests/${uid}/${f}`] = null;
+    presenceStop();
+    await db('PATCH', '', gone);
+    try { localStorage.removeItem('rg-account:profile:' + uid); } catch (e) {}
+  }
+
+  // Saved games: users/<uid>/saves/<game> = { d: JSON text (up to 200 KB), t }, and saveIndex/<game> = t for the list
+  const saves = {
+    async load(game) {
+      const v = await db('GET', `users/${me()}/saves/${keyOf(game)}`);
+      if (!v || typeof v.d !== 'string') return null;
+      try { return { data: JSON.parse(v.d), t: v.t || 0 }; } catch (e) { return null; }
+    },
+    async save(game, data) {
+      const d = JSON.stringify(data === undefined ? null : data);
+      if (d.length > 200000) throw fail('rg/too-big');
+      const k = keyOf(game);
+      await db('PATCH', `users/${me()}`, { [`saves/${k}`]: { d, t: SV }, [`saveIndex/${k}`]: SV });
+    },
+    async list() {   // [{ game, t }], newest first
+      const v = (await db('GET', `users/${me()}/saveIndex`)) || {};
+      return Object.entries(v).map(([game, t]) => ({ game, t })).sort((a, b) => b.t - a.t);
+    },
+    async remove(game) { const k = keyOf(game); await db('PATCH', `users/${me()}`, { [`saves/${k}`]: null, [`saveIndex/${k}`]: null }); }
+  };
+
+  // Friends: requests/<to>/<from> = { n, t }; friends/<uid>/<friend> = true on both sides once accepted
+  const friends = {
+    async request(name) {
+      name = String(name || '').trim();
+      if (!NAME_RE.test(name)) throw fail('rg/bad-name');
+      const uid = await db('GET', 'names/' + name.toLowerCase());
+      if (!uid) throw fail('rg/no-player');
+      if (uid === me()) throw fail('rg/self');
+      const mine = (await db('GET', 'friends/' + me())) || {};
+      if (mine[uid]) throw fail('rg/already-friends');
+      const theirs = (await db('GET', 'requests/' + me())) || {};
+      if (theirs[uid]) { await friends.accept(uid); return 'friends'; }   // they asked first
+      await db('PUT', `requests/${uid}/${me()}`, { n: nameOf(user), t: SV });
+      return 'sent';
+    },
+    async requests() {   // [{ uid, name, t }] people asking you
+      const v = (await db('GET', 'requests/' + me())) || {};
+      return Object.entries(v).map(([uid, r]) => ({ uid, name: (r && r.n) || '?', t: (r && r.t) || 0 })).sort((a, b) => b.t - a.t);
+    },
+    accept: (uid) => db('PATCH', '', { [`friends/${me()}/${uid}`]: true, [`friends/${uid}/${me()}`]: true, [`requests/${me()}/${uid}`]: null }),
+    decline: (uid) => db('DELETE', `requests/${me()}/${uid}`),
+    remove: (uid) => db('PATCH', '', { [`friends/${me()}/${uid}`]: null, [`friends/${uid}/${me()}`]: null }),
+    async list() {   // [{ uid, name, online, game, room, t }]: game = the folder they're in ('' = home screen)
+      const v = (await db('GET', 'friends/' + me())) || {};
+      const now = Date.now();
+      const out = await Promise.all(Object.keys(v).map(async (uid) => {
+        const [p, pr] = await Promise.all([db('GET', `profiles/${uid}`).catch(() => null), db('GET', `presence/${uid}`).catch(() => null)]);
+        const t = (pr && pr.t) || 0;
+        return { uid, name: (p && p.n) || '?', t, online: now - t < 150000, game: pr && typeof pr.g === 'string' ? pr.g : null, room: (pr && pr.r) || null };
+      }));
+      return out.sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+    }
+  };
+
+  // Online: presence/<uid> = { g: the game folder you're in ('' = home screen), r: a link into your room, t }, every minute
+  let pres = null, presTimer = null;
+  function beat() { if (pres && user && dbBase()) db('PUT', 'presence/' + user.uid, Object.assign({ g: pres.g, t: SV }, pres.r ? { r: pres.r } : {})).catch(() => {}); }
+  function presenceStart(g) {
+    pres = { g: String(g || '').slice(0, 80), r: (pres && pres.r) || null };
+    init().then(() => { beat(); clearInterval(presTimer); presTimer = setInterval(beat, 60000); }).catch(() => {});
+  }
+  function presenceStop(now) {
+    clearInterval(presTimer); presTimer = null;
+    const was = pres; pres = null;
+    if (was && user && dbBase()) return db('DELETE', 'presence/' + user.uid).catch(() => {});
+  }
+  try {
+    root.addEventListener('pagehide', () => { if (pres) presenceStop(); });
+    // NetRoom says which room this page is in (a link friends can join through)
+    root.addEventListener('netroom:room', (e) => { if (!pres) return; pres.r = (e.detail && e.detail.link) ? String(e.detail.link).slice(0, 200) : null; beat(); });
+  } catch (e) {}
 
   // A message a player can act on. where: 'pass' when only a password was asked for (change / delete).
   function niceError(e, where) {
@@ -121,6 +238,12 @@
     if (has('rg/empty')) return where === 'pass' ? 'Type your password.' : 'Type your username and password.';
     if (has('rg/mismatch')) return 'The two passwords don’t match.';
     if (has('rg/signed-out')) return 'You’re signed out. Sign in again.';
+    if (has('rg/no-player')) return 'Nobody has that username.';
+    if (has('rg/self')) return 'That’s you!';
+    if (has('rg/already-friends')) return 'You’re already friends.';
+    if (has('rg/too-big')) return 'That save is too big to keep on your account.';
+    if (has('rg/no-database')) return 'Saving to your account isn’t set up yet.';
+    if (has('rg/db-401') || /Permission denied/i.test((e && e.message) || '')) return 'Your account’s database said no (are its rules in?).';
     if (has('invalid-credential', 'wrong-password', 'user-not-found', 'invalid-email', 'invalid-login'))
       return where === 'pass' ? 'Wrong password.' : 'Wrong username or password.';
     if (has('email-already-in-use')) return 'That username is taken.';
@@ -147,6 +270,9 @@
     // the same Firebase SDK version for anything else a page needs: const { getFirestore } = await RGAccount.sdk('firestore')
     sdk: (name) => import(BASE + 'firebase-' + name + '.js'),
     token: async () => { await init(); return user ? user.getIdToken() : null; },
+    db,                                            // db('GET' | 'PUT' | 'PATCH' | 'DELETE', 'path', body): the database as this player
+    saves, friends,
+    presence: { start: presenceStart, stop: presenceStop },
     app: null, auth: null                          // set once ready
   };
   root.RGAccount = api;

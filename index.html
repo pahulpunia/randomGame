@@ -229,6 +229,34 @@ label.row{cursor:pointer}
 .subform{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
 .subform .field input{background:var(--panel)}
 .danger-zone{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.rooms{margin:-14px 0 26px}
+.rooms h2{display:flex;align-items:center;gap:9px;margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rooms h2 i{width:8px;height:8px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 3px color-mix(in srgb,#e5484d 28%,transparent);animation:live 1.6s ease-in-out infinite}
+@keyframes live{50%{opacity:.35}}
+.rooms-list{display:flex;gap:10px;flex-wrap:wrap}
+.room{display:flex;align-items:center;gap:12px;padding:9px 10px 9px 14px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;min-width:0;max-width:100%}
+.room div{min-width:0}
+.room b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn.sm{padding:6px 13px;font-size:13px;text-decoration:none}
+.iconbtn{position:relative}
+.iconbtn .dot{position:absolute;top:0;right:0;width:11px;height:11px;border-radius:50%;background:#e5484d;border:2px solid var(--bg)}
+.acc-h{margin:20px 0 4px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.people{display:flex;flex-direction:column}
+.person{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid var(--line)}
+.person:first-child{border-top:0}
+.person .av{width:34px;height:34px;font-size:14px;flex:none}
+.person .who{flex:1;min-width:0}
+.person .who b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis}
+.person .who span{display:block;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .who span.on{color:var(--ok)}
+.person .acts{flex:none;gap:6px}
+.person .iconbtn.sm{width:30px;height:30px}
+.person .iconbtn.sm svg{width:16px;height:16px}
+.addf{display:flex;gap:8px;margin:8px 0 4px}
+.addf input{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--fg);background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:8px 14px;outline:none}
+.addf input:focus{border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 25%,transparent)}
+.empty-note{margin:6px 0;color:var(--muted);font-size:13.5px}
 .acc-msg{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 0 18px;color:var(--muted);text-align:center;font-size:15px}
 .acc-msg svg{width:40px;height:40px;opacity:.55}
 .acc-msg p{margin:0}
@@ -263,6 +291,8 @@ label.row{cursor:pointer}
       <button class="iconbtn" id="accBtn" type="button" aria-label="Account" title="Account" aria-haspopup="dialog"></button>
     </div>
   </header>
+
+  <section class="rooms" id="rooms" hidden aria-labelledby="roomsT"><h2 id="roomsT"><i aria-hidden="true"></i>Playing now</h2><div class="rooms-list" id="roomsList"></div></section>
 
   <main class="grid" id="grid" aria-live="polite">
     <div class="card skel"><div class="cover"></div><div class="meta"><div style="width:80%"></div><div style="width:55%"></div></div></div>
@@ -723,6 +753,7 @@ label.row{cursor:pointer}
     userPlus: icon('<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/>'),
     logout: icon('<path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/>'),
     key: icon('<path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0"/><path d="M15 9h.01"/>'),
+    x: icon('<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>'),
     trash: icon('<path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>')
   };
   const scripts = {};
@@ -903,12 +934,6 @@ label.row{cursor:pointer}
       },
       state: () => state,
       said: () => said,
-      async wipe(){   // deleting the account: take its saved settings away too
-        if (!uid) return;
-        pending = {}; clearTimeout(timer);
-        const tok = await lib.token();
-        await fetch(`${db()}/users/${uid}.json?print=silent&auth=${encodeURIComponent(tok)}`, { method: 'DELETE' });
-      }
     };
   })();
 
@@ -944,15 +969,54 @@ label.row{cursor:pointer}
     if (dl) Stats.event('file_download', { file_name: dl.dataset.folder, link_text: 'Download' });
   });
 
+  // ---- Playing now: rooms NetRoom hosts list in the database (rooms/, public to read), live through its REST stream
+  const Rooms = (() => {
+    const $sec = document.getElementById('rooms'), $list = document.getElementById('roomsList');
+    let all = {}, es = null;
+    const folderOf = (p) => { const parts = String(p || '').split('/').filter(Boolean); let f = parts[parts.length - 1] || ''; if (/\.html?$/i.test(f)) f = parts[parts.length - 2] || ''; try { return decodeURIComponent(f); } catch (e) { return f; } };
+    function paint(){
+      const now = Date.now();
+      const live = Object.values(all).filter(r => r && r.c && r.p && now - (r.t || 0) < 90000).sort((a, b) => b.t - a.t).slice(0, 12);
+      $sec.hidden = !live.length;
+      $list.innerHTML = live.map(r => {
+        const g = games.find(x => x.folder === folderOf(r.p));
+        const title = (g ? g.title : folderOf(r.p)) + (r.x ? ' · ' + r.x : '');
+        const href = r.p + (r.p.includes('?') ? '&' : '?') + 'join=' + encodeURIComponent(r.c) + (r.g ? '&game=' + encodeURIComponent(r.g) : '');
+        const who = (r.h ? r.h + '’s room' : 'A room') + (r.n ? ' · ' + r.n + ' playing' : '');
+        return `<div class="room" style="--c:${esc((g && g.color) || '#30a46c')}"><div><b>${esc(title)}</b><span>${esc(who)}</span></div><a class="btn sm" href="${esc(href)}">Join</a></div>`;
+      }).join('');
+    }
+    function apply(raw){
+      let ev; try { ev = JSON.parse(raw); } catch (e) { return; }
+      if (!ev || typeof ev.path !== 'string') return;
+      const p = ev.path.split('/').filter(Boolean);
+      if (!p.length) all = ev.data || {};
+      else if (p.length === 1) { if (ev.data == null) delete all[p[0]]; else all[p[0]] = Object.assign(ev.data, {}); }
+      else { const r = all[p[0]] = all[p[0]] || {}; if (ev.data == null) delete r[p[1]]; else r[p[1]] = ev.data; }
+      paint();
+    }
+    function start(){
+      loadScript('libs/account/config.js').then(() => {
+        const c = window.RG_FIREBASE_CONFIG || {};
+        if (!c.databaseURL || typeof EventSource === 'undefined' || es) return;
+        es = new EventSource(c.databaseURL.replace(/\/+$/, '') + '/rooms.json');
+        es.addEventListener('put', e => apply(e.data));
+        es.addEventListener('patch', e => apply(e.data));
+        setInterval(paint, 15000);   // drop rooms that stopped being refreshed
+      }).catch(() => {});
+    }
+    return { start, paint, folderOf };
+  })();
+
   // ---- Account (libs/account: one Firebase sign-in shared by every page on this site)
   const Acc = (() => {
     const $btn = document.getElementById('accBtn'), $dlg = document.getElementById('accDlg'), $body = document.getElementById('accBody');
-    let lib = null, status = 'idle', lastErr = '', tab = 'in', panel = '', note = '', busy = false;
+    let lib = null, status = 'idle', lastErr = '', tab = 'in', panel = '', note = '', busy = false, social = { friends: null, requests: [], saves: null, err: '' }, poll = null;
     const cachedUser = () => { try { const v = JSON.parse(localStorage.getItem('rg-account')); return v && v.uid && v.name ? v : null; } catch (e) { return null; } };
     const avatar = (u, big) => `<span class="av${big ? ' big' : ''}" style="--avc:${PALETTE[hash(u.uid) % PALETTE.length]}" aria-hidden="true">${esc((u.name[0] || '?').toUpperCase())}</span>`;
     function paintButton(u){
       $btn.classList.toggle('signed', !!u);
-      $btn.innerHTML = u ? avatar(u) : ICON.user;
+      $btn.innerHTML = (u ? avatar(u) : ICON.user) + (u && social.requests.length ? '<span class="dot" aria-hidden="true"></span>' : '');
       $btn.title = u ? u.name : 'Account';
       $btn.setAttribute('aria-label', u ? 'Account: ' + u.name : 'Account');
     }
@@ -960,7 +1024,11 @@ label.row{cursor:pointer}
       if (lib) return Promise.resolve(lib);
       return loadScript('libs/account/config.js').then(() => loadScript('libs/account/account.js')).then(() => {
         lib = window.RGAccount;
-        lib.onChange(u => { paintButton(u); Sync.start(lib, u); if ($dlg.open && !busy) { panel = ''; render(); } });
+        lib.onChange(u => {
+          if (!u) social = { friends: null, requests: [], saves: null, err: '' };
+          paintButton(u); Sync.start(lib, u); online(u);
+          if ($dlg.open && !busy) { panel = ''; render(); if (u) loadSocial(); }
+        });
         return lib;
       });
     }
@@ -977,6 +1045,13 @@ label.row{cursor:pointer}
         $body.innerHTML = `
           <div class="me">${avatar(u, true)}<div><div class="me-name">${esc(u.name)}</div><p class="hint">Signed in on this device</p></div></div>
           <p class="okmsg" role="status">${esc(note)}</p>
+          <h3 class="acc-h">Friends</h3>
+          <form class="addf" data-form="friend"><input name="friend" type="text" maxlength="16" placeholder="Add a friend by username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Add a friend by username"><button class="btn" type="submit">Add</button></form>
+          <p class="err" role="alert" data-err="friend"></p>
+          <div id="accFriends">${socialHTML('friends')}</div>
+          <h3 class="acc-h">Saved games</h3>
+          <div id="accSaves">${socialHTML('saves')}</div>
+          <h3 class="acc-h">Account</h3>
           <div class="acts">
             <button class="btn" type="button" data-act="pass">${ICON.key}<span>Change password</span></button>
             <button class="btn" type="button" data-act="out">${ICON.logout}<span>Sign out</span></button>
@@ -1014,13 +1089,57 @@ label.row{cursor:pointer}
           </form>`;
       }
     }
+    // friends (with what they're playing) and saved games, filled in once they arrive
+    const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; };
+    const titleOf = (folder) => { const g = games.find(x => x.folder === folder); return g ? g.title : folder; };
+    function socialHTML(part){
+      if (social.err) return `<p class="empty-note">${esc(social.err)}</p>`;
+      if (part === 'friends') {
+        if (!social.friends) return '<p class="empty-note">Loading…</p>';
+        const reqs = social.requests.map(r => `<div class="person">${avatar({ uid: r.uid, name: r.name })}<div class="who"><b>${esc(r.name)}</b><span>wants to be friends</span></div>
+          <div class="acts"><button class="btn sm" type="button" data-act="accept" data-uid="${esc(r.uid)}">Accept</button><button class="btn sm" type="button" data-act="decline" data-uid="${esc(r.uid)}">No thanks</button></div></div>`).join('');
+        const fr = social.friends.map(f => {
+          const where = f.online ? (f.game ? 'playing ' + titleOf(f.game) : 'on the home screen') : (f.t ? 'last here ' + ago(f.t) : 'not seen yet');
+          const join = f.online && f.room ? `<a class="btn sm" href="${esc(f.room)}">Join</a>` : '';
+          return `<div class="person">${avatar({ uid: f.uid, name: f.name })}<div class="who"><b>${esc(f.name)}</b><span class="${f.online ? 'on' : ''}">${esc(where)}</span></div>
+            <div class="acts">${join}<button class="iconbtn sm" type="button" data-act="unfriend" data-uid="${esc(f.uid)}" data-name="${esc(f.name)}" aria-label="Remove ${esc(f.name)}" title="Remove ${esc(f.name)}">${ICON.x}</button></div></div>`;
+        }).join('');
+        return (reqs || fr) ? `<div class="people">${reqs}${fr}</div>` : '<p class="empty-note">No friends yet. Add someone by their username.</p>';
+      }
+      if (!social.saves) return '<p class="empty-note">Loading…</p>';
+      if (!social.saves.length) return '<p class="empty-note">Nothing yet. Games that save to your account show up here.</p>';
+      return `<div class="people">${social.saves.map(x => `<div class="person"><div class="who"><b>${esc(titleOf(x.game))}</b><span>saved ${esc(ago(x.t))}</span></div>
+        <div class="acts"><button class="iconbtn sm" type="button" data-act="unsave" data-game="${esc(x.game)}" aria-label="Delete this save" title="Delete this save">${ICON.trash}</button></div></div>`).join('')}</div>`;
+    }
+    function paintSocial(){
+      const f = document.getElementById('accFriends'), v = document.getElementById('accSaves');
+      if (f) f.innerHTML = socialHTML('friends');
+      if (v) v.innerHTML = socialHTML('saves');
+      paintButton(lib && lib.current());
+    }
+    async function loadSocial(){
+      if (!lib || !lib.current()) return;
+      try {
+        const [friends, requests, saves] = await Promise.all([lib.friends.list(), lib.friends.requests(), lib.saves.list()]);
+        social = { friends, requests, saves, err: '' };
+      } catch (e) { social.err = lib.niceError(e); }
+      if ($dlg.open) paintSocial(); else paintButton(lib.current());
+    }
+    // signed in: show up as online (friends see you're on the home screen); check for friend requests now and then
+    function online(u){
+      clearInterval(poll); poll = null;
+      if (!u || !lib.configured()) return;
+      lib.presence.start('');
+      loadSocial();
+      poll = setInterval(() => { if (!document.hidden) loadSocial(); }, 30000);
+    }
     function open(){
       note = ''; panel = '';
       openSheet($dlg); render();
       getLib().then(l => {
-        if (!l.configured() || status === 'ready') { render(); return; }
+        if (!l.configured() || status === 'ready') { render(); if (l.current()) loadSocial(); return; }
         status = 'connecting'; render();
-        return l.ready().then(u => { status = 'ready'; Sync.start(l, u); render(); }, err => { status = 'error'; lastErr = l.niceError(err); render(); });
+        return l.ready().then(u => { status = 'ready'; Sync.start(l, u); render(); if (u) loadSocial(); }, err => { status = 'error'; lastErr = l.niceError(err); render(); });
       }, () => { $body.innerHTML = msg('<p class="err">Can’t reach the account server. Check your internet.</p><button class="btn" type="button" data-act="retry">Try again</button>'); });
     }
     $body.addEventListener('click', async e => {
@@ -1035,6 +1154,19 @@ label.row{cursor:pointer}
         return;
       }
       if (act === 'cancel') { panel = ''; render(); return; }
+      if (act === 'accept' || act === 'decline' || act === 'unfriend' || act === 'unsave') {
+        if (act === 'unfriend' && !confirm(`Remove ${t.dataset.name} from your friends?`)) return;
+        if (act === 'unsave' && !confirm(`Delete your saved ${titleOf(t.dataset.game)} game? It can't be brought back.`)) return;
+        t.disabled = true;
+        try {
+          if (act === 'accept') await lib.friends.accept(t.dataset.uid);
+          else if (act === 'decline') await lib.friends.decline(t.dataset.uid);
+          else if (act === 'unfriend') await lib.friends.remove(t.dataset.uid);
+          else await lib.saves.remove(t.dataset.game);
+        } catch (err) { social.err = lib.niceError(err); }
+        await loadSocial();
+        return;
+      }
       if (act === 'out') {
         busy = true; t.disabled = true;
         try { await lib.signOut(); } catch (err) {}
@@ -1044,7 +1176,7 @@ label.row{cursor:pointer}
     $body.addEventListener('submit', async e => {
       e.preventDefault();
       if (busy) return;
-      const f = e.target, kind = f.dataset.form, btn = f.querySelector('button[type=submit]'), $err = f.querySelector('.err');
+      const f = e.target, kind = f.dataset.form, btn = f.querySelector('button[type=submit]'), $err = f.querySelector('.err') || $body.querySelector(`[data-err="${kind}"]`);
       const v = n => (f.elements[n] ? f.elements[n].value : '');
       $err.textContent = '';
       if ((kind === 'up' || kind === 'pass') && v('pass') !== v('pass2')) { $err.textContent = lib.niceError({ code: 'rg/mismatch' }); return; }
@@ -1054,10 +1186,19 @@ label.row{cursor:pointer}
         if (kind === 'in') { await lib.signIn(v('user'), v('pass')); note = ''; }
         else if (kind === 'up') { const u = await lib.signUp(v('user'), v('pass')); note = 'Welcome, ' + u.name + '!'; }
         else if (kind === 'pass') { await lib.changePassword(v('old'), v('pass')); note = 'Password changed.'; }
-        else if (kind === 'delete') { await lib.deleteAccount(v('pass'), () => Sync.wipe()); note = 'Your account was deleted.'; tab = 'in'; }
+        else if (kind === 'delete') { await lib.deleteAccount(v('pass')); note = 'Your account was deleted.'; tab = 'in'; }
+        else if (kind === 'friend') {
+          const how = await lib.friends.request(v('friend'));
+          busy = false; btn.disabled = false; btn.innerHTML = label; f.reset();
+          $err.className = 'okmsg'; $err.textContent = how === 'friends' ? 'You’re friends now.' : 'Asked! They’ll see it in their account panel.';
+          setTimeout(() => { $err.textContent = ''; $err.className = 'err'; }, 5000);
+          loadSocial();
+          return;
+        }
         busy = false; panel = ''; render();
       } catch (err) {
         busy = false; btn.disabled = false; btn.innerHTML = label;
+        $err.className = 'err';
         $err.textContent = lib.niceError(err, kind === 'pass' || kind === 'delete' ? 'pass' : '');
       }
     });
@@ -1065,10 +1206,10 @@ label.row{cursor:pointer}
     paintButton(cachedUser());
     addEventListener('storage', e => { if (e.key === 'rg-account' && !lib) paintButton(cachedUser()); });   // signed in or out in another tab
     // someone is signed in on this device: check with Firebase in the background that they still are
-    return { boot(){ if (cachedUser()) getLib().then(l => l.configured() && l.ready().then(u => Sync.start(l, u))).catch(() => {}); } };
+    return { boot(){ if (cachedUser()) getLib().then(l => l.configured() && l.ready().then(u => { Sync.start(l, u); online(u); })).catch(() => {}); }, paintSocial };
   })();
 
-  load().finally(() => { Acc.boot(); Stats.start(); });
+  load().finally(() => { Acc.boot(); Stats.start(); Rooms.start(); });
 })();
 </script>
 </body>

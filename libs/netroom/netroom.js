@@ -784,6 +784,53 @@
      onChange(why) is called with 'state' | 'peers' | 'links' | 'tick'.
      state.phase is 'lobby' before the start, 'play' while playing; set phase: 'over' in reduce when the game ends.
      Built-in actions: act({ start: true }) (host, in lobby), act({ rematch: true }) (when over), act({ lobby: true }) (host). */
+  /* --- Open rooms: the home screen lists rooms that are open right now (rooms/<node> in the Firebase route's
+     database, public to read). The host keeps its entry fresh every 20 s and takes it away when it stops; anything
+     older than 2 minutes may be cleared by anyone. session() lists its rooms by itself (opts.listed: false = private);
+     a game that uses open() directly can call list({ code, host, players, game, title }) itself.               */
+  const listings = new Set();
+  function list(info) {
+    const r = (CFG.routes || []).find((x) => x.type === 'rtdb' && x.url && x.key);
+    const none = { set() {}, remove() {} };
+    if (!r || typeof fetch !== 'function' || typeof location === 'undefined') return none;
+    const base = String(r.url).replace(/\/+$/, '') + '/rooms/';
+    let node = null, gone = false, last = '', data = {};
+    const s = (v, n) => String(v == null ? '' : v).slice(0, n);
+    async function put(force) {
+      if (gone) return;
+      const body = { c: s(data.code, 16), p: s(data.page || location.pathname, 120), a: s(data.app, 40), g: s(data.game, 40), x: s(data.title, 40), h: s(data.host, 16), n: Math.max(0, Math.min(64, +data.players || 0)) };
+      const json = JSON.stringify(body);
+      if (!force && json === last) return;
+      last = json;
+      try {
+        const t = await fbAuth(r);
+        if (gone) return;
+        node = node || t.uid + '_' + randId(8);
+        await fetch(base + node + '.json?print=silent&auth=' + encodeURIComponent(t.id), { method: 'PUT', body: JSON.stringify(Object.assign(body, { t: { '.sv': 'timestamp' } })) });
+      } catch (e) { last = ''; }
+    }
+    const timer = setInterval(() => put(true), 20000);
+    const h = {
+      set(d) { Object.assign(data, d); put(false); },
+      remove() {
+        if (gone) return;
+        gone = true; clearInterval(timer); listings.delete(h);
+        if (node) fbAuth(r).then((t) => fetch(base + node + '.json?print=silent&auth=' + encodeURIComponent(t.id), { method: 'DELETE', keepalive: true })).catch(() => {});
+      }
+    };
+    listings.add(h);
+    h.set(info || {});
+    return h;
+  }
+  if (typeof addEventListener === 'function') addEventListener('pagehide', () => { for (const h of [...listings]) h.remove(); });
+  // the page was opened from a Join button: { code, game } (?join=CODE&game=ID), else null
+  function joinLink() {
+    try { const q = new URLSearchParams(location.search), c = q.get('join'); return c ? { code: c.slice(0, 16), game: q.get('game') || null } : null; } catch (e) { return null; }
+  }
+  // tell the page (libs/account: friends can follow you) which room it's in; null when it leaves
+  function inRoom(link) { try { dispatchEvent(new CustomEvent('netroom:room', { detail: link ? { link } : null })); } catch (e) {} }
+  const linkTo = (code, game) => (typeof location === 'undefined' ? '' : location.pathname + '?join=' + encodeURIComponent(code) + (game ? '&game=' + encodeURIComponent(game) : ''));
+
   function session(def, code, myName, onChange, opts = {}) {
     onChange = onChange || (() => {});
     const peers = new Map();                    // id -> { n: name, j: joined, last }
@@ -794,6 +841,13 @@
     const net = open({ app: opts.app || def.app || 'randomgame', game: def.id, code, onMsg, onLinks: () => onChange('links') });
     const me = net.id;
     peers.set(me, { n: myName, j: joined, last: Infinity });
+    let listing = null;
+    const relist = () => {   // the host lists the room (unless opts.listed === false); everyone else unlists
+      if (closed || opts.listed === false || !isHost()) { if (listing) { listing.remove(); listing = null; } return; }
+      const info = { code, app: opts.app || def.app || 'randomgame', game: def.id, title: opts.title || def.title || def.name || '', host: peers.get(me).n, players: alive().length };
+      if (!listing) listing = list(info); else listing.set(info);
+    };
+    inRoom(linkTo(code, def.id));
 
     const alive = () => [...peers.entries()].filter(([id, p]) => id === me || Date.now() - p.last < CFG.hostTimeout)
       .sort((a, b) => a[1].j - b[1].j || (a[0] < b[0] ? -1 : 1));
@@ -881,6 +935,7 @@
         pushState();
       } else pending.forEach(x => net.send('act', x));
       if (peers.size !== before) onChange('peers');
+      relist();
       onChange('tick');
     }, CFG.tick);
     hello();
@@ -899,7 +954,7 @@
       people: () => alive().map(([id, p]) => ({ id, name: p.n, host: id === alive()[0][0], me: id === me })),
       present: (id) => alive().some(([x]) => x === id),
       rename(n) { peers.get(me).n = n; hello(); onChange('peers'); },
-      close() { if (closed) return; net.send('bye', {}); closed = true; clearInterval(tick); setTimeout(() => net.close(), 150); }
+      close() { if (closed) return; net.send('bye', {}); closed = true; clearInterval(tick); relist(); inRoom(null); setTimeout(() => net.close(), 150); }
     };
   }
 
@@ -927,7 +982,7 @@
     };
   }
 
-  const api = { open, session, local, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng,
+  const api = { open, session, local, list, joinLink, inRoom, linkTo, configure, config: CFG, prefer, preferred, picker, routes: () => routeOrder().filter(r => LINKS[r.type]), LINKS, randId, newCode, rng,
     myId: (app = 'randomgame') => myId(app),   // this tab's player id for an app (kept across reloads)
     MqttLink, PeerLink, NostrLink, TorrentLink, sha256, Schnorr, loadPeerLib };
   root.NetRoom = api;

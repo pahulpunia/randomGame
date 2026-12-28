@@ -37,6 +37,8 @@ export function addShell(html, gameDir) {
   const arrow = fs.readFileSync(path.join(HERE, '..', 'icons', 'outline', 'arrow-left.svg'), 'utf8').replace(/\s*xmlns="[^"]*"/, '').replace(/width="24" height="24"/, 'width="22" height="22" aria-hidden="true"');
   // the settings every game shares (libs/settings): RGSettings is there from the first script on
   const settingsJs = fs.readFileSync(path.join(HERE, '..', 'settings', 'settings.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
+  // and the account (libs/account): RGAccount for cloud saves; signed-in players show friends which game they're in
+  const accountJs = ['config.js', 'account.js'].map((f) => fs.readFileSync(path.join(HERE, '..', 'account', f), 'utf8')).join('\n').replace(/<\/script/gi, '<\\/script');
   const insertAt = body.index + body[0].length;
   // progress marks in front of every later top-level script: what share of the page has arrived by then
   const marks = scriptStarts(html, insertAt);
@@ -46,7 +48,7 @@ export function addShell(html, gameDir) {
   marks.forEach((i, k) => { out += html.slice(last, i) + `<script>GameShell.at(${k})</script>`; last = i; });
   out += html.slice(last);
   const block = `
-${START} (libs/shell, added by the build: a loading screen with a back arrow, the Ctrl+W check, and RGSettings from libs/settings) -->
+${START} (libs/shell, added by the build: a loading screen with a back arrow, the Ctrl+W check, RGSettings from libs/settings and RGAccount from libs/account) -->
 <style>
 #gs-load{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 38%,${mid},${deep});color:${inkc};font:600 15px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;animation:gs-in .25s .15s both;transition:opacity .3s}
 #gs-load.gs-out{opacity:0;pointer-events:none}
@@ -65,6 +67,17 @@ ${START} (libs/shell, added by the build: a loading screen with a back arrow, th
 </div>
 <script>
 ${settingsJs}</script>
+<script>
+${accountJs}
+// signed in on this device: friends can see which game this is (libs/account presence), a moment after it loads
+(function () { try {
+  var A = window.RGAccount; if (!A || !A.configured() || !A.cached()) return;
+  var parts = location.pathname.split('/').filter(Boolean), f = parts[parts.length - 1] || '';
+  if (/\.html?$/i.test(f)) f = parts[parts.length - 2] || '';
+  var go = function () { A.presence.start(decodeURIComponent(f)); };
+  if (document.readyState === 'complete') setTimeout(go, 1500); else addEventListener('load', function () { setTimeout(go, 1500); });
+} catch (e) {} })();
+</script>
 <script>
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns

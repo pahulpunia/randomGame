@@ -12,3 +12,17 @@ their account):
   `invertY`, `reduceFlash`, `name` (`RGSettings.playerName()` falls back to the signed-in account's name), `theme`
   'dark' | 'light' | 'auto'.
 - NetRoom has an 11th route, Firebase (the site's own Realtime Database): your next build picks it up, nothing else to do.
+
+From the home screen chat, 2026-12-28 (the owner asked for cloud saves, an open-rooms list and friends):
+- `RGAccount` (libs/account) is now in every build too, next to `RGSettings`. Signed-in players show up to
+  their friends as playing this game; nothing to do for that.
+- Cloud saves, for the survival save: when `RGAccount.current()` is someone, also
+  `RGAccount.saves.save('Last Low Tide', data)` whenever you save (JSON-able, up to 200 KB), and at start
+  `const s = await RGAccount.saves.load('Last Low Tide')` (`{ data, t }` or null): use it when `s.t` is newer than your
+  local save. The account panel on the home screen lists saves and can delete them.
+- Open rooms: you use `NetRoom.open` directly, so list rooms yourself while hosting:
+  `const l = NetRoom.list({ code, host: name, players: n, game: 'coop', title: '' })`, `l.set({ players })`
+  when that changes, `l.remove()` when it ends. In a room, `NetRoom.inRoom(NetRoom.linkTo(code, game))`
+  (and `NetRoom.inRoom(null)` on leaving) lets friends join you from the home screen.
+- Join links: the Join buttons open `this page?join=CODE&game=ID`. At start, if `NetRoom.joinLink()` gives
+  `{ code, game }`, join that room straight away.

@@ -10,5 +10,8 @@ Every built game page gets this, added by its build (`libs/tools/build.mjs`, `Gr
 - **Ctrl+W**: once the loading screen is gone and the player has pressed a key or clicked, closing or reloading the tab
   asks "Leave site?" first (a page can't block Ctrl+W outright). Clicking a link skips it. `GameShell.guard(false)`
   turns it off, `GameShell.guard(true)` back on.
+- **Shared settings and the account**: `RGSettings` (libs/settings) and `RGAccount` (libs/account, with its config)
+  are pasted in too, before any of the game's own scripts. A player signed in on this device shows up to their
+  friends as playing this game (RGAccount presence) a moment after it loads.
 - By hand on a built page: `node libs/shell/shell.mjs "Game Name" [page.html]` (adding it twice changes nothing).
 - Test: `node libs/shell/test.mjs` (every game has it; slow-connection load; the Leave-site check).

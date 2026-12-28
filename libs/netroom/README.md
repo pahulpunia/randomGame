@@ -72,6 +72,17 @@ room.act({ move: 5 });       // anyone: sent to the host, which runs reduce() an
 Keep states small (they're re-sent whole, every 2.5 s and after each move) and JSON-only. Public brokers
 mean anyone who guesses a room code can read that room, so never send anything private.
 
+### Open rooms and Join links (the home screen's "Playing now", friends' Join buttons)
+
+- While someone hosts a `session` room, it's listed in the Firebase route's database (`rooms/`, kept fresh every
+  20 s, gone when the host leaves; the home screen shows it with a Join button). `opts.listed: false` keeps a room
+  private; `opts.title` (or `def.title`) names the game on the list, e.g. `'Word Duel'`.
+- `NetRoom.joinLink()`: `{ code, game }` when the page was opened through a Join button (`?join=CODE&game=ID`), else
+  null. Go straight into that room.
+- With `open()` directly: `const l = NetRoom.list({ code, host, players, game, title })`, `l.set({ players })`,
+  `l.remove()`; and `NetRoom.inRoom(NetRoom.linkTo(code, game))` / `NetRoom.inRoom(null)` so signed-in friends can
+  follow (`session` does both by itself).
+
 ## Settings
 
 `NetRoom.configure({ ... })` before opening a room, or for one browser

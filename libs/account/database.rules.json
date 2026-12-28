@@ -9,6 +9,78 @@
           "t": { "$k": { ".validate": "$k.length <= 24 && newData.isNumber()" } },
           "$other": { ".validate": false }
         },
+        "saves": {
+          "$game": {
+            ".validate": "$game.length <= 40 && newData.hasChildren(['d', 't'])",
+            "d": { ".validate": "newData.isString() && newData.val().length <= 200000" },
+            "t": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "saveIndex": { "$game": { ".validate": "$game.length <= 40 && newData.isNumber()" } },
+        "$other": { ".validate": false }
+      }
+    },
+    "names": {
+      "$name": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.provider === 'password' && auth.token.email === $name + '@players.randomgame.app'",
+        ".validate": "newData.val() === auth.uid"
+      }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid && auth.provider === 'password'",
+        "n": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "$other": { ".validate": false }
+      }
+    },
+    "requests": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && auth.provider === 'password' && (auth.uid === $from || auth.uid === $to)",
+          ".validate": "auth.uid === $from && $from !== $to && root.child('profiles/' + $to).exists() && newData.hasChildren(['n', 't'])",
+          "n": { ".validate": "newData.isString() && newData.val().length <= 16" },
+          "t": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$fuid": {
+          ".write": "auth != null && auth.provider === 'password' && (auth.uid === $uid || (auth.uid === $fuid && (!newData.exists() || root.child('requests/' + $fuid + '/' + $uid).exists())))",
+          ".validate": "newData.val() === true && (auth.uid === $fuid || root.child('friends/' + $fuid + '/' + $uid).val() === true || root.child('requests/' + $uid + '/' + $fuid).exists())"
+        }
+      }
+    },
+    "presence": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('friends/' + $uid + '/' + auth.uid).val() === true)",
+        ".write": "auth != null && auth.uid === $uid && auth.provider === 'password'",
+        ".validate": "newData.hasChild('t')",
+        "t": { ".validate": "newData.val() === now" },
+        "g": { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "r": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "$other": { ".validate": false }
+      }
+    },
+    "rooms": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && ($id.beginsWith(auth.uid + '_') || (!newData.exists() && data.child('t').val() < now - 120000))",
+        ".validate": "$id.length <= 64 && newData.hasChildren(['c', 'p', 't'])",
+        "t": { ".validate": "newData.val() === now" },
+        "c": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "p": { ".validate": "newData.isString() && newData.val().length <= 120" },
+        "a": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "g": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "x": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "h": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 64" },
         "$other": { ".validate": false }
       }
     },

@@ -1,7 +1,7 @@
 // A stand-in for a Firebase Realtime Database, for tests (the sandbox can't reach Google): the REST API
 // (GET / PUT / PATCH / POST / DELETE on /<path>.json, ?auth=, ?print=silent, {".sv": "timestamp"}), streaming with
-// Accept: text/event-stream (put / patch events, as EventSource gets them from Firebase), CORS, and the same
-// access rules as libs/account/database.rules.json for relay/ and users/. Id tokens are read, not checked
+// Accept: text/event-stream (put / patch events, as EventSource gets them from Firebase), CORS, multi-path updates
+// at the root, and the same access rules as libs/account/database.rules.json. Id tokens are read, not checked
 // (the Auth emulator's are unsigned anyway). No dependencies.
 //
 //   import { startRtdb } from './rtdb.mjs';
@@ -14,7 +14,7 @@ const clone = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 function who(token) {
   try {
     const p = JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8'));
-    return { uid: p.user_id || p.sub, provider: (p.firebase && p.firebase.sign_in_provider) || p.provider || '' };
+    return { uid: p.user_id || p.sub, email: p.email || '', provider: (p.firebase && p.firebase.sign_in_provider) || p.provider || '' };
   } catch (e) { return null; }
 }
 function resolve(v, now) {
@@ -31,7 +31,15 @@ export async function startRtdb(port, { locked = false } = {}) {
   let root = null;
   const streams = new Set();   // { parts, res }
   const at = (parts) => { let n = root; for (const k of parts) { if (!n || typeof n !== 'object') return null; n = n[k]; } return n === undefined ? null : n; };
+  // like Firebase: no nulls, no empty objects, anywhere in what's stored
+  function prune(v) {
+    if (!v || typeof v !== 'object') return v;
+    const o = {};
+    for (const [k, x] of Object.entries(v)) { const y = prune(x); if (y != null) o[k] = y; }
+    return Object.keys(o).length ? o : null;
+  }
   function put(parts, value) {
+    value = prune(value);
     if (!parts.length) { root = value == null || (typeof value === 'object' && !Object.keys(value).length) ? null : value; return; }
     if (!root || typeof root !== 'object') root = {};
     const chain = [root]; let n = root;
@@ -51,29 +59,81 @@ export async function startRtdb(port, { locked = false } = {}) {
   }
 
   // the rules (libs/account/database.rules.json), for the paths the site uses
+  const str = (v, n) => typeof v === 'string' && v.length <= n;
+  const only = (o, keys) => o && typeof o === 'object' && Object.keys(o).every((k) => keys.includes(k));
   function canRead(p, u) {
-    if (!u || locked) return false;
+    if (locked) return false;
+    if (p[0] === 'rooms') return true;
+    if (!u) return false;
+    const pw = u.provider === 'password';
     if (p[0] === 'relay' && p.length >= 2) return p[1].length <= 40;
-    if (p[0] === 'users' && p.length >= 2) return u.uid === p[1] && u.provider === 'password';
+    if (p[0] === 'users' && p.length >= 2) return u.uid === p[1] && pw;
+    if ((p[0] === 'names' || p[0] === 'profiles') && p.length >= 2) return true;
+    if ((p[0] === 'requests' || p[0] === 'friends') && p.length >= 2) return u.uid === p[1];
+    if (p[0] === 'presence' && p.length >= 2) return u.uid === p[1] || at(['friends', p[1], u.uid]) === true;
     return false;
   }
   function canWrite(p, u, next, prev, now) {
-    if (!u || locked) return 'Permission denied';
+    const no = 'Permission denied', bad = (w) => 'Validation failed: ' + w;
+    if (!u || locked) return no;
+    const pw = u.provider === 'password';
     if (p[0] === 'relay' && p.length >= 3) {
       const mine = p[2].startsWith(u.uid + '_');
       const stale = p.length === 3 && next == null && prev && typeof prev.t === 'number' && prev.t < now - 3600000;
-      if (!mine && !stale) return 'Permission denied';
+      if (!mine && !stale) return no;
       if (next != null && p.length === 3) {
-        if (typeof next !== 'object' || next.t !== now) return 'Validation failed: t must be the server time';
+        if (typeof next !== 'object' || next.t !== now) return bad('t must be the server time');
         for (const [k, v] of Object.entries(next)) {
           if (k === 't') continue;
-          if (!/^[0-7]$/.test(k) || !v || typeof v.m !== 'string' || v.m.length > 16000 || typeof v.s !== 'number') return 'Validation failed: slot ' + k;
+          if (!/^[0-7]$/.test(k) || !v || typeof v.m !== 'string' || v.m.length > 16000 || typeof v.s !== 'number') return bad('slot ' + k);
         }
       }
       return null;
     }
-    if (p[0] === 'users' && p.length >= 2) return u.uid === p[1] && u.provider === 'password' ? null : 'Permission denied';
-    return 'Permission denied';
+    if (p[0] === 'rooms' && p.length === 2) {
+      const mine = p[1].startsWith(u.uid + '_');
+      const stale = next == null && prev && typeof prev.t === 'number' && prev.t < now - 120000;
+      if (!mine && !stale) return no;
+      if (next != null && (!next.c || !next.p || next.t !== now || !only(next, ['a', 'g', 'x', 'c', 'h', 'n', 'p', 't']) || !str(next.c, 16) || !str(next.p, 120))) return bad('room');
+      return null;
+    }
+    if (p[0] === 'users' && p.length >= 2) {
+      if (u.uid !== p[1] || !pw) return no;
+      if (p.length === 2 && next != null && !only(next, ['settings', 'saves', 'saveIndex'])) return bad('users/' + p[1]);
+      if (p[2] === 'saves' && p.length === 4 && next != null && (!str(next.d, 200000) || next.t !== now || !only(next, ['d', 't']))) return bad('save');
+      if (p[2] && !['settings', 'saves', 'saveIndex'].includes(p[2])) return bad(p[2]);
+      return null;
+    }
+    if (p[0] === 'names' && p.length === 2) {
+      if (!pw || u.email !== p[1] + '@players.randomgame.app') return no;
+      return next == null || next === u.uid ? null : bad('names');
+    }
+    if (p[0] === 'profiles' && p.length >= 2) {
+      if (u.uid !== p[1] || !pw) return no;
+      if (p.length === 3 && p[2] !== 'n') return bad('profiles');
+      const n = p.length === 3 ? next : next && next.n;
+      return next == null || str(n, 16) ? null : bad('profiles');
+    }
+    if (p[0] === 'requests' && p.length === 3) {
+      const [, to, from] = p;
+      if (!pw || (u.uid !== from && u.uid !== to)) return no;
+      if (next != null && (u.uid !== from || from === to || !at(['profiles', to]) || !str(next.n, 16) || next.t !== now || !only(next, ['n', 't']))) return bad('request');
+      return null;
+    }
+    if (p[0] === 'friends' && p.length === 3) {
+      const [, uid, fuid] = p;
+      if (!pw) return no;
+      const asked = (a, b) => !!at(['requests', a, b]);
+      if (!(u.uid === uid || (u.uid === fuid && (next == null || asked(fuid, uid))))) return no;
+      if (next != null && !(next === true && (u.uid === fuid || at(['friends', fuid, uid]) === true || asked(uid, fuid)))) return bad('friends');
+      return null;
+    }
+    if (p[0] === 'presence' && p.length >= 2) {
+      if (u.uid !== p[1] || !pw) return no;
+      if (p.length === 2 && next != null && (next.t !== now || !only(next, ['g', 'r', 't']) || (next.g != null && !str(next.g, 80)) || (next.r != null && !str(next.r, 200)))) return bad('presence');
+      return null;
+    }
+    return no;
   }
 
   const server = http.createServer((req, res) => {
@@ -118,6 +178,14 @@ export async function startRtdb(port, { locked = false } = {}) {
         put(target, body);
         res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ name: key }));
         changed(target, 'put', clone(body));
+        return;
+      } else if (req.method === 'PATCH' && !parts.length) {
+        if (!body || typeof body !== 'object') return deny(400, 'Invalid data');
+        const writes = Object.entries(body).map(([k, v]) => [split(k), v]);
+        for (const [kp, v] of writes) { const why = canWrite(kp, u, v, clone(at(kp)), now); if (why) return deny(401, why + ' (' + kp.join('/') + ')'); }
+        for (const [kp, v] of writes) put(kp, v);
+        if (silent) { res.writeHead(204, cors); res.end(); } else { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); }
+        for (const [kp, v] of writes) changed(kp, 'put', clone(v));
         return;
       } else if (req.method === 'PATCH') {
         if (!body || typeof body !== 'object') return deny(400, 'Invalid data');
