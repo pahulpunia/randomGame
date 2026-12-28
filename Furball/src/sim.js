@@ -122,13 +122,13 @@ function leadDir(p, t, v0, out) {
 const aspect = (me, t) => { _h.copy(t.pos).sub(me.pos).normalize(); return Math.acos(clamp(_h.dot(t.vh), -1, 1)); };
 const offNose = (me, t) => { _h.copy(t.pos).sub(me.pos).normalize(); return Math.acos(clamp(_h.dot(me.f), -1, 1)); };
 // how brightly a heat-seeker at `from` sees it: engines, burner, and how much of the hot end it is looking at
-function heatOf(t, from) { _h.copy(t.pos).sub(from).normalize(); const tail = 0.5 + 0.5 * _h.dot(t.f); return t.jet.heat * (0.34 + 0.5 * t.pow + 1.15 * t.abk) * (0.4 + 0.75 * tail * tail); }
+function heatOf(t, from) { _h.copy(t.pos).sub(from).normalize(); const tail = 0.5 + 0.5 * _h.dot(t.f); return t.jet.heat * (0.34 + 0.5 * t.pow + 1.15 * t.abk) * (0.2 + 0.95 * tail * tail); }
 
 const LOCK = { min: 260, max: 3600, time: 0.95 }, MSL = { boost: 2.5, push: 285, lag: 0.17, gMax: 31, cd: 0.000072, life: 12, near: 9.5, gimbal: 68 * DEG };
 
 class World {
   constructor(o = {}) {
-    this.t = 0; this.n = 0; this.planes = []; this.missiles = []; this.bullets = []; this.flares = []; this.ev = []; this.spare = [];
+    NEXT_ID = 1; this.t = 0; this.n = 0; this.planes = []; this.missiles = []; this.bullets = []; this.flares = []; this.ev = []; this.spare = [];
     this.ground = o.ground || (() => 0); this.cloudy = o.cloudy || null; this.rand = rng(o.seed || 7); this.R = o.radius || 16000; this.ceil = o.ceil || 9500; this.sun = o.sun || v3(0.3, 0.6, 0.3).normalize(); this.cx = o.cx || 0; this.cz = o.cz || 0;
     this.auth = () => true;                                               // online: whether damage to this plane is ours to work out
   }

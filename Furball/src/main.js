@@ -7,8 +7,9 @@ const Game = {
   state: 'boot', world: null, battle: null, me: null, views: new Map(), acc: 0, time: 0, slow: 1, showHud: false, outside: false, warn: 0, spectating: false, scene3d: null, fps: 60, manual: /[?&]manual\b/.test(location.search), I: null,
   async boot() {
     const hold = window.GameShell && GameShell.hold ? GameShell.hold() : () => {}; try {
-      Hud.init(); Input.init(canvas); UI.init(); Gfx.onQuality = Q => { Shade.size(Q.shadow); FX.level = Q.puffs; }; Gfx.setQuality(this.pickQuality()); addEventListener('resize', () => { Gfx.resize(); Hud.size(); }); await Promise.all([FX.load(), document.fonts ? Promise.all([document.fonts.load('800 40px "Big Shoulders Stencil"'), document.fonts.load('700 16px B612'), document.fonts.load('400 16px B612')]).catch(() => {}) : 0]);
+      Hud.init(); Input.init(canvas); UI.init(); Sound.init(); Gfx.onQuality = Q => { Shade.size(Q.shadow); FX.level = Q.puffs; }; Gfx.setQuality(this.pickQuality()); addEventListener('resize', () => { Gfx.resize(); Hud.size(); }); await Promise.all([FX.load(), document.fonts ? Promise.all([document.fonts.load('800 40px "Big Shoulders Stencil"'), document.fonts.load('700 16px B612'), document.fonts.load('400 16px B612')]).catch(() => {}) : 0]);
       await this.title(); this.state = 'menu'; UI.show('title'); } finally { hold(); }
+    Cloud.load();
     Input.onUnlock = () => { if (this.state === 'fight' && !this.battle.over) this.pause(true); }; if (!this.manual) requestAnimationFrame(t => this.loop(t)); document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight') this.pause(true); });
   },
   pickQuality() { const q = settings.quality; this.auto = q === 'auto'; if (QUALITY[q]) return q; if (/[?&]q=(\w+)/.test(location.search) && QUALITY[RegExp.$1]) return RegExp.$1; const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; let gl = ''; try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); gl = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch (e) {} if (/swiftshader|llvmpipe|software/i.test(gl)) return 'low'; if (COARSE) return m >= 6 && c >= 8 ? 'medium' : 'low'; if (/RTX|RX [5-9]\d{3}|Arc|M[1-9] (Pro|Max|Ultra)/i.test(gl)) return 'high'; if (/Intel|UHD|Iris|Mali|Adreno/i.test(gl)) return 'medium'; return 'high'; },
@@ -36,18 +37,18 @@ const Game = {
 
   // ---- a fight ----
   async begin(o) {
-    this.state = 'loading'; UI.loading(o); this.last = o; await new Promise(r => setTimeout(r, 60)); this.wipe(); this.scene3d = null; camera.clearViewOffset(); const tell = async k => { UI.progress(k * 0.7); await new Promise(r => setTimeout(r, 0)); };
+    this.state = 'loading'; this.showHud = false; Hud.hide(); UI.loading(o); this.last = o; await new Promise(r => setTimeout(r, 60)); this.wipe(); this.scene3d = null; camera.clearViewOffset(); const tell = async k => { UI.progress(k * 0.7); await new Promise(r => setTimeout(r, 0)); };
     o.cloudSeed = o.cloudSeed || 1 + Math.floor(Math.random() * 40); await this.place(o, tell); const B = this.battle = new Battle(o); B.onMe = (p, first) => { Cam.reset(p); this.spectating = false; if (!first) UI.dead(null); }; const w = this.world = B.build(); this.me = B.me; let i = 0; for (const p of w.planes) { await this.addView(p); UI.progress(0.7 + 0.3 * ++i / w.planes.length); await new Promise(r => setTimeout(r, 0)); }
-    Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); if (window.Sound) Sound.begin(o); this.state = 'fight'; UI.show(null); Input.on = true; Input.drop(); if (window.Radio) Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
+    Hud.clear(); Hints.begin(); this.acc = 0; this.time = 0; this.slow = 1; this.showHud = true; this.lastTouch = null; Clouds.keep = 0; this.me.tgt = nextTarget(this.me, w, this.me.f); Sound.begin(o); this.state = 'fight'; UI.show(null); Input.on = true; Input.drop(); Radio.begin(this); if (!Input.touch) Input.lock(); if (this.onBegin) this.onBegin();
   },
-  pause(on) { if (on && this.state === 'fight') { this.state = 'paused'; Input.on = false; Input.drop(); Input.unlock(); UI.show('pause'); if (window.Sound) Sound.hush(true); } else if (!on && this.state === 'paused') { this.state = 'fight'; UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); if (window.Sound) Sound.hush(false); } },
-  async leave() { this.state = 'loading'; Input.on = false; Input.unlock(); UI.loading(null); if (window.Sound) Sound.end(); if (window.Radio) Radio.stop(); await new Promise(r => setTimeout(r, 40)); await this.title(); this.state = 'menu'; UI.show('title'); },
+  pause(on) { if (on && this.state === 'fight') { this.state = 'paused'; Input.on = false; Input.drop(); Input.unlock(); UI.show('pause'); Sound.hush(true); } else if (!on && this.state === 'paused') { this.state = 'fight'; UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); Sound.hush(false); } },
+  async leave() { this.state = 'loading'; Input.on = false; Input.unlock(); UI.loading(null); Sound.end(); Radio.stop(); await new Promise(r => setTimeout(r, 40)); await this.title(); this.state = 'menu'; UI.show('title'); },
 
   autofly(skill = 0.8, o = {}) { const P = new Pilot(this.me, this.world, skill, { style: 'angles', nerve: 0.8, seed: 3, ...o }); this.robot = P; return P; },
   // what happened in the last step: tell the effects, the HUD, the sound and the radio
   events() {
     const w = this.world, me = this.me, B = this.battle; for (const e of w.ev) {
-      B.event(e); if (window.Sound) Sound.event(e, this); if (window.Radio) Radio.event(e, this);
+      B.event(e); Sound.event(e, this); Radio.event(e, this);
       switch (e.t) {
         case 'hit': if (e.how === 'gun') FX.hit(e.pos, e.p.vel); if (e.p === me) { Hud.hurt(e.by ? e.by.pos : e.pos); Cam.shake = Math.min(1.2, Cam.shake + (e.how === 'missile' ? 1 : 0.28)); Gfx.eyes.hurt = Math.min(1, Gfx.eyes.hurt + e.dmg / 60); Input.rumble(0.8, 0.5, 120); } if (e.by === me) { Hud.hitT = 0.22; Hud.hitKill = false; } break;
         case 'launch': { const at = _p1.copy(e.m.pos); FX.flash(at, 7, [60, 36, 18], 0.12, e.p.vel); for (let i = 0; i < 4; i++) FX.puff({ x: at.x, y: at.y, z: at.z, vx: e.p.vel.x * 0.75, vy: e.p.vel.y * 0.75, vz: e.p.vel.z * 0.75, drag: 1.2, r: 1.2, grow: 4, life: 1, kind: 2, c: 0.9, a: 0.6 }); e.m.trail = FX.trail('msl'); if (e.p === me) { Cam.shake = Math.max(Cam.shake, 0.4); Input.rumble(0.3, 0.8, 160); } break; }
@@ -76,7 +77,7 @@ const Game = {
     }
     this.draw(dt);
   },
-  tap(t) { const me = this.me, w = this.world; switch (t) { case 'missile': if (me.alive) { if (me.locked) this.wantMsl = true; else if (me.msl <= 0) Hud.note('No missiles left: they reload one at a time', HC.warn, 2); else if (!me.tgt) this.tap('next'); else Hud.note('No lock yet: hold the nose near it', HC.ink, 1.6); } break; case 'flare': if (me.alive) { this.wantFlare = true; Hud.seenKeys.flare = (Hud.seenKeys.flare || 0) + 1; store.set('hints', Hud.seenKeys); } break; case 'next': me.tgt = nextTarget(me, w, Cam.look, me.tgt); me.lockT = 0; if (window.Sound) Sound.ui('tick'); break; case 'view': Cam.view = (Cam.view + 1) % 3; Cam.snap = false; break; case 'pause': this.pause(true); break; default: if (t.startsWith('order')) { const r = this.battle.order(+t[5]); if (r) { Hud.note({ attack: 'Wingmen: attack my target', cover: 'Wingmen: cover me', form: 'Wingmen: form up', free: 'Wingmen: free to engage' }[r.o], HC.friend, 2); if (window.Radio) Radio.order(r); } } } },
+  tap(t) { const me = this.me, w = this.world; switch (t) { case 'missile': if (me.alive) { if (me.locked) this.wantMsl = true; else if (me.msl <= 0) Hud.note('No missiles left: they reload one at a time', HC.warn, 2); else if (!me.tgt) this.tap('next'); else Hud.note('No lock yet: hold the nose near it', HC.ink, 1.6); } break; case 'flare': if (me.alive) { this.wantFlare = true; Hud.seenKeys.flare = (Hud.seenKeys.flare || 0) + 1; store.set('hints', Hud.seenKeys); } break; case 'next': me.tgt = nextTarget(me, w, Cam.look, me.tgt); me.lockT = 0; Sound.ui('tick'); break; case 'view': Cam.view = (Cam.view + 1) % 3; Cam.snap = false; break; case 'pause': this.pause(true); break; default: if (t.startsWith('order')) { const r = this.battle.order(+t[5]); if (r) { Hud.note({ attack: 'Wingmen: attack my target', cover: 'Wingmen: cover me', form: 'Wingmen: form up', free: 'Wingmen: free to engage' }[r.o], HC.friend, 2); Radio.order(r); } } } },
 
   // put everything where it is right now, between two steps, and draw
   draw(dt) {
@@ -93,12 +94,12 @@ const Game = {
     if (w && !still) { for (const f of w.flares) { if (!f.trail) f.trail = FX.trail('flare'); f.trail.add(f.pos.clone(), clamp(f.heat, 0, 1)); } this.flareTrails(w); }
     FX.update(still ? 0 : dt * (playing ? this.slow : 1), playing ? w : null, cam, p => p.team === 0 ? [34, 17, 5] : [9, 30, 8]);
     const e = Gfx.eyes, rf = settings.reduceFlash; e.black = damp(e.black, me && me.alive && playing ? ss(0.25, 1, me.black) : 0, 8, dt); e.red = damp(e.red, me && playing ? me.red : 0, 6, dt); e.hurt = Math.max(0, e.hurt - dt * 1.6); e.flash = 0; e.blur = damp(e.blur, me && playing && me.alive && !rf && Cam.view !== 2 ? 0.05 * ss(230, 420, me.V) + 0.035 * me.abk : 0, 4, dt); const inC = me && playing ? Clouds.at(cam.x, cam.y, cam.z) : 0; this.inCloud = damp(this.inCloud || 0, inC, 5, dt);
-    if (this.silent) return; const hv = me && playing && me.alive ? me.view : this.hero && this.scene3d ? this.hero.view : null; if (hv && Gfx.q.shadow) Shade.draw(hv); else Shade.on = false; Gfx.frame(dt); if (window.Sound) Sound.frame(this, dt); if (window.Radio) Radio.frame(dt); if (Hud.x) Hud.draw(this, dt);
+    Sound.frame(this, dt); Radio.frame(dt); if (this.silent) return; const hv = me && playing && me.alive ? me.view : this.hero && this.scene3d ? this.hero.view : null; if (hv && Gfx.q.shadow) Shade.draw(hv); else Shade.on = false; Gfx.frame(dt); if (Hud.x) Hud.draw(this, dt);
   },
   flareTrails(w) { if (!this.fl) this.fl = new Set(); for (const f of w.flares) this.fl.add(f); for (const f of this.fl) if (f.t > 3.75) { if (f.trail) f.trail.on = false; this.fl.delete(f); } },
   killerWreck() { return this.me && this.me.wreck ? this.me.pos : null; },
   cloudLit(p) { const S = Clouds.sky; if (!S || p.y > S.top) return 1; const s = Gfx.sun, y = Math.max(0, S.base + 250 - p.y) / Math.max(0.16, s.y); return clamp(1 - Clouds.at(p.x + s.x * y, S.base + 260, p.z + s.z * y) * 0.75 - Clouds.at(p.x, p.y, p.z) * 0.5, 0.15, 1); },
-  done() { this.state = 'over'; Input.on = false; Input.unlock(); if (window.Sound) Sound.over(this.battle.over.winner); UI.results(this.battle); },
+  done() { this.state = 'over'; this.showHud = false; Hud.hide(); Input.on = false; Input.unlock(); Sound.over(this.battle.over.winner); UI.results(this.battle); },
 
   loop(now) { requestAnimationFrame(t => this.loop(t)); const dt = clamp((now - (this.was || now)) / 1000, 0, 0.1); this.was = now; if (!dt) return; this.pace(dt); try { this.tick(dt); } catch (e) { if (!this.broke) { this.broke = true; console.error(e); } } },
   // too slow for a while: draw fewer pixels; still too slow: a simpler picture. Never the other way during a fight

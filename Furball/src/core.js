@@ -16,7 +16,8 @@ const asset = p => (typeof window !== 'undefined' && window.ASSETS && window.ASS
 // ---- the save (this browser) and the settings every game on the site shares (libs/settings) ----
 const store = {
   get(k, d) { try { const v = localStorage.getItem(ID + ':' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(ID + ':' + k, JSON.stringify(v)); } catch (e) { /* private window */ } }
+  put(k, v) { try { localStorage.setItem(ID + ':' + k, JSON.stringify(v)); } catch (e) { /* private window */ } },
+  set(k, v) { this.put(k, v); if (typeof Cloud !== 'undefined') Cloud.touch(k); }
 };
 const RG = typeof window !== 'undefined' && window.RGSettings || null;
 const settings = Object.assign({

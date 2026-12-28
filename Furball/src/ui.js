@@ -7,9 +7,9 @@ const UI = {
   page: null, set: Object.assign({ jet: 'ocelot', paint: 'alley', map: 'isles', time: 'morning', sky: 'puffs', n: 6, level: 'normal', fleet: 'modern', length: 'normal', ace: 0 }, store.get('last', {})),
   init() {
     this.el = document.getElementById('ui'); this.box = document.getElementById('page'); this.cv = document.getElementById('skin'); addEventListener('resize', () => this.skin());
-    this.box.addEventListener('click', e => { const b = e.target.closest('[data-go],[data-set],[data-do]'); if (!b || b.disabled) return; if (window.Sound) Sound.ui('click'); if (b.dataset.set) { const [k, v] = b.dataset.set.split(':'); this.pick(k, v); } else if (b.dataset.go) this.show(b.dataset.go); else this[b.dataset.do](b); });
-    this.box.addEventListener('pointerover', e => { if (e.target.closest('button') && e.pointerType === 'mouse' && window.Sound) Sound.ui('tick'); });
-    this.box.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.opt; if (k) { const t = e.target, v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; if (k === 'quality') Game.setQuality(v); else setSetting(k, v); if (window.Sound) Sound.levels(); if (k === 'reduceFlash') setSetting('shakes', !v); } });
+    this.box.addEventListener('click', e => { const b = e.target.closest('[data-go],[data-set],[data-do]'); if (!b || b.disabled) return; Sound.ui('click'); if (b.dataset.set) { const [k, v] = b.dataset.set.split(':'); this.pick(k, v); } else if (b.dataset.go) this.show(b.dataset.go); else this[b.dataset.do](b); });
+    this.box.addEventListener('pointerover', e => { if (e.target.closest('button') && e.pointerType === 'mouse') Sound.ui('tick'); });
+    this.box.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.opt; if (k) { const t = e.target, v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; if (k === 'quality') Game.setQuality(v); else setSetting(k, v); Sound.levels(); if (k === 'reduceFlash') setSetting('shakes', !v); } });
     addEventListener('keydown', e => { if (e.code === 'Escape') { if (Game.state === 'paused') Game.pause(false); else if (Game.state === 'fight' && !document.pointerLockElement) Game.pause(true); else if (Game.state === 'menu' && this.page !== 'title') this.show('title'); } if (e.code === 'Tab' && Game.state === 'fight') this.table(true); }); addEventListener('keyup', e => { if (e.code === 'Tab') this.table(false); });
     // turn the jet on the title and in the hangar by dragging the sky
     let d = null; canvas.addEventListener('pointerdown', e => { if (Game.scene3d) d = e.clientX; }); addEventListener('pointermove', e => { if (d === null || !Game.scene3d) return; Game.scene3d.drag -= (e.clientX - d) * 0.006; d = e.clientX; }); addEventListener('pointerup', () => { d = null; });
@@ -17,7 +17,7 @@ const UI = {
   save() { store.set('last', this.set); },
   pick(k, v) { const s = this.set; s[k] = k === 'n' || k === 'ace' ? +v : v; if (k === 'map') { if (MAPS[v]) { s.time = MAPS[v].day; } } this.save(); if (k === 'jet' || k === 'paint') { Game.swapHero(s.jet, s.paint); this.skin(); } const y = this.box.scrollTop; this.show(this.page, true); this.box.scrollTop = y; },
   show(page, quiet) {
-    this.page = page; const on = !!page; document.body.classList.toggle('menu', on); document.body.classList.toggle('fight', !on); this.el.classList.toggle('show', on); this.el.className = (on ? 'show ' : '') + 'p-' + (page || 'none'); document.getElementById('dead').className = ''; if (!on) { this.box.innerHTML = ''; return; } this.box.innerHTML = this.pages[page].call(this); if (!quiet) { this.box.scrollTop = 0; this.skin(); } if (window.Icons) Icons.hydrate(this.box); this.art();
+    this.page = page; const on = !!page; document.body.classList.toggle('menu', on); document.body.classList.toggle('fight', !on); this.el.classList.toggle('show', on); this.el.className = (on ? 'show ' : '') + 'p-' + (page || 'none'); document.getElementById('dead').className = ''; if (!on) { this.box.innerHTML = ''; return; } this.box.innerHTML = this.pages[page].call(this); if (!quiet) { this.box.scrollTop = 0; this.skin(); } this.art();
   },
   // ---- the painted panel ----
   skin() {

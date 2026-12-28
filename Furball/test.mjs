@@ -32,6 +32,11 @@ if (run('fight')) {
   ok(kills >= 8, `computer pilots shoot each other down (${kills} in three 4 v 4 fights)`); ok(crashes <= 2, `and rarely fly into the ground (${crashes})`); ok(!bad, 'and stay finite', bad);
 }
 
+if (run('sound')) {
+  console.log('\nsound'); const J = JSON.parse(fs.readFileSync(REPO_ROOT + '/Furball/tools/lines.json', 'utf8')), miss = []; let n = 0; for (const [who, L] of Object.entries(J.lines)) for (const [key, T] of Object.entries(L)) T.forEach((t, i) => { n++; if (!fs.existsSync(`${REPO_ROOT}/Furball/src/voice/${who}-${key}-${i}.mp3`)) miss.push(`${who}-${key}-${i}`); });
+  ok(!miss.length, `all ${n} radio lines have a recording`, miss); ok(fs.readFileSync(REPO_ROOT + '/Furball/src/lines.js', 'utf8').includes(JSON.stringify(J.lines)), 'and the captions match them (tools/make-voices.py --text)');
+}
+
 const browser = await launch();
 // sim: run the game this many seconds without drawing, then draw one frame
 const HELP = `window.sim = (s, f) => { game.silent = true; for (let i = 0; i < Math.round(s * 30); i++) { if (f) f(); game.tick(1 / 30); } game.silent = false; game.tick(1 / 60); };`;
@@ -42,6 +47,8 @@ try {
     await ev(() => sim(0.2)); ok(await ev(() => document.querySelector('#page h1').textContent === 'Furball' && game.scene3d.kind === 'title'), 'the title shows, with a jet flying'); await shot('title');
     for (const p of ['team', 'duel', 'hangar', 'help', 'settings']) { await ev(`UI.show('${p}')`); const w = await ev(() => [...document.querySelectorAll('#page *')].filter(e => { const r = e.getBoundingClientRect(), u = document.getElementById('ui').offsetWidth; return r.width && r.right > u + 2; }).length); ok(!w, `the ${p} page fits its panel`, w); }
     await ev(() => { UI.pick('jet', 'smilodon'); UI.pick('jet', 'ocelot'); UI.show('title'); }); await page.waitForTimeout(300); await ev(() => sim(0.2));
+    // sound starts with the first click; everything decodes
+    await page.mouse.click(700, 60); await page.waitForFunction(() => Sound.playing, null, { timeout: 60000 }).catch(() => {}); const snd = await ev(() => ({ on: Sound.on, music: !!Sound.playing, n: Object.keys(Sound.buf).length, all: Object.keys(SOUNDS).length })); ok(snd.on && snd.music && snd.n === snd.all - 2, 'the first click turns the sound on', snd);
     // a team battle, flown by a computer pilot in your seat
     await ev(async () => { await game.begin({ mode: 'team', jet: 'ocelot', paint: 'alley', map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'short', seed: 5, cloudSeed: 3 }); game.autofly(0.85); });
     ok(await ev(() => game.state === 'fight' && game.world.planes.length === 8 && !document.getElementById('ui').classList.contains('show')), 'a team battle starts, four a side'); await ev(() => sim(14)); await shot('battle');

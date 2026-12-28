@@ -6,8 +6,8 @@
 'use strict';
 const _p1 = v3(), _p2 = v3(), _p3 = v3(), _p4 = v3(), _p5 = v3(), _p6 = v3(), YUP = v3(0, 1, 0);
 const LEVELS = {
-  easy: { n: 'Rookie', d: 'They miss a lot and forget to look behind them.', foe: 0.2, mate: 0.5, onYou: 1, msl: 1, dmg: 0.5, tough: 1.5, missGap: 11 },
-  normal: { n: 'Regular', d: 'A fair fight. They dodge, use flares and cover each other.', foe: 0.42, mate: 0.45, onYou: 2, msl: 1, dmg: 0.75, tough: 1.2, missGap: 6 },
+  easy: { n: 'Rookie', d: 'They miss a lot and forget to look behind them.', foe: 0.2, mate: 0.3, onYou: 1, msl: 1, dmg: 0.5, tough: 1.5, missGap: 11, soft: 0.8 },
+  normal: { n: 'Regular', d: 'A fair fight. They dodge, use flares and cover each other.', foe: 0.38, mate: 0.45, onYou: 2, msl: 1, dmg: 0.7, tough: 1.25, missGap: 7 },
   hard: { n: 'Veteran', d: 'They get behind you and stay there.', foe: 0.68, mate: 0.55, onYou: 3, msl: 2, dmg: 1, tough: 1, missGap: 3 },
   ace: { n: 'Ace', d: 'No mistakes, no mercy.', foe: 0.93, mate: 0.65, onYou: 4, msl: 3, dmg: 1.1, tough: 1, missGap: 0 }
 };
@@ -108,6 +108,8 @@ class Pilot {
       const like = this.style === 'joust'; leadDir(p, t, G.v, dir); dir.addScaledVector(this.err, 2).normalize(); quick = true; want = J.vc * 1.3; if (d < 1150 && d > 560 && like) this.shoot(dir, d, dt, 1);
       // everyone passes on the right, so nobody meets in the middle
       if (d < (like ? 800 : 1700)) { _p4.copy(rel).cross(YUP).normalize(); dir.copy(rel).addScaledVector(_p4, like ? 0.16 : 0.13).normalize(); if (d < 420) dir.copy(p.vh).addScaledVector(_p4, 0.25).normalize(); }
+      // someone who might shoot is pointing at me: don't fly a straight line at them
+      if (!like && d < 1500 && d > 260 && (t.human || t.pilot && t.pilot.style === 'joust') && offNose(t, p) < 0.13) { const k = lerp(0.06, 0.62, ss(0.15, 0.7, s)), ph = w.t * 2.3 + p.id * 1.7; dir.addScaledVector(YUP, Math.sin(ph) * k).addScaledVector(_p4, 0.12 + k * 0.45 * Math.max(0, Math.cos(ph))).normalize(); c.glim = 99; }
       // the lead turn: start turning for where it will be before it has gone past. This is what makes the good ones good
       if (d > 900 && this.early) this.early = 0.5 + 0.5 * ((this.err.x * 9999 % 1 + 1) % 1); const early = this.hab.leadTurn === undefined ? this.early : this.hab.leadTurn; if (early && d < 640 && d > 120) { dir.copy(t.pos).addScaledVector(t.vel, early).sub(p.pos).normalize(); c.glim = 99; }
     } else if (d < gunR && off < 0.75) {

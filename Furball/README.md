@@ -30,5 +30,5 @@ explosion pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.p
 
 ## Testing
 
-`node "Furball/test.mjs"` (about half a minute; `fight`, `computer` or `phone` runs one part). `?manual` stops the loop so a
+`node "Furball/test.mjs"` (about half a minute; `fight`, `sound`, `computer` or `phone` runs one part). `?manual` stops the loop so a
 script can call `game.tick(dt)`, `?q=low|medium|high|ultra` picks the picture, `game.autofly()` puts a computer pilot in your seat.
