@@ -54,6 +54,18 @@ if (run('sound')) {
   ok(!miss.length, `all ${n} radio lines have a recording`, miss); ok(fs.readFileSync(REPO_ROOT + '/Furball/src/lines.js', 'utf8').includes(JSON.stringify(J.lines)), 'and the captions match them (tools/make-voices.py --text)');
 }
 
+// the same picture one object at a time in a fresh browser, to name the one a graphics driver dies on
+const culprit = async () => {
+  const b = await launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan,WebGPU', '--disable-gpu-watchdog'] }); let at = 'loading', n = 0; try {
+    const { page } = await newPage(b, '480x270'); await page.exposeFunction('step', s => { at = s; n++; }); await page.goto(await pageUrl(NAME + '/index.html') + '?manual&q=low&webgpu'); await page.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 300000 });
+    await page.evaluate(async () => {
+      await game.begin({ mode: 'team', jet: 'ocelot', paint: 'alley', map: 'isles', time: 'morning', sky: 'puffs', n: 2, level: 'normal', fleet: 'modern', length: 'short', seed: 5, cloudSeed: 3 }); game.silent = true; for (let i = 0; i < 60; i++) game.tick(1 / 30); game.silent = false; FX.boom(game.me.pos.clone(), game.me.vel, 1); const R = renderer, draw = R.render, calls = []; R.render = (s, c) => { calls.push({ s, c, t: R.target, m: s === fsQuad.s ? fsQuad.m.material : null }); }; game.tick(1 / 60); R.render = draw;
+      const one = async (q, what) => { await step(what); R.setRenderTarget(q.t); R.render(q.s, q.c); R.submit(); await R.device.queue.onSubmittedWorkDone(); }, name = m => m.type === 'ShaderMaterial' ? Object.keys(m.uniforms).slice(0, 6).join(' ') : m.type;
+      for (const q of calls) { if (q.m) { fsQuad.m.material = q.m; await one(q, 'full screen: ' + name(q.m)); continue; } const L = []; q.s.traverseVisible(o => { if (o.isMesh) L.push(o); }); for (const o of L) { for (const p of L) p.visible = p === o; await one(q, `${o.type} of ${o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count}: ${name(o.material)}`); } for (const o of L) o.visible = true; }
+      await step('nothing');
+    });
+  } catch (e) { at += ' (' + e.message.split('\n')[0] + ')'; } finally { await b.close(); } return `${at}, step ${n}`;
+};
 const browser = await launch();
 // sim: run the game this many seconds without drawing, then draw one frame
 const HELP = `window.sim = (s, f) => { game.silent = true; for (let i = 0; i < Math.round(s * 30); i++) { if (f) f(); game.tick(1 / 30); } game.silent = false; game.tick(1 / 60); };`;
@@ -122,7 +134,10 @@ try {
         await Promise.all([page.waitForNavigation({ timeout: 60000 }), page.evaluate(() => { Gfx.asked = null; for (let i = 0; i < 9; i++) Gfx.trouble('a test'); })]); await page.goto(url + '?manual&q=low'); await ready(); ok(await page.evaluate(() => { UI.show('settings'); const e = document.getElementById('engine').textContent; return !Gfx.gpu && /had a problem/.test(e) && /a test/.test(e); }), 'a graphics card that keeps refusing gets WebGL instead');
         await Promise.all([page.waitForNavigation({ timeout: 60000 }), page.click('[data-do=gpuAgain]')]); await ready(); ok(await page.evaluate(() => !Gfx.why), 'and can try again'); await page.context().close();
       }
-    } catch (e) { if (!/external Instance reference|device (is|was) lost|crashed/i.test(e.message)) throw e; const L = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(l => /GPU process|gpu_process|dawn|FATAL/i.test(l)).map(l => l.replace(/^\[[^\]]*\] ?/, '')) : []; console.log(`  skipped: this machine's software graphics driver gave up while ${step}: ${L.slice(0, 4).join(' | ') || e.message.split('\n')[0]}`); } finally { await b2.close(); }
+    } catch (e) {
+      if (!/external Instance reference|device (is|was) lost|crashed/i.test(e.message)) throw e;
+      const L = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(l => l && !/dbus/.test(l)).map(l => l.replace(/^\[[^\]]*\] ?/, '')) : ['no log'], own = L.filter(l => /GPU process|dawn|FATAL/i.test(l)); console.log(`  skipped: this machine's software graphics driver gave up while ${step} (${e.message.split('\n')[0]})\n    ${(own.length ? own : L).slice(-4).join('\n    ')}\n    alone, it gives up on: ${await culprit().catch(e => e.message)}`);
+    } finally { await b2.close(); }
   }
 } finally { await browser.close(); await closeServer(); }
 console.log(`\n${count - fails}/${count} passed (screenshots in ${SHOTS})`);
