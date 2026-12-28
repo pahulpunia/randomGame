@@ -758,7 +758,7 @@ label.row{cursor:pointer}
           paint(); done();
         };
         const timer = setTimeout(() => finish(false, 'no answer'), 10000);
-        const check = () => { if (!link) return; if (link.ready) finish(true); else if (link.failed) finish(false, 'blocked'); };
+        const check = () => { if (!link) return; if (link.ready) finish(true); else if (link.failed) finish(false, 'couldn’t connect'); };   // the server closed it: down, busy, or blocked
         try { link = lib.LINKS[r.type](r, { topic, hub: 'nrcheck-' + lib.randId(12), onMsg(){}, onChange: check }); check(); }
         catch (e) { finish(false, 'not supported'); }
       })));
