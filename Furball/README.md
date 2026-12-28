@@ -2,7 +2,7 @@
 
 Fighter-pilot slang for a dogfight with too many jets in it. The Alley Cats against the Hounds: big team battles with
 wingmen who take orders, a ground war with tanks and jets over three zones, duels against eight enemy aces, and rooms where
-up to twelve friends fly in one sky. Modern jets first, near-future ones after.
+up to twelve friends fly in one sky or fight one ground war together. Modern jets first, near-future ones after.
 
 You move an aim point and the jet flies itself there (War Thunder style "mouse aim"), but speed, height and G are real
 enough to decide who wins: hard turns cost speed, every jet has a speed where it turns tightest, thin air helps nobody.
@@ -54,7 +54,7 @@ A tank is driven with the keys while its turret follows the mouse, and what a sh
 | `lines.js`, `radio.js` | Radio voices and their captions: who says what, and when. |
 | `battle.js`, `front.js` | The rules: dogfights, aces and score; the ground battle with its zones and tickets, who sits in what, and what you come back in. |
 | `ui.js`, `main.js` | The menus (one base screen, `UI.base`); the game loop. |
-| `net.js`, `cloud.js` | Playing with friends through `libs/netroom` (its top comment says who decides what); progress saved to your account. |
+| `net.js`, `netfront.js`, `cloud.js` | Playing with friends through `libs/netroom`: dogfights, and ground battles with a friend overhead (their top comments say which machine decides what); progress saved to your account. |
 
 ## Tools
 

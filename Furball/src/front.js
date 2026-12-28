@@ -10,13 +10,18 @@ const JOBS = { tank: 'Battle tank', light: 'Light tank', aa: 'Anti-air', heli: '
 const CREWS = ['tank', 'light', 'tank', 'jet', 'aa', 'tank', 'light', 'tank', 'jet', 'tank'];
 const FRONTS = { short: { n: 'Quick', tickets: 160, min: 7 }, normal: { n: 'Normal', tickets: 300, min: 12 }, long: { n: 'Long', tickets: 550, min: 20 } };
 const COST = { tank: 12, light: 9, aa: 9, heli: 9, jet: 7 };
+// is this a fight over a battlefield (alone, or with friends)?
+const onLand = o => !!o && (o.mode === 'front' || o.mode === 'net' && o.what === 'ground');
 const jobOf = id => { const s = SPECS[id]; return s.kind === 'jet' ? 'jet' : s.kind === 'heli' ? 'heli' : s.stream ? 'aa' : s.mass < 30 ? 'light' : 'tank'; };
 
 class Front {
   constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.picking = false; }
+  // the battlefield and its zones, with nobody there yet
+  land() {
+    const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105; this.zones = F.zones.map(z => ({ ...z, own: -1, v: 0, hot: false, in: [0, 0] })); w.maxOnHuman = L.onYou; w.maxMslHuman = L.msl; w.missGap = L.missGap; w.humanPull = 0.4; return w;
+  }
   build() {
-    const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105;
-    this.zones = F.zones.map(z => ({ ...z, own: -1, v: 0, hot: false, in: [0, 0] })); w.maxOnHuman = L.onYou; w.maxMslHuman = L.msl; w.missGap = L.missGap; w.humanPull = 0.4; const r = this.r, vary = s => clamp(s + (r() - 0.5) * 0.2, 0.05, 1), names = [[...CATS].sort(() => r() - 0.5), [...DOGS].sort(() => r() - 0.5)], used = [0, 0];
+    const o = this.o, L = this.L, w = this.land(), r = this.r, vary = s => clamp(s + (r() - 0.5) * 0.2, 0.05, 1), names = [[...CATS].sort(() => r() - 0.5), [...DOGS].sort(() => r() - 0.5)], used = [0, 0];
     const me = this.me = w.add(new Unit(o.car, o.team || 0, pilotName())); me.human = true; me.no = 7; me.paint = o.paint; me.assist = settings.assist ? 1.9 * DEG : 0; me.job = jobOf(o.car); const n = o.n || 5; this.seats = [];
     for (const team of [0, 1]) { const crew = CREWS.slice(0, n), own = team === me.team; if (own) { const i = crew.indexOf(me.job); crew.splice(i < 0 ? crew.length - 1 : i, 1); } crew.forEach((job, i) => { const id = pick(CARS[team][job], r), p = w.add(new Unit(id, team, names[team][used[team]++ % names[team].length])); p.job = job; p.no = (team ? 40 : 10) + i * 3; p.skill = vary(own ? L.mate : L.foe); p.paint = team ? 'hounds' : 'alley'; if (!own) p.hits_ = L.dmg; this.crew(p); }); }
     const k = [0, 0]; for (const p of w.units) this.place(p, k[p.team]++, true); this.plan(); return w;
@@ -47,16 +52,20 @@ class Front {
     for (const q of U) q.seenBy = q.seenT !== undefined && w.t - q.seenT < 3.2 || !!w.marked(q, 1 - q.team);
   }
   step(dt) {
-    this.t += dt; if (this.over) { this.overT += dt; return; } this.left -= dt; const w = this.w; this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = 3.5; this.plan(); }
-    // the zones
-    for (const z of this.zones) { const n = z.in; n[0] = n[1] = 0; for (const p of w.units) if (p.alive && !p.gone && p.K.ground && !(p.safeT > 0) && (p.pos.x - z.x) ** 2 + (p.pos.z - z.z) ** 2 < z.r * z.r) n[p.team]++; z.hot = n[0] > 0 && n[1] > 0; const was = z.own; if (!z.hot && n[0] + n[1]) { const t = n[0] ? 0 : 1, s = t ? -1 : 1, v = (0.05 + 0.028 * (Math.min(4, n[t]) - 1)) * dt; z.v = clamp(z.v + s * v, -1, 1); if (z.own >= 0 && Math.sign(z.v) !== (z.own ? -1 : 1)) { z.own = -1; w.emit('zone', { z, to: -1, was, by: t }); } if (Math.abs(z.v) >= 1 && z.own !== t) { z.own = t; w.emit('zone', { z, to: t, was, by: t }); for (const p of w.units) if (p.alive && p.team === t && p.K.ground && Math.hypot(p.pos.x - z.x, p.pos.z - z.z) < z.r) p.caps = (p.caps || 0) + 1; } } else if (!z.hot) { const to = z.own < 0 ? 0 : z.own ? -1 : 1; z.v += clamp(to - z.v, -0.03 * dt, 0.03 * dt); } }
-    const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) this.tickets[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt;
-    // the ones waiting to come back
-    for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t > 0 || q.p === this.me && !q.go) continue; this.queue.splice(i, 1); this.back(q.p, q.go || this.next(q.p)); }
-    // nobody drives off the edge of the field
-    for (const p of w.units) if (p.K.ground && p.alive) { const x = clamp(p.pos.x, w.cx - w.R0, w.cx + w.R0), z = clamp(p.pos.z, w.cz - w.R0, w.cz + w.R0); if (x !== p.pos.x) { p.pos.x = x; p.vel.x *= 0.5; } if (z !== p.pos.z) { p.pos.z = z; p.vel.z *= 0.5; } }
+    this.t += dt; if (this.over) { this.overT += dt; return; } this.left -= dt; this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = 3.5; this.plan(); } this.hold(dt); this.waiting(dt); this.edge();
     if (this.tickets[0] <= 0 || this.tickets[1] <= 0 || this.left <= 0) { const [a, b] = this.tickets; this.end(Math.abs(a - b) < 0.01 ? 2 : a > b ? 0 : 1); }
   }
+  // how many of each side are in every zone
+  count() { for (const z of this.zones) { const n = z.in; n[0] = n[1] = 0; for (const p of this.w.units) if (p.alive && !p.gone && p.K.ground && !(p.safeT > 0) && (p.pos.x - z.x) ** 2 + (p.pos.z - z.z) ** 2 < z.r * z.r) n[p.team]++; z.hot = n[0] > 0 && n[1] > 0; } }
+  // the zones, and what they cost
+  hold(dt) {
+    const w = this.w; this.count(); for (const z of this.zones) { const n = z.in, was = z.own; if (!z.hot && n[0] + n[1]) { const t = n[0] ? 0 : 1, s = t ? -1 : 1, v = (0.05 + 0.028 * (Math.min(4, n[t]) - 1)) * dt; z.v = clamp(z.v + s * v, -1, 1); if (z.own >= 0 && Math.sign(z.v) !== (z.own ? -1 : 1)) { z.own = -1; w.emit('zone', { z, to: -1, was, by: t }); } if (Math.abs(z.v) >= 1 && z.own !== t) { z.own = t; w.emit('zone', { z, to: t, was, by: t }); for (const p of w.units) if (p.alive && p.team === t && p.K.ground && Math.hypot(p.pos.x - z.x, p.pos.z - z.z) < z.r) p.caps = (p.caps || 0) + 1; } } else if (!z.hot) { const to = z.own < 0 ? 0 : z.own ? -1 : 1; z.v += clamp(to - z.v, -0.03 * dt, 0.03 * dt); } }
+    const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) this.tickets[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt;
+  }
+  // the ones waiting to come back
+  waiting(dt) { for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t > 0 || q.p === this.me && !q.go) continue; this.queue.splice(i, 1); this.back(q.p, q.go || this.next(q.p)); } }
+  // nobody drives off the edge of the field
+  edge() { const w = this.w; for (const p of w.units) if (p.K.ground && p.alive && !p.remote) { const x = clamp(p.pos.x, w.cx - w.R0, w.cx + w.R0), z = clamp(p.pos.z, w.cz - w.R0, w.cz + w.R0); if (x !== p.pos.x) { p.pos.x = x; p.vel.x *= 0.5; } if (z !== p.pos.z) { p.pos.z = z; p.vel.z *= 0.5; } } }
   // what a computer's crew comes back in: mostly the same job
   next(p) { return pick(CARS[p.team][p.job], this.r); }
   // you picked something: back as soon as the wait is over

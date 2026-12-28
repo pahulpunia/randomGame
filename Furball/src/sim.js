@@ -57,6 +57,8 @@ const aspect = (me, t) => { _h.copy(t.pos).sub(me.pos).normalize(); return Math.
 const offNose = (me, t) => { _h.copy(t.pos).sub(me.pos).normalize(); return Math.acos(clamp(_h.dot(me.f), -1, 1)); };
 
 const LOCK = { min: 260, max: 3600, time: 0.95 };
+// online, what these do is worked out where they were fired (what you see is what you hit); a heat-seeker where its target is, so that flares and hard turns count
+const AIMED = { gun: 1, shell: 1, agm: 1, rkt: 1, bomb: 1 };
 
 class World {
   constructor(o = {}) {
@@ -66,6 +68,8 @@ class World {
     this.field = o.field || null; this.falling = []; this.smokes = []; this.husks = []; this.marks = []; this.slick = o.slick || 1;   // a ground battle: what stands about (field.js), trees on their way down, smoke screens, how slippery it is
     this.net = false; this.auth = () => true;                             // online (net.js): whether what happens to this unit is ours to work out
   }
+  // online: this one sits at another machine, which says what it does to houses, trees and tanks
+  theirs(by) { return this.net && !!by && !!by.remote; }
   add(p) { p.world = this; this.units.push(p); return p; }
   remove(p) { const i = this.units.indexOf(p); if (i >= 0) this.units.splice(i, 1); for (const m of this.missiles) if (m.tgt === p) m.tgt = null; for (const q of this.units) if (q.tgt === p) q.tgt = null; }
   emit(t, o) { o.t = t; this.ev.push(o); }
@@ -163,12 +167,12 @@ class World {
   // an explosion: E = { r: how far it reaches, dmg: to aircraft, blast: armour it gets through }. skip: a tank that has had its share already
   explode(pos, E, by, how, skip) {
     this.emit('boom', { pos, size: E.size || E.r / 11, land: true, by, how }); for (const q of this.units) { if (q === skip || !q.alive || q.safeT > 0 || q.team === (by && by.team) && q !== by) continue; const d = q.pos.distanceTo(pos); if (d < E.r) q.K.shock(q, pos, d, E, by, how, this); }
-    if (this.field) this.field.near(pos.x, pos.z, E.r * 0.8, o => { const d = this.field.off(o, pos.x, pos.z); if (pos.y - (o.y || 0) > 12 || d > E.r * 0.8) return; if (o.t === 'tree') { if (!o.fall && d < E.r * 0.45) this.fell(o, (o.x - pos.x) / (d || 1), (o.z - pos.z) / (d || 1), 1.1); } else if (o.t === 'wall' || o.t === 'bale') this.crush(o, by); else if (o.t === 'house') this.batter(o, (E.wreck || E.r * 26) * (1 - d / E.r), by); });
+    if (this.field && !this.theirs(by)) this.field.near(pos.x, pos.z, E.r * 0.8, o => { const d = this.field.off(o, pos.x, pos.z); if (pos.y - (o.y || 0) > 12 || d > E.r * 0.8) return; if (o.t === 'tree') { if (!o.fall && d < E.r * 0.45) this.fell(o, (o.x - pos.x) / (d || 1), (o.z - pos.z) / (d || 1), 1.1, by); } else if (o.t === 'wall' || o.t === 'bale') this.crush(o, by); else if (o.t === 'house') this.batter(o, (E.wreck || E.r * 26) * (1 - d / E.r), by); });
   }
   // a house takes a hit; enough of them and it comes down
-  batter(o, n, by) { if (o.t === 'wall' || o.t === 'bale') { if (n > 40) this.crush(o, by); return; } if (o.t !== 'house' || o.ruin) return; o.hp -= n; if (o.hp <= 0) { o.h0 = o.h; o.h = 1.4; o.roof = 0; o.ruin = true; this.emit('ruin', { o, by }); } }
-  crush(o, by) { if (o.gone) return; o.gone = true; this.emit('crush', { o, by }); }
-  fell(o, dx, dz, v) { if (o.fall || o.gone) return; o.fall = 0.02; o.dir = Math.atan2(-dx, dz); o.fv = v; this.falling.push(o); this.emit('fell', { o }); }
+  batter(o, n, by) { if (this.theirs(by)) return; if (o.t === 'wall' || o.t === 'bale') { if (n > 40) this.crush(o, by); return; } if (o.t !== 'house' || o.ruin) return; o.hp -= n; if (o.hp <= 0) { o.h0 = o.h; o.h = 1.4; o.roof = 0; o.ruin = true; this.emit('ruin', { o, by }); } }
+  crush(o, by) { if (o.gone || this.theirs(by)) return; o.gone = true; this.emit('crush', { o, by }); }
+  fell(o, dx, dz, v, by) { if (o.fall || o.gone || this.theirs(by)) return; o.fall = 0.02; o.dir = Math.atan2(-dx, dz); o.fv = v; this.falling.push(o); this.emit('fell', { o, by, v }); }
   // the crew has a new tank: the old one stays where it burnt, and is in everybody's way. Says goodbye to the oldest when there are too many
   leave(p) {
     if (!p.wreck || !p.K.ground || !this.field) return; const g = { id: p.id, alive: false, gone: false, spec: p.spec, team: p.team, name: p.name, tk: p.tk, wreck: p.wreck, pos: p.pos.clone(), q: p.q.clone(), f: p.f.clone(), r: p.r.clone(), u: p.u.clone(), vel: v3(), life: p.life, pow: 0, kills: p.kills }, a = Math.atan2(p.f.x, p.f.z), o = { t: 'husk', x: p.pos.x, z: p.pos.z, y: this.ground(p.pos.x, p.pos.z) - 0.2, yaw: a, hx: p.spec.size[1] / 2, hz: p.spec.size[0] / 2 - 0.2, h: g.tk.bare ? 1.7 : p.spec.size[2] + 0.1, g };
@@ -180,7 +184,7 @@ class World {
     const M = this.marks; for (let i = M.length - 1; i >= 0; i--) if (M[i].by === by && (!q || M[i].q === q || !M[i].q === !q) || q && M[i].q === q && M[i].team === by.team) M.splice(i, 1); const m = { by, q: q || null, team: by.team, pos: (pos || q.pos).clone(), t: 0, life: q ? 26 : 34 }; M.push(m); this.emit('spot', { m }); return m;
   }
   marked(q, team) { return this.marks.find(m => m.q === q && m.team === team); }
-  smoke(p) { const L = [], f = p.K.ground ? p.K.aim(p) : p.f, a = Math.atan2(f.x, f.z); for (let i = 0; i < 5; i++) { const b = a + (i - 2) * 0.36, d = 17 + this.rand() * 4, x = p.pos.x + Math.sin(b) * d, z = p.pos.z + Math.cos(b) * d, s = { x, y: this.ground(x, z) + 2.4, z, r: 5.4, t: 0, life: 15 }; this.smokes.push(s); L.push(s); } this.emit('smoke', { p, L }); }
+  smoke(p, told) { const L = [], f = p.K.ground ? p.K.aim(p) : p.f, a = Math.atan2(f.x, f.z); for (let i = 0; i < 5; i++) { const b = a + (i - 2) * 0.36, d = 17 + this.rand() * 4, x = told ? told[i * 2] : p.pos.x + Math.sin(b) * d, z = told ? told[i * 2 + 1] : p.pos.z + Math.cos(b) * d, s = { x, y: this.ground(x, z) + 2.4, z, r: 5.4, t: 0, life: 15 }; this.smokes.push(s); L.push(s); } this.emit('smoke', { p, L }); }
   // trees on their way down, smoke that thins out
   stir(dt) {
     for (let i = this.falling.length - 1; i >= 0; i--) { const o = this.falling[i]; o.fv += (o.bush ? 5 : 1.9) * Math.sin(Math.max(0.12, o.fall)) * dt; o.fall += o.fv * dt; const end = o.bush ? 1.25 : 1.5; if (o.fall > end) { o.fall = end; this.falling.splice(i, 1); this.emit('felled', { o }); } }
@@ -189,7 +193,8 @@ class World {
   }
   // a shell got to a tank: R says what it did (armour.js)
   pierce(p, R, by, how, pos, G, told) {
-    if (!p.alive || p.safeT > 0) return; if (this.net && !told && by && by.remote) return; const tell = { p, by, how, R, G: G || null, pos: pos.clone() }; if (!told && !this.auth(p, by)) { this.emit('claim', tell); return; }
+    if (!p.alive || p.safeT > 0) return; const tell = { p, by, how, R, G: G || null, pos: pos.clone() }; if (!told && this.theirs(by)) { if (p.remote) this.emit('pierced', tell); return; }      // (only what it looks like)
+    if (!told && !this.auth(p, by)) { R.news = p.K.guess(p, R); this.emit('claim', tell); return; }
     const crew = p.tk.crew, news = p.K.harm(p, R, by, how, this), n = crew - p.tk.crew, worth = n / p.spec.crew * 70 + news.length * 6; if (by) { by.hurtDone += Math.min(100, worth); p.hitBy.set(by, (p.hitBy.get(by) || 0) + (worth ? n + 0.7 : 0)); p.lastHit = { by, t: this.t, how }; } this.emit('pierced', tell); p.K.check(p, by, how, this);
   }
   dropFlare(p, s) {
@@ -207,7 +212,7 @@ class World {
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const m = this.missiles[i], K = m.k, air = airAt(m.pos.y); m.t += dt; m.old.copy(m.pos); let V = m.vel.length(), end = m.t > K.life || (m.lost && m.t - m.lost > 1.6) || (m.t > 4 && V < K.slow); const t = m.tgt;
       m.dir.copy(m.vel).multiplyScalar(1 / V); _c.set(0, 0, 0);
-      if (t && !m.lost && K.guide === 'spot' && !t.remote && (this.n + m.id) % 14 === 0 && this.smoked(m.pos, t.pos)) m.lost = m.t;      // it can't see through a smoke screen
+      if (t && !m.lost && K.guide === 'spot' && !this.theirs(m.own) && (this.n + m.id) % 14 === 0 && this.smoked(m.pos, t.pos)) m.lost = m.t;      // it can't see through a smoke screen
       if (t && !m.lost) {
         _a.copy(t.pos).sub(m.pos); if (K.guide === 'spot') _a.y += 0.7; const d = _a.length(), off = Math.acos(clamp(_a.dot(m.dir) / d, -1, 1)); _b.copy(t.vel).sub(m.vel); m.d = d; m.close = -_a.dot(_b) / d;
         // flares, or a wreck, or the target slipping out of its view
@@ -250,7 +255,7 @@ class World {
 
   // s: the place it was hit (spotOn). told: another machine worked it out
   hurt(p, dmg, by, how, pos, told, s) {
-    if (!p.alive || p.safeT > 0) return; if (this.net && !told && (how === 'gun' ? by && by.remote : p.remote)) return; // online: that is decided elsewhere
+    if (!p.alive || p.safeT > 0) return; if (this.net && !told && (AIMED[how] ? by && by.remote : p.remote)) return; // online: that is decided elsewhere
     if (by) { if (!told) dmg *= by.hits_ || 1; by.hurtDone += Math.min(dmg, p.hp); }
     const tell = { p, by, how, dmg, pos: pos ? pos.clone() : p.pos.clone(), s: s || null }; if (!this.auth(p, by)) { this.emit('claim', tell); return; }
     p.hp -= dmg; if (by) { p.hitBy.set(by, (p.hitBy.get(by) || 0) + dmg); p.lastHit = { by, t: this.t, how }; } this.emit('hit', tell);
