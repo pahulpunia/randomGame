@@ -7,7 +7,7 @@ const Units = {
   dist: d => settings.units === 'us' ? (d < 300 ? Math.round(d * 3.2808 / 50) * 50 + ' ft' : (d / 1609).toFixed(1) + ' mi') : d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km'
 };
 const Hud = {
-  c: null, x: null, popY: 0, feed: [], notes: [], pops: [], hurts: [], sil: {}, blink: 0, seenKeys: store.get('hints', {}),
+  c: null, x: null, popY: 0, low: 0, feed: [], notes: [], pops: [], hurts: [], sil: {}, blink: 0, seenKeys: store.get('hints', {}),
   init() { this.c = document.getElementById('hud'); this.x = this.c.getContext('2d'); this.size(); },
   size() { const d = Math.min(window.devicePixelRatio || 1, 2); this.w = innerWidth; this.h = innerHeight; this.c.width = Math.round(this.w * d); this.c.height = Math.round(this.h * d); this.d = d; this.s = clamp(Math.min(this.w / 1500, this.h / 820), 0.62, 1.5); this.small = Math.min(this.w, this.h) < 520; if (this.small) this.s = clamp(this.h / 520, 0.6, 0.85); },
   hide() { this.clear(); this.x.setTransform(1, 0, 0, 1, 0, 0); this.x.clearRect(0, 0, this.c.width, this.c.height); },
@@ -29,8 +29,10 @@ const Hud = {
   draw(G, dt) {
     const c = this.x, p = G.me, W = G.world, w = this.w, h = this.h, s = this.s; c.setTransform(this.d, 0, 0, this.d, 0, 0); c.clearRect(0, 0, w, h); if (!G.showHud || !W || !p) return; this.blink += dt; const cx = w / 2, cy = h / 2, flash = this.blink % 0.36 < 0.2, o = _o1, q = _o2;
     if (Input.ask && Input.on && !Input.touch && Input.kind === 'mouse') this.big('Click to take the controls', cx, h * 0.62, 28 * s, flash ? HC.warn : HC.ink);
-    const front = G.battle && G.battle.mode === 'front'; if (front) TankHud.score(this, G, s); else this.score(G, s); this.news(dt, s); if (G.spectating || !p.alive) { if (front) { TankHud.killer(this, G, s); TankHud.map(this, G, s); HitView.draw(this, dt, s); } else { this.radar(G, s); this.map(G, s); } return; } if (p.K.ground) { TankHud.draw(this, G, dt); return; } if (front) TankHud.world(this, G, s);
+    const front = G.battle && G.battle.mode === 'front'; this.low = front && h > w ? 46 * s : 0;     // (an upright phone: the score of a ground battle takes the top)
+    if (front) TankHud.score(this, G, s); else this.score(G, s); this.news(dt, s); if (G.spectating || !p.alive) { if (front) { TankHud.killer(this, G, s); TankHud.map(this, G, s); HitView.draw(this, dt, s); } else { this.radar(G, s); this.map(G, s); } return; } if (p.K.ground) { TankHud.draw(this, G, dt); return; } if (front) TankHud.world(this, G, s);
     const t = p.tgt && p.tgt.alive ? p.tgt : null, ring = Math.min(w, h) * 0.27;
+    if (front && p.store) TankHud.strike(this, G, s, flash);
     // ---- everyone else ----
     for (const k of W.units) {
       if (front || k === p || !k.alive || k.gone) continue; const foe = k.team !== p.team, d = k.pos.distanceTo(p.pos); this.at(k.rpos || k.pos, o); if (k === t) continue; if (!o.on || d > 16000) continue; if (foe && k.hidden > 0.6) continue; const y = o.y - (9 + 900 / Math.max(60, d) * 3) * s, a = clamp(1.25 - d / 12000, 0.3, 1); c.globalAlpha = a;
@@ -59,11 +61,11 @@ const Hud = {
     G.warn = near ? nd : 0; let wy = Math.max(h * 0.335, this.popY + 8 * s);
     if (near && (flash || nd > 1400)) this.big('Missile', cx, wy, 40 * s, HC.hot); if (near) { this.text(Units.dist(nd), cx, wy + 27 * s, 15 * s, HC.white, 'center'); if (nd < 1500 && p.flr > 0 && (this.seenKeys.flare || 0) < 6) this.text(Input.kind === 'touch' ? 'Tap flares, then turn hard' : Input.kind === 'pad' ? 'X for flares, then turn hard' : 'F for flares, then turn hard', cx, wy + 50 * s, 14 * s, HC.warn, 'center'); wy += 74 * s; }
     if (p.pulling && flash) { this.big('Pull up', cx, wy, 38 * s, HC.hot); wy += 40 * s; } else if (p.V < p.spec.vc * 0.5) { this.big('Too slow', cx, wy, 34 * s, HC.warn); wy += 38 * s; } if (G.outside) { this.big('Turn back', cx, wy, 34 * s, HC.warn); this.text('You are leaving the fight', cx, wy + 26 * s, 13 * s, HC.ink, 'center'); }
-    this.data(G, p, s); if (Cockpit.on && !Input.touch) return; this.radar(G, s); this.damage(G, p, s); if (front) TankHud.map(this, G, s); else this.map(G, s); // in the seat, the screens in front of you say it
+    this.data(G, p, s); if (Cockpit.on && !Input.touch) return; this.radar(G, s, this.low ? [24 * s, 24 * s + this.low] : null); this.damage(G, p, s); if (front) TankHud.map(this, G, s); else this.map(G, s); // in the seat, the screens in front of you say it
   },
   // flight data and weapons, one line each, down the top left corner
   data(G, p, s) {
-    const c = this.x, J = p.spec, touch = Input.touch, z = (touch ? 13.5 : 16) * s, H = z * 1.44, x = touch ? 24 * s + (this.small ? 92 : 148) * s + 18 * s : 26 * s, tab = x + z * 3.1; let y = (touch ? 20 : 34) * s;
+    const c = this.x, J = p.spec, touch = Input.touch, z = (touch ? 13.5 : 16) * s, H = z * 1.44, x = touch ? 24 * s + (this.small ? 92 : 148) * s + 18 * s : 26 * s, tab = x + z * 3.1; let y = (touch ? 20 : 34) * s + this.low;
     const row = (k, v, col = HC.ink) => { this.text(k, x, y, z * 0.86, HC.dim, 'left', false); if (v) this.text(v, tab, y, z, col); y += H; };
     const ab = p.abk > 0.4, brk = p.brk > 0.3; row('THR', brk ? 'AIR BRAKE' : ab ? 'AFTERBURNER' : Math.round(p.pow * 100) + '%', ab ? HC.warn : HC.ink);
     row('SPD', Units.speed(p.V) + ' ' + Units.speedN(), p.V < J.vc * 0.5 ? HC.hot : HC.ink);
@@ -73,8 +75,10 @@ const Hud = {
     if (!touch) row('MACH', p.M.toFixed(2)); const g = p.gs; row('G', g.toFixed(1), g > 9.3 ? HC.hot : g > 8 ? HC.warn : HC.ink);
     if (p.black > 0.3) { const bw = z * 3.4, X = tab + z * 2.6, Y = y - H - 2.5 * s; c.fillStyle = HC.dark; c.fillRect(X - 1, Y - 1, bw + 2, 5 * s + 2); c.fillStyle = HC.hot; c.fillRect(X, Y, bw * p.black, 5 * s); }
     y += H * (touch ? 0.12 : 0.34); const f = p.ammo / GUNS[J.gun].ammo; row('GUN', f < 0.02 ? 'RELOADING' : String(Math.round(p.ammo)), f < 0.02 ? HC.hot : f < 0.2 ? HC.warn : HC.ink);
+    // over a battlefield: what there is to choose from, the picked one bright
+    if (p.store) { for (const [i, k] of LOADS.entries()) { const n = J.load[k]; if (!n) continue; const on = p.arm === k, have = k === 'heat' ? p.msl : p.store[k], col = have <= 0 ? HC.hot : on ? (p.locked && k === 'heat' || p.gLocked && k === 'agm' ? HC.hot : HC.ink) : HC.dim; if (!touch) this.text(String(i + 1), x, y, z * 0.86, HC.dim, 'left', false); this.text({ heat: 'Heat-seekers', agm: 'Ground missiles', rkt: 'Rockets', bomb: 'Bombs' }[k], x + z * 1.1, y, z * (on ? 1 : 0.9), col, 'left', on); this.text(String(have), x + z * 10.6, y, z * (on ? 1 : 0.9), col, 'right', on); y += H; } }
     const pips = (k, n, max, draw) => { const Y = y; row(k); for (let i = 0; i < max; i++) { c.globalAlpha = i < n ? 1 : 0.26; draw(tab + z * (0.36 + i * 0.82), Y, i < n); } c.globalAlpha = 1; };
-    pips('MSL', p.msl, J.msl, (X, Y) => this.ink(p.locked ? HC.hot : HC.ink, z * 0.2, c => { c.moveTo(X, Y - z * 0.56); c.lineTo(X, Y + z * 0.42); c.moveTo(X - z * 0.2, Y + z * 0.46); c.lineTo(X + z * 0.2, Y + z * 0.46); }));
+    if (!p.store) pips('MSL', p.msl, J.msl, (X, Y) => this.ink(p.locked ? HC.hot : HC.ink, z * 0.2, c => { c.moveTo(X, Y - z * 0.56); c.lineTo(X, Y + z * 0.42); c.moveTo(X - z * 0.2, Y + z * 0.46); c.lineTo(X + z * 0.2, Y + z * 0.46); }));
     pips('FLR', p.flr, J.flr, (X, Y) => { c.beginPath(); c.arc(X, Y, z * 0.27, 0, TAU); c.lineWidth = 2.4; c.strokeStyle = HC.dark; c.stroke(); c.fillStyle = HC.ink; c.fill(); });
   },
   // the jet itself, going from green to red as it is hit
@@ -117,7 +121,7 @@ const Hud = {
   news(dt, s) {
     const c = this.x, w = this.w; let y = (this.small ? 16 : 30) * s; for (let i = 0; i < this.feed.length; i++) { const f = this.feed[i]; f.t += dt; if (f.t > 7) { this.feed.splice(i--, 1); continue; } c.globalAlpha = clamp(7 - f.t, 0, 1); const z = 13 * s, col = t => t === (Game.me ? Game.me.team : 0) ? HC.friend : HC.foe; let x = w - 28 * s; c.font = `700 ${z}px B612, sans-serif`; this.text(f.b, x, y, z, col(f.tb), 'right'); x -= c.measureText(f.b).width + 9 * s; const how = { gun: 'guns', shell: '', fire: 'burnt', missile: 'missile', bump: 'rammed', ground: f.a ? 'into the ground' : 'hit the ground' }[f.how] || ''; this.text(how, x, y, 11.5 * s, HC.dim, 'right', false); c.font = `400 ${11.5 * s}px B612, sans-serif`; x -= c.measureText(how).width + 9 * s; if (f.a) this.text(f.a, x, y, z, col(f.ta), 'right'); if (f.me) { c.fillStyle = HC.ink; c.fillRect(w - 20 * s, y - 7 * s, 3 * s, 14 * s); } c.globalAlpha = 1; y += 21 * s; }
     let py = this.h * 0.205; for (let i = 0; i < this.pops.length; i++) { const p = this.pops[i]; p.t += dt; if (p.t > 2.3) { this.pops.splice(i--, 1); continue; } c.globalAlpha = clamp((2.3 - p.t) * 2, 0, 1); const k = 1 + 0.25 * ss(0.16, 0, p.t); this.big(p.s, w / 2, py, 44 * s * k, p.col); if (p.sub) this.text(p.sub, w / 2, py + 32 * s, 14 * s, HC.ink, 'center'); c.globalAlpha = 1; py += 66 * s; } this.popY = this.pops.length ? py : 0;
-    let ny = this.h * 0.125; for (let i = 0; i < this.notes.length; i++) { const n = this.notes[i]; n.t += dt; if (n.t > n.life) { this.notes.splice(i--, 1); continue; } c.globalAlpha = clamp((n.life - n.t) * 2, 0, 1); this.text(n.s, w / 2, ny, 15 * s, n.col, 'center'); c.globalAlpha = 1; ny += 22 * s; }
+    let ny = this.h * (this.low ? 0.27 : 0.125); for (let i = 0; i < this.notes.length; i++) { const n = this.notes[i]; n.t += dt; if (n.t > n.life) { this.notes.splice(i--, 1); continue; } c.globalAlpha = clamp((n.life - n.t) * 2, 0, 1); this.text(n.s, w / 2, ny, 15 * s, n.col, 'center'); c.globalAlpha = 1; ny += 22 * s; }
   }
 };
 const _hv = v3(), _hv2 = v3(), _o1 = {}, _o2 = {};

@@ -22,11 +22,13 @@ class Driver {
     if (p.lastHit && now - p.lastHit.t < 0.5 && p.lastHit.by && p.lastHit.by.alive) { const e = this.know.get(p.lastHit.by); if (e) { e.seen = Math.max(e.seen, 0.8); e.at.copy(p.lastHit.by.pos); e.t = now; } }
     // who to shoot at
     let best = null, top = -1e9; for (const [q, e] of this.know) { if (!q.alive || q.gone || e.seen < 1 || now - e.t > 5) continue; const d = q.pos.distanceTo(p.pos); let s = -d / 320 + (e.los ? 2 : 0) + (q === p.tgt ? 1.2 : 0) + (p.lastHit && p.lastHit.by === q ? 0.8 : 0) + (w.marks && w.marks.some(m => m.q === q && m.team === p.team) ? 1 : 0); if (q.human && w.maxOnHuman !== undefined) { let n = 0; for (const m of w.units) if (m !== p && m.alive && m.team === p.team && m.tgt === q) n++; if (n >= w.maxOnHuman && q !== p.tgt) s -= 3; } if (s > top) { top = s; best = q; } }
-    if (best !== p.tgt) { p.tgt = best; this.on = 0; this.spot = null; if (best) w.emit('engage', { p, q: best }); } const t = p.tgt, e = t && this.know.get(t); this.los = !!(e && e.los); if (t && !this.aa && this.los && (!this.spot || this.r() < 0.3)) { const G = ROUNDS[p.spec.rounds[0]]; this.spot = this.smart ? this.weak(t, G) : [(this.r() - 0.5) * 1.4, 0.1 + (this.r() - 0.3) * 0.7, (this.r() - 0.5) * 2]; if (!this.smart) this.pierces = true; }
+    if (best !== p.tgt) { p.tgt = best; this.on = 0; this.spot = null; if (best) w.emit('engage', { p, q: best }); } const t = p.tgt, e = t && this.know.get(t); this.los = !!(e && e.los); if (t && this.los && !this.aa) this.point(t); if (t && !this.aa && this.los && (!this.spot || this.r() < 0.3)) { const G = ROUNDS[p.spec.rounds[0]]; this.spot = this.smart ? this.weak(t, G) : [(this.r() - 0.5) * 1.4, 0.1 + (this.r() - 0.3) * 0.7, (this.r() - 0.5) * 2]; if (!this.smart) this.pierces = true; }
     // is there something in the line of fire that I would hit instead?
     this.clearShot = false; if (t && this.los) { gunLine(p, _d2, _d3, 0, p.spec.gun.len); this.at(t, _d4); const b = w.field && w.field.block(_d2, _d4); this.clearShot = !b || b.o.t === 'wall' || b.o.t === 'bale'; const d = _d4.sub(_d2), l = d.length(); d.multiplyScalar(1 / l); for (const q of w.units) { if (q === p || q === t || q.team !== p.team || !q.alive || q.kind !== 'tank') continue; const x = _d1.copy(q.pos).sub(_d2), a = x.dot(d); if (a > 0 && a < l && x.addScaledVector(d, -a).length() < 2.6) this.clearShot = false; } }
     this.drive();
   }
+  // tell the pilots about it: now and then, and only when one of them could do something about it
+  point(t) { const w = this.w, p = this.p; if (this.on < 3 || w.t < (this.told || 0) || w.marked(t, p.team) || !w.marks || w.marks.some(m => m.team === p.team && !m.by.human && m.t < 9)) return; if (!w.units.some(q => q.alive && q.team === p.team && q.store && q.K.air)) return; this.told = w.t + 24 + this.r() * 20; w.spot(p, t); }
   // the place on the target I aim at, in the world
   at(t, o) { const s = this.spot; if (!s || t.kind !== 'tank') return o.copy(t.pos); return o.copy(t.pos).addScaledVector(t.r, s[0]).addScaledVector(t.u, s[1]).addScaledVector(t.f, -s[2]); }
   // where to drive
@@ -34,6 +36,8 @@ class Driver {
     const p = this.p, w = this.w, k = p.tk, G = this.goal, t = p.tgt, F = w.field; this.go = 0; this.turn = 0; const face = (x, z, give = 0) => { const a = Math.atan2(x, -z), h = Math.atan2(p.f.x, -p.f.z); return wrapPi(a - h + give); };
     if (this.back > 0) { this.go = -0.8; this.turn = this.backTurn; return; }
     const d = t ? t.pos.distanceTo(p.pos) : 1e9, gd = G ? Math.hypot(G.x - p.pos.x, G.z - p.pos.z) : 0, in_ = G && gd < (G.r || 20) * 0.72;
+    // a ground missile on its way to me: smoke
+    if (k.puffs > 0 && this.skill > 0.25 && w.missiles.some(m => m.tgt === p && !m.lost && m.k.guide === 'spot' && m.pos.distanceTo(p.pos) < 1300) && this.r() < lerp(0.10, 0.5, this.skill)) this.puff = true;
     // hit and hurt: smoke, and away from there
     if (p.lastHit && w.t - p.lastHit.t < 0.6 && (k.crew < p.spec.crew || k.fire) && this.skill > 0.3 && k.puffs > 0) this.puff = true;
     if (this.hide > 0) { this.go = -0.75; if (t) this.turn = clamp(face(t.pos.x - p.pos.x, t.pos.z - p.pos.z) * 1.4, -0.7, 0.7); return; }

@@ -12,6 +12,13 @@ const Hints = {
     { id: 'hard', say: ['Hold G to pull more G than the jet likes. It costs a lot of speed', 'Pull the stick all the way over to turn hardest', 'Press the left stick in to pull harder. It costs a lot of speed'], when: (G, s) => G.me.gs > 6.5 && G.me.V > 200 && s.t > 25, ok: s => s.hard > 0.5 },
     { id: 'orders', team: 1, say: ['Your wingmen take orders: 1 attack my target, 2 cover me', '', 'Your wingmen take orders: D-pad up attack my target, right cover me'], when: (G, s) => s.t > 50 && !(G.warn > 0), ok: s => s.order > 0 }
   ],
+  // a jet over a battlefield
+  strike: [
+    { id: 's-arm', say: ['Keys 1 to 4 pick what to use, Space fires it', 'Weapon changes what you use, Fire fires it', 'The D-pad picks what to use, B fires it'], when: (G, s) => s.t > 4, ok: (s, G) => s.order > 1 || G.me.fired > 2 },
+    { id: 's-mark', say: ['Red diamonds are targets your side has marked. T goes to the next one', 'Red diamonds are targets your side has marked. Target goes to the next one', 'Red diamonds are targets your side has marked. Y goes to the next one'], when: G => G.world.marks.some(m => m.team === G.me.team && m.by !== G.me), ok: (s, G) => G.me.kills > 1 },
+    { id: 's-agm', say: ['Hold the nose on it until it says LOCK, then press Space', 'Hold the nose on it until it says LOCK, then tap Fire', 'Hold the nose on it until it says LOCK, then press B'], when: G => G.me.arm === 'agm' && G.me.gt && G.me.gLock > 0.05, ok: (s, G) => G.me.fired > 0 },
+    { id: 's-ring', say: ['The ring is where it would land. Put it on the target, then Space', 'The ring is where it would land. Put it on the target, then Fire', 'The ring is where it would land. Put it on the target, then B'], when: G => (G.me.arm === 'bomb' || G.me.arm === 'rkt') && !!G.me.gt, ok: (s, G) => G.me.fired > 3 }
+  ],
   // the same in a tank
   land: [
     { id: 't-drive', say: ['W and S drive, A and D turn. The turret follows the mouse', 'Drag on the left to drive, on the right to aim', 'The left stick drives, the right stick aims'], when: () => true, ok: s => s.boost > 2.5 || s.stick > 2 },
@@ -29,6 +36,6 @@ const Hints = {
     const t = p.tgt; if (t && t.alive) { const o = Hud.at(t.pos, {}); s.lost = o.on ? 0 : s.lost + dt; }
     if (this.now) { this.t += dt; const h = this.now; if (h.ok(s, G)) { this.done.add(h.id); store.set('taught', [...this.done]); this.hide(); this.rest = 1.6; } else if (this.t > 9 || G.warn > 0 || this.t > 2.5 && !h.when(G, s)) { this.hide(); this.rest = 5; } return; }
     if ((this.rest -= dt) > 0 || G.warn > 0) return; const kind = Input.kind === 'touch' ? 1 : Input.kind === 'pad' ? 2 : 0;
-    for (const h of p.K.ground ? this.land : this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer' || h.id === 't-drive') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
+    for (const h of p.K.ground ? this.land : p.store ? [this.list[0], ...this.strike, ...this.list.slice(1)] : this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer' || h.id === 't-drive') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
   }
 };

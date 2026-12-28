@@ -37,6 +37,8 @@ class Unit {
     this.vel.copy(dir).normalize().multiplyScalar(v); this.reset(); axes(this); this.K.place(this); return this;
   }
 }
+// a load for a battle on the ground instead of the usual missiles
+function loadUp(p) { const L = p.spec.load; if (!L) return; p.store = { ...L }; p.msl = L.heat; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm]) p.arm = L.agm ? 'agm' : 'heat'; }
 function axes(p) { p.f.set(0, 0, -1).applyQuaternion(p.q); p.u.set(0, 1, 0).applyQuaternion(p.q); p.r.set(1, 0, 0).applyQuaternion(p.q); }
 
 /* Where to point gun G on p so a shell fired now meets t: solved as seen from the shooter. Fills out, returns the time of flight.
@@ -76,7 +78,7 @@ class World {
   }
   // the same for eyes close to the ground, where every bank, house, wood and smoke screen counts
   sees(a, b) {
-    if (!this.field) return this.clear(a, b); if (this.field.hill(a, b, 9) !== null || this.field.block(a, b, true)) return false; for (const s of this.smokes) { if (s.t < 0.5) continue; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, k = clamp(((s.x - a.x) * dx + (s.y - a.y) * dy + (s.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1); if (Math.hypot(a.x + dx * k - s.x, a.y + dy * k - s.y, a.z + dz * k - s.z) < s.r) return false; } return true;
+    if (!this.field) return this.clear(a, b); if (this.field.hill(a, b, 9) !== null || this.field.block(a, b, true)) return false; return !this.smoked(a, b);
   }
 
   step(dt = STEP) {
@@ -103,11 +105,29 @@ class World {
   seeker(p, dt, seek) {
     const c = p.ctl, t = p.tgt; if (t && (!t.alive || t.team === p.team)) { p.tgt = null; p.lockT = 0; }
     let see = false;
-    if (p.tgt && p.msl > 0 && t.K.heat) { const d = p.pos.distanceTo(t.pos); if (d > LOCK.min && d < LOCK.max * clamp(0.45 + t.K.heat(t, p.pos) * 0.75, 0.4, 1.25) && offNose(p, t) < seek * DEG * (p.locked ? 1.35 : 1)) { if ((this.n + p.id) % 10 === 0) p.losOk = this.clear(p.pos, t.pos); see = p.losOk !== false; } }
+    if (p.tgt && p.msl > 0 && t.K.heat && (!p.store || p.arm === 'heat' || p.pilot)) { const d = p.pos.distanceTo(t.pos); if (d > LOCK.min && d < LOCK.max * clamp(0.45 + t.K.heat(t, p.pos) * 0.75, 0.4, 1.25) && offNose(p, t) < seek * DEG * (p.locked ? 1.35 : 1)) { if ((this.n + p.id) % 10 === 0) p.losOk = this.clear(p.pos, t.pos); see = p.losOk !== false; } }
     p.seeing = see; p.lockT = clamp(p.lockT + (see ? dt / (LOCK.time * (p.lockSlow || 1)) : -dt * 2.4), 0, 1); const was = p.locked; p.locked = p.lockT >= 1; if (p.locked && !was) this.emit('lock', { p, q: t });
     // missiles: they come back on the rails one at a time
-    p.mslCd -= dt; if (p.msl < p.spec.msl && p.rails.includes(false)) { p.mslT += dt; if (p.mslT > 15) { p.mslT = 0; p.msl++; p.rails[p.rails.indexOf(false)] = true; this.emit('reload', { p }); } }
+    p.mslCd -= dt; if (p.msl < p.rails.length && p.rails.includes(false)) { p.mslT += dt; if (p.mslT > 15) { p.mslT = 0; p.msl++; p.rails[p.rails.indexOf(false)] = true; this.emit('reload', { p }); } }
     if (c.msl && p.msl > 0 && p.mslCd <= 0 && p.locked) { p.mslCd = 0.9; this.launch(p, p.tgt); }
+  }
+  /* Weapons for the ground (p.store: how many of each are left, p.arm: the one that is picked, p.gt: what a ground missile is looking at). ctl.drop is held:
+     rockets go on leaving, a missile or a bomb takes a new press. New ones are hung up while it flies, a few at a time. */
+  stores(p, dt) {
+    const S = p.store, L = p.spec.load, A = p.arm, K = MISSILES[A], w = this; for (const k of LOADS) { if (k === 'heat' || !(S[k] < L[k])) continue; p.fillT[k] = (p.fillT[k] || 0) + dt; if (p.fillT[k] > MISSILES[k].fill) { p.fillT[k] = 0; S[k] = Math.min(L[k], S[k] + MISSILES[k].by); this.emit('reload', { p, k }); } }
+    let t = p.gt; if (t && (!t.alive || t.gone || t.team === p.team)) { t = p.gt = null; p.gLock = 0; } let see = false; const mark = t && this.marked(t, p.team);
+    if (A === 'agm' && t && S.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && offNose(p, t) < (p.spec.seekG || GLOCK.cone) * (p.gLocked ? 1.4 : 1)) { if ((this.n + p.id) % 12 === 0 || !p.gLock) p.gSee = this.spies(p, t); see = p.gSee; } }
+    p.gLock = clamp(p.gLock + (see ? dt / (GLOCK.time * (mark ? 0.55 : 1)) : -dt * 2), 0, 1); const was = p.gLocked; p.gLocked = p.gLock >= 1; if (p.gLocked && !was) this.emit('lock', { p, q: t, land: true });
+    p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && A !== 'rkt' || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = K.gap; this.loose(p, A, A === 'agm' ? t : null);
+  }
+  // from up there down to something on the ground: hills, houses and smoke are in the way, single trees are not
+  spies(p, q) { const a = _e.copy(p.pos), b = _d.copy(q.pos).setY(q.pos.y + 1.2); if (!this.field) return this.clear(a, b); if (!this.clear(a, b) || this.field.hill(a, b, 9) !== null) return false; const h = this.field.block(a, b); if (h && h.o.t === 'house') return false; return !this.smoked(a, b); }
+  smoked(a, b) { for (const s of this.smokes) { if (s.t < 0.5) continue; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, k = clamp(((s.x - a.x) * dx + (s.y - a.y) * dy + (s.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1); if (Math.hypot(a.x + dx * k - s.x, a.y + dy * k - s.y, a.z + dz * k - s.z) < s.r) return true; } return false; }
+  // off it goes: weapon A of p, at t if it needs a target
+  loose(p, A, t, told) {
+    const K = MISSILES[A], S = p.store, n = S ? S[A]-- : 1, side = n & 1 ? 1 : -1, r = this.rand, dir = told ? v3().fromArray(told.d) : p.K.nose(p).clone(); if (!told && K.spread) { const a = r() * TAU, k = Math.sqrt(r()) * K.spread; dir.addScaledVector(p.r, Math.cos(a) * k).addScaledVector(p.u, Math.sin(a) * k).normalize(); }
+    const m = { k: K, arm: A, id: told ? told.id : (p.slot === undefined ? NEXT_ID++ : p.slot * 1000 + p.fired + 1), who: t, own: p, team: p.team, tgt: t, t: 0, lost: 0, a: v3(), pos: told ? v3().fromArray(told.p) : p.pos.clone().addScaledVector(p.u, -1.3).addScaledVector(p.r, side * p.spec.span * (A === 'bomb' ? 0.14 : 0.24)), vel: told ? v3().fromArray(told.v) : p.vel.clone(), dir: dir.clone(), old: v3(), best: 1e9, warned: false, round: { k: 'jet', cal: 130, hurt: K.hurt, boom: K.boom, he: K.he, n: K.n }, pen: K.pen, v0: 1 };
+    if (!told) { if (A === 'bomb') m.vel.addScaledVector(p.u, -5); else m.vel.addScaledVector(dir, A === 'rkt' ? 46 : 22).addScaledVector(p.u, A === 'rkt' ? 0 : -4); } p.fired++; m.d0 = t ? t.pos.distanceTo(m.pos) : 0; this.missiles.push(m); this.emit('launch', { p, q: t, m, arm: A }); return m;
   }
   // flares: a burst is six of them
   flareTaps(p, dt) { p.flrCd -= dt; if (p.flr < p.spec.flr) { p.flrT += dt; if (p.flrT > 17) { p.flrT = 0; p.flr++; } } if (p.ctl.flr && p.flr > 0 && p.flrCd <= 0) { p.flr--; p.flrCd = 1.3; p.flrQ = 6; p.flrN = 0; this.emit('flares', { p }); } }
@@ -187,12 +207,13 @@ class World {
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const m = this.missiles[i], K = m.k, air = airAt(m.pos.y); m.t += dt; m.old.copy(m.pos); let V = m.vel.length(), end = m.t > K.life || (m.lost && m.t - m.lost > 1.6) || (m.t > 4 && V < K.slow); const t = m.tgt;
       m.dir.copy(m.vel).multiplyScalar(1 / V); _c.set(0, 0, 0);
+      if (t && !m.lost && K.guide === 'spot' && !t.remote && (this.n + m.id) % 14 === 0 && this.smoked(m.pos, t.pos)) m.lost = m.t;      // it can't see through a smoke screen
       if (t && !m.lost) {
-        _a.copy(t.pos).sub(m.pos); const d = _a.length(), off = Math.acos(clamp(_a.dot(m.dir) / d, -1, 1)); _b.copy(t.vel).sub(m.vel); m.d = d; m.close = -_a.dot(_b) / d;
+        _a.copy(t.pos).sub(m.pos); if (K.guide === 'spot') _a.y += 0.7; const d = _a.length(), off = Math.acos(clamp(_a.dot(m.dir) / d, -1, 1)); _b.copy(t.vel).sub(m.vel); m.d = d; m.close = -_a.dot(_b) / d;
         // flares, or a wreck, or the target slipping out of its view
         if (off > K.gimbal && d > 40 || t.alive === false && t.spec) m.lost = m.t;
         else {
-          if (t.spec && !t.remote) this.tempt(m, t, d, dt);
+          if (t.spec && !t.remote && K.guide === 'heat') this.tempt(m, t, d, dt);
           // proportional navigation: turn with the line of sight, several times as fast
           _f.copy(_a).cross(_b).multiplyScalar(1 / (d * d)); if (_f.length() > 2.4 && d > 90) m.lost = m.t;
           _c.copy(_f).cross(m.dir).multiplyScalar(4.2 * Math.max(m.close, V * 0.55)); _c.y += G0; if (m.t < 0.28) _c.multiplyScalar(0.12);
@@ -202,10 +223,21 @@ class World {
       m.a.lerp(_c, 1 - Math.exp(-dt / K.lag)); const side = m.a.length() / (K.gMax * G0); m.burn = m.t > 0.12 && m.t < K.boost;
       m.vel.addScaledVector(m.a, dt).addScaledVector(m.dir, dt * ((m.burn ? K.push : 0) - K.cd * V * V * air - side * side * 55)); if (!t || m.lost) m.vel.y -= G0 * dt; m.pos.addScaledVector(m.vel, dt);
       // the fuse: how close did it pass within this step, as seen from the target
-      if (t && t.spec && t.alive && !t.remote && !end) { _a.copy(m.old).sub(t.pos).addScaledVector(t.vel, dt); _b.copy(m.pos).sub(t.pos); const near = segPoint(_a, _b); if (near < K.near && m.t > 0.25 && _b.dot(_h.copy(m.vel).sub(t.vel)) > 0) { this.blast(m, t, near); end = true; } }
-      if (!end && m.pos.y < 2600 && m.pos.y < this.ground(m.pos.x, m.pos.z)) { end = true; this.emit('boom', { pos: m.pos.clone(), size: 0.7, m, land: true }); }
-      if (end) { this.missiles.splice(i, 1); if (t && t.spec && !m.hit) this.emit('missed', { m, q: t }); this.emit('mslEnd', { m }); }
+      if (t && t.spec && t.alive && !t.remote && !end && K.guide === 'heat') { _a.copy(m.old).sub(t.pos).addScaledVector(t.vel, dt); _b.copy(m.pos).sub(t.pos); const near = segPoint(_a, _b); if (near < K.near && m.t > 0.25 && _b.dot(_h.copy(m.vel).sub(t.vel)) > 0) { this.blast(m, t, near); end = true; } }
+      if (!end && K.he) end = this.ram(m, dt);
+      if (!end && m.pos.y < 2600 && m.pos.y < this.ground(m.pos.x, m.pos.z)) { end = true; if (K.he) { m.pos.y = this.ground(m.pos.x, m.pos.z); this.explode(m.pos.clone(), K.he, m.own, m.arm); } else this.emit('boom', { pos: m.pos.clone(), size: 0.7, m, land: true }); }
+      if (end) { this.missiles.splice(i, 1); if (t && t.spec && !m.hit && !K.he) this.emit('missed', { m, q: t }); this.emit('mslEnd', { m }); }
     }
+  }
+  // did something for the ground run into a tank, an aircraft or a house on its last bit of way?
+  ram(m, dt) {
+    const K = m.k, F = this.field; for (const q of this.units) {
+      if (q === m.own || q.gone || q.safeT > 0 || q.alive && q.team === m.team || !q.alive && q.K.air || q.pos.distanceToSquared(m.pos) > 2500) continue;
+      if (q.K.solid) { const dead = !q.alive; if (K.pen) { if (q.K.struck(q, m, 1, dt, this)) { m.hit = true; if (dead) this.explode(m.pos.clone(), K.he, m.own, m.arm); return true; } } else if (q.pos.distanceTo(m.pos) < 3.4) { this.explode(m.pos.clone(), K.he, m.own, m.arm); return true; } }
+      else if (q.pos.distanceTo(m.pos) < (q.kind === 'heli' ? 4.5 : 5)) { this.explode(m.pos.clone(), K.he, m.own, m.arm); return true; }
+    }
+    if (F && m.pos.y < F.top) { const h = F.block(m.old, m.pos); if (h && (h.o.t !== 'tree' || h.o.s > 0.7)) { m.pos.lerpVectors(m.old, m.pos, h.t); this.explode(m.pos.clone(), K.he, m.own, m.arm); if (h.o.t !== 'tree') this.batter(h.o, 420, m.own); return true; } }
+    return false;
   }
   // does a flare (or the sun) pull the seeker away? It depends on how bright the target is next to it
   tempt(m, t, d, dt) {

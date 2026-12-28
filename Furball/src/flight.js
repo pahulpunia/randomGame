@@ -105,7 +105,7 @@ KINDS.jet = {
   air: true, solid: false,
   ctl: () => ({ wx: 0, roll: 0, rud: 0, thr: 0.8, ab: false, brk: 0, hard: false, gun: false, msl: false, flr: false, glim: 99 }),
   fresh(p) {
-    const J = p.spec; p.pow = 0.8; p.abk = 0; p.brk = 0; p.V = p.vel.length(); p.M = p.V / SOUND; p.Qr = 1; p.alpha = 0; p.beta = 0; p.g = 1; p.gs = 1; p.black = 0; p.red = 0; p.buf = 0; p.push = false; p.ammo = GUNS[J.gun].ammo; p.msl = J.msl; p.rails = Array(J.msl).fill(true); p.dmg = freshDamage(); p.track = null;
+    const J = p.spec; p.pow = 0.8; p.abk = 0; p.brk = 0; p.V = p.vel.length(); p.M = p.V / SOUND; p.Qr = 1; p.alpha = 0; p.beta = 0; p.g = 1; p.gs = 1; p.black = 0; p.red = 0; p.buf = 0; p.push = false; p.ammo = GUNS[J.gun].ammo; p.msl = J.msl; if (p.world && p.world.field) loadUp(p); p.rails = Array(p.msl).fill(true); p.dmg = freshDamage(); p.track = null;
   },
   place(p) { p.vh.copy(p.f); p.lift.copy(p.u); },
   move(p, dt, w) {
@@ -113,7 +113,8 @@ KINDS.jet = {
     // a wing that is nearly through snaps when it is pulled too hard
     if (p.dmg.weak) { const D = p.dmg; D.over = p.gs > D.gMax + 1.5 ? D.over + dt : 0; if (D.over > 0.3) { const z = D.d[1] > D.d[2] ? 1 : 2; D.over = 0; w.tear(p, z, clamp(D.at[z], 0.2, 0.7), p.lastHit && p.lastHit.by, 'gun'); } }
   },
-  arms(p, dt, w) { w.stream(p, GUNS[p.spec.gun], dt, p.ctl.gun); w.flareStep(p, dt); if (p.remote) return; w.seeker(p, dt, p.spec.seek); w.flareTaps(p, dt); },
+  arms(p, dt, w) { w.stream(p, GUNS[p.spec.gun], dt, p.ctl.gun); w.flareStep(p, dt); if (p.remote) return; w.seeker(p, dt, p.spec.seek); w.flareTaps(p, dt); if (p.store) w.stores(p, dt); },
+  nose: p => p.f,
   muzzle(p, out) { return out.copy(p.pos).addScaledVector(p.f, p.spec.len * 0.45).addScaledVector(p.r, p.spec.gunX || 0.8); },
   aim: p => p.f,
   heat: (p, from) => heatOf(p, from),

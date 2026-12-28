@@ -22,7 +22,7 @@ class Front {
     const k = [0, 0]; for (const p of w.units) this.place(p, k[p.team]++, true); this.plan(); return w;
   }
   // somebody to work it: the computer's driver or pilot for what it is
-  crew(p) { if (p.human) return; p.pilot = null; if (p.K.ground) new Driver(p, this.w, p.skill, { seed: p.id }); else { new Pilot(p, this.w, p.skill, { seed: p.id }); p.pilot.home = this; } }
+  crew(p) { if (p.human) return; p.pilot = null; if (p.K.ground) new Driver(p, this.w, p.skill, { seed: p.id }); else { new Pilot(p, this.w, p.skill, { seed: p.id }); p.pilot.home = this; p.pilot.fighter = (p.spec.load || {}).heat > 2 || p.id % 3 === 0; } }
   // the best of your side's places to start from: far from the enemy, nobody standing there
   place(p, i, first) {
     const w = this.w, F = FIELD, r = this.r; if (!p.K.ground) { const s = p.team ? -1 : 1, a = (r() - 0.5) * 1.3, d = first ? 3600 : 4600, x = F.cx + Math.sin(a) * d, z = F.cz + s * Math.cos(a) * d, y = Math.max(1500 + r() * 500, groundAt(x, z) + 900); p.reset(); p.place(v3(x, y, z), v3(F.cx - x, 0, F.cz - z).normalize(), 235); p.V = 235; p.safeT = first ? 0 : 3; p.gone = false; if (p.pilot) p.pilot.fresh(); if (p === this.me && this.onMe) this.onMe(p, first); return; }

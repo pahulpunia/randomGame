@@ -78,7 +78,7 @@ const Sound = window.Sound = {
       case 'hit': if (e.p === me) { if (e.how === 'missile') { this.play('boom3', 1, { rate: 1.15 }); this.play('hit1', 1); } else if (this.soon('hit', 0.045)) this.play('hit' + (1 + Math.floor(Math.random() * 3)), 0.85, { vary: 0.25 }); } else if (e.by === me && e.how === 'gun' && this.soon('tick', 0.04)) this.play('tick', 0.42, { vary: 0.1 }); break;
       // metal giving way: a crack, a long low groan, and air rushing in (the wind loop below)
       case 'tear': if (e.quiet) break; if (e.p === me) { this.play('hit1', 1.1, { rate: 0.55 }); this.play('hit3', 1, { rate: 0.36, wait: 0.05 }); this.play('hit2', 0.7, { rate: 0.3, wait: 0.22 }); this.play('boom2', 0.55, { rate: 1.5 }); } else this.bang(e.p.pos, 0.55); break;
-      case 'launch': if (e.p === me) this.play('launch', 0.95); else this.play('launch', 0.8, { at: e.m.pos, ref: 90 }); break;
+      case 'launch': if (e.arm === 'bomb') { if (e.p === me) this.play('breech', 0.6, { rate: 1.3 }); break; } if (e.arm === 'rkt') { if (this.soon('rkt' + e.p.id, 0.07)) this.play('launch', e.p === me ? 0.6 : 0.6, { rate: 1.55, ...(e.p === me ? {} : { at: e.m.pos, ref: 80 }) }); break; } if (e.p === me) this.play('launch', 0.95); else this.play('launch', 0.8, { at: e.m.pos, ref: 90 }); break;
       case 'flares': { const mine = e.p === me; for (let i = 0; i < 6; i++) this.play('flare', mine ? 0.5 : 0.6, { wait: i * 0.11, vary: 0.3, ...(mine ? {} : { at: e.p.pos, ref: 50 }) }); break; }
       case 'boom': this.bang(e.pos, 0.8 * (e.size || 1)); break; case 'crash': case 'burst': this.bang(e.pos, 1.1); break;
       case 'kill': this.bang(e.pos, 1.5); if (e.by === me) { this.play('tick', 0.6, { rate: 0.5 }); this.play('tick', 0.5, { rate: 0.75, wait: 0.07 }); } break;
