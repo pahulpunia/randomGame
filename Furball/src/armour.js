@@ -5,12 +5,12 @@
 'use strict';
 const HULL = 0, TOWER = 1, GUN = 2;
 // how much each kind of thing inside can take, and what is outside: tracks and the barrel
-const TOUGH = { crew: 26, ammo: 42, engine: 105, gears: 95, fuel: 55, breech: 75, ring: 85, track: 62, barrel: 58 };
+const TOUGH = { crew: 26, ammo: 42, engine: 105, gears: 95, fuel: 55, breech: 75, ring: 85, track: 62, barrel: 58, load: 100, radar: 1500, tanks: 2600, store: 5200, post: 8200 }, ENDS = new Set(['load', 'radar', 'tanks', 'store', 'post']);      // (the last five: camp.js)
 const Armour = {
   made: {},
   of(id) { return this.made[id] || (this.made[id] = this.make(TANKS[id])); },
   make(T) {
-    const g = T.cg, S = [], poly = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.sign(a); };
+    if (T.box) return this.plain(T); const g = T.cg, S = [], poly = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.sign(a); };
     // cut the outline seen from the side in two at the height where the hull gets wider
     const cut = up => { const out = [], n = T.side.length, y0 = T.split, in_ = p => up ? p[1] >= y0 : p[1] <= y0; for (let i = 0; i < n; i++) { const a = T.side[i], b = T.side[(i + 1) % n], A = in_(a), B = in_(b); if (A) out.push([a[0], a[1], b[2], b[3]]); if (A !== B) { const t = (y0 - a[1]) / (b[1] - a[1]), z = lerp(a[0], b[0], t); out.push([z, y0, A ? 0 : b[2], A ? '' : b[3]]); } } return out; };
     // sides of a solid from an outline in (z, y): [z, y, armour of the edge that starts here, its name]. The edge that joins the two halves has none
@@ -25,6 +25,12 @@ const Armour = {
     // the corners of every side, for the picture
     for (const q of S) q.faces = q.planes.map((p, i) => this.corners(q.planes, i));
     const M = T.inside.map(([name, k, up, x0, y0, z0, x1, y1, z1]) => ({ n: name, k, part: up ? TOWER : HULL, lo: [x0, y0 - g, up ? z0 : z0], hi: [x1, y1 - g, z1] })); M.push({ n: 'Right track', k: 'track', side: 1, out: true }, { n: 'Left track', k: 'track', side: 0, out: true }, { n: 'Barrel', k: 'barrel', out: true }); return { T, solids: S, mods: M, pivot: [0, 0, U.at[0]], gun: [0, gy, G.at[0]], R: Math.hypot(L / 2 + 0.6, T.size[2] * 0.7, T.size[1] / 2) };
+  },
+  // a truck or a building: boxes, and wheels
+  plain(T) {
+    const g = T.cg, S = T.box.map(([x0, y0, z0, x1, y1, z1, mm, name, o = {}]) => ({ part: HULL, k: 'armour', planes: [[1, 0, 0, x1, mm, name], [-1, 0, 0, -x0, mm, name], [0, 1, 0, y1 - g, o.top || mm, name + (o.top ? ' roof' : '')], [0, -1, 0, g - y0, mm, name], [0, 0, 1, z1, mm, name], [0, 0, -1, -z0, ...(o.front || [mm, name])]] })), M = T.inside.map(([n, k, , x0, y0, z0, x1, y1, z1]) => ({ n, k, part: HULL, lo: [x0, y0 - g, z0], hi: [x1, y1 - g, z1] }));
+    if (T.wheeled) { const a = T.gauge / 2 - T.belt / 2, b = T.gauge / 2 + T.belt / 2; for (const s of [1, -1]) S.push({ part: HULL, k: 'track', side: s > 0 ? 1 : 0, planes: [[1, 0, 0, s > 0 ? b : -a, 6, 'Wheels'], [-1, 0, 0, s > 0 ? -a : b, 6, 'Wheels'], [0, 1, 0, T.rw * 2 - g, 6, 'Wheels'], [0, -1, 0, g, 6, 'Wheels'], [0, 0, 1, T.back[0] + T.rw, 6, 'Wheels'], [0, 0, -1, T.rw - T.front[0], 6, 'Wheels']] }); }
+    for (const q of S) q.faces = q.planes.map((p, i) => this.corners(q.planes, i)); if (T.wheeled) M.push({ n: 'Right wheels', k: 'track', side: 1, out: true }, { n: 'Left wheels', k: 'track', side: 0, out: true }, { n: 'Barrel', k: 'barrel', out: true }); return { T, solids: S, mods: M, pivot: [0, 0, 0], gun: [0, 0, 0], R: Math.hypot(T.size[0] / 2 + 0.6, T.size[2] * 0.9, T.size[1] / 2) };
   },
   // side i of a solid as a polygon: a big square cut down by all the other sides
   corners(L, i) { const [a, b, c, d] = L[i], n = v3(a, b, c), u = (Math.abs(b) < 0.9 ? v3(0, 1, 0) : v3(1, 0, 0)).cross(n).normalize(), v = n.clone().cross(u), o = n.clone().multiplyScalar(d); let P = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => o.clone().addScaledVector(u, x * 9).addScaledVector(v, y * 9)); L.forEach((q, j) => { if (j === i || !P.length) return; const e = p => q[0] * p.x + q[1] * p.y + q[2] * p.z - q[3], out = []; for (let k = 0; k < P.length; k++) { const A = P[k], B = P[(k + 1) % P.length], ea = e(A), eb = e(B); if (ea <= 1e-6) out.push(A); if (ea < -1e-6 && eb > 1e-6 || ea > 1e-6 && eb < -1e-6) out.push(A.clone().lerp(B, ea / (ea - eb))); } P = out; }); return P.map(p => [p.x, p.y, p.z]); },
@@ -70,9 +76,9 @@ const Armour = {
     R.harm = [...hurt].map(([i, v]) => [i, Math.round(v * 10) / 10]); return R;
   },
   // an explosion outside, near point p (hull frame). k: 1 right on it .. 0 too far
-  blast(A, q, p, k, o, hit, R) { const T = A.T, y = p[1], reach = 1.1 + o.blast / 40; for (const s of [1, 0]) { const x = (s ? 1 : -1) * T.gauge / 2, d = Math.hypot(p[0] - x, (y + T.cg * 0.6) * 0.7, Math.max(0, Math.abs(p[2]) - T.size[0] / 2)); if (d < reach) hit(this.track(A, s), 95 * k * (1 - d / reach * 0.6)); } const thin = Math.min(T.turret.roof, T.side[3][2], T.sponson);
+  blast(A, q, p, k, o, hit, R) { const T = A.T, y = p[1], reach = 1.1 + o.blast / 40; if (!T.still) for (const s of [1, 0]) { const x = (s ? 1 : -1) * T.gauge / 2, d = Math.hypot(p[0] - x, (y + T.cg * 0.6) * 0.7, Math.max(0, Math.abs(p[2]) - T.size[0] / 2)); if (d < reach) hit(this.track(A, s), 95 * k * (1 - d / reach * 0.6)); } const thin = T.thin || Math.min(T.turret.roof, T.side[3][2], T.sponson);
     // a bomb right beside it: no plate helps against that, and it gets weaker quickly with every metre
-    { const gap = Math.hypot(Math.max(0, Math.abs(p[0]) - T.size[1] / 2), Math.max(0, Math.abs(p[2]) - T.size[0] / 2), Math.max(0, y - T.size[2])), big = o.blast * k / Math.min(thin, 45) * Math.exp(-gap / 3.4); if (big > 3) { A.mods.forEach((m, i) => { if (!m.out) hit(i, 34 * (big - 2.2)); }); if (R) R.big = true; return; } }
+    { const gap = Math.hypot(Math.max(0, Math.abs(p[0]) - T.size[1] / 2), Math.max(0, Math.abs(p[2]) - T.size[0] / 2), Math.max(0, y - T.size[2])), big = o.blast * k / Math.min(thin, 45) * Math.exp(-gap / 3.4); if (big > 3) { A.mods.forEach((m, i) => { if (!m.out) hit(i, (T.still ? 480 : 34) * (big - 2.2)); }); if (R) R.big = true; return; } }
     if (o.blast * k > thin * (R && R.at && R.at[1] > 0.3 ? 0.8 : 1.15)) for (let i = 0; i < A.mods.length; i++) { const m = A.mods[i]; if (m.out) continue; const d = Math.hypot(p[0] - (m.lo[0] + m.hi[0]) / 2, p[1] - (m.lo[1] + m.hi[1]) / 2, p[2] - (m.lo[2] + m.hi[2]) / 2 - (m.part ? A.pivot[2] : 0)); if (d < 2.4) hit(i, 40 * k * (1 - d / 2.8)); } },
   track(A, side) { return A.mods.length - 3 + (side ? 0 : 1); },
   // f(module, its number, how far) for everything inside that a line from p along d meets within l metres, nearest first

@@ -1,7 +1,7 @@
 # Furball
 
 Fighter-pilot slang for a dogfight with too many jets in it. The Alley Cats against the Hounds: big team battles with
-wingmen who take orders, a ground war with tanks, helicopters and jets over three zones, duels against eight enemy aces, and rooms where
+wingmen who take orders, a ground war with tanks, helicopters and jets over three zones, two co-op missions (stop a truck convoy, destroy the Hounds' base), duels against eight enemy aces, and rooms where
 up to twelve friends fly in one sky or fight one ground war together. Modern jets first, near-future ones after.
 
 You move an aim point and the jet flies itself there (War Thunder style "mouse aim"), but speed, height and G are real
@@ -56,6 +56,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 | `sounds.js`, `audio.js` | The list of sounds (written by `tools/make-sounds.py`) and what plays when: engine by throttle, flybys timed to the closest moment, guns, warnings. |
 | `lines.js`, `radio.js` | Radio voices and their captions: who says what, and when. |
 | `battle.js`, `front.js` | The rules: dogfights, aces and score; the ground battle with its zones and tickets, who sits in what, and what you come back in. |
+| `camp.js`, `mission.js` | The co-op missions: what a truck and the base's buildings can take (they are vehicles to the rest of the game, models in `models/*.tank`); convoys, guards, reserves, and when it is won or lost. Everybody plays for the Cats. |
 | `ui.js`, `main.js` | The menus (one base screen, `UI.base`); the game loop. |
 | `net.js`, `netfront.js`, `cloud.js` | Playing with friends through `libs/netroom`: dogfights, and ground battles with a friend overhead (their top comments say which machine decides what); progress saved to your account. |
 
@@ -63,7 +64,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 
 `tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`), `make-helis.mjs [names]` the helicopters, `make-tanks.mjs [names]` the tanks from the same
 numbers their armour uses, `make-land.mjs` the maps, `make-ground.py` and `make-trees.mjs` what lies and grows on a
-battlefield, `make-boom.mjs` the explosion and dust pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json`,
+battlefield, `make-boom.mjs` the explosion and dust pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json` (`--only key,key` for new lines),
 `make-sounds.py` the sounds from free recordings (it says where to get them).
 `headless.mjs` loads the fight into Node for tests and tuning.
 

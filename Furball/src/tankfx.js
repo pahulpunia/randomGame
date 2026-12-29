@@ -55,21 +55,32 @@ class TankFx {
   has() { return true; } heal() { this.last = [null, null]; } off() {} dispose() {}
   at(o, x, y, z) { return o.set(x, y, z).applyQuaternion(this.v.group.quaternion).add(this.v.group.position); }
   update(p, dt, dist) {
-    if (p.gone || !dt) { this.last = [null, null]; return; } const T = p.spec, k = p.tk, L = FX.level, v = Math.abs(k.v), cg = T.cg; this.t += dt; const often = r => Math.random() < r * dt;
-    if (dist < 420) {
+    if (p.gone || !dt) { this.last = [null, null]; return; } const T = p.spec, k = p.tk, L = FX.level, v = Math.abs(k.v), cg = T.cg; this.t += dt; const often = r => Math.random() < r * dt; if (T.box) this.camp(p, dt, dist, often);
+    if (dist < 420 && !T.still) {
       const S = Dirt.at(p.pos.x, p.pos.z), spin = Math.abs(k.yawV) * T.gauge / 2, m = Math.min(1, v / 11) + Math.min(0.5, spin * 0.2) + (Math.abs(k.pull) > 2 ? 0.25 : 0); for (const s of [1, -1]) if (m > 0.06 && !k.off[s > 0 ? 1 : 0] && often((3 + 15 * m) * S.k * L)) { const back = k.v >= 0 ? T.back[0] : T.front[0]; this.at(_c, s * T.gauge / 2 + Dirt.j(0.3), 0.25 - cg, back + Dirt.j(0.5)); Dirt.puff(_c.x, _c.y, _c.z, { vx: p.vel.x * 0.35 + Dirt.j(1), vy: 0.7 + Math.random() * (1 + m), vz: p.vel.z * 0.35 + Dirt.j(1), drag: 1.5, r: 0.5 + 0.5 * m, grow: 1 + 1.4 * m, life: 1.3 + Math.random() * 1.7 * (0.5 + m), c: S.c, a: 0.30 + 0.34 * m }); }
       // the exhaust: a little haze standing still, black smoke when the driver puts his foot down
-      if (p.alive && !k.stall && often((1.5 + 8 * p.pow) * L)) { const s = Math.random() < 0.5 ? 1 : -1; this.at(_c, s * T.deck * 0.62, T.side[3][1] - cg - 0.15, T.side[3][0] + 0.3); const hard = Math.max(0, p.pow - 0.55); Dirt.puff(_c.x, _c.y, _c.z, { vx: p.vel.x * 0.5 + p.f.x * -1.6 + Dirt.j(0.3), vy: 0.9, vz: p.vel.z * 0.5 + p.f.z * -1.6 + Dirt.j(0.3), drag: 1.4, r: 0.22, grow: 1.1, life: 0.9 + Math.random() * 0.7, c: 0.10, a: 0.10 + hard * 0.7 }); }
+      if (p.alive && !k.stall && often((1.5 + 8 * p.pow) * L)) { const s = Math.random() < 0.5 ? 1 : -1; if (T.box) this.at(_c, -1.06, 3.1 - cg, -1.86); else this.at(_c, s * T.deck * 0.62, T.side[3][1] - cg - 0.15, T.side[3][0] + 0.3); const hard = Math.max(0, p.pow - 0.55); Dirt.puff(_c.x, _c.y, _c.z, { vx: p.vel.x * 0.5 + p.f.x * -1.6 + Dirt.j(0.3), vy: 0.9, vz: p.vel.z * 0.5 + p.f.z * -1.6 + Dirt.j(0.3), drag: 1.4, r: 0.22, grow: 1.1, life: 0.9 + Math.random() * 0.7, c: 0.10, a: 0.10 + hard * 0.7 }); }
       // marks on the ground: a new strip whenever a track has moved a metre
       if (dist < 200) for (const s of [0, 1]) { if (k.off[s]) { this.last[s] = null; continue; } this.at(_c, (s ? 1 : -1) * T.gauge / 2, -cg, 0.4); _c.y = groundAt(_c.x, _c.z); const q = this.last[s]; if (!q) this.last[s] = { p: _c.clone(), d: 0 }; else { const d = Math.hypot(_c.x - q.p.x, _c.z - q.p.z); if (d > 0.9) { if (d < 4) Ruts.add(q.p, _c, 0.45 + 0.3 * S.k, q.d); q.d += d; q.p.copy(_c); } } } else this.last = [null, null];
     }
     // on fire, or burnt out
-    const e = T.inside.find(m => m[1] === 'engine'), ez = (e[5] + e[8]) / 2, top = T.side[3][1] - cg; if (p.alive) { if (k.fire > 0 && often(26 * L)) { this.at(_c, Dirt.j(0.6), top, ez); hearth(_c.x, _c.y, _c.z, 0.9); } }
+    if (T.box) return; const e = T.inside.find(m => m[1] === 'engine'), ez = (e[5] + e[8]) / 2, top = T.side[3][1] - cg; if (p.alive) { if (k.fire > 0 && often(26 * L)) { this.at(_c, Dirt.j(0.6), top, ez); hearth(_c.x, _c.y, _c.z, 0.9); } }
     else if (p.wreck) { const w = p.wreck, hot = w.loss === 'still' ? ss(20, 6, w.t) * 0.5 : ss(70, 26, w.t); if (hot > 0 && dist < 2600 && often((8 + 22 * hot) * L * (dist > 600 ? 0.5 : 1))) { const open = w.loss === 'toss'; this.at(_c, Dirt.j(0.5), open ? T.split - cg + 0.4 : top, open ? T.turret.at[0] + Dirt.j(0.6) : ez + Dirt.j(0.8)); hearth(_c.x, _c.y, _c.z, (open ? 1.5 : 1.1) * (0.5 + 0.5 * hot), 1.2); } }
   }
-};
+  // a truck or a building of the camp: smoke and flames where it was hit, and for the ammunition a while of bangs
+  camp(p, dt, dist, often) {
+    const T = p.spec, k = p.tk, L = FX.level, cg = T.cg, [l, w_, h] = T.size, far = dist > 700 ? 0.4 : dist > 350 ? 0.7 : 1; if (p.alive) { if (k.fire > 0 && often(26 * L)) { this.at(_c, Dirt.j(0.6), h * 0.5 - cg, T.still ? Dirt.j(l * 0.2) : -2.6); hearth(_c.x, _c.y, _c.z, 1); } return; } if (!p.wreck || dist > 3600) return;
+    const w = p.wreck, size = T.still ? 2.1 : 1.15, hot = T.still ? ss(520, 160, w.t) : ss(80, 26, w.t); if (hot > 0 && often((T.still ? 9 + 15 * hot : 8 + 20 * hot) * L * far)) { this.at(_c, Dirt.j(w_ * 0.24), (T.still ? h * 0.22 : 1.3) - cg, Dirt.j(l * 0.26)); hearth(_c.x, _c.y, _c.z, size * (0.55 + 0.45 * hot) * (w.t < 14 && T.still ? 1.35 : 1), 1.2); }
+    if (T.bang > 2 && w.t > 0.6 && w.t < 15 && often(1.5 * (1.1 - w.t / 15)) && Game.world) { this.at(_c, Dirt.j(w_ * 0.4), 1 - cg, Dirt.j(l * 0.4)); Game.world.emit('boom', { pos: _c.clone(), size: 0.5 + Math.random() * 0.8, land: true, how: 'cook' }); for (let i = 0; i < 12 * L; i++) FX.spark(_c, _a.set(Dirt.j(26), 14 + Math.random() * 34, Dirt.j(26)), 0.8 + Math.random(), [40, 22, 8], 0.05, 0.03); }
+  }
+}
 
 /* What happened, as pictures: called for every event of a ground battle. */
+// a truck or a building goes up. Where its size is bigger than a tank's, so is the bang
+Dirt.camp = function (p) {
+  const T = p.spec, k = T.bang || 1, at = p.pos.clone().setY(p.pos.y - T.cg + T.size[2] * 0.4), n = Math.ceil(k); this.blast(at, 1 + 0.45 * k); for (let i = 0; i < n; i++) FX.boom(_p1.set(at.x + this.j(T.size[1] * 0.3) * (n > 1), at.y + 2 + i * 1.6, at.z + this.j(T.size[0] * 0.3) * (n > 1)), v3(this.j(4), 7 + 3 * i, this.j(4)), 0.6 + 0.35 * k); Haze.ring(at, 1.3 + 0.5 * k);
+  if (T.wheeled) for (let i = 0; i < 90 * FX.level + 20; i++) { const a = Math.random() * TAU, v = 3 + Math.random() * 13; FX.spark(_b.set(at.x + this.j(1.5), at.y + 0.8, at.z + this.j(1.5)), _a.set(Math.cos(a) * v, 7 + Math.random() * 15, Math.sin(a) * v), 1.6 + Math.random() * 1.6, Math.random() < 0.5 ? [0.34, 0.19, 0.08] : [0.44, 0.27, 0.13], 0.05 + Math.random() * 0.05, 0.004); }
+};
 const GROUND_EV = {
   fire(e) { Dirt.muzzle(e.pos, e.dir, e.G.cal, e.p === Game.me && Gunner.zoomed, e.p.spec.mass < 30); }, land(e) { const water = e.pos.y < 0.05; if (water) FX.ground(e.pos, true, 0.8); else if (e.o && e.o.t !== 'tree') Dirt.chips(e.pos.x, e.pos.y, e.pos.z, e.o.t === 'house' || e.o.t === 'wall' ? [0.55, 0.48, 0.42] : [0.4, 0.38, 0.35], 9); else if (e.o) Dirt.chips(e.pos.x, e.pos.y, e.pos.z, [0.28, 0.18, 0.09], 6); else Dirt.earth(e.pos, 0.8, e.dir); FX.flash(e.pos, 2, [30, 20, 9], 0.05); },
   crush(e) { const o = e.o; Dirt.chips(o.x, o.y + 0.6, o.z, o.t === 'bale' ? [0.55, 0.43, 0.2] : o.kind === 'hedge' ? [0.12, 0.2, 0.06] : [0.5, 0.46, 0.42], 7); Field3D.drop(o); }, ruin(e) { Dirt.rubble(e.o); Field3D.drop(e.o); }, fell(e) { Field3D.touch(e.o); }, felled(e) { const o = e.o; Field3D.touch(o); if (!o.bush) for (let i = 1; i < 5; i++) { const d = i * 1.7 * o.s, x = o.x - Math.sin(o.dir) * d, z = o.z + Math.cos(o.dir) * d; Dirt.puff(x, groundAt(x, z) + 0.4, z, { vx: Dirt.j(2), vy: 1, vz: Dirt.j(2), drag: 1.6, r: 0.9, grow: 1.4, life: 1.2, c: [0.24, 0.25, 0.15], a: 0.4 }); } },

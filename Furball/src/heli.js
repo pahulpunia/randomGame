@@ -48,7 +48,7 @@ function flyHeli(p, dt, w) {
 // what stands in its way: it brushes the tops of trees, and houses don't give
 function bumpHeli(p, w) {
   const F = w.field; if (!F || p.agl > 26) return; const T = p.spec, R = T.rotor.r * 0.8, y0 = p.pos.y - T.legs; F.near(p.pos.x, p.pos.z, R + 2, o => {
-    const top = o.t === 'house' ? o.y + o.h + (o.roof || 0) * 0.6 : o.t === 'tree' ? (o.fall || o.bush ? -1e9 : o.y + 10.5 * o.s) : o.t === 'rock' ? o.y + o.s * o.tall : -1e9; if (y0 > top || !p.alive) return; const d = F.off(o, p.pos.x, p.pos.z); if (d > (o.t === 'tree' ? R * 0.75 : R)) return;
+    const top = o.t === 'house' || o.t === 'fort' ? o.y + o.h + (o.roof || 0) * 0.6 : o.t === 'tree' ? (o.fall || o.bush ? -1e9 : o.y + 10.5 * o.s) : o.t === 'rock' ? o.y + o.s * o.tall : -1e9; if (y0 > top || !p.alive) return; const d = F.off(o, p.pos.x, p.pos.z); if (d > (o.t === 'tree' ? R * 0.75 : R)) return;
     if (o.t === 'tree') { w.fell(o, p.vel.x || 0.1, p.vel.z || 0.1, 0.8, p); w.hurt(p, 7, null, 'ground', null, false, spotIn(p, 0, 0.3)); p.hl.mast = Math.min(0.9, p.hl.mast + 0.08); p.vel.multiplyScalar(0.75); w.emit('knock', { p, v: 6 }); return; }
     const dx = p.pos.x - o.x, dz = p.pos.z - o.z, q = Math.hypot(dx, dz) || 1, v = -(p.vel.x * dx + p.vel.z * dz) / q; if (y0 > top - 1.6) { p.pos.y = top + T.legs; if (p.vel.y < 0) p.vel.y = 1; return; } if (v > 15) { w.kill(p, 'ground'); return; } p.pos.x += dx / q * 0.25; p.pos.z += dz / q * 0.25; if (v > 0) { p.vel.x += dx / q * v * 1.4; p.vel.z += dz / q * v * 1.4; if (v > 4) { w.hurt(p, v * 1.6, null, 'ground', null, false, spotIn(p, 0, 0.3)); w.emit('knock', { p, v }); } }
   });

@@ -3,11 +3,12 @@
 Lines whose name starts with g_ are only heard in ground battles: they go into src/ground/voice, which is fetched then.
 Needs: pip install kokoro-onnx soundfile; ffmpeg; and Kokoro's two files (Apache 2.0) from
 https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0 in the folder given with --model.
-  python3 Furball/tools/make-voices.py --model /path [who ...] [--ground]     only these speakers; no names: everybody; --ground: only the g_ lines"""
+  python3 Furball/tools/make-voices.py --model /path [who ...] [--ground]     only these speakers; no names: everybody; --ground: only the g_ lines;
+  --only key,key: just these lines"""
 import json, os, subprocess, sys
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join(here, '../src/voice'); os.makedirs(out, exist_ok=True)
-a = sys.argv[1:]; model = a[a.index('--model') + 1] if '--model' in a else '/tmp/tts'; ground = '--ground' in a; os.makedirs(os.path.join(here, '../src/ground/voice'), exist_ok=True); who = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--model')]
+a = sys.argv[1:]; model = a[a.index('--model') + 1] if '--model' in a else '/tmp/tts'; ground = '--ground' in a; only = a[a.index('--only') + 1].split(',') if '--only' in a else None; os.makedirs(os.path.join(here, '../src/ground/voice'), exist_ok=True); who = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--model')]
 J = json.load(open(os.path.join(here, 'lines.json'))); SR = 24000
 with open(os.path.join(here, '../src/lines.js'), 'w') as f:
     f.write("/* Written by tools/make-voices.py from tools/lines.json: what everybody says on the radio. */\n'use strict';\nconst LINES = " + json.dumps(J['lines'], ensure_ascii=False, separators=(',', ':')) + ';\n')
@@ -25,7 +26,7 @@ for name, L in J['lines'].items():
     if who and name not in who: continue
     V = J['voices'][name]; k = V.get('pitch', 1.0)
     for key, T in L.items():
-        if ground and not key.startswith('g_'): continue
+        if ground and not key.startswith('g_') or only and key not in only: continue
         for i, text in enumerate(T):
             vs = V['v'] if isinstance(V['v'], list) else [V['v']]; parts = [trim(pitch(K.create(text, voice=v, speed=V['speed'] / k, lang=V['lang'])[0].astype(np.float64), k * (1 - 0.05 * j))) for j, v in enumerate(vs)]
             n = max(len(p) + j * 700 for j, p in enumerate(parts)); x = np.zeros(n)

@@ -12,8 +12,8 @@ class HeliPilot {
   // who to go for: something on the ground, or another helicopter
   choose() {
     const p = this.p, w = this.w; let best = null, top = -1e9, first = null; for (const q of w.units) {
-      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground || q.kind === 'heli')) continue; const m = w.marked(q, p.team), d = q.pos.distanceTo(p.pos); if (!m && q.seenBy === false && d > 700) continue;
-      let s = (m ? (m.by.human ? 5 : 1.5) : 0) - d / 900 + (q === p.gt ? 1.3 : 0) + (q.spec.stream ? 0.7 : 0) - (q.V > 7 ? 0.3 : 0), on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.1; if (q.human && w.maxOnHuman !== undefined && on >= w.maxOnHuman) s -= 6; if (s > top) { top = s; best = q; first = m; } }
+      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground || q.kind === 'heli')) continue; const m = w.marked(q, p.team), d = q.pos.distanceTo(p.pos); if (!m && q.seenBy === false && d > 700 || q.spec.camp && !(m && m.by.human)) continue;
+      let s = (m ? (m.by.human ? 5 : 1.5) : 0) - d / 900 + (q === p.gt ? 1.3 : 0) + (q.spec.stream ? 0.7 : 0) - (q.V > 7 ? 0.3 : 0) + (q.spec.camp ? -1.1 : 0), on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.1; if (q.human && w.maxOnHuman !== undefined && on >= w.maxOnHuman) s -= 6; if (s > top) { top = s; best = q; first = m; } }
     if (best !== p.gt) { p.gt = best; p.gLock = 0; p.gLocked = false; this.post = null; this.on = 0; if (best && first && first.by !== p && !first.told) { first.told = p; w.emit('answer', { p, m: first }); } }
   }
   // what to use on it from there

@@ -2,7 +2,7 @@
      - where a vehicle is, what is left of it and when it is lost: the machine it sits at. The host's has all the computers.
      - what a shell, rocket, bomb or ground missile does: the machine it was fired from works it out (Armour.shot) and tells the target's ('p').
        Houses, walls and trees the same way ('a').
-     - zones, tickets and the end: the host's, told twice a second ('z').
+     - zones, tickets, how a mission goes (mission.js) and the end: the host's, told twice a second ('z').
    A tank driven elsewhere is driven here too, with the same pedals and springs, and pulled towards where it really is (TankMover), so its tracks,
    dust and rocking need no messages of their own. */
 'use strict';
@@ -10,7 +10,7 @@ const RIDES = Object.keys(SPECS), OUTS = ['past', 'outside', 'bounce', 'stopped'
 const AIR_N = 16, TANK_N = 14;      // whole numbers per vehicle on the wire: Net.pack's 14, weapons left (and where a helicopter's gun points), what it is; or packTank's
 // who sits where when the battle begins: people in what they picked, computers in the seats that are left
 function groundCrew(o, side, names, rand) {
-  const crew = []; for (const t of [0, 1]) { const L = side[t], jobs = o.fill ? CREWS.slice(0, Math.max(1, o.n)) : []; crew.push(...L); for (const c of L) { const i = jobs.indexOf(jobOf(c.j)); if (jobs.length) jobs.splice(i < 0 ? jobs.length - 1 : i, 1); } jobs.forEach((job, i) => { const C = CARS[t][job]; crew.push({ id: null, n: names[t][i % 12], t, j: C[Math.floor(rand() * C.length)], p: t ? 'hounds' : 'alley' }); }); } return { crew, sc: [0, 0], st: crew.map(() => [0, 0, 0, 0]) };
+  const task = isMission(o), crew = []; for (const t of task ? [0] : [0, 1]) { const L = task ? [...side[0], ...side[1]] : side[t], jobs = o.fill ? CREWS.slice(0, Math.max(1, o.n)) : []; crew.push(...L); for (const c of L) { const i = jobs.indexOf(jobOf(c.j)); if (jobs.length) jobs.splice(i < 0 ? jobs.length - 1 : i, 1); } jobs.forEach((job, i) => { const C = CARS[t][job]; crew.push({ id: null, n: names[t][i % 12], t, j: C[Math.floor(rand() * C.length)], p: t ? 'hounds' : 'alley' }); }); } if (task) FOES[o.task].forEach((j, i) => crew.push({ id: null, n: names[1][i % 12], t: 1, j, p: 'hounds' })); return { crew, sc: [0, 0], st: crew.map(() => [0, 0, 0, 0]) };
 }
 const _n1 = v3(), _nq = new Q4();
 
@@ -20,9 +20,10 @@ class TankMover {
   push(t, d, i, W) {
     const p = this.p, k = p.tk, dt = (t - this.t) / 1000; if (this.s && dt <= 0) { if (dt > -1.5) return; this.fresh = true; } const late = Net.ms() - t; this.skew = late < -400 || late > 1500 ? late - 120 : 0;
     const fl = this.fl = d[i + 1], alive = !!(fl & 8); this.t = t; this.s = true; this.silent = 0; this.tg = d[i + 2]; this.x = d[i + 3] / 10; this.z = d[i + 4] / 10; this.vx = clamp(d[i + 5] / 10, -40, 40); this.vz = clamp(d[i + 6] / 10, -40, 40); this.yaw = d[i + 7] / 1e3; this.spin = clamp(d[i + 8] / 1e3, -3, 3); this.go = clamp(((d[i + 9] >> 5) - 10) / 10, -1, 1); this.tn = clamp(((d[i + 9] & 31) - 10) / 10, -1, 1); this.ay = d[i + 10] / 1e4; this.ap = clamp(d[i + 11] / 1e4, -1.5, 1.5);
+    if (fl & 64) { p.gone = true; if (p.spec.camp) p.alive = false; return; }      // it isn't there any more, but nobody shot it
     // what is left of every part: 0 broken, 3 fine
     if (alive && p.alive) { let m = d[i + 12], news = false; const A = Armour.of(p.spec.id).mods; for (let j = 0; j < A.length; j++) { const v = m % 4; m = Math.floor(m / 4); const T = TOUGH[A[j].k]; if (part(k.mods[j], T) !== v) { k.mods[j] = v ? T * v / 3 : -1; news = true; } } if (news) tankFeel(p); if (fl & 32) k.fire = k.fire || 0.01; else k.fire = 0; }
-    if (alive && !p.alive && (this.dead += dt) > 0.5) { Game.battle.returns(p, p.spec.id); return; } if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.5) W.kill(p, 'shell', null, { helped: [], loss: 'still' }); if (alive === p.alive) this.dead = 0; if (alive && p.alive && p.gone) { p.gone = false; this.snap(W, this.x, this.z, this.yaw, this.vx, this.vz); }
+    if (alive && !p.alive && (this.dead += dt) > 0.5) { Game.battle.returns(p, p.spec.id); return; } if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.5) W.kill(p, 'shell', null, { helped: [], loss: 'still' }); if (alive === p.alive) this.dead = 0; if (alive && p.alive) { p.heard = true; if (p.gone) { p.gone = false; this.snap(W, this.x, this.z, this.yaw, this.vx, this.vz); } }
   }
   // there it is, all at once
   snap(W, x, z, yaw, vx, vz) { const p = this.p; p.pos.set(x, W.ground(x, z) + p.spec.cg, z); p.f.set(Math.sin(yaw), 0, -Math.cos(yaw)); p.K.stand(p, W); p.vel.set(vx, 0, vz); p.tk.yaw = wrapPi(yaw - this.ay); p.tk.pit = this.ap; this.fresh = false; }
@@ -42,48 +43,51 @@ const part = (v, T) => !(v > 0) ? 0 : v < T * 0.45 ? 1 : v < T * 0.8 ? 2 : 3;
 class NetFront extends Front {
   constructor(o) { super(o); this.net = true; this.S = Net.S; this.slots = []; this.things = []; this.small = new Map(); this.zT = 0; this.turnT = 0; this.asked = 0; }
   build() {
-    const S = this.S, w = this.land(); w.net = true; w.auth = p => !p.remote; w.maxOnHuman = this.L.onYou + 1; w.maxMslHuman = this.L.msl + 1; Net.host1 = Net.host; S.crew.forEach((c, i) => this.seat(c, i));
+    const S = this.S, w = this.land(); w.net = true; w.auth = p => !p.remote; w.maxOnHuman = this.L.onYou + 1; w.maxMslHuman = this.L.msl + 1; Net.host1 = Net.host; S.crew.forEach((c, i) => this.seat(c, i)); if (this.mis) this.mis.ready(S.crew.filter(c => !c.t).length, S.crew.filter(c => c.id).length);
     // at the very start every machine puts everybody in the same place, by the same dice; later, only its own
-    const young = Net.ms() < 25000 && !S.st.some(v => v[0] + v[2]), k = [0, 0]; for (const p of this.slots) { const i = k[p.team]++; if (young || !p.remote) this.place(p, i, young); if (p.remote) p.gone = p.K.air || !young; } this.asked = young ? 0 : 3; this.plan(); return w;
+    const young = Net.ms() < 25000 && !S.st.some(v => v[0] + v[2]), k = [0, 0]; for (const p of this.slots) { const i = k[p.team]++; if (young || !p.remote || p.spec.still) this.place(p, i, young); if (p.remote && !p.spec.still) p.gone = !p.alive || p.K.air || !young; } this.asked = young ? 0 : 3; this.plan(); return w;
   }
   seat(c, i) { const p = this.w.add(new Unit(c.j, c.t, c.n)); p.slot = i; p.job = jobOf(c.j); this.slots[i] = p; p.reset(); this.give(p, c); return p; }
   mover(p) { return p.K.ground ? new TankMover(p) : new Mover(p); }
   // who has this one from now on
   give(p, c) {
-    const L = this.L, mine = c.id ? c.id === Net.me : Net.host; p.pid = c.id; p.human = !!c.id; p.name = c.n; p.paint = c.p; p.no = c.id === Net.me ? 7 : 10 + p.slot * 3; p.hits_ = c.id ? 1 : L.dmg; p.assist = 0; p.skill = clamp(L.foe + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1);
+    const L = this.L, mine = c.id ? c.id === Net.me : Net.host; p.pid = c.id; p.human = !!c.id; if (!p.spec.camp) p.name = c.n; p.paint = c.p; p.no = c.id === Net.me ? 7 : 10 + p.slot * 3; p.hits_ = c.id ? 1 : L.dmg; p.assist = 0; p.skill = clamp((this.mis && !p.team ? L.mate : L.foe) + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1);
     if (mine) { p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p) Game.take(p); } else if (!p.pilot) this.crew(p); } else { p.pilot = null; p.remote = this.mover(p); if (p.alive) p.gone = true; }
   }
   // the shared state moved on: somebody came, or left
   sync(s) {
     if (s.phase === 'play' && !s.crew.some(c => c.id === Net.me) && performance.now() - Net.seatT > 3000) { Net.seatT = performance.now(); Net.join(); }
     this.S = s; s.crew.forEach((c, i) => {
-      let p = this.slots[i]; if (!p) { p = this.seat(c, i); if (p.remote) p.gone = true; else this.place(p, 0, false); Game.addView(p); return; } const mine = c.id ? c.id === Net.me : Net.host, was = p.pid; if (was === c.id && mine === !p.remote) return;
+      let p = this.slots[i]; if (!p) { p = this.seat(c, i); if (this.mis) this.mis.cats++; if (p.remote) p.gone = true; else this.place(p, 0, false); Game.addView(p); return; } const mine = c.id ? c.id === Net.me : Net.host, was = p.pid; if (was === c.id && mine === !p.remote) return;
       this.give(p, c); if (was !== c.id && p.spec.id !== c.j) { if (mine) this.back(p, c.j); else this.returns(p, c.j); return; } if (was !== c.id) { Game.dropView(p); Game.addView(p); }
-      if (mine) { if (!p.alive && !this.queue.some(q => q.p === p)) this.queue.push({ p, t: 3, go: p.spec.id }); if (p.alive && p.gone) this.place(p, 0, false); if (p.alive && p.K.ground) p.tk.W.set(0, 0, 0); }
-    }); if (s.phase === 'over' && !this.over) this.end(s.w);
+      if (mine && this.mis && p.team) { this.mis.adopt(p); return; }
+      if (mine) { if (!p.alive && !this.queue.some(q => q.p === p)) this.queue.push({ p, t: 3, go: p.spec.id }); if (p.alive && p.gone && !this.found(p)) this.place(p, 0, false); if (p.alive && p.K.ground) p.tk.W.set(0, 0, 0); }
+    }); if (this.mis && Net.host) this.mis.more(s.crew.filter(c => c.id).length); if (s.phase === 'over' && !this.over) this.end(s.w);
   }
   step(dt) {
-    this.t += dt; if (this.over) { this.overT += dt; return; } this.left = Math.max(0, this.T.min * 60 - Math.max(0, Net.ms()) / 1000); this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = 3.5; this.plan(); }
-    if (Net.host) { this.hold(dt); if (!this.called && (this.tickets[0] <= 0 || this.tickets[1] <= 0 || this.left <= 0)) { this.called = true; const [a, b] = this.tickets; Net.room.act({ end: Math.abs(a - b) < 0.01 ? 2 : a > b ? 0 : 1 }); } } else this.follow(dt);
+    this.t += dt; if (this.over) { this.overT += dt; return; } this.left = Math.max(0, (this.mis ? this.mis.time : this.T.min * 60) - Math.max(0, Net.ms()) / 1000); this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = 3.5; this.plan(); }
+    if (this.mis && Net.host) { this.mis.step(dt); const v = this.called ? null : this.mis.verdict(); if (v !== null) { this.called = true; this.tellZones(); Net.room.act({ end: v }); } } else if (Net.host) { this.hold(dt); if (!this.called && (this.tickets[0] <= 0 || this.tickets[1] <= 0 || this.left <= 0)) { this.called = true; const [a, b] = this.tickets; Net.room.act({ end: Math.abs(a - b) < 0.01 ? 2 : a > b ? 0 : 1 }); } } else this.follow(dt);
     if (this.queue.some(q => q.p.remote)) this.queue = this.queue.filter(q => !q.p.remote); this.waiting(dt); this.edge();
   }
   // the zones as the host told them, carried on in between
-  follow(dt) { this.count(); const T = this.told; if (!T) return; T.t += dt; const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) T.n[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt; for (const t of [0, 1]) this.tickets[t] = Math.max(0, damp(this.tickets[t], T.n[t], 5, dt)); this.zones.forEach((z, i) => { z.v = damp(z.v, T.v[i], 5, dt); }); }
+  follow(dt) { const T = this.told; if (this.mis) { if (T) for (const t of [0, 1]) this.tickets[t] = T.n[t]; if (!this.mis.on) this.mis.wt = Math.max(0, this.mis.wt - dt); this.mis.sign(); return; } this.count(); if (!T) return; T.t += dt; const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) T.n[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt; for (const t of [0, 1]) this.tickets[t] = Math.max(0, damp(this.tickets[t], T.n[t], 5, dt)); this.zones.forEach((z, i) => { z.v = damp(z.v, T.v[i], 5, dt); }); }
   back(p, id) { super.back(p, id); Net.room.emit(['b', p.slot, RIDES.indexOf(id)]); const c = this.S.crew[p.slot]; if (c && c.j !== id) Net.room.act({ car: [p.slot, id] }); }
   // somebody else's is back, maybe in something different
-  returns(p, id) { const w = this.w; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } else p.reset(); p.remote = this.mover(p); p.gone = true; p.safeT = 5; w.emit('back', { p, other }); }
+  returns(p, id) { const w = this.w; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } else p.reset(); p.remote = this.mover(p); p.gone = true; p.heard = false; p.safeT = 5; w.emit('back', { p, other }); }
+  // it was somebody else's and now it is ours, and we had lost sight of it: carry on where it was
+  found(p) { if (!p.heard) return false; p.gone = false; if (p.K.ground) p.K.stand(p, this.w); return true; }
   picks() { const C = CARS[this.me.team], j = JETS[Net.pick.j] ? Net.pick.j : C.jet[0]; return [...C.tank, ...C.light, ...C.aa, ...C.heli, j]; }
 
   // ---- telling the others ----
   frame(dt, r, hz) {
-    const W = this.w, own = Net.sendT <= 0, ai = Net.aiT <= 0 && r.isHost(); if (own || ai) { const L = ['s', Math.round(Net.ms())]; if (ai) this.turnT ^= 1; for (const p of W.units) { if (p.remote || p.slot === undefined || (p === this.me ? !own : !ai)) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; if (p.K.ground) { if (p !== this.me && (p.slot & 1) !== this.turnT && p.told < 1) continue; this.packTank(p, L); } else { Net.pack(p, L); const S = p.store || {}; L.push((S.agm || 0) + 16 * (S.bomb || 0) + 256 * Math.ceil((S.rkt || 0) / 7) + (p.hl ? 16384 * (Math.round((p.hl.gy / 6 + 0.5) * 255) + 256 * Math.round((p.hl.gp / 3 + 0.5) * 255)) : 0), RIDES.indexOf(p.spec.id)); } } if (own) Net.sendT = 1 / hz; if (ai) Net.aiT = 1.5 / hz; if (L.length > 2) r.emit(L); }
+    const W = this.w, own = Net.sendT <= 0, ai = Net.aiT <= 0 && r.isHost(); if (own || ai) { const L = ['s', Math.round(Net.ms())]; if (ai) this.turnT ^= 1; for (const p of W.units) { if (p.remote || p.slot === undefined || (p === this.me ? !own : !ai)) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; if (p.spec.still && p.told < 1 && (p.calm = (p.calm || 0) + 1) % 6) continue; if (p.K.ground) { if (p !== this.me && (p.slot & 1) !== this.turnT && p.told < 1) continue; this.packTank(p, L); } else { Net.pack(p, L); const S = p.store || {}; L.push((S.agm || 0) + 16 * (S.bomb || 0) + 256 * Math.ceil((S.rkt || 0) / 7) + (p.hl ? 16384 * (Math.round((p.hl.gy / 6 + 0.5) * 255) + 256 * Math.round((p.hl.gp / 3 + 0.5) * 255)) : 0), RIDES.indexOf(p.spec.id)); } } if (own) Net.sendT = 1 / hz; if (ai) Net.aiT = 1.5 / hz; if (L.length > 2) r.emit(L); }
     if ((this.flushT = (this.flushT || 0) - dt) <= 0) { this.flushT = 0.1; if (this.things.length) r.emit(['a', ...this.things.splice(0, 240)]); for (const q of this.small.values()) this.tellHit(q); this.small.clear(); }
     if (r.isHost()) { if ((this.zT -= dt) <= 0) this.tellZones(); } else if (this.asked > 0 && (this.asked -= dt) <= 0) r.emit(['j?']);
   }
-  tellZones() { this.zT = 0.5; Net.room.emit(['z', Math.round(this.tickets[0] * 10), Math.round(this.tickets[1] * 10), ...this.zones.flatMap(z => [z.own, Math.round(z.v * 100)])]); }
+  tellZones() { this.zT = 0.5; Net.room.emit(['z', Math.round(this.tickets[0] * 10), Math.round(this.tickets[1] * 10), ...(this.mis ? this.mis.tell() : this.zones.flatMap(z => [z.own, Math.round(z.v * 100)]))]); }
   packTank(p, L) {
     const k = p.tk, c = p.ctl, A = Armour.of(p.spec.id).mods; let m = 0; for (let j = A.length - 1; j >= 0; j--) m = m * 4 + part(k.mods[j], TOUGH[A[j].k]);
-    L.push(p.slot, 256 | (p.gunOn ? 1 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (k.fire > 0 ? 32 : 0), p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 10), Math.round(p.pos.z * 10), Math.round(p.vel.x * 10), Math.round(p.vel.z * 10), Math.round(Math.atan2(p.f.x, -p.f.z) * 1e3), Math.round(-k.yawV * 1e3) || 0, (Math.round(clamp(c.go, -1, 1) * 10) + 10) * 32 + Math.round(clamp(c.turn, -1, 1) * 10) + 10, Math.round(Math.atan2(c.aim.x, -c.aim.z) * 1e4), Math.round((Math.asin(clamp(c.aim.y, -1, 1)) + (c.over || 0)) * 1e4), m, RIDES.indexOf(p.spec.id));
+    L.push(p.slot, 256 | (p.gunOn ? 1 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (k.fire > 0 ? 32 : 0) | (p.gone ? 64 : 0), p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 10), Math.round(p.pos.z * 10), Math.round(p.vel.x * 10), Math.round(p.vel.z * 10), Math.round(Math.atan2(p.f.x, -p.f.z) * 1e3), Math.round(-k.yawV * 1e3) || 0, (Math.round(clamp(c.go, -1, 1) * 10) + 10) * 32 + Math.round(clamp(c.turn, -1, 1) * 10) + 10, Math.round(Math.atan2(c.aim.x, -c.aim.z) * 1e4), Math.round((Math.asin(clamp(c.aim.y, -1, 1)) + (c.over || 0)) * 1e4), m, RIDES.indexOf(p.spec.id));
   }
   // what a shell of ours did to somebody else's tank (R: armour.js)
   tellHit(e) {
@@ -92,7 +96,8 @@ class NetFront extends Front {
   event(e) {
     const r = Net.room, p = e.p; if (e.t === 'fire' || e.t === 'gunOn') p.lastFire = this.w.t; if (!r || this.over) return; const R1 = v => Math.round(v * 10) / 10;
     switch (e.t) {
-      case 'kill': if (Net.host) { this.tickets[p.team] -= COST[p.job] || 8; this.zT = Math.min(this.zT, 0.05); } if (p.remote) return; this.queue.push({ p, t: p === this.me ? 5 : 8 + this.r() * 5 }); if (p === this.me) this.picking = true; Net.tellKill(e); return;
+      case 'kill': if (this.mis) { const t = this.mis.lost(p, e.by, Net.host); if (Net.host) { this.zT = Math.min(this.zT, 0.05); if (p.spec.camp && e.by && !e.by.team && e.by.slot !== undefined) r.act({ caps: [e.by.slot] }); } if (p.remote) return; if (t !== null) this.queue.push({ p, t }); if (p === this.me) this.picking = true; Net.tellKill(e); return; }
+        if (Net.host) { this.tickets[p.team] -= COST[p.job] || 8; this.zT = Math.min(this.zT, 0.05); } if (p.remote) return; this.queue.push({ p, t: p === this.me ? 5 : 8 + this.r() * 5 }); if (p === this.me) this.picking = true; Net.tellKill(e); return;
       case 'claim': if (!e.R) break; if (e.G || e.R.out === 'blast') { this.tellHit(e); return; } { const k = e.by.slot * 100 + p.slot, q = this.small.get(k); if (!q) this.small.set(k, { p, by: e.by, how: e.how, G: null, R: { ...e.R, harm: e.R.harm.map(h => [...h]), bits: [] } }); else for (const [i, v] of e.R.harm) { const h = q.R.harm.find(h => h[0] === i); if (h) h[1] += v; else q.R.harm.push([i, v]); } } return;
       case 'fire': if (!p.remote) r.emit(['g', p.slot, p.tk.round, ...e.pos.toArray().map(v => Math.round(v * 100) / 100), ...e.dir.toArray().map(v => Math.round(v * 1e5))]); return;
       case 'smoke': if (!p.remote) r.emit(['y', p.slot, ...e.L.flatMap(s => [R1(s.x), R1(s.z)])]); return;
@@ -115,11 +120,11 @@ class NetFront extends Front {
       case 'a': for (let i = 1; i + 3 < d.length; i += 4) { const o = F[d[i + 1]]; if (!o || !num(i, i + 4)) continue; if (d[i] === 0) { if (o.t === 'wall' || o.t === 'bale') W.crush(o); } else if (d[i] === 1) { if (o.t === 'house') W.batter(o, 1e9); } else if (o.t === 'tree') W.fell(o, -Math.sin(d[i + 2] / 100), Math.cos(d[i + 2] / 100), clamp(d[i + 3] / 100, 0.1, 2)); } return true;
       case 'q': { const by = theirs(d[1]), q = P(d[2]); if (by && num(3, 6) && !(q && q.team === by.team)) W.spot(by, q && q.alive ? q : null, _n1.set(d[3], d[4], d[5])); return true; }
       case 'v': { const p = theirs(d[2]), t = SAYS[d[1]], by = P(d[3]); if (p && t === 'empty') W.emit(t, { p }); else if (p && t && by) W.emit(t, { p, m: { by, q: p.gt || null, team: by.team } }); return true; }
-      case 'b': { const p = theirs(d[1]), id = RIDES[d[2]]; if (p && id && !SPECS[id].drone) this.returns(p, id); return true; }
-      case 'z': if (f === Net.room.hostId() && !Net.host && num(1, 3 + this.zones.length * 2)) { const T = this.told = { t: 0, n: [d[1] / 10, d[2] / 10], v: this.zones.map((z, i) => clamp(d[4 + i * 2] / 100, -1, 1)) }; if (!this.heard) { this.heard = true; this.tickets = T.n.slice(); this.zones.forEach((z, i) => { z.v = T.v[i]; }); } this.zones.forEach((z, i) => { const to = clamp(d[3 + i * 2] | 0, -1, 1); if (to !== z.own) { const was = z.own; z.own = to; W.emit('zone', { z, to, was, by: to < 0 ? 1 - was : to }); } }); } return true;
+      case 'b': { const p = theirs(d[1]), id = RIDES[d[2]]; if (p && id && !SPECS[id].drone && !!SPECS[id].camp === !!p.spec.camp) this.returns(p, id); return true; }
+      case 'z': if (this.mis) { if (f === Net.room.hostId() && !Net.host && num(1, 10)) { this.told = { t: 0, n: [d[1] / 10, d[2] / 10] }; this.full[0] = Math.max(this.full[0], d[1] / 10); this.mis.hear(d, 3, !this.heard); this.heard = true; } return true; } if (f === Net.room.hostId() && !Net.host && num(1, 3 + this.zones.length * 2)) { const T = this.told = { t: 0, n: [d[1] / 10, d[2] / 10], v: this.zones.map((z, i) => clamp(d[4 + i * 2] / 100, -1, 1)) }; if (!this.heard) { this.heard = true; this.tickets = T.n.slice(); this.zones.forEach((z, i) => { z.v = T.v[i]; }); } this.zones.forEach((z, i) => { const to = clamp(d[3 + i * 2] | 0, -1, 1); if (to !== z.own) { const was = z.own; z.own = to; W.emit('zone', { z, to, was, by: to < 0 ? 1 - was : to }); } }); } return true;
       // somebody came late: what is broken by now
       case 'j?': if (Net.host) { const L = []; for (const o of F) if (o.ruin) L.push(1, o.i, 0, 0); else if (o.gone) L.push(0, o.i, 0, 0); else if (o.fall) L.push(2, o.i, Math.round(o.dir * 100), 100); for (let i = 0; i < L.length; i += 800) Net.room.emit(['a', ...L.slice(i, i + 800)]); this.tellZones(); } return true;
     } return false;
   }
-  table() { const s = this.S; return s.crew.map((c, i) => ({ p: this.slots[i], name: c.n, team: c.t, spec: SPECS[this.slots[i] ? this.slots[i].spec.id : c.j].n, kills: s.st[i][0], assists: s.st[i][1], deaths: s.st[i][2], caps: s.st[i][3] || 0, me: c.id === Net.me, person: !!c.id, pts: s.st[i][0] * 100 + s.st[i][1] * 40 + (s.st[i][3] || 0) * 60 - s.st[i][2] })).sort((a, b) => b.pts - a.pts); }
+  table() { const s = this.S; return s.crew.map((c, i) => Object.hasOwn(CAMP, c.j) || this.mis && this.slots[i] && this.mis.idle(this.slots[i], s.st[i]) ? null : ({ p: this.slots[i], name: c.n, team: c.t, spec: SPECS[this.slots[i] ? this.slots[i].spec.id : c.j].n, kills: s.st[i][0], assists: s.st[i][1], deaths: s.st[i][2], caps: s.st[i][3] || 0, me: c.id === Net.me, person: !!c.id, pts: s.st[i][0] * 100 + s.st[i][1] * 40 + (s.st[i][3] || 0) * 60 - s.st[i][2] })).filter(Boolean).sort((a, b) => b.pts - a.pts); }
 }

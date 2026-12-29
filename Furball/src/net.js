@@ -7,7 +7,7 @@
 const ownKey = (T, k, or) => typeof k === 'string' && Object.hasOwn(T, k) ? k : or, plainName = s => String(s || 'Pilot').replace(/[<>&"]/g, '').slice(0, 16) || 'Pilot';
 const Net = window.Net = {
   room: null, live: false, code: '', picks: {}, pick: { t: null }, auto: true, made: false, round: 0, clk: 0, clkR: 0, clkT: 0, clkOff: 0, seatT: 0, joined: 0, sendT: 0, aiT: 0, claims: new Map(), marks: [], claimT: 0, copied: 0,
-  o: Object.assign({ what: 'sky', map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'normal', fill: true, listed: true }, store.get('room', {})),
+  o: Object.assign({ what: 'sky', task: 'war', map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'normal', fill: true, listed: true }, store.get('room', {})),
   RATE: { mqtt: 10, peer: 14, torrent: 14, rtdb: 5, nostr: 4 },
   name() { const n = String(settings.name || (RG && RG.playerName && RG.playerName()) || '').trim().slice(0, 16); return n || 'Pilot ' + (10 + Math.floor(this.luck * 89)); }, luck: Math.random(),
   get me() { return this.room ? this.room.me : null; }, get host() { return !!this.room && this.room.isHost(); }, get S() { return this.room ? this.room.state : null; }, get playing() { const s = this.S; return !!s && s.phase === 'play'; },
@@ -30,7 +30,7 @@ const Net = window.Net = {
       // someone new sits down on the side with fewer people
       const n = [0, 0], up = r.net.upCount() > 0, L = this.people(); if (!up) this.joined = Date.now(); for (const p of L) if (!p.me && (p.t === 0 || p.t === 1)) n[p.t]++; const t = this.pick.t;
       // (in a ground battle friends start on one side, against the computers)
-      const pals = this.ground && (this.playing ? s.o.fill : this.o.fill), boss = L.find(p => p.host && !p.me); if (t === null && (this.made || Date.now() - this.joined > 2400)) this.pick.t = pals ? (boss && boss.t === 1 ? 1 : 0) : n[0] <= n[1] ? 0 : 1;
+      const pals = this.ground && (this.playing ? s.o.fill : this.o.fill), boss = L.find(p => p.host && !p.me); if (t === null && (this.made || Date.now() - this.joined > 2400)) this.pick.t = pals ? (boss && boss.t === 1 ? 1 : 0) : n[0] <= n[1] ? 0 : 1; if (this.coop && this.pick.t === 1) this.pick.t = 0;
       else if (pals && this.auto && boss && !this.playing && (boss.t === 0 || boss.t === 1)) this.pick.t = boss.t;
       // two who sat down at the same moment: the last of them moves over
       else if (t !== null && this.auto && !this.made && !this.playing && n[t] + 1 - n[1 - t] > 1 && !L.some(p => !p.me && p.t === t && p.auto && p.id > r.me)) this.pick.t = 1 - t;
@@ -51,15 +51,17 @@ const Net = window.Net = {
     this.clkT = t; return t + this.clkOff;
   },
   // whatever arrives from another machine is checked before it's used
-  opts(o) { o = o || {}; return { what: o.what === 'ground' ? 'ground' : 'sky', map: ownKey(MAPS, o.map, 'isles'), time: ownKey(TIMES, o.time, 'morning'), sky: ownKey(SKIES, o.sky, 'puffs'), n: clamp(Math.round(+o.n) || 4, 1, 10), level: ownKey(LEVELS, o.level, 'normal'), fleet: ownKey(FLEET, o.fleet, 'modern'), length: ownKey(LENGTHS, o.length, 'normal'), fill: !!o.fill, listed: !!o.listed }; },
+  opts(o) { o = o || {}; return { what: o.what === 'ground' ? 'ground' : 'sky', task: ownKey(TASKS, o.task, 'war'), map: ownKey(MAPS, o.map, 'isles'), time: ownKey(TIMES, o.time, 'morning'), sky: ownKey(SKIES, o.sky, 'puffs'), n: clamp(Math.round(+o.n) || 4, 1, 10), level: ownKey(LEVELS, o.level, 'normal'), fleet: ownKey(FLEET, o.fleet, 'modern'), length: ownKey(LENGTHS, o.length, 'normal'), fill: !!o.fill, listed: !!o.listed }; },
   jet(j) { const k = ownKey(JETS, j, 'ocelot'); return JETS[k].drone ? 'ocelot' : k; },
   // a ground battle is on, or about to be
   get ground() { const s = this.S; return (s && s.phase !== 'lobby' && s.o ? s.o : this.o).what === 'ground'; },
+  // a mission: everybody is on the Cats' side
+  get coop() { const s = this.S, o = s && s.phase !== 'lobby' && s.o ? s.o : this.o; return o.what === 'ground' && o.task !== 'war'; },
   // the vehicle for job c on side t (j: the jet they like), and whether j is a vehicle at all
-  car(c, t, j) { const L = CARS[t][ownKey(JOBS, c, 'tank')]; return c === 'jet' || !L.length ? this.jet(j) : L[0]; }, ride(j, t) { const k = ownKey(SPECS, j, CARS[t].tank[0]); return SPECS[k].drone ? CARS[t].tank[0] : k; },
+  car(c, t, j) { const L = CARS[t][ownKey(JOBS, c, 'tank')]; return c === 'jet' || !L.length ? this.jet(j) : L[0]; }, ride(j, t) { const k = ownKey(SPECS, j, CARS[t].tank[0]); return SPECS[k].drone || SPECS[k].camp ? CARS[t].tank[0] : k; },
   tidy(s) {
     if (!s || !Array.isArray(s.crew)) return; const n = v => Math.max(0, Math.round(+v) || 0), sc = s.sc || [], st = s.st || []; s.o = this.opts(s.o); s.sc = [n(sc[0]), n(sc[1])]; s.t0 = +s.t0 || Date.now(); s.r = n(s.r) || 1; s.seed = n(s.seed) || 1; s.cs = n(s.cs) || 1;
-    s.crew = s.crew.slice(0, 32).map(c => { c = c || {}; return { id: c.id ? String(c.id) : null, n: plainName(c.n), t: c.t ? 1 : 0, j: s.o.what === 'ground' ? this.ride(c.j, c.t ? 1 : 0) : this.jet(c.j), p: ownKey(PAINTS, c.p, 'alley') }; }); s.st = s.crew.map((c, i) => [0, 1, 2, 3].map(k => n(st[i] && st[i][k])));
+    s.crew = s.crew.slice(0, 32).map(c => { c = c || {}; return { id: c.id ? String(c.id) : null, n: plainName(c.n), t: c.t ? 1 : 0, j: s.o.what === 'ground' ? !c.id && Object.hasOwn(CAMP, c.j) ? c.j : this.ride(c.j, c.t ? 1 : 0) : this.jet(c.j), p: ownKey(PAINTS, c.p, 'alley') }; }); s.st = s.crew.map((c, i) => [0, 1, 2, 3].map(k => n(st[i] && st[i][k])));
   },
 
   // ---- while flying ----
@@ -118,10 +120,10 @@ const HOWS = ['gun', 'shell', 'missile', 'agm', 'rkt', 'bomb', 'fire', 'ground',
 
 /* What the host's machine keeps for everybody: seats, score, the end. */
 const NET_GAME = {
-  id: 'furball4', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
+  id: 'furball5', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
   init(players, rand, prev) {
     const o = { ...Net.o }, side = [[], []], mix = L => L.map(v => [rand(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), F = FLEET[o.fleet] || FLEET.modern, names = [mix(CATS), mix(DOGS)];
-    for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: o.what === 'ground' ? Net.car(k.c, t, k.j) : k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley' }); }
+    for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = Net.coop ? 0 : k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: o.what === 'ground' ? Net.car(k.c, t, k.j) : k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley' }); }
     if (o.what === 'ground') return { o, r: 1 + Math.floor(rand() * 1e9), seed: 1 + Math.floor(rand() * 1e6), cs: 1 + Math.floor(rand() * 40), t0: Date.now() + 1500, w: null, ...groundCrew(o, side, names, rand) };
     const crew = []; for (const t of [0, 1]) { const L = side[t], n = o.fill ? Math.max(o.n, L.length) : L.length || side[1 - t].length; crew.push(...L); for (let i = L.length; i < n; i++) crew.push({ id: null, n: names[t][i % 12], t, j: F[t ? 'dogs' : 'cats'][i % F[t ? 'dogs' : 'cats'].length], p: t ? 'hounds' : 'alley' }); }
     return { o, r: 1 + Math.floor(rand() * 1e9), seed: 1 + Math.floor(rand() * 1e6), cs: 1 + Math.floor(rand() * 40), t0: Date.now() + 1500, crew, sc: [0, 0], st: crew.map(() => [0, 0, 0]), w: null };
@@ -131,7 +133,7 @@ const NET_GAME = {
     if (a.k) { const [i, by, help] = a.k, c = s.crew[i]; if (!c || !(c.id ? c.id === pid : boss)) return null; const st = s.st.map(v => v.slice()), sc = s.sc.slice(), goal = (LENGTHS[s.o.length] || LENGTHS.normal).goal; st[i][2]++; if (st[by]) st[by][0]++; for (const h of help || []) if (st[h]) st[h][1]++; sc[c.t ? 0 : 1]++; return { ...s, st, sc, ...(land ? {} : sc[0] >= goal ? over(0) : sc[1] >= goal ? over(1) : {}) }; }
     if (a.t0 && boss) return { ...s, t0: a.t0 };
     // a ground battle: who came back in what, who took a zone, and the end
-    if (a.car && land) { const [i, j] = a.car, c = s.crew[i]; if (!c || !(c.id ? c.id === pid : boss)) return null; return { ...s, crew: s.crew.map(q => q === c ? { ...c, j: Net.ride(j, c.t) } : q) }; }
+    if (a.car && land) { const [i, j] = a.car, c = s.crew[i]; if (!c || !(c.id ? c.id === pid : boss) || Object.hasOwn(CAMP, c.j)) return null; return { ...s, crew: s.crew.map(q => q === c ? { ...c, j: Net.ride(j, c.t) } : q) }; }
     if (a.caps && boss) return { ...s, st: s.st.map((v, i) => a.caps.includes(i) ? [v[0], v[1], v[2], (v[3] || 0) + 1] : v) };
     if (a.end !== undefined && boss && land) return { ...s, ...over(a.end === 0 || a.end === 1 ? a.end : 2) };
     if (a.time && boss) return { ...s, ...over(s.sc[0] === s.sc[1] ? 2 : s.sc[0] > s.sc[1] ? 0 : 1) };
@@ -141,8 +143,8 @@ const NET_GAME = {
   },
   // a latecomer takes over a computer pilot's jet, on the side with fewer people
   join(s, p) {
-    const land = s.o.what === 'ground', n = [0, 0]; for (const c of s.crew) if (c.id) n[c.t]++; const k = Net.picks[p.id] || {}, want = (k.t === 0 || k.t === 1) && (land && s.o.fill || Math.abs(n[k.t] + 1 - n[1 - k.t]) < 3) ? k.t : n[0] <= n[1] ? 0 : 1, crew = s.crew.slice(), st = s.st.map(v => v.slice()), j = land ? Net.car(k.c, want, k.j) : k.j || 'ocelot'; let i = land ? crew.findIndex(c => !c.id && c.t === want && jobOf(c.j) === jobOf(j)) : -1; if (i < 0) i = crew.findIndex(c => !c.id && c.t === want); const c = { id: p.id, n: plainName(p.name), t: want, j, p: k.p || 'alley' };
-    if (i < 0) { if (crew.length >= 24) return null; crew.push(c); st.push([0, 0, 0, 0]); } else crew[i] = c; return { ...s, crew, st, players: [...s.players, p] };
+    const land = s.o.what === 'ground', n = [0, 0]; for (const c of s.crew) if (c.id) n[c.t]++; const k = Net.picks[p.id] || {}, want = isMission(s.o) ? 0 : (k.t === 0 || k.t === 1) && (land && s.o.fill || Math.abs(n[k.t] + 1 - n[1 - k.t]) < 3) ? k.t : n[0] <= n[1] ? 0 : 1, crew = s.crew.slice(), st = s.st.map(v => v.slice()), j = land ? Net.car(k.c, want, k.j) : k.j || 'ocelot'; let i = land ? crew.findIndex(c => !c.id && c.t === want && jobOf(c.j) === jobOf(j)) : -1; if (i < 0) i = crew.findIndex(c => !c.id && c.t === want); const c = { id: p.id, n: plainName(p.name), t: want, j, p: k.p || 'alley' };
+    if (i < 0) { if (crew.length >= 32) return null; crew.push(c); st.push([0, 0, 0, 0]); } else crew[i] = c; return { ...s, crew, st, players: [...s.players, p] };
   }
 };
 
@@ -157,7 +159,7 @@ class Mover {
     // parts that are gone over there and still here: we came later, or the message was lost
     if (alive && p.alive) { let k = d[i + 13] | 0; for (let z = PARTS - 1; z > 0; z--) { const c = (d[i + 13] / 8 ** (PARTS - 1 - z)) % 8 | 0; if (c < 7 && p.dmg.cut[z] > c / 7 + 0.12) { if ((this.gone = (this.gone || 0) + 1) > 3) { this.gone = 0; W.tearQuiet(p, z, Math.max(0.05, c / 7)); } } } }
     // told by the numbers alone, in case the message about it got lost
-    if (alive && !p.alive && (this.dead += dt) > 0.35) this.back(W); if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.35) W.kill(p, 'gun', null, { helped: [], loss: 'burst' }); if (alive === p.alive) this.dead = 0; if (alive && p.alive && p.gone) { p.gone = false; this.fresh = true; p.pos.copy(this.pos); p.q.copy(q); axes(p); p.vel.copy(v); }
+    if (alive && !p.alive && (this.dead += dt) > 0.35) this.back(W); if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.35) W.kill(p, 'gun', null, { helped: [], loss: 'burst' }); if (alive === p.alive) this.dead = 0; if (alive && p.alive) p.heard = true; if (alive && p.alive && p.gone) { p.gone = false; this.fresh = true; p.pos.copy(this.pos); p.q.copy(q); axes(p); p.vel.copy(v); }
   }
   back(W) { const p = this.p; if (Game.battle.returns) { Game.battle.returns(p, p.spec.id); return; } if (p.wreck) W.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; p.reset(); p.gone = !this.s; p.safeT = 3; this.fresh = true; this.dead = 0; W.emit('back', { p }); }
   step(dt, W) {

@@ -9,7 +9,7 @@ export function load(files = ['core.js', 'arms.js', 'jets.js', 'helis.js', 'tank
   const ctx = { console, performance, setTimeout, clearTimeout }; ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(HERE, '..', '..', 'libs', 'three', 'three.global.min.js'), 'utf8'), ctx, { filename: 'three' });
   const code = files.filter(f => fs.existsSync(path.join(SRC, f))).map(f => fs.readFileSync(path.join(SRC, f), 'utf8').replace("'use strict';", '')).join('\n;\n');
-  vm.runInContext(`(function(){'use strict';${code}\n;window.__look=k=>eval(k);})()`, ctx, { filename: 'furball' });
-  // F.anything looks that name up in the game's scope
-  return new Proxy({}, { get: (_, k) => typeof k === 'string' ? ctx.__look(k) : undefined });
+  vm.runInContext(`(function(){'use strict';${code}\n;window.__look=k=>eval('()=>'+k);})()`, ctx, { filename: 'furball' });
+  // F.anything looks that name up in the game's scope (one small function per name: an eval for every look costs gigabytes in a long test)
+  const at = {}; return new Proxy({}, { get: (_, k) => typeof k === 'string' ? (at[k] || (at[k] = ctx.__look(k)))() : undefined });
 }
