@@ -18,7 +18,7 @@ const Cam = {
     if (I.brake) { c.thr = 0.08; c.ab = false; c.brk = 1; } else if (I.boost) { c.thr = 1; c.ab = true; } else { c.thr = 0.86; c.ab = false; }
     // looking at the target: the jet keeps turning after it by itself
     if (this.lookK > 0.5 && t && !I.free) { leadDir(p, t, GUNS[p.spec.gun], _p5, 1.6); this.aim.lerp(_p5, 1 - Math.exp(-6 * dt)).normalize(); }
-    _p2.copy(this.old).cross(this.aim).multiplyScalar(1 / dt); const l = _p2.length(); if (l > 0.42) _p2.multiplyScalar(0.42 / l); this.rate.lerp(_p2, 1 - Math.exp(-1.5 * dt)); this.old.copy(this.aim); // how the aim keeps moving, without its twitches
+    _p2.copy(this.old).cross(this.aim).multiplyScalar(dt > 0 ? 1 / dt : 0); const l = _p2.length(); if (l > 0.42) _p2.multiplyScalar(0.42 / l); this.rate.lerp(_p2, 1 - Math.exp(-1.5 * dt)); this.old.copy(this.aim); // how the aim keeps moving, without its twitches
     p.pulling = false; const dir = _p4.copy(this.aim); if (settings.autoPull) { if (p.pos.y > W.ceil - 300 && dir.y > 0) dir.y *= 0.2; if (pullUp(p, W, dir, 34)) { steer(p, dir.normalize()); return; } }
     steerHand(p, dir, this.rate); if (I.roll) { c.roll = I.roll; if (p.off < 0.35) c.wx = Math.max(c.wx, 0.02); } if (I.yaw) c.rud = I.yaw;
   },

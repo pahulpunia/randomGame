@@ -101,7 +101,7 @@ class Pilot {
     dir.normalize(); this.guard(dir);
     // the aim glides; its own turning is passed on so that steer() doesn't lag behind a moving target
     this.aim.lerp(dir, 1 - Math.exp(-dt / (quick ? this.slack * 0.6 : this.slack))).normalize();
-    _p2.copy(this.old).cross(this.aim).multiplyScalar(1 / dt); if (_p2.length() > 0.9) _p2.setLength(0.9); this.rate.lerp(_p2, 1 - Math.exp(-6 * dt)); this.old.copy(this.aim);
+    _p2.copy(this.old).cross(this.aim).multiplyScalar(dt > 0 ? 1 / dt : 0); if (_p2.length() > 0.9) _p2.setLength(0.9); this.rate.lerp(_p2, 1 - Math.exp(-6 * dt)); this.old.copy(this.aim);
     steer(p, this.aim, this.rate);
   }
 

@@ -556,7 +556,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0093,0.8135,0.9002,0.9041,0.9076,0.9138,0.9141,0.9145,0.9151,0.9165,0.9181,0.9185,0.9219,0.9235,0.9251,0.9276,0.9299,0.9314,0.9322,0.9327,0.9367,0.9378,0.9401,0.9422,0.9463,0.949,0.9506,0.9517,0.9559,0.9589,0.9633,0.9641,0.9646,0.9662,0.9671,0.9693,0.9704,0.9714,0.9724,0.9754,0.9788,0.9789,0.9815,0.9824,0.9839,0.9846,0.9857,0.987,0.9901,0.9922,0.9923,0.9963,1],N=9581906,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0093,0.8135,0.9002,0.9041,0.9075,0.9138,0.9141,0.9145,0.9151,0.9165,0.9181,0.9185,0.9219,0.9235,0.9251,0.9276,0.9299,0.9314,0.9322,0.9327,0.9367,0.9378,0.9401,0.9422,0.9463,0.9489,0.9505,0.9517,0.9559,0.9589,0.9633,0.9641,0.9645,0.9662,0.9671,0.9693,0.9704,0.9714,0.9724,0.9754,0.9788,0.9789,0.9815,0.9824,0.9839,0.9846,0.9857,0.987,0.9901,0.9922,0.9923,0.9963,1],N=9582014,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -6571,7 +6571,7 @@ class World {
       p.age += dt; const K = p.K; if (p.remote && p.safeT > 0) p.safeT -= dt;
       if (!p.alive) { if (p.wreck) K.fall(p, dt, this); continue; }
       if (p.remote) { p.remote.step(dt, this); if (!p.gone) K.arms(p, dt, this); continue; }
-      if (p.pilot) p.pilot.step(dt);
+      if (p.pilot && dt > 0) p.pilot.step(dt);      // (the step of no time before a fight starts isn't one to fly in)
       K.move(p, dt, this); if (!p.alive) continue; if (p.safeT > 0) p.safeT -= dt; K.arms(p, dt, this);
     }
     if (this.field) this.stir(dt); this.bump(); this.moveBullets(dt); this.moveFlares(dt); for (let i = 0; i < 2; i++) this.moveMissiles(dt / 2);
@@ -7261,7 +7261,7 @@ class Pilot {
     dir.normalize(); this.guard(dir);
     // the aim glides; its own turning is passed on so that steer() doesn't lag behind a moving target
     this.aim.lerp(dir, 1 - Math.exp(-dt / (quick ? this.slack * 0.6 : this.slack))).normalize();
-    _p2.copy(this.old).cross(this.aim).multiplyScalar(1 / dt); if (_p2.length() > 0.9) _p2.setLength(0.9); this.rate.lerp(_p2, 1 - Math.exp(-6 * dt)); this.old.copy(this.aim);
+    _p2.copy(this.old).cross(this.aim).multiplyScalar(dt > 0 ? 1 / dt : 0); if (_p2.length() > 0.9) _p2.setLength(0.9); this.rate.lerp(_p2, 1 - Math.exp(-6 * dt)); this.old.copy(this.aim);
     steer(p, this.aim, this.rate);
   }
 
@@ -9501,7 +9501,7 @@ const Cam = {
     if (I.brake) { c.thr = 0.08; c.ab = false; c.brk = 1; } else if (I.boost) { c.thr = 1; c.ab = true; } else { c.thr = 0.86; c.ab = false; }
     // looking at the target: the jet keeps turning after it by itself
     if (this.lookK > 0.5 && t && !I.free) { leadDir(p, t, GUNS[p.spec.gun], _p5, 1.6); this.aim.lerp(_p5, 1 - Math.exp(-6 * dt)).normalize(); }
-    _p2.copy(this.old).cross(this.aim).multiplyScalar(1 / dt); const l = _p2.length(); if (l > 0.42) _p2.multiplyScalar(0.42 / l); this.rate.lerp(_p2, 1 - Math.exp(-1.5 * dt)); this.old.copy(this.aim); // how the aim keeps moving, without its twitches
+    _p2.copy(this.old).cross(this.aim).multiplyScalar(dt > 0 ? 1 / dt : 0); const l = _p2.length(); if (l > 0.42) _p2.multiplyScalar(0.42 / l); this.rate.lerp(_p2, 1 - Math.exp(-1.5 * dt)); this.old.copy(this.aim); // how the aim keeps moving, without its twitches
     p.pulling = false; const dir = _p4.copy(this.aim); if (settings.autoPull) { if (p.pos.y > W.ceil - 300 && dir.y > 0) dir.y *= 0.2; if (pullUp(p, W, dir, 34)) { steer(p, dir.normalize()); return; } }
     steerHand(p, dir, this.rate); if (I.roll) { c.roll = I.roll; if (p.off < 0.35) c.wx = Math.max(c.wx, 0.02); } if (I.yaw) c.rud = I.yaw;
   },

@@ -91,7 +91,7 @@ class World {
       p.age += dt; const K = p.K; if (p.remote && p.safeT > 0) p.safeT -= dt;
       if (!p.alive) { if (p.wreck) K.fall(p, dt, this); continue; }
       if (p.remote) { p.remote.step(dt, this); if (!p.gone) K.arms(p, dt, this); continue; }
-      if (p.pilot) p.pilot.step(dt);
+      if (p.pilot && dt > 0) p.pilot.step(dt);      // (the step of no time before a fight starts isn't one to fly in)
       K.move(p, dt, this); if (!p.alive) continue; if (p.safeT > 0) p.safeT -= dt; K.arms(p, dt, this);
     }
     if (this.field) this.stir(dt); this.bump(); this.moveBullets(dt); this.moveFlares(dt); for (let i = 0; i < 2; i++) this.moveMissiles(dt / 2);
