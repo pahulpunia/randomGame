@@ -70,11 +70,14 @@ export class Jet {
     return { at, P, T };
   }
 
-  // a round jet pipe: petals outside, dark cone inside, the hot end of the engine deep in it
+  /* A round jet pipe: petals outside, dark cone inside, the hot end of the engine deep in it. One that swings (part p is not the body) turns in a ball
+     joint round its pivot, and what lies in front of that stays with the body: swinging along with the pipe it would come out through the skin. */
   nozzle(p, { s, x = 0, y = 0, r0, r1, len: l, n = 36, deep = 0.9, flat = 1 }) {
     const N = this.n(n, 10), ring = (r, z, pet = 0) => { const R = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, k = r * (1 - pet * (0.5 + 0.5 * Math.cos(a * 16))); R.push([x + Math.sin(a) * k, y + Math.cos(a) * k * flat, z]); } return R; };
-    this.skin(p, [ring(r0 * 1.0, s - 0.02), ring(r0 * 1.005, s + l * 0.12), ring(lerp(r0, r1, 0.42), s + l * 0.5, 0.012), ring(r1, s + l, 0.02)], M.metal, { crease: 25 }); this.skin(p, [ring(r1, s + l, 0.02), ring(r1 * 0.965, s + l * 0.995, 0.02)], M.metal, { crease: 10 });
-    this.skin(p, [ring(r1 * 0.965, s + l * 0.995, 0.02), ring(r0 * 0.80, s + l * 0.42), ring(r0 * 0.84, s), ring(r0 * 0.84, s - deep)], M.burner, { crease: 25 }); this.cap(p, ring(r0 * 0.84, s - deep), M.glow, false); const hub = [ring(r0 * 0.3, s - deep), ring(r0 * 0.22, s - deep + 0.25), ring(0.01, s - deep + 0.5)]; this.skin(p, hub, M.burner);
+    const swings = p !== 'body', at = s + 0.15, ball = swings ? [-0.29, -0.21, -0.13, -0.06].map(d => ring(Math.sqrt(r0 * r0 * 1.03 - d * d), at + d)) : [ring(r0 * 1.0, s - 0.02)], joint = swings ? at : s, H = 'body';
+    this.skin(p, [...ball, ring(r0 * (swings ? 1.015 : 1.005), s + Math.max(l * 0.12, swings ? 0.15 : 0)), ring(lerp(r0, r1, 0.42), s + l * 0.5, 0.012), ring(r1, s + l, 0.02)], M.metal, { crease: 25 }); this.skin(p, [ring(r1, s + l, 0.02), ring(r1 * 0.965, s + l * 0.995, 0.02)], M.metal, { crease: 10 });
+    this.skin(p, [ring(r1 * 0.965, s + l * 0.995, 0.02), ring(r0 * 0.80, s + l * 0.42), ring(r0 * 0.84, joint), swings ? ring(r0 * 0.82, joint - 0.10) : ring(r0 * 0.84, s - deep)], M.burner, { crease: 25 }); if (swings) this.skin(H, [ring(r0 * 0.88, joint + 0.10), ring(r0 * 0.865, joint - 0.20), ring(r0 * 0.84, s - deep)], M.burner, { crease: 25 });
+    this.cap(H, ring(r0 * 0.84, s - deep), M.glow, false); const hub = [ring(r0 * 0.3, s - deep), ring(r0 * 0.22, s - deep + 0.25), ring(0.01, s - deep + 0.5)]; this.skin(H, hub, M.burner);
     (this.info.nozzles = this.info.nozzles || []).push([x, y, s + l - this.cg, r1]);
   }
   slot(p, { s, x, y = 0, w, h, len: l, deep = 1.2, sweep = 0.5 }) {

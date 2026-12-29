@@ -33,10 +33,12 @@ const Hints = {
   ],
   // in a helicopter
   heli: [
-    { id: 'h-move', say: ['W, S, A and D move you, the mouse looks around. E goes up, Q goes down', 'Drag on the left to move, on the right to look', 'The left stick moves you, the right stick looks. The bumpers go down and up'], when: () => true, ok: s => s.boost > 2 || s.stick > 2 },
+    { id: 'h-move', say: ['W speeds up, S brakes, A and D slide sideways. The mouse turns it, E goes up, Q goes down', 'Drag on the left to move, on the right to look', 'The left stick moves you, the right stick looks. The bumpers go down and up'], when: () => true, ok: s => s.boost > 2 || s.stick > 2 },
     { id: 'h-gun', say: ['The gun follows the cross. Hold the left button', 'The gun follows the cross. Hold Gun, and drag to aim', 'The gun follows the cross. Hold A'], when: G => { const q = G.me.gt || G.me.tgt; return Hover.onto && Hover.onto.team !== G.me.team || q && q.alive && q.pos.distanceTo(G.me.pos) < 1100; }, ok: (s, G) => G.me.hits > 4 },
     { id: 'h-arm', say: ['Keys 1 to 3 pick a weapon, Space fires it', 'Weapon picks one, Fire fires it', 'The D-pad picks a weapon, B fires it'], when: (G, s) => s.t > 6, ok: (s, G) => s.order > 1 || G.me.fired > 1 },
-    { id: 's-mark' }, { id: 's-agm' },
+    { id: 's-mark' },
+    { id: 'h-agm', say: ['Look at a target until it says LOCK, then press Space. The nose only has to face it roughly', 'Look at a target until it says LOCK, then tap Fire', 'Look at a target until it says LOCK, then press B'], when: G => G.me.arm === 'agm' && !!G.me.gt, ok: (s, G) => G.me.fired > 0 },
+    { id: 'h-turn', say: ['At speed it turns like a plane: look where you want to go and hold W. S brakes', 'At speed it turns like a plane: look where you want to go', 'At speed it turns like a plane: look where you want to go. Pull back to brake'], when: (G, s) => G.me.V > 45, ok: () => false },
     { id: 'h-rkt', say: ['Rockets go where you look. The ring shows where they land: hold Space', 'Rockets go where you look. The ring shows where they land: hold Fire', 'Rockets go where you look. The ring shows where they land: hold B'], when: G => G.me.arm === 'rkt' && !!G.me.gt, ok: (s, G) => G.me.fired > 5 },
     { id: 'h-sight', say: ['The right button looks through the sight, the wheel zooms', 'Sight looks closer', 'Press the right stick in to look through the sight'], when: (G, s) => s.t > 20, ok: () => Hover.step > 0 },
     { id: 'h-low', say: ['Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you'], when: (G, s) => s.t > 45 && G.me.agl > 45, ok: () => false }

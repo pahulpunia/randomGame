@@ -158,9 +158,10 @@ const FX = {
 const _eu = new THREE.Euler();
 
 /* What one plane trails behind it: vapor off the wings in a hard turn, wingtip lines, contrails up high, smoke when it is hurt, its flames. */
+const XAX = new THREE.Vector3(1, 0, 0);
 class PlaneFx {
   constructor(view) {
-    this.v = view; const I = view.model.info; this.flames = (I.nozzles || []).flatMap(n => (n[0] > 0.01 ? [1, -1] : [1]).map(s => { const m = new THREE.Mesh(FX.cone, FX.burnMat()); m.frustumCulled = false; m.renderOrder = 6; m.position.set(n[0] * s, n[1], n[2] - 0.12); m.userData = { r: n[3] * 0.95, flat: n[4] || 1 }; m.material.side = THREE.BackSide; m.onBeforeRender = () => m.material.uniforms.inverseModel.value.copy(m.matrixWorld).invert(); m.material.uniforms.uCool.value = SPECS[view.id].gen === 'Near future' ? 1 : 0; const g = new THREE.Group(); g.add(m); fxScene.add(g); return { m, g }; }));
+    this.v = view; const I = view.model.info; this.flames = (I.nozzles || []).flatMap(n => (n[0] > 0.01 ? [1, -1] : [1]).map(s => { const m = new THREE.Mesh(FX.cone, FX.burnMat()); m.frustumCulled = false; m.renderOrder = 6; m.position.set(n[0] * s, n[1], n[2] - 0.12); m.userData = { r: n[3] * 0.95, flat: n[4] || 1, at: m.position.clone(), pipe: n[0] > 0.01 ? s > 0 ? 'nozR' : 'nozL' : 'nozC' }; m.material.side = THREE.BackSide; m.onBeforeRender = () => m.material.uniforms.inverseModel.value.copy(m.matrixWorld).invert(); m.material.uniforms.uCool.value = SPECS[view.id].gen === 'Near future' ? 1 : 0; const g = new THREE.Group(); g.add(m); fxScene.add(g); return { m, g }; }));
     this.tips = []; this.vaps = []; this.cons = []; this.gunAt = I.gun || [0, 0, -5]; this.info = I; this.wounds = new Wounds(view);
   }
   off() { for (const t of [...this.tips, ...this.vaps, ...this.cons]) t.on = false; this.tips = []; this.vaps = []; this.cons = []; }
@@ -170,7 +171,7 @@ class PlaneFx {
   at(o, x) { return o.set(x[0], x[1], x[2]).applyQuaternion(this.v.group.quaternion).multiplyScalar(this.v.group.scale.x).add(this.v.group.position); }
   update(p, dt, dist) {
     const near = dist < 2600; this.dmg = p.dmg; if (p.gone) { this.off(); this.wounds.clear(); for (const f of this.flames) f.g.visible = false; return; }
-    for (const { m, g } of this.flames) { const b = p.abk, r = m.userData.r; g.visible = b > 0.03 && dist < 7000; if (!g.visible) continue; g.position.copy(this.v.group.position); g.quaternion.copy(this.v.group.quaternion); g.scale.copy(this.v.group.scale); m.scale.set(r * m.userData.flat, r, r); const u = m.material.uniforms; u.uK.value = b; u.uLen.value = 9 + 17 * b; u.uSteps.value = dist > 700 ? 8 : FX.burnSteps; }
+    for (const { m, g } of this.flames) { const b = p.abk, r = m.userData.r; g.visible = b > 0.03 && dist < 7000; if (!g.visible) continue; g.position.copy(this.v.group.position); g.quaternion.copy(this.v.group.quaternion); g.scale.copy(this.v.group.scale); m.scale.set(r * m.userData.flat, r, r); const q = this.v.lod ? null : this.v.lods[0].parts[m.userData.pipe]; m.position.copy(m.userData.at); m.rotation.x = q ? q.at : 0; if (q) m.position.sub(q.pivot).applyAxisAngle(XAX, q.at).add(q.pivot); const u = m.material.uniforms; u.uK.value = b; u.uLen.value = 9 + 17 * b; u.uSteps.value = dist > 700 ? 8 : FX.burnSteps; }
     const mir = l => l.flatMap(q => q[0] ? [q, [-q[0], q[1], q[2]]] : [q]), pull = p.alive ? ss(5.6, 9.2, p.gs) * ss(9000, 5200, p.pos.y) : 0, tip = p.alive ? ss(3.5, 7, p.gs) : 0;
     const run = (list, name, pts, a, on) => { if (on && !this[name].length) this[name] = mir(pts).filter(q => this.has(q)).map(q => { const t = FX.trail(list); t.at = q; return t; }); for (const t of this[name]) { if (on) t.add(this.at(v3(), t.at), a * (0.8 + Math.random() * 0.2)); } if (!on && this[name].length) { for (const t of this[name]) t.on = false; this[name] = []; } };
     run('tip', 'tips', this.info.tips || [], tip * 0.9, near && tip > 0.02); run('vap', 'vaps', this.info.vap || [], pull, dist < 1500 && pull > 0.03); const con = ss(6200, 7400, p.pos.y); run('con', 'cons', (this.info.nozzles || []).map(n => [n[0], n[1], n[2] + 6]), con, p.alive && con > 0.05 && p.pow > 0.3);

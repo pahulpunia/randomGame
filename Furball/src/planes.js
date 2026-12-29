@@ -203,8 +203,8 @@ class PlaneView {
   pose(s) {
     const P = this.lods[0].parts, set = (n, a) => { const q = P[n]; if (!q || Math.abs(q.at - a) < 1e-4) return; q.at = a; q.m.matrix.makeRotationAxis(q.axis, a).setPosition(0, 0, 0); _g1.copy(q.pivot).applyMatrix4(q.m.matrix); q.m.matrix.setPosition(q.pivot.x - _g1.x, q.pivot.y - _g1.y, q.pivot.z - _g1.z); q.m.matrixWorldNeedsUpdate = true; };
     // el > 0: nose up. Trailing edges behind the middle go up, canards ahead of it tip nose up. Both flaps' axes point outwards on the right
-    set('flapR', -s.el * 0.7 + s.ai * 0.6 + s.fl); set('flapL', -s.el * 0.7 - s.ai * 0.6 + s.fl); set('ailR', s.ai - s.br * 0.5 + s.fl * 0.4); set('ailL', -s.ai - s.br * 0.5 + s.fl * 0.4); set('canR', s.el * 0.9); set('canL', s.el * 0.9); set('elvR', -s.el + s.ai * 0.35); set('elvL', -s.el - s.ai * 0.35); set('rudC', s.ru); set('rudR', s.ru + s.br * 0.45); set('rudL', s.ru - s.br * 0.45); set('brkC', s.br * 0.9); set('nozR', -s.el * 0.8); set('nozL', -s.el * 0.8);
+    set('flapR', -s.el * 0.7 + s.ai * 0.6 + s.fl); set('flapL', -s.el * 0.7 - s.ai * 0.6 + s.fl); set('ailR', s.ai - s.br * 0.5 + s.fl * 0.4); set('ailL', -s.ai - s.br * 0.5 + s.fl * 0.4); set('canR', s.el * 0.9); set('canL', s.el * 0.9); set('elvR', -s.el + s.ai * 0.35); set('elvL', -s.el - s.ai * 0.35); set('rudC', s.ru); set('rudR', s.ru + s.br * 0.45); set('rudL', s.ru - s.br * 0.45); set('brkC', s.br * 0.9); for (const n of SWING) set(n, -s.el * 0.65);
   }
   dispose() { this.letGo(this.wearTex); this.wearTex = null; scene.remove(this.group); this.mat.dispose(); this.glass.dispose(); }
 }
-const _m4 = new THREE.Matrix4();
+const _m4 = new THREE.Matrix4(), SWING = ['nozR', 'nozL', 'nozC'];      // (jet pipes that swing)

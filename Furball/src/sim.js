@@ -28,7 +28,7 @@ class Unit {
   reset() {
     this.alive = true; this.gone = false; this.wreck = null; this.hp = this.hpMax = this.spec.hp * (this.tough || 1); this.w.set(0, 0, 0);
     this.gunHot = 0; this.gunOn = false; this.gunAcc = 0; this.mslT = 0; this.mslCd = 0; this.flr = this.spec.flr || 0; this.flrT = 0; this.flrCd = 0; this.flrQ = 0; this.flrN = 0;
-    this.tgt = null; this.lockT = 0; this.locked = false; this.seeing = false; this.life = (this.life || 0) + 1; this.hitBy = new Map(); this.lastHit = null; this.safeT = 0; this.age = 0; this.agl = 1000; this.K.fresh(this);
+    this.tgt = null; this.lockT = 0; this.locked = false; this.seeing = false; this.life = (this.life || 0) + 1; this.spree = 0; this.hitBy = new Map(); this.lastHit = null; this.safeT = 0; this.age = 0; this.agl = 1000; this.K.fresh(this);
   }
   // a different vehicle from now on (call place() next)
   become(what) { this.spec = SPECS[what]; this.ctl = this.K.ctl(); this.pilot = null; this.reset(); }
@@ -56,6 +56,7 @@ function leadDir(p, t, G, out, quick = 1) {
 // 0 = I am straight behind it, PI = it is coming straight at me
 const aspect = (me, t) => { _h.copy(t.pos).sub(me.pos).normalize(); return Math.acos(clamp(_h.dot(t.vh), -1, 1)); };
 const offNose = (me, t) => { _h.copy(t.pos).sub(me.pos).normalize(); return Math.acos(clamp(_h.dot(me.f), -1, 1)); };
+const offLook = (p, t) => { _h.copy(t.pos).sub(p.pos).normalize(); return Math.acos(clamp(_h.dot(p.ctl.aim), -1, 1)); };      // the same from where a helicopter's crew is looking
 
 const LOCK = { min: 260, max: 3600, time: 0.95 };
 // online, what these do is worked out where they were fired (what you see is what you hit); a heat-seeker where its target is, so that flares and hard turns count
@@ -110,7 +111,7 @@ class World {
   seeker(p, dt, seek) {
     const c = p.ctl, t = p.tgt; if (t && (!t.alive || t.team === p.team)) { p.tgt = null; p.lockT = 0; }
     let see = false;
-    if (p.tgt && p.msl > 0 && t.K.heat && (!p.store || p.arm === 'heat' || p.pilot)) { const d = p.pos.distanceTo(t.pos); if (d > LOCK.min && d < LOCK.max * clamp(0.45 + t.K.heat(t, p.pos) * 0.75, 0.4, 1.25) && offNose(p, t) < seek * DEG * (p.locked ? 1.35 : 1)) { if ((this.n + p.id) % 10 === 0) p.losOk = this.clear(p.pos, t.pos); see = p.losOk !== false; } }
+    if (p.tgt && p.msl > 0 && t.K.heat && (!p.store || p.arm === 'heat' || p.pilot)) { const d = p.pos.distanceTo(t.pos); if (d > LOCK.min && d < LOCK.max * clamp(0.45 + t.K.heat(t, p.pos) * 0.75, 0.4, 1.25) && (p.K.sees ? p.K.sees(p, t, p.locked ? 70 : 55) && (p.pilot || offLook(p, t) < seek * DEG * (p.locked ? 1.6 : 1)) : offNose(p, t) < seek * DEG * (p.locked ? 1.35 : 1))) { if ((this.n + p.id) % 10 === 0) p.losOk = this.clear(p.pos, t.pos); see = p.losOk !== false; } }
     p.seeing = see; p.lockT = clamp(p.lockT + (see ? dt / (LOCK.time * (p.lockSlow || 1)) : -dt * 2.4), 0, 1); const was = p.locked; p.locked = p.lockT >= 1; if (p.locked && !was) this.emit('lock', { p, q: t });
     // missiles: they come back on the rails one at a time
     p.mslCd -= dt; if (p.msl < p.rails.length && p.rails.includes(false)) { p.mslT += dt; if (p.mslT > 15) { p.mslT = 0; p.msl++; p.rails[p.rails.indexOf(false)] = true; this.emit('reload', { p }); } }
@@ -121,7 +122,7 @@ class World {
   stores(p, dt) {
     const S = p.store, L = p.spec.load, A = p.arm, K = MISSILES[A], w = this; for (const k of LOADS) { if (k === 'heat' || !(S[k] < L[k])) continue; p.fillT[k] = (p.fillT[k] || 0) + dt; if (p.fillT[k] > MISSILES[k].fill) { p.fillT[k] = 0; S[k] = Math.min(L[k], S[k] + MISSILES[k].by); this.emit('reload', { p, k }); } }
     let t = p.gt; if (t && (!t.alive || t.gone || t.team === p.team)) { t = p.gt = null; p.gLock = 0; } let see = false; const mark = t && this.marked(t, p.team);
-    if (A === 'agm' && t && S.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && offNose(p, t) < (p.spec.seekG || GLOCK.cone) * (p.gLocked ? 1.4 : 1)) { if ((this.n + p.id) % 12 === 0 || !p.gLock) p.gSee = this.spies(p, t); see = p.gSee; } }
+    if (A === 'agm' && t && S.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && (p.K.sees ? p.K.sees(p, t, p.spec.sight + (p.gLocked ? 10 : 0)) : offNose(p, t) < GLOCK.cone * (p.gLocked ? 1.4 : 1))) { if ((this.n + p.id) % 12 === 0 || !p.gLock) p.gSee = this.spies(p, t); see = p.gSee; } }
     p.gLock = clamp(p.gLock + (see ? dt / (GLOCK.time * (mark ? 0.55 : 1)) : -dt * 2), 0, 1); const was = p.gLocked; p.gLocked = p.gLock >= 1; if (p.gLocked && !was) this.emit('lock', { p, q: t, land: true });
     p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && A !== 'rkt' || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = K.gap; this.loose(p, A, A === 'agm' ? t : null);
   }
@@ -273,7 +274,7 @@ class World {
     // flying into the ground with someone on you counts as theirs
     if (!by && p.lastHit && this.t - p.lastHit.t < 14) by = p.lastHit.by;
     if (!by && how === 'ground' && !told && p.K.air) { let best = 1500; for (const q of this.foes(p)) { const d = q.pos.distanceTo(p.pos); if (d < best && offNose(q, p) < 0.6) { best = d; by = q; } } }
-    const helped = told ? told.helped : []; if (by && !told) { by.kills++; for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }
+    const helped = told ? told.helped : []; if (by) by.spree = (by.spree || 0) + 1; if (by && !told) { by.kills++; for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }
     const loss = told ? told.loss : p.K.loss(p, how, this), whole = loss === 'burst'; p.wreck = p.K.wreck(p, loss, this);
     this.emit('kill', { p, by, how, helped, loss, burst: whole, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); if (!p.K.air) { /* it stays where it is */ } else if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
     for (const q of this.units) if (q.tgt === p) { q.tgt = null; q.lockT = 0; q.locked = false; }

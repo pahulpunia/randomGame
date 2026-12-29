@@ -4,6 +4,7 @@
    Trucks and buildings (camp.js) are what the people have come for: the computers leave them alone unless they are close by, or somebody marks one. */
 'use strict';
 const _d1 = v3(), _d2 = v3(), _d3 = v3(), _d4 = v3(), _d5 = v3(), _way = { x: 0, z: 0 };
+const WHY = ['', 'our shells bounce off it', 'it keeps our aircraft away', 'it holds the zone', 'it has knocked out several of us'];      // what a computer crew marks something for
 class Driver {
   constructor(p, world, skill = 0.5, o = {}) { this.p = p; this.w = world; this.r = rng(p.id * 6151 + (o.seed || 1)); this.setSkill(skill); this.goal = null; this.aa = !!p.spec.stream; this.spray = lerp(2.4, 1, skill); p.pilot = this; this.fresh(); }
   setSkill(s) { this.skill = s; this.react = lerp(1.7, 0.45, s); this.err0 = lerp(0.020, 0.005, s); this.err1 = lerp(0.0042, 0.0007, s); this.settle = lerp(2.6, 0.9, s); this.far = lerp(520, 900, s); this.smart = s > 0.42; this.sure = false; }
@@ -28,8 +29,15 @@ class Driver {
     this.clearShot = false; if (t && this.los) { gunLine(p, _d2, _d3, 0, p.spec.gun.len); this.at(t, _d4); const b = w.field && w.field.block(_d2, _d4); this.clearShot = !b || b.o.t === 'wall' || b.o.t === 'bale' || b.o.unit === t; const d = _d4.sub(_d2), l = d.length(); d.multiplyScalar(1 / l); for (const q of w.units) { if (q === p || q === t || q.team !== p.team || !q.alive || q.kind !== 'tank') continue; const x = _d1.copy(q.pos).sub(_d2), a = x.dot(d); if (a > 0 && a < l && x.addScaledVector(d, -a).length() < 2.6) this.clearShot = false; } }
     this.drive();
   }
-  // tell the pilots about it: now and then, and only when one of them could do something about it
-  point(t) { const w = this.w, p = this.p; if (t.spec.camp || this.on < 3 || w.t < (this.told || 0) || w.marked(t, p.team) || !w.marks || w.marks.some(m => m.team === p.team && !m.by.human && m.t < 9)) return; if (!w.units.some(q => q.alive && q.team === p.team && q.store && q.K.air)) return; this.told = w.t + 24 + this.r() * 20; w.spot(p, t); }
+  /* Ask for help from above. A mark is worth something only when it is rare, so a crew marks what its side can't deal with on the ground: a tank its shells
+     bounce off, one that holds the zone they want, one that has knocked out several of theirs, a gun that keeps their own aircraft away. One at a time for
+     the whole side, most of a minute apart, not the same target again soon, and only when somebody up there has something to drop on it. */
+  point(t) {
+    const w = this.w, p = this.p, G = this.goal; if (t.spec.camp || this.on < 4 || !w.marks) return; const c = (w.calls || (w.calls = [0, 1].map(() => ({ t: 20, had: new Map() }))))[p.team]; if (w.t < c.t || w.marks.some(m => m.team === p.team && m.q) || w.t - (c.had.get(t) || -99) < 100) return;
+    const wings = w.units.filter(q => q.alive && !q.gone && q.team === p.team && q.K.air); if (!wings.some(q => q.store && (q.store.agm > 0 || q.store.bomb > 0 || q.store.rkt >= 7))) return;
+    const holds = G && Math.hypot(t.pos.x - G.x, t.pos.z - G.z) < G.r * 1.6 + 40, hard = this.pierces === false && this.smart, flak = t.spec.stream && wings.some(q => q.pos.distanceTo(t.pos) < 3200), n = (hard ? 2 : 0) + (flak ? 2 : 0) + (holds ? 1.1 : 0) + Math.min(2, (t.spree || 0) * 0.55) + (p.tk.crew < p.spec.crew ? 0.5 : 0); if (n < 2) return;
+    c.t = w.t + 45 + this.r() * 20; c.had.set(t, w.t); w.spot(p, t).why = hard ? 1 : flak ? 2 : holds ? 3 : 4;
+  }
   // the place on the target I aim at, in the world
   at(t, o) { const s = this.spot; if (!s || t.kind !== 'tank') return o.copy(t.pos); return o.copy(t.pos).addScaledVector(t.r, s[0]).addScaledVector(t.u, s[1]).addScaledVector(t.f, -s[2]); }
   // where to drive

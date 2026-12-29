@@ -23,6 +23,8 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 - Big moves come first, not "later": WebGPU before the effects that need it, because putting it off makes the job bigger.
 - Tanks like War Thunder's: armour you can bounce shells off, weak spots, tracks and turrets that break, crews that change seats.
 - A friend as air support: one drives, the other flies the whole time, and what the tank marks shows up on the pilot's screen.
+- Helicopters fly like real ones, with no option for it: nearly level at speed, weight and drift, never the nose in the dirt. Missiles lock on to what you look at, whatever the nose does.
+- Computers mark targets rarely, and only what their side can't deal with itself.
 - Ground battles over three zones (both sides have tanks, helicopters and jets, computers fill the empty seats), and missions
   against an enemy base or convoy with friends.
 - No dropdowns in the menus: the browser opens those in a window of their own, which didn't show on the owner's PC.
@@ -41,7 +43,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 | `sim.js` | The fight with no graphics in it. A `Unit` is anything that fights and `KINDS` says how each kind moves, shoots and comes apart; `World` has guns, missiles, blasts, smoke, marks. 60 steps a second. |
 | `flight.js` | `KINDS.jet`: `fly()` (forces, energy), `steer()` (the computer pilots' autopilot) and `steerHand()` (yours). |
 | `tank.js`, `armour.js` | `KINDS.tank`: springs, tracks, turret and gun, the crew at work; what a shell does on its way through plates, people and ammunition. |
-| `heli.js`, `helipilot.js` | `KINDS.heli`: the rotor pulls along the machine's own up, a flight computer does the leaning, keeps the height above the ground and climbs over what is in the way; the gun under the nose; what hits do (no tail: it spins). The computers' helicopter pilots: hide, come up, shoot, drop down again. |
+| `heli.js`, `helipilot.js` | `KINDS.heli`: the rotor and the air (`liftHeli`: power, wind through the rotor, ground effect), a flight computer (`orders`) that turns the keys into a lean and a pull, keeps the height above the ground and climbs over hills, trees and houses in the way; the gun and the sight under the nose; what hits do (no tail: it spins). The computers' helicopter pilots: hide, come up, shoot, drop down again. |
 | `ai.js`, `drivers.js`, `strike.js` | Computer pilots, tank crews, and what pilots do to the ground: answer a mark, line up, drop, get out (`fallAt` says where a bomb or rocket would land, also for the ring on your screen). They use the same machines and controls as you; `LEVELS` and the skill number only change how well they see, aim and think ahead. |
 | `field.js`, `props.js`, `field3d.js` | The battlefield on each map: hills made gentler, roads, villages, woods, walls and rocks that break or give cover, the zones (`SITES`); how all that is drawn. Its pictures are in `ground/` and only fetched for a ground battle (`later()`), like the tank models and their sounds. |
 | `sky.js`, `land.js`, `gfx.js`, `land3d.js`, `clouds.js` | Light and air for five times of day, the three maps, the picture pipeline, ground and water, clouds you can hide in (`Clouds.between` is what blocks missile locks and eyes). |

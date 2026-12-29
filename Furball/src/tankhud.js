@@ -73,13 +73,16 @@ const TankHud = {
   },
 
   // ---- flying over it with weapons for the ground ----
+  // why a ground missile doesn't lock on to q, in a few words (null: it is about to)
+  why(p, q) { const d = q.pos.distanceTo(p.pos), m = p.world.marked(q, p.team); return d > (m ? GLOCK.marked : GLOCK.max) ? 'too far away' : d < GLOCK.min ? 'too close' : p.K.sees ? !p.K.sees(p, q) ? 'turn towards it' : !p.gSee ? 'something is in the way' : null : null; },
   strike(H, G, s, flash) {
     const c = H.x, p = G.me, W = G.world, q = p.gt && p.gt.alive && !p.gt.gone ? p.gt : null, o = _o1, z = _o2, cx = H.w / 2, cy = H.h / 2, A = p.arm, S = p.store; if (A === 'heat') return; const d = q ? q.pos.distanceTo(p.pos) : 0;
     if (q) {
       _hv2.copy(q.rpos || q.pos); H.at(_hv2, o); const r = clamp(5 / d * H.h / (2 * Math.tan(camera.fov * DEG / 2)) + 9 * s, 13 * s, 80 * s), mark = W.marked(q, p.team); if (o.on && o.front) {
         H.ink(p.gLocked ? HC.hot : HC.foe, 2 * s, c => { const e = r * 0.42; for (const x of [-1, 1]) for (const y of [-1, 1]) { c.moveTo(o.x + x * r, o.y + y * (r - e)); c.lineTo(o.x + x * r, o.y + y * r); c.lineTo(o.x + x * (r - e), o.y + y * r); } }); H.text(mark ? `${mark.by === p ? 'You' : mark.by.name}: ${q.spec.n}` : q.spec.n, o.x, o.y - r - 13 * s, 13 * s, HC.foe, 'center'); H.text(Units.dist(d), o.x, o.y + r + 13 * s, 13 * s, HC.foe, 'center');
-        // the seeker slides over from the nose, like the other missiles' does
-        if (A === 'agm' && p.gLock > 0.02 && S.agm > 0) { _hv2.copy(p.rpos || p.pos).addScaledVector(p.f, 1500); H.at(_hv2, z); const k = ss(0, 1, p.gLock), x = lerp(z.x, o.x, k), y = lerp(z.y, o.y, k), a = p.gLocked ? r * 1.25 : lerp(46 * s, r * 1.3, k); H.ink(p.gLocked ? HC.hot : HC.ink, (p.gLocked ? 2.6 : 1.8) * s, c => { c.moveTo(x, y - a); c.lineTo(x + a, y); c.lineTo(x, y + a); c.lineTo(x - a, y); c.closePath(); }); if (p.gLocked) { H.text('LOCK', x + a + 9 * s, y - 1, 16 * s, HC.hot); if (p.fired < 3) H.text(Input.kind === 'touch' ? 'tap Fire' : Input.kind === 'pad' ? 'press B' : 'press Space', x + a + 9 * s, y + 17 * s, 12 * s, HC.white, 'left', false); } }
+        const no = A === 'agm' && S.agm > 0 && !p.gLocked && p.gLock < 0.05 && this.why(p, q); if (no) H.text(no, o.x, o.y + r + 29 * s, 12 * s, HC.warn, 'center');
+        // the seeker slides over from the nose (from the cross in a helicopter), like the other missiles' does
+        if (A === 'agm' && p.gLock > 0.02 && S.agm > 0) { if (p.K.sees) { z.x = cx; z.y = cy; } else { _hv2.copy(p.rpos || p.pos).addScaledVector(p.f, 1500); H.at(_hv2, z); } const k = ss(0, 1, p.gLock), x = lerp(z.x, o.x, k), y = lerp(z.y, o.y, k), a = p.gLocked ? r * 1.25 : lerp(46 * s, r * 1.3, k); H.ink(p.gLocked ? HC.hot : HC.ink, (p.gLocked ? 2.6 : 1.8) * s, c => { c.moveTo(x, y - a); c.lineTo(x + a, y); c.lineTo(x, y + a); c.lineTo(x - a, y); c.closePath(); }); if (p.gLocked) { H.text('LOCK', x + a + 9 * s, y - 1, 16 * s, HC.hot); if (p.fired < 3) H.text(Input.kind === 'touch' ? 'tap Fire' : Input.kind === 'pad' ? 'press B' : 'press Space', x + a + 9 * s, y + 17 * s, 12 * s, HC.white, 'left', false); } }
       } else { const a = Math.atan2(o.y - cy, o.x - cx), R = Math.min(H.w, H.h) * 0.27, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R; c.save(); c.translate(x, y); c.rotate(a); H.ink(HC.hot, 3 * s, c => { c.moveTo(-5 * s, -10 * s); c.lineTo(8 * s, 0); c.lineTo(-5 * s, 10 * s); }); c.restore(); H.text(q.spec.n + ', ' + Units.dist(d), x - Math.cos(a) * 26 * s, y - Math.sin(a) * 20 * s, 13 * s, HC.foe, 'center'); }
     }
     // rockets and bombs: the ring is where they would come down if they left now
