@@ -76,9 +76,9 @@ const Armour = {
     R.harm = [...hurt].map(([i, v]) => [i, Math.round(v * 10) / 10]); return R;
   },
   // an explosion outside, near point p (hull frame). k: 1 right on it .. 0 too far
-  blast(A, q, p, k, o, hit, R) { const T = A.T, y = p[1], reach = 1.1 + o.blast / 40; if (!T.still) for (const s of [1, 0]) { const x = (s ? 1 : -1) * T.gauge / 2, d = Math.hypot(p[0] - x, (y + T.cg * 0.6) * 0.7, Math.max(0, Math.abs(p[2]) - T.size[0] / 2)); if (d < reach) hit(this.track(A, s), 95 * k * (1 - d / reach * 0.6)); } const thin = T.thin || Math.min(T.turret.roof, T.side[3][2], T.sponson);
+  blast(A, q, p, k, o, hit, R) { const T = A.T, y = p[1], reach = 1.1 + o.blast / 40 + (o.fall || 0) * 1.2; if (!T.still) for (const s of [1, 0]) { const x = (s ? 1 : -1) * T.gauge / 2, d = Math.hypot(p[0] - x, (y + T.cg * 0.6) * 0.7, Math.max(0, Math.abs(p[2]) - T.size[0] / 2)); if (d < reach) hit(this.track(A, s), 95 * k * (1 - d / reach * 0.6)); } const thin = T.thin || Math.min(T.turret.roof, T.side[3][2], T.sponson);
     // a bomb right beside it: no plate helps against that, and it gets weaker quickly with every metre
-    { const gap = Math.hypot(Math.max(0, Math.abs(p[0]) - T.size[1] / 2), Math.max(0, Math.abs(p[2]) - T.size[0] / 2), Math.max(0, y - T.size[2])), big = o.blast * k / Math.min(thin, 45) * Math.exp(-gap / 3.4); if (big > 3) { A.mods.forEach((m, i) => { if (!m.out) hit(i, (T.still ? 480 : 34) * (big - 2.2)); }); if (R) R.big = true; return; } }
+    { const gap = Math.hypot(Math.max(0, Math.abs(p[0]) - T.size[1] / 2), Math.max(0, Math.abs(p[2]) - T.size[0] / 2), Math.max(0, y - T.size[2])), big = o.blast * k / Math.min(thin, 45) * Math.exp(-gap / (o.fall || 3.4)); if (big > 3) { A.mods.forEach((m, i) => { if (!m.out) hit(i, (T.still ? 480 : 34) * (big - 2.2)); }); if (R) R.big = true; return; } }
     if (o.blast * k > thin * (R && R.at && R.at[1] > 0.3 ? 0.8 : 1.15)) for (let i = 0; i < A.mods.length; i++) { const m = A.mods[i]; if (m.out) continue; const d = Math.hypot(p[0] - (m.lo[0] + m.hi[0]) / 2, p[1] - (m.lo[1] + m.hi[1]) / 2, p[2] - (m.lo[2] + m.hi[2]) / 2 - (m.part ? A.pivot[2] : 0)); if (d < 2.4) hit(i, 40 * k * (1 - d / 2.8)); } },
   track(A, side) { return A.mods.length - 3 + (side ? 0 : 1); },
   // f(module, its number, how far) for everything inside that a line from p along d meets within l metres, nearest first

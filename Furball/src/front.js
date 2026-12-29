@@ -10,16 +10,18 @@ const JOBS = { tank: 'Battle tank', light: 'Light tank', aa: 'Anti-air', heli: '
 // who sits where, seat by seat
 const CREWS = ['tank', 'light', 'heli', 'tank', 'jet', 'aa', 'tank', 'light', 'tank', 'jet'];
 const FRONTS = { short: { n: 'Quick', tickets: 160, min: 7 }, normal: { n: 'Normal', tickets: 300, min: 12 }, long: { n: 'Long', tickets: 550, min: 20 } };
-const COST = { tank: 12, light: 9, aa: 9, heli: 9, jet: 7 };
+const COST = { tank: 12, light: 9, aa: 9, heli: 9, jet: 10 };
+// a jet that is lost isn't replaced at once: after so many seconds you can take the next one. (Until then there are tanks and helicopters)
+const NEXT_JET = 40;
 // is this a fight over a battlefield (alone, or with friends)?
 const onLand = o => !!o && (o.mode === 'front' || o.mode === 'net' && o.what === 'ground');
 const jobOf = id => { const s = SPECS[id]; return s.camp ? 'camp' : s.kind === 'jet' ? 'jet' : s.kind === 'heli' ? 'heli' : s.stream ? 'aa' : s.mass < 30 ? 'light' : 'tank'; };
 
 class Front {
-  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.picking = false; this.mis = isMission(o) ? new Mission(this) : null; }
+  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.picking = false; this.hangar = 0; this.mis = isMission(o) ? new Mission(this) : null; }
   // the battlefield and its zones, with nobody there yet
   land() {
-    const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105; w.bases = [1, -1].map(s => ({ x: F.cx, z: F.cz + s * 3300, r: 1300 }));      // (where jets get new weapons)
+    const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105; w.bases = [1, -1].map(s => ({ x: F.cx, z: F.cz + s * 1700, s }));      // (behind this line jets get new weapons)
     this.zones = F.zones.map(z => ({ ...z, own: -1, v: 0, hot: false, in: [0, 0] })); w.maxOnHuman = L.onYou; w.maxMslHuman = L.msl; w.missGap = L.missGap; w.humanPull = 0.4; return w;
   }
   build() {
@@ -75,19 +77,23 @@ class Front {
     const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) this.tickets[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt;
   }
   // the ones waiting to come back
-  waiting(dt) { for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t > 0 || q.p === this.me && !q.go) continue; this.queue.splice(i, 1); this.back(q.p, q.go || this.next(q.p)); } }
+  waiting(dt) { this.hangar = Math.max(0, this.hangar - dt); for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t > 0 || q.p === this.me && !q.go) continue; this.queue.splice(i, 1); this.back(q.p, q.go || this.next(q.p)); } }
   // nobody drives off the edge of the field
   edge() { const w = this.w; for (const p of w.units) if (p.K.ground && p.alive && !p.remote) { const x = clamp(p.pos.x, w.cx - w.R0, w.cx + w.R0), z = clamp(p.pos.z, w.cz - w.R0, w.cz + w.R0); if (x !== p.pos.x) { p.pos.x = x; p.vel.x *= 0.5; } if (z !== p.pos.z) { p.pos.z = z; p.vel.z *= 0.5; } } }
   // what a computer's crew comes back in: mostly the same job
   next(p) { return pick(CARS[p.team][p.job], this.r); }
   // you picked something: back as soon as the wait is over
-  choose(id, kit) { const q = this.queue.find(q => q.p === this.me); if (q) q.go = id; this.kit = kit || null; this.picking = false; }
+  choose(id, kit) { const q = this.queue.find(q => q.p === this.me); if (q) { q.go = id; q.t = Math.max(q.t, this.ready(id)); } this.kit = kit || null; this.picking = false; }
   end(winner) { if (this.over) return; this.over = { winner }; this.overT = 0; this.tickets = this.tickets.map(v => Math.max(0, v)); this.w.emit('over', { winner }); }
   event(e) {
-    if (e.t === 'fire') e.p.lastFire = this.w.t; else if (e.t === 'gunOn') e.p.lastFire = this.w.t; if (e.t !== 'kill' || this.over) return; const p = e.p, me = p === this.me; this.score[p.team ? 0 : 1]++; if (this.mis) { const t = this.mis.lost(p, e.by, true); if (t !== null) this.queue.push({ p, t }); } else { this.tickets[p.team] -= COST[p.job] || 8; this.queue.push({ p, t: me ? 5 : 8 + this.r() * 5 }); } if (me) this.picking = true;
+    if (e.t === 'fire') e.p.lastFire = this.w.t; else if (e.t === 'gunOn') e.p.lastFire = this.w.t; if (e.t !== 'kill' || this.over) return; const p = e.p, me = p === this.me; this.score[p.team ? 0 : 1]++; const T = this.again(p); if (this.mis) { const t = this.mis.lost(p, e.by, true); if (t !== null) this.queue.push({ p, t }); } else { this.tickets[p.team] -= COST[p.job] || 8; this.queue.push({ p, t: T }); } if (me) this.picking = true;
   }
   // what you can come back in: your side's tanks and helicopters, and the jet you picked on the base
   picks() { const C = CARS[this.me.team], j = this.o.jet && JETS[this.o.jet] ? this.o.jet : C.jet[0]; return [...C.tank, ...C.light, ...C.aa, ...C.heli, j]; }
+  // seconds until you can have this one
+  ready(id) { return SPECS[id].kind === 'jet' ? this.hangar : 0; }
+  // somebody lost what he sat in: when does he come back?
+  again(p) { if (p === this.me && p.kind === 'jet') this.hangar = NEXT_JET; return p === this.me ? 5 : p.kind === 'jet' ? NEXT_JET * 0.6 + this.r() * 8 : 8 + this.r() * 5; }
   wait() { const q = this.queue.find(q => q.p === this.me); return q ? Math.max(0, q.t) : 0; }
   scoreline() { return { teams: [{ name: 'Alley Cats', n: Math.ceil(this.tickets[0]) }, { name: 'Hounds', n: Math.ceil(this.tickets[1]) }], goal: this.tickets0, time: '', front: true }; }
   order() { return null; }

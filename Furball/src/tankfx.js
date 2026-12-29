@@ -24,6 +24,22 @@ const Dirt = {
   },
   // high explosive
   blast(pos, size) { FX.flash(pos, 20 * size, [22, 11, 4], 0.12); FX.flash(pos, 6 * size, [190, 130, 70], 0.06); for (let i = 0; i < 4; i++) FX.puff({ x: pos.x + this.j(1.4 * size), y: pos.y + 1 + this.j(0.8), z: pos.z + this.j(1.4 * size), vx: this.j(5), vy: 5 + Math.random() * 6, vz: this.j(5), drag: 2.4, r: (2.2 + Math.random() * 1.6) * size, grow: 3.4 * size, life: 1.1 + Math.random() * 0.8, kind: i & 1, c: 0.10, heat: 1.1, spin: this.j(0.6) }); FX.burst(pos, null, 26 * size, 62, 0.7, [30, 15, 5], 0.07); if (size > 0.7) Haze.ring(pos, size * 0.7); this.earth(pos, 1.5 * size); for (let i = 0; i < 4 * FX.level; i++) this.puff(pos.x + this.j(2), pos.y + 2, pos.z + this.j(2), { vx: this.j(2), vy: 3.4 + Math.random() * 2, vz: this.j(2), drag: 0.9, r: 2.4 * size, grow: 2.2, life: 4 + Math.random() * 3, c: 0.10, a: 0.5, kind: PF.puff }); },
+  /* A bomb (k: 1 is a big one): a flash that everybody sees, a ball of fire, a wall of dust that runs away over the ground, and earth and smoke that stand there
+     like a tree for a while. What it leaves is a burnt hole (Burns) */
+  bomb(pos, k) {
+    const S = this.at(pos.x, pos.z), c = S.c, dark = c.map(v => v * 0.38), L = FX.level, R = Math.random, near = clamp(1.25 - pos.distanceTo(camera.position) / 5200, 0.35, 1), q = Math.sqrt(k); Burns.add(pos.x, pos.z, 11 * k);
+    FX.flash(pos, 150 * k, [22, 12, 5], 0.20); FX.flash(_a.copy(pos).setY(pos.y + 3 * k), 34 * k, [300, 215, 124], 0.12); Haze.ring(pos, 1.5 * k);
+    for (let i = 0; i < 8; i++) FX.puff({ x: pos.x + this.j(5 * k), y: pos.y + (1 + R() * 6) * k, z: pos.z + this.j(5 * k), vx: this.j(15), vy: 9 + R() * 17, vz: this.j(15), drag: 2.5, r: (5.5 + R() * 4.5) * k, grow: 9 * k, life: 1.2 + R() * 1.1, kind: i & 1, c: 0.09, heat: 1.45, spin: this.j(0.5) });
+    // earth in thick jets, the steep ones highest
+    for (let i = 0; i < 24 * L * near; i++) { const a = R() * TAU, out = i % 4 ? R() * 0.26 : 0.4 + R() * 0.5, v = (22 + 38 * R()) * q * (1 - out * 0.45); this.puff(pos.x + Math.cos(a) * 2 * k, pos.y + 1, pos.z + Math.sin(a) * 2 * k, { vx: Math.cos(a) * out * v, vy: v, vz: Math.sin(a) * out * v, drag: 1.15, r: (2.2 + 2.4 * R()) * k, grow: 5.4 * k, life: 2.8 + R() * 3.4, c: i % 3 ? dark : c, a: 0.92, spin: this.j(0.5) }); }
+    // the wall of dust
+    for (let i = 0, n = Math.round(22 * L * near); i < n; i++) { const a = (i + R()) / n * TAU, v = 40 + R() * 26; this.puff(pos.x + Math.cos(a) * 5 * k, pos.y + 1.2, pos.z + Math.sin(a) * 5 * k, { vx: Math.cos(a) * v * q, vy: 1.5 + R() * 2.5, vz: Math.sin(a) * v * q, drag: 1.55, r: 3 * k, grow: 4.4 * k, life: 2.4 + R() * 2.4, c, a: 0.5, spin: this.j(0.6) }); }
+    // the smoke that stays
+    for (let i = 0; i < 9 * L * near; i++) this.puff(pos.x + this.j(5 * k), pos.y + (5 + R() * 26) * k, pos.z + this.j(5 * k), { vx: 1.6 + this.j(1.4), vy: 2.2 + R() * 3, vz: this.j(1.4), drag: 0.35, r: (6 + R() * 4) * k, grow: 2.3, life: 6.5 + R() * 5.5, c: 0.13, a: 0.46, kind: PF.puff, spin: this.j(0.14) });
+    // lumps with smoke behind them, clods, sparks
+    for (let i = 0; i < 7 * L; i++) FX.bits.push({ p: pos.clone().setY(pos.y + 1.5), v: v3(this.j(1), 0.9 + R() * 1.3, this.j(1)).multiplyScalar(17 + R() * 17), q: new Q4().random(), w: v3(this.j(1), this.j(1), this.j(1)).normalize(), s: 4 + R() * 9, k: 0.16 + R() * 0.32, t: 0, life: 3.4 + R() * 2, tr: i < 5 ? FX.trail('bit') : null });
+    for (let i = 0; i < 42 * L; i++) FX.spark(_b.copy(pos).setY(pos.y + 0.6), _a.set(this.j(30), 14 + R() * 34, this.j(30)), 1.1 + R() * 1.6, dark, 0.09 + R() * 0.12, 0.012); FX.burst(pos, null, 70 * k, 105, 1, [32, 16, 5], 0.1);
+  },
   // steel on steel
   spang(pos, out, big, through) {
     FX.flash(pos, big ? 3.4 : 1.1, through ? [70, 40, 16] : [46, 36, 22], 0.07); const v = out.clone().multiplyScalar(through ? 14 : 42); FX.burst(pos, v, big ? 16 : 3, big ? 30 : 14, big ? 0.55 : 0.25, [44, 26, 10], big ? 0.055 : 0.035); for (let i = 0; i < (big ? 14 : 2); i++) FX.spark(pos, _a.copy(out).multiplyScalar(20 + Math.random() * 46).add(_b.set(this.j(11), this.j(11), this.j(11))), 0.3 + Math.random() * 0.4, [60, 34, 12], 0.035, 0.03);
@@ -48,6 +64,23 @@ const Ruts = {
   off() { if (this.m) this.m.visible = false; },
   add(a, b, k, along) { const i = this.n % this.N, o = i * 4, A = this.A.array, B = this.B.array; A[o] = a.x; A[o + 1] = a.y; A[o + 2] = a.z; A[o + 3] = k; B[o] = b.x; B[o + 1] = b.y; B[o + 2] = b.z; B[o + 3] = along; this.n++; this.g.instanceCount = Math.min(this.n, this.N); this.dirty = true; },
   update() { if (this.dirty && this.m) { this.A.needsUpdate = this.B.needsUpdate = true; this.dirty = false; } }
+};
+
+/* Burnt holes where bombs came down: round dark patches that follow the ground, the oldest used again. */
+const Burns = {
+  N: 40, Q: 14, n: 0, m: null,
+  make() {
+    const N = this.N, Q = this.Q, g = this.g = new THREE.BufferGeometry(), I = []; for (let k = 0; k < N; k++) for (let i = 0; i < Q; i++) for (let j = 0; j < Q; j++) { const a = k * (Q + 1) * (Q + 1) + i * (Q + 1) + j; I.push(a, a + Q + 1, a + 1, a + 1, a + Q + 1, a + Q + 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * (Q + 1) * (Q + 1) * 3), 3)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(N * (Q + 1) * (Q + 1) * 3), 3)); g.setIndex(I); this.u = Object.assign({ uCol: { value: v3(0.05, 0.035, 0.02) } }, U);
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.u, vertexShader: `precision highp float; in vec3 aS; uniform vec3 uCam; out vec3 vS; out float vA; void main() { vS = aS; float d = distance(position, uCam); vA = 1. - smoothstep(1500., 2600., d); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); gl_Position.z -= .00016 * gl_Position.w; }`,
+      fragmentShader: `precision highp float; precision highp sampler2D; in vec3 vS; in float vA; out vec4 o; uniform vec3 uCol, uSunE, uAmb; float h1(float n) { return fract(sin(n * 127.1) * 43758.5); } float nz(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); } void main() { float r = length(vS.xy), a = atan(vS.y, vS.x) * 5.0929582, w = mix(nz(a + 32. + vS.z * 71.), nz(mod(a + 16., 32.) + vS.z * 71. + 16.), smoothstep(12., 16., abs(a))), e = .62 + .38 * w, ray = pow(nz((a + 32.) * 2.7 + vS.z * 31.), 2.) * smoothstep(1., .5, r); float k = max(smoothstep(e, e * .45, r), ray * .75) * smoothstep(1., .9, r); o = vec4(mix(uCol, uCol * .22, smoothstep(.55, .1, r)) * (uSunE * .32 + uAmb), k * .9 * vA); }` })); this.m.frustumCulled = false; this.m.renderOrder = 8; scene.add(this.m);
+  },
+  begin(kind) { if (!this.m) this.make(); this.n = 0; this.g.setDrawRange(0, 0); this.m.visible = true; this.u.uCol.value.set(...[[0.085, 0.065, 0.042], [0.20, 0.19, 0.18], [0.17, 0.105, 0.06]][kind]); },
+  off() { if (this.m) this.m.visible = false; },
+  add(x, z, r) {
+    if (!this.m || Math.abs(x - FIELD.cx) > 1200 || Math.abs(z - FIELD.cz) > 1200) return; const Q = this.Q, M = (Q + 1) * (Q + 1), k = this.n % this.N, P = this.g.attributes.position, S = this.g.attributes.aS, seed = Math.random(); for (let i = 0; i <= Q; i++) for (let j = 0; j <= Q; j++) { const u = i / Q * 2 - 1, v = j / Q * 2 - 1, X = x + u * r, Z = z + v * r, o = k * M + i * (Q + 1) + j; P.setXYZ(o, X, groundAt(X, Z) + 0.05, Z); S.setXYZ(o, u, v, seed); }
+    this.n++; this.g.setDrawRange(0, Math.min(this.n, this.N) * Q * Q * 6); P.needsUpdate = S.needsUpdate = true;
+  }
 };
 
 class TankFx {

@@ -21,16 +21,19 @@ const SHELL_G = G0 * 2.2;
 const MISSILES = {
   heat: { n: 'heat-seeker', s: 'AIR', guide: 'heat', boost: 2.5, push: 285, lag: 0.17, gMax: 31, cd: 0.000072, life: 12, near: 9.5, gimbal: 68 * DEG, turn: 0.00066, slow: 190 },
   /* For the ground. guide: 'spot' flies to whatever was locked, 'free' goes where it was pointed, 'drop' falls. pen: millimetres of armour the warhead
-     gets through when it hits a tank squarely, boom: what it does to everything inside then, he: the blast, gap: seconds between two of them, fill: seconds until somebody has hung up new ones, by: how many at a time */
+     gets through when it hits a tank squarely, boom: what it does to everything inside then, gap: seconds between two of them, row: they go on leaving while
+     the button is held, fill: seconds until somebody has hung up new ones, by: how many at a time
+     he: the blast. r: how far it reaches (m), dmg: to aircraft, blast: armour it gets through right beside it, fall: metres until only a third of that is left,
+     wreck: to houses, wide: how far houses, walls and trees feel it, size: how big it looks and sounds */
   agm: { n: 'ground missile', s: 'AGM', guide: 'spot', boost: 3.4, push: 170, lag: 0.10, gMax: 24, cd: 0.00011, life: 24, gimbal: 80 * DEG, turn: 0.0014, slow: 60, pen: 860, hurt: 1.2, boom: 62, he: { r: 8, dmg: 150, blast: 46, size: 1 }, gap: 0.8, fill: 38, by: 1 },
-  rkt: { n: 'rockets', s: 'RKT', guide: 'free', boost: 0.95, push: 520, lag: 0.1, gMax: 1, cd: 0.0003, life: 7, gimbal: 9, turn: 0, slow: 0, spread: 0.0075, pen: 250, hurt: 1, boom: 20, he: { r: 8.5, dmg: 95, blast: 56, size: 0.75 }, gap: 0.09, fill: 11, by: 7 },
-  bomb: { n: 'bombs', s: 'BOMB', guide: 'drop', boost: 0, push: 0, lag: 0.1, gMax: 1, cd: 0.00002, life: 40, gimbal: 9, turn: 0, slow: 0, pen: 0, hurt: 1, he: { r: 26, dmg: 480, blast: 330, size: 2.5, wreck: 2600 }, gap: 0.25, fill: 30, by: 1 }
+  rkt: { n: 'rockets', s: 'RKT', guide: 'free', boost: 0.95, push: 520, lag: 0.1, gMax: 1, cd: 0.0003, life: 7, gimbal: 9, turn: 0, slow: 0, spread: 0.0075, pen: 250, hurt: 1, boom: 20, he: { r: 8.5, dmg: 95, blast: 56, size: 0.75 }, gap: 0.09, row: true, fill: 11, by: 7 },
+  bomb: { n: 'bombs', s: 'BOMB', guide: 'drop', boost: 0, push: 0, lag: 0.1, gMax: 1, cd: 0.00002, life: 40, gimbal: 9, turn: 0, slow: 0, pen: 0, hurt: 1, he: { r: 72, dmg: 700, blast: 520, fall: 10, size: 5, wreck: 3600, wide: 40 }, gap: 0.12, row: true, fill: 30, by: 1 }
 };
 /* What an aircraft takes along to a battle on the ground. It is one of these, chosen before it takes off: a jet has room for one kind of weapon, a
    helicopter for two. (How many of each: `kits` in jets.js, `sets` in helis.js.) n: name, d: what it is good for */
 const KITS = {
-  mix: { n: 'Mixed', d: 'Guided missiles for tanks, rockets for everything else.' }, hunt: { n: 'Tank hunter', d: 'Nothing but guided missiles, and a lot of them.' }, agm: { n: 'Guided missiles', d: 'They lock from far away and find their own way.' },
-  bomb: { n: 'Bombs', d: 'They end anything they land beside. You have to fly right over it.' }, rkt: { n: 'Rockets', d: 'A whole salvo on one pass. Best against light armour.' }, air: { n: 'Air to air', d: 'Only heat-seekers: keep their aircraft off your side.' }
+  mix: { n: 'Mixed', d: 'Guided missiles for tanks, rockets for everything else.' }, hunt: { n: 'Tank hunter', d: 'Guided missiles on every hook, and nothing else.' }, agm: { n: 'Guided missiles', d: 'They lock from far away and find their own way.' },
+  bomb: { n: 'Bombs', d: 'The biggest bang there is: one ends everything round it. Hold the button to drop a whole row. You have to fly right over them.' }, rkt: { n: 'Rockets', d: 'A whole salvo on one pass. Best against light armour.' }, air: { n: 'Air to air', d: 'Only heat-seekers: keep their aircraft off your side.' }
 };
 // what can be picked in a battle on the ground, in the order of the keys, and how near and how far a ground missile locks (further when somebody has marked the target)
 const LOADS = ['heat', 'agm', 'rkt', 'bomb'], GLOCK = { min: 350, max: 4200, marked: 5800, time: 1.3, cone: 17 * DEG };

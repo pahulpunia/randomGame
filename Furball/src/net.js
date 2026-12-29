@@ -77,7 +77,7 @@ const Net = window.Net = {
     const r = this.room, p = e.p, A = v => [v.x, v.y, v.z].map(n => Math.round(n * 10) / 10);
     switch (e.t) {
       case 'claim': { const k = e.by.slot + ':' + p.slot, q = this.claims.get(k) || { d: 0 }; q.d += e.dmg; q.s = e.s || q.s; q.how = e.how; this.claims.set(k, q); break; }
-      case 'hit': if (!p.remote && e.s) this.marks.push(p.slot, e.by ? e.by.slot : -1, Math.round(e.how === 'missile' ? Math.max(400, e.dmg * 10) : Math.min(399, e.dmg * 10)), ...this.where(e.s)); break; case 'tear': if (!p.remote) r.emit(['t', p.slot, e.zone, Math.round(e.u * 100)]); break;
+      case 'hit': if (!p.remote && e.s) this.marks.push(p.slot, e.by ? e.by.slot : -1, Math.round(e.how === 'missile' ? Math.max(400, e.dmg * 10) : Math.min(399, e.dmg * 10)), ...this.where(e.s)); break; case 'tear': if (!p.remote) r.emit(['t', p.slot, e.zone, Math.round(e.u * 100)]); break; case 'home': if (!p.remote) r.emit(['u', p.slot]); break;
       case 'launch': if (!p.remote) r.emit(['m', Math.round(this.ms()), p.slot, e.q ? e.q.slot : -1, e.m.id, ...A(e.m.pos), ...A(e.m.vel), ...(e.arm ? [LOADS.indexOf(e.arm), ...[e.m.dir.x, e.m.dir.y, e.m.dir.z].map(v => Math.round(v * 1e4))] : [])]); break;
       case 'mslEnd': if (e.m.k.he) { if (!e.m.own.remote) r.emit(['x', e.m.id, 1, ...A(e.m.pos)]); } else if (e.m.who && !e.m.who.remote) r.emit(['e', e.m.id, e.m.hit ? 1 : 0]); break; case 'flares': if (!p.remote) r.emit(['f', p.slot]); break;
     }
@@ -101,6 +101,7 @@ const Net = window.Net = {
       case 's': for (let i = 2; i + this.N <= d.length; i += this.N) { const p = P(d[i]); if (p && p.remote && owns(d[i]) && num(i, i + this.N)) p.remote.push(d[1], d, i, W); } break;
       case 'h': for (let i = 1; i + 7 < d.length; i += 8) { const by = P(d[i]), p = P(d[i + 1]); if (by && p && !p.remote && p.K.air && by.remote && owns(d[i]) && num(i, i + 8)) { const s = this.place(d, i + 3); if (p.dmg.cut[s.zone] < s.u) s.u = p.dmg.cut[s.zone]; W.hurt(p, clamp(d[i + 2] / 10, 0, 400), by, HOWS[d[i + 7]] || 'gun', p.pos, true, s); } } break;
       // holes in somebody else's jet, told by whoever flies it. Those I made myself I have already seen
+      case 'u': { const p = P(d[1]); if (p && p.remote && p.kind === 'jet' && p.alive && owns(d[1])) { p.dmg = freshDamage(); p.hp = p.hpMax; W.emit('home', { p }); } break; }
       case 'd': for (let i = 1; i + 6 < d.length; i += 7) { const p = P(d[i]), by = P(d[i + 1]); if (p && p.remote && p.K.air && owns(d[i]) && num(i, i + 7) && !(by && !by.remote && d[i + 2] < 400)) W.emit('mark', { p, how: d[i + 2] >= 400 ? 'missile' : 'gun', dmg: clamp(d[i + 2] / 10, 0, 90), s: this.place(d, i + 3) }); } break;
       case 't': { const p = P(d[1]); if (p && p.remote && p.K.air && owns(d[1]) && num(2, 4) && d[2] > 0 && d[2] < PARTS) W.tear(p, d[2] | 0, clamp(d[3] / 100, 0.02, 0.95), null, '', true); break; }
       case 'k': { const p = P(d[1]); if (!p || !p.remote || !owns(d[1]) || !p.alive) break; if (num(6, 12)) { p.pos.set(d[6], d[7], d[8]); p.vel.set(d[9], d[10], d[11]); } const loss = LOSSES[d[5] | 0] || 'burn'; if (p.tk) p.tk.boom = loss === 'toss' || loss === 'blow'; W.kill(p, HOWS.includes(d[3]) ? d[3] : 'gun', P(d[2]) || null, { helped: (d[4] || []).map(P).filter(Boolean), loss }); break; }
@@ -120,7 +121,7 @@ const HOWS = ['gun', 'shell', 'missile', 'agm', 'rkt', 'bomb', 'fire', 'ground',
 
 /* What the host's machine keeps for everybody: seats, score, the end. */
 const NET_GAME = {
-  id: 'furball6', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
+  id: 'furball7', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
   init(players, rand, prev) {
     const o = { ...Net.o }, side = [[], []], mix = L => L.map(v => [rand(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), F = FLEET[o.fleet] || FLEET.modern, names = [mix(CATS), mix(DOGS)];
     for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = Net.coop ? 0 : k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: o.what === 'ground' ? Net.car(k.c, t, k.j) : k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley' }); }

@@ -117,6 +117,7 @@ body.menu #radio { display: none; }
   .sheet { padding: 20px 18px; max-height: 92vh; } .sheet .scroll { overflow: hidden auto; } h2.lone { font-size: 40px; } .both { grid-template-columns: 1fr; } .opt { grid-template-columns: 1fr; gap: 6px; } .opt + .note { margin-left: 0; } .chk { grid-template-columns: 22px 1fr; } .loading h2 { font-size: 48px; } #table.show { grid-template-columns: minmax(280px, 420px); }
 }
 @media (prefers-reduced-motion: reduce) { .bar u, .prog u { transition: none !important; } }
+.ride button:disabled { cursor: default; pointer-events: none; } .ride button:disabled canvas, .ride button:disabled b, .kits button:disabled { opacity: .36; } .ride > button:disabled small { color: var(--warn, #ffd23f); } #hangar { margin: -6px 0 12px; } #hangar:empty { display: none; }
 </style>
 </head>
 <body>
@@ -556,7 +557,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0093,0.8023,0.8875,0.8914,0.8947,0.9009,0.9012,0.9017,0.9022,0.9025,0.9039,0.9043,0.9059,0.9063,0.9067,0.9102,0.9118,0.9135,0.916,0.9185,0.9209,0.9225,0.9234,0.9244,0.925,0.9293,0.9304,0.9327,0.9347,0.9387,0.9417,0.9432,0.9444,0.9445,0.9486,0.952,0.9564,0.9571,0.9576,0.9595,0.9605,0.9614,0.9635,0.9646,0.9656,0.9667,0.9672,0.9702,0.9739,0.9744,0.9745,0.9771,0.9781,0.9797,0.9808,0.9818,0.9841,0.9857,0.9888,0.9912,0.9914,0.996,1],N=9742842,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0093,0.8012,0.8863,0.8901,0.8935,0.8997,0.9,0.9005,0.9011,0.9014,0.9027,0.9031,0.9047,0.9051,0.9055,0.9091,0.9107,0.9124,0.9149,0.9174,0.9198,0.9213,0.9223,0.9233,0.9239,0.9283,0.9293,0.9316,0.9336,0.9376,0.9406,0.9421,0.9433,0.9434,0.9475,0.9509,0.9555,0.9562,0.9567,0.9591,0.9601,0.961,0.9631,0.9643,0.9652,0.9663,0.9668,0.9699,0.9735,0.9741,0.9742,0.9767,0.9778,0.9793,0.9805,0.9815,0.9838,0.9855,0.9886,0.991,0.9911,0.9959,1],N=9756465,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -6306,16 +6307,19 @@ const SHELL_G = G0 * 2.2;
 const MISSILES = {
   heat: { n: 'heat-seeker', s: 'AIR', guide: 'heat', boost: 2.5, push: 285, lag: 0.17, gMax: 31, cd: 0.000072, life: 12, near: 9.5, gimbal: 68 * DEG, turn: 0.00066, slow: 190 },
   /* For the ground. guide: 'spot' flies to whatever was locked, 'free' goes where it was pointed, 'drop' falls. pen: millimetres of armour the warhead
-     gets through when it hits a tank squarely, boom: what it does to everything inside then, he: the blast, gap: seconds between two of them, fill: seconds until somebody has hung up new ones, by: how many at a time */
+     gets through when it hits a tank squarely, boom: what it does to everything inside then, gap: seconds between two of them, row: they go on leaving while
+     the button is held, fill: seconds until somebody has hung up new ones, by: how many at a time
+     he: the blast. r: how far it reaches (m), dmg: to aircraft, blast: armour it gets through right beside it, fall: metres until only a third of that is left,
+     wreck: to houses, wide: how far houses, walls and trees feel it, size: how big it looks and sounds */
   agm: { n: 'ground missile', s: 'AGM', guide: 'spot', boost: 3.4, push: 170, lag: 0.10, gMax: 24, cd: 0.00011, life: 24, gimbal: 80 * DEG, turn: 0.0014, slow: 60, pen: 860, hurt: 1.2, boom: 62, he: { r: 8, dmg: 150, blast: 46, size: 1 }, gap: 0.8, fill: 38, by: 1 },
-  rkt: { n: 'rockets', s: 'RKT', guide: 'free', boost: 0.95, push: 520, lag: 0.1, gMax: 1, cd: 0.0003, life: 7, gimbal: 9, turn: 0, slow: 0, spread: 0.0075, pen: 250, hurt: 1, boom: 20, he: { r: 8.5, dmg: 95, blast: 56, size: 0.75 }, gap: 0.09, fill: 11, by: 7 },
-  bomb: { n: 'bombs', s: 'BOMB', guide: 'drop', boost: 0, push: 0, lag: 0.1, gMax: 1, cd: 0.00002, life: 40, gimbal: 9, turn: 0, slow: 0, pen: 0, hurt: 1, he: { r: 26, dmg: 480, blast: 330, size: 2.5, wreck: 2600 }, gap: 0.25, fill: 30, by: 1 }
+  rkt: { n: 'rockets', s: 'RKT', guide: 'free', boost: 0.95, push: 520, lag: 0.1, gMax: 1, cd: 0.0003, life: 7, gimbal: 9, turn: 0, slow: 0, spread: 0.0075, pen: 250, hurt: 1, boom: 20, he: { r: 8.5, dmg: 95, blast: 56, size: 0.75 }, gap: 0.09, row: true, fill: 11, by: 7 },
+  bomb: { n: 'bombs', s: 'BOMB', guide: 'drop', boost: 0, push: 0, lag: 0.1, gMax: 1, cd: 0.00002, life: 40, gimbal: 9, turn: 0, slow: 0, pen: 0, hurt: 1, he: { r: 72, dmg: 700, blast: 520, fall: 10, size: 5, wreck: 3600, wide: 40 }, gap: 0.12, row: true, fill: 30, by: 1 }
 };
 /* What an aircraft takes along to a battle on the ground. It is one of these, chosen before it takes off: a jet has room for one kind of weapon, a
    helicopter for two. (How many of each: `kits` in jets.js, `sets` in helis.js.) n: name, d: what it is good for */
 const KITS = {
-  mix: { n: 'Mixed', d: 'Guided missiles for tanks, rockets for everything else.' }, hunt: { n: 'Tank hunter', d: 'Nothing but guided missiles, and a lot of them.' }, agm: { n: 'Guided missiles', d: 'They lock from far away and find their own way.' },
-  bomb: { n: 'Bombs', d: 'They end anything they land beside. You have to fly right over it.' }, rkt: { n: 'Rockets', d: 'A whole salvo on one pass. Best against light armour.' }, air: { n: 'Air to air', d: 'Only heat-seekers: keep their aircraft off your side.' }
+  mix: { n: 'Mixed', d: 'Guided missiles for tanks, rockets for everything else.' }, hunt: { n: 'Tank hunter', d: 'Guided missiles on every hook, and nothing else.' }, agm: { n: 'Guided missiles', d: 'They lock from far away and find their own way.' },
+  bomb: { n: 'Bombs', d: 'The biggest bang there is: one ends everything round it. Hold the button to drop a whole row. You have to fly right over them.' }, rkt: { n: 'Rockets', d: 'A whole salvo on one pass. Best against light armour.' }, air: { n: 'Air to air', d: 'Only heat-seekers: keep their aircraft off your side.' }
 };
 // what can be picked in a battle on the ground, in the order of the keys, and how near and how far a ground missile locks (further when somebody has marked the target)
 const LOADS = ['heat', 'agm', 'rkt', 'bomb'], GLOCK = { min: 350, max: 4200, marked: 5800, time: 1.3, cone: 17 * DEG };
@@ -6338,22 +6342,22 @@ const LOADS = ['heat', 'agm', 'rkt', 'bomb'], GLOCK = { min: 350, max: 4200, mar
 const JETS = {
   // ---- modern ----
   ocelot: { n: 'Ocelot', role: 'Light fighter', side: 'cats', gen: 'Modern', blurb: 'Small, single engine, turns inside almost anything. The one to learn on.',
-    vc: 172, gMax: 9.2, gHard: 10.8, ab: 12.6, mil: 7.8, vmax: 395, bleed: 19.5, roll: 285, aMax: 24, aHard: 48, snap: 0.13, heat: 0.9, seek: 15, hp: 96, len: 14.8, span: 10.2, msl: 4, flr: 5, kits: { air: 4, agm: 2, rkt: 14, bomb: 2 }, gun: 'vulcan' },
+    vc: 172, gMax: 9.2, gHard: 10.8, ab: 12.6, mil: 7.8, vmax: 395, bleed: 19.5, roll: 285, aMax: 24, aHard: 48, snap: 0.13, heat: 0.9, seek: 15, hp: 96, len: 14.8, span: 10.2, msl: 4, flr: 5, kits: { air: 4, agm: 2, rkt: 14, bomb: 4 }, gun: 'vulcan' },
   caracal: { n: 'Caracal', role: 'Air superiority', side: 'cats', gen: 'Modern', blurb: 'Two huge engines and a big wing. Climbs like a rocket and keeps its speed in a fight.',
-    vc: 187, gMax: 9, gHard: 10.4, ab: 14.6, mil: 9, vmax: 440, bleed: 18.4, roll: 225, aMax: 25, aHard: 46, snap: 0.17, heat: 1.2, seek: 15, hp: 116, len: 19.2, span: 13.2, msl: 6, flr: 5, kits: { air: 6, agm: 2, bomb: 4 }, gun: 'vulcan' },
+    vc: 187, gMax: 9, gHard: 10.4, ab: 14.6, mil: 9, vmax: 440, bleed: 18.4, roll: 225, aMax: 25, aHard: 46, snap: 0.17, heat: 1.2, seek: 15, hp: 116, len: 19.2, span: 13.2, msl: 6, flr: 5, kits: { air: 6, agm: 2, bomb: 8 }, gun: 'vulcan' },
   lynx: { n: 'Lynx', role: 'Carrier fighter', side: 'cats', gen: 'Modern', blurb: 'Points its nose anywhere, at any speed. Loses speed doing it, so make the shot count.',
-    vc: 164, gMax: 8.2, gHard: 9.8, ab: 12, mil: 7.8, vmax: 380, bleed: 22.5, roll: 240, aMax: 33, aHard: 62, snap: 0.13, heat: 1.05, seek: 17, hp: 110, len: 17.2, span: 12.4, msl: 6, flr: 6, kits: { air: 4, agm: 3, rkt: 14, bomb: 2 }, gun: 'vulcan' },
+    vc: 164, gMax: 8.2, gHard: 9.8, ab: 12, mil: 7.8, vmax: 380, bleed: 22.5, roll: 240, aMax: 33, aHard: 62, snap: 0.13, heat: 1.05, seek: 17, hp: 110, len: 17.2, span: 12.4, msl: 6, flr: 6, kits: { air: 4, agm: 4, rkt: 14, bomb: 4 }, gun: 'vulcan' },
   jackal: { n: 'Jackal', role: 'Interceptor', side: 'hounds', gen: 'Modern', blurb: 'A slim delta wing. Very fast, snaps round once, then needs room to get its speed back.',
     vc: 167, gMax: 9.3, gHard: 10.8, ab: 11.9, mil: 7.4, vmax: 425, bleed: 26, roll: 300, aMax: 28, aHard: 50, snap: 0.13, heat: 0.95, seek: 14, hp: 92, len: 15, span: 9, msl: 4, flr: 5, kits: { air: 4, agm: 2, rkt: 28 }, gun: 'revolver' },
   mastiff: { n: 'Mastiff', role: 'Heavy fighter', side: 'hounds', gen: 'Modern', blurb: 'Big, tough and heavily armed, with nozzles that swing it round on the spot.',
-    vc: 184, gMax: 8.8, gHard: 10.2, ab: 13.8, mil: 8.6, vmax: 420, bleed: 20.5, roll: 205, aMax: 29, aHard: 78, snap: 0.18, heat: 1.25, seek: 17, hp: 128, len: 21, span: 14.4, msl: 8, flr: 6, kits: { air: 6, agm: 4, rkt: 28, bomb: 4 }, gun: 'twin', tvc: 1 },
+    vc: 184, gMax: 8.8, gHard: 10.2, ab: 13.8, mil: 8.6, vmax: 420, bleed: 20.5, roll: 205, aMax: 29, aHard: 78, snap: 0.18, heat: 1.25, seek: 17, hp: 128, len: 21, span: 14.4, msl: 8, flr: 6, kits: { air: 6, agm: 4, rkt: 28, bomb: 8 }, gun: 'twin', tvc: 1 },
   // ---- near future ----
   margay: { n: 'Margay', role: 'Stealth fighter', side: 'cats', gen: 'Near future', blurb: 'Hard to lock, locks you from far off its nose, and turns on thrust alone when the air gives up.',
-    vc: 176, gMax: 9.6, gHard: 11.2, ab: 14.2, mil: 10, vmax: 455, bleed: 18.2, roll: 265, aMax: 29, aHard: 80, snap: 0.13, heat: 0.62, seek: 34, hp: 100, len: 17.6, span: 12.6, msl: 6, flr: 6, kits: { air: 6, agm: 3, bomb: 2 }, gun: 'revolver', tvc: 1 },
+    vc: 176, gMax: 9.6, gHard: 11.2, ab: 14.2, mil: 10, vmax: 455, bleed: 18.2, roll: 265, aMax: 29, aHard: 80, snap: 0.13, heat: 0.62, seek: 34, hp: 100, len: 17.6, span: 12.6, msl: 6, flr: 6, kits: { air: 6, agm: 4, bomb: 4 }, gun: 'revolver', tvc: 1 },
   smilodon: { n: 'Smilodon', role: 'Coilgun fighter', side: 'cats', gen: 'Near future', blurb: 'Forward-swept wings round a coilgun that reaches the target almost at once.',
-    vc: 170, gMax: 10, gHard: 11.6, ab: 13.6, mil: 9.2, vmax: 430, bleed: 21, roll: 310, aMax: 30, aHard: 66, snap: 0.11, heat: 0.95, seek: 20, hp: 104, len: 17, span: 12, msl: 4, flr: 6, kits: { air: 4, agm: 2, rkt: 14, bomb: 2 }, gun: 'coil' },
+    vc: 170, gMax: 10, gHard: 11.6, ab: 13.6, mil: 9.2, vmax: 430, bleed: 21, roll: 310, aMax: 30, aHard: 66, snap: 0.11, heat: 0.95, seek: 20, hp: 104, len: 17, span: 12, msl: 4, flr: 6, kits: { air: 4, agm: 2, rkt: 14, bomb: 4 }, gun: 'coil' },
   cerberus: { n: 'Cerberus', role: 'Command fighter', side: 'hounds', gen: 'Near future', blurb: 'The Hounds\' newest. Fast, quiet, and it never hunts alone.',
-    vc: 178, gMax: 9.8, gHard: 11.4, ab: 14.8, mil: 10.2, vmax: 465, bleed: 17.8, roll: 260, aMax: 30, aHard: 82, snap: 0.13, heat: 0.7, seek: 34, hp: 118, len: 19.4, span: 13.6, msl: 8, flr: 7, kits: { air: 6, agm: 4, bomb: 4 }, gun: 'coil', tvc: 1 },
+    vc: 178, gMax: 9.8, gHard: 11.4, ab: 14.8, mil: 10.2, vmax: 465, bleed: 17.8, roll: 260, aMax: 30, aHard: 82, snap: 0.13, heat: 0.7, seek: 34, hp: 118, len: 19.4, span: 13.6, msl: 8, flr: 7, kits: { air: 6, agm: 4, bomb: 8 }, gun: 'coil', tvc: 1 },
   whippet: { n: 'Whippet', role: 'Drone', side: 'hounds', gen: 'Near future', blurb: 'No pilot, so nothing to black out.', drone: true,
     vc: 158, gMax: 12, gHard: 13, ab: 13, mil: 9.5, vmax: 400, bleed: 23, roll: 360, aMax: 26, aHard: 40, snap: 0.09, heat: 0.55, seek: 14, hp: 42, len: 8.6, span: 7.2, msl: 2, flr: 2, gun: 'sting' }
 };
@@ -6375,7 +6379,7 @@ function waveDrag(m) { return 1 + 1.05 * ss(0.88, 1.12, m) + 0.15 * Math.max(0, 
    vmax, vback, vside  how fast forwards, backwards and sideways (m/s)   climb, sink  up and down, at the most   lean  how far it leans to get going (deg)
    power  what the engines give (W for every kg): heli.js works out from it, the rotor and the mass how it climbs, speeds up and turns
    turn   how fast it turns on the spot (rad/s)   lift  what the rotor can pull before its blades stall, in g   legs  the middle of it above the ground when it stands
-   hp, len, heat, flr, msl, gun  as for the jets   sets  what it can take along: one of these (KITS in arms.js)   span  across the stub wings
+   hp, len, heat, flr, msl, gun  as for the jets   sets  what it can take along: one of these (KITS in arms.js), as many as fit on its four hooks   span  across the stub wings
    sight  how far to the side of its nose the sight, and with it a missile, can look (deg)
    rotor: r radius, n blades, c how wide a blade is, y and z where its middle is, rpm    tail: the same for the small one, x to the side
    chin: where the gun under the nose sits, len of its barrel, how far it swings (deg): side, up, down */
@@ -6383,12 +6387,12 @@ function waveDrag(m) { return 1 + 1.05 * ss(0.88, 1.12, m) + 0.15 * Math.max(0, 
 const HELIS = {
   oncilla: {
     n: 'Oncilla', role: 'Attack helicopter', side: 'cats', gen: 'Modern', blurb: 'A small wildcat with big ears. Hides behind a hedge, pops up, and is gone before the shell gets there.',
-    mass: 5.6, hp: 92, vmax: 80, vback: 18, vside: 23, climb: 13, sink: 11, lean: 20, power: 285, turn: 1.4, lift: 2.3, legs: 1.72, len: 11.6, span: 4.9, heat: 0.72, seek: 20, sight: 80, msl: 2, flr: 6, sets: { mix: { heat: 2, agm: 8, rkt: 28, bomb: 0 }, hunt: { heat: 2, agm: 14, rkt: 0, bomb: 0 }, rkt: { heat: 2, agm: 2, rkt: 56, bomb: 0 }, air: { heat: 6, agm: 6, rkt: 0, bomb: 0 } }, gun: 'chin',
+    mass: 5.6, hp: 92, vmax: 80, vback: 18, vside: 23, climb: 13, sink: 11, lean: 20, power: 285, turn: 1.4, lift: 2.3, legs: 1.72, len: 11.6, span: 4.9, heat: 0.72, seek: 20, sight: 80, msl: 2, flr: 6, sets: { mix: { heat: 2, agm: 8, rkt: 38, bomb: 0 }, hunt: { heat: 2, agm: 16, rkt: 0, bomb: 0 }, rkt: { heat: 2, agm: 0, rkt: 76, bomb: 0 }, air: { heat: 6, agm: 8, rkt: 0, bomb: 0 } }, gun: 'chin',
     rotor: { r: 5.7, n: 4, c: 0.40, y: 1.66, z: -0.15, rpm: 330 }, tail: { r: 0.95, n: 4, c: 0.17, x: 0.34, y: 1.12, z: 6.05, rpm: 1500 }, chin: { at: [0, -1.02, -3.55], len: 1.35, side: 110, up: 36, down: 58 }
   },
   saluki: {
     n: 'Saluki', role: 'Heavy attack helicopter', side: 'hounds', gen: 'Modern', blurb: 'Long legs, long nose, long memory. Faster and tougher, but it needs room to turn round.',
-    mass: 9.1, hp: 122, vmax: 88, vback: 16, vside: 20, climb: 11.5, sink: 10, lean: 19, power: 290, turn: 1.1, lift: 2.15, legs: 2.05, len: 14.6, span: 6.2, heat: 0.88, seek: 20, sight: 80, msl: 2, flr: 6, sets: { mix: { heat: 2, agm: 6, rkt: 42, bomb: 0 }, hunt: { heat: 2, agm: 12, rkt: 0, bomb: 0 }, rkt: { heat: 2, agm: 2, rkt: 84, bomb: 0 }, air: { heat: 6, agm: 4, rkt: 0, bomb: 0 } }, gun: 'chin',
+    mass: 9.1, hp: 122, vmax: 88, vback: 16, vside: 20, climb: 11.5, sink: 10, lean: 19, power: 290, turn: 1.1, lift: 2.15, legs: 2.05, len: 14.6, span: 6.2, heat: 0.88, seek: 20, sight: 80, msl: 2, flr: 6, sets: { mix: { heat: 2, agm: 8, rkt: 40, bomb: 0 }, hunt: { heat: 2, agm: 12, rkt: 0, bomb: 0 }, rkt: { heat: 2, agm: 0, rkt: 80, bomb: 0 }, air: { heat: 6, agm: 4, rkt: 0, bomb: 0 } }, gun: 'chin',
     rotor: { r: 7.0, n: 5, c: 0.46, y: 2.02, z: -0.2, rpm: 270 }, tail: { r: 1.18, n: 5, c: 0.2, x: 0.4, y: 1.42, z: 7.6, rpm: 1250 }, chin: { at: [0, -1.28, -4.7], len: 1.55, side: 105, up: 34, down: 55 }
   }
 };
@@ -6590,8 +6594,11 @@ class Unit {
   }
 }
 // a load for a battle on the ground instead of the usual missiles
+const HOME_T = 3;      // seconds behind its own line until a jet has new weapons
 const setOf = (T, kit) => T.sets ? T.sets[kit] || Object.values(T.sets)[T.sets.agm ? 1 : 0] : null;      // (kit: a key of KITS)
-function loadUp(p) { const L = p.load = setOf(p.spec, p.kit); if (!L) return; p.store = { ...L }; p.msl = L.heat; p.homeT = 0; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm] || p.arm === 'heat') p.arm = L.agm > 2 || L.agm && !L.rkt ? 'agm' : L.bomb ? 'bomb' : L.rkt ? 'rkt' : 'heat'; }
+/* n trips home from the front with the jet in one piece: its crew hangs up more than the first time */
+function moreOf(p, n) { const L = setOf(p.spec, p.kit); return !L || !n ? L : { heat: L.heat + (p.kit === 'air' ? 2 * n : 0), agm: L.agm && L.agm + 2 * n, rkt: L.rkt && L.rkt + 14 * n, bomb: L.bomb * (1 + n / 2) }; }
+function loadUp(p) { const L = p.load = setOf(p.spec, p.kit); if (!L) return; p.store = { ...L }; p.trips = 0; p.front = false; p.msl = L.heat; p.homeT = 0; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm] || p.arm === 'heat') p.arm = L.agm > 2 || L.agm && !L.rkt ? 'agm' : L.bomb ? 'bomb' : L.rkt ? 'rkt' : 'heat'; }
 function axes(p) { p.f.set(0, 0, -1).applyQuaternion(p.q); p.u.set(0, 1, 0).applyQuaternion(p.q); p.r.set(1, 0, 0).applyQuaternion(p.q); }
 
 /* Where to point gun G on p so a shell fired now meets t: solved as seen from the shooter. Fills out, returns the time of flight.
@@ -6670,15 +6677,22 @@ class World {
     if (c.msl && p.msl > 0 && p.mslCd <= 0 && p.locked) { p.mslCd = 0.9; this.launch(p, p.tgt); }
   }
   /* Weapons for the ground (p.store: how many of each are left, p.arm: the one that is picked, p.gt: what a ground missile is looking at). ctl.drop is held:
-     rockets go on leaving, a missile or a bomb takes a new press. A helicopter gets new ones while it flies, a few at a time. A jet has to go home for them:
-     w.bases says where that is, behind its own side. */
+     rockets and bombs go on leaving, a missile takes a new press. A helicopter gets new ones while it flies, a few at a time. A jet has to go home for them:
+     everything behind the line that w.bases gives for its side ({ x, z, s: which way is home }). */
   stores(p, dt) {
-    const S = p.store, L = p.load, A = p.arm, K = MISSILES[A], w = this, base = this.baseOf(p); if (base) { p.homeT = Math.hypot(p.pos.x - base.x, p.pos.z - base.z) < base.r ? p.homeT + dt : 0; if (p.homeT > 1) { const k = LOADS.find(k => k !== 'heat' && S[k] < L[k]) || (p.msl < p.rails.length ? 'heat' : null); p.homeT = 0.1; if (k === 'heat') { p.msl++; p.rails[p.rails.indexOf(false)] = true; } else if (k) S[k] = Math.min(L[k], S[k] + MISSILES[k].by); if (k) this.emit('reload', { p, k, home: LOADS.every(k => k === 'heat' || S[k] >= L[k]) }); } }
+    const S = p.store, L = p.load, A = p.arm, K = MISSILES[A], w = this, base = this.baseOf(p); if (base) this.home(p, base, dt);
     else for (const k of LOADS) { if (k === 'heat' || !(S[k] < L[k])) continue; p.fillT[k] = (p.fillT[k] || 0) + dt; if (p.fillT[k] > MISSILES[k].fill) { p.fillT[k] = 0; S[k] = Math.min(L[k], S[k] + MISSILES[k].by); this.emit('reload', { p, k }); } }
     let t = p.gt; if (t && (!t.alive || t.gone || t.team === p.team)) { t = p.gt = null; p.gLock = 0; } let see = false; const mark = t && this.marked(t, p.team);
     if (A === 'agm' && t && S.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && (p.K.sees ? p.K.sees(p, t, p.spec.sight + (p.gLocked ? 10 : 0)) : offNose(p, t) < GLOCK.cone * (p.gLocked ? 1.4 : 1))) { if ((this.n + p.id) % 12 === 0 || !p.gLock) p.gSee = this.spies(p, t); see = p.gSee; } }
     p.gLock = clamp(p.gLock + (see ? dt / (GLOCK.time * (mark ? 0.55 : 1)) : -dt * 2), 0, 1); const was = p.gLocked; p.gLocked = p.gLock >= 1; if (p.gLocked && !was) this.emit('lock', { p, q: t, land: true });
-    p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && A !== 'rkt' || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = K.gap; this.loose(p, A, A === 'agm' ? t : null);
+    p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && !K.row || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = fresh && A === 'bomb' ? 0.22 : K.gap; this.loose(p, A, A === 'agm' ? t : null);
+  }
+  /* A jet behind its own line: after three seconds everything hangs there again, its gun is full and its holes are patched. Somebody who brings it back from
+     the front gets more to take along next time, twice at the most */
+  home(p, b, dt) {
+    if (Math.hypot(p.pos.x - this.cx, p.pos.z - this.cz) < 1250) p.front = true; if ((p.pos.z - b.z) * b.s < 0) { p.homeT = 0; return; }
+    const more = !!p.human && p.front && p.trips < 2, S = p.store, L = p.load; if (!more && !p.dmg.any && p.hp >= p.hpMax && p.msl >= p.rails.length && LOADS.every(k => k === 'heat' || S[k] >= L[k])) { p.homeT = 0; return; }
+    if ((p.homeT += dt) < HOME_T) return; p.homeT = 0; p.front = false; if (more) p.trips++; p.load = moreOf(p, p.trips); p.store = { ...p.load }; p.msl = p.load.heat; p.rails = Array(p.msl).fill(true); p.hp = p.hpMax; p.dmg = freshDamage(); p.flr = p.spec.flr; p.ammo = GUNS[p.spec.gun].ammo; this.emit('home', { p, more });
   }
   // where p gets new weapons (null: it gets them where it is)
   baseOf(p) { return this.bases && p.kind === 'jet' ? this.bases[p.team] : null; }
@@ -6725,7 +6739,7 @@ class World {
   // an explosion: E = { r: how far it reaches, dmg: to aircraft, blast: armour it gets through }. skip: a tank that has had its share already
   explode(pos, E, by, how, skip) {
     this.emit('boom', { pos, size: E.size || E.r / 11, land: true, by, how }); for (const q of this.units) { if (q === skip || !q.alive || q.safeT > 0 || q.team === (by && by.team) && q !== by) continue; const d = q.pos.distanceTo(pos); if (d < E.r) q.K.shock(q, pos, d, E, by, how, this); }
-    if (this.field && !this.theirs(by)) this.field.near(pos.x, pos.z, E.r * 0.8, o => { const d = this.field.off(o, pos.x, pos.z); if (pos.y - (o.y || 0) > 12 || d > E.r * 0.8) return; if (o.t === 'tree') { if (!o.fall && d < E.r * 0.45) this.fell(o, (o.x - pos.x) / (d || 1), (o.z - pos.z) / (d || 1), 1.1, by); } else if (o.t === 'wall' || o.t === 'bale') this.crush(o, by); else if (o.t === 'house') this.batter(o, (E.wreck || E.r * 26) * (1 - d / E.r), by); });
+    const R = E.wide || E.r; if (this.field && !this.theirs(by)) this.field.near(pos.x, pos.z, R * 0.8, o => { const d = this.field.off(o, pos.x, pos.z); if (pos.y - (o.y || 0) > 12 || d > R * 0.8) return; if (o.t === 'tree') { if (!o.fall && d < R * 0.45) this.fell(o, (o.x - pos.x) / (d || 1), (o.z - pos.z) / (d || 1), 1.1, by); } else if (o.t === 'wall' || o.t === 'bale') this.crush(o, by); else if (o.t === 'house') this.batter(o, (E.wreck || E.r * 26) * (1 - d / R), by); });
   }
   // a house takes a hit; enough of them and it comes down
   batter(o, n, by) { if (this.theirs(by)) return; if (o.t === 'wall' || o.t === 'bale') { if (n > 40) this.crush(o, by); return; } if (o.t !== 'house' || o.ruin) return; o.hp -= n; if (o.hp <= 0) { o.h0 = o.h; o.h = 1.4; o.roof = 0; o.ruin = true; this.emit('ruin', { o, by }); } }
@@ -7093,9 +7107,9 @@ const Armour = {
     R.harm = [...hurt].map(([i, v]) => [i, Math.round(v * 10) / 10]); return R;
   },
   // an explosion outside, near point p (hull frame). k: 1 right on it .. 0 too far
-  blast(A, q, p, k, o, hit, R) { const T = A.T, y = p[1], reach = 1.1 + o.blast / 40; if (!T.still) for (const s of [1, 0]) { const x = (s ? 1 : -1) * T.gauge / 2, d = Math.hypot(p[0] - x, (y + T.cg * 0.6) * 0.7, Math.max(0, Math.abs(p[2]) - T.size[0] / 2)); if (d < reach) hit(this.track(A, s), 95 * k * (1 - d / reach * 0.6)); } const thin = T.thin || Math.min(T.turret.roof, T.side[3][2], T.sponson);
+  blast(A, q, p, k, o, hit, R) { const T = A.T, y = p[1], reach = 1.1 + o.blast / 40 + (o.fall || 0) * 1.2; if (!T.still) for (const s of [1, 0]) { const x = (s ? 1 : -1) * T.gauge / 2, d = Math.hypot(p[0] - x, (y + T.cg * 0.6) * 0.7, Math.max(0, Math.abs(p[2]) - T.size[0] / 2)); if (d < reach) hit(this.track(A, s), 95 * k * (1 - d / reach * 0.6)); } const thin = T.thin || Math.min(T.turret.roof, T.side[3][2], T.sponson);
     // a bomb right beside it: no plate helps against that, and it gets weaker quickly with every metre
-    { const gap = Math.hypot(Math.max(0, Math.abs(p[0]) - T.size[1] / 2), Math.max(0, Math.abs(p[2]) - T.size[0] / 2), Math.max(0, y - T.size[2])), big = o.blast * k / Math.min(thin, 45) * Math.exp(-gap / 3.4); if (big > 3) { A.mods.forEach((m, i) => { if (!m.out) hit(i, (T.still ? 480 : 34) * (big - 2.2)); }); if (R) R.big = true; return; } }
+    { const gap = Math.hypot(Math.max(0, Math.abs(p[0]) - T.size[1] / 2), Math.max(0, Math.abs(p[2]) - T.size[0] / 2), Math.max(0, y - T.size[2])), big = o.blast * k / Math.min(thin, 45) * Math.exp(-gap / (o.fall || 3.4)); if (big > 3) { A.mods.forEach((m, i) => { if (!m.out) hit(i, (T.still ? 480 : 34) * (big - 2.2)); }); if (R) R.big = true; return; } }
     if (o.blast * k > thin * (R && R.at && R.at[1] > 0.3 ? 0.8 : 1.15)) for (let i = 0; i < A.mods.length; i++) { const m = A.mods[i]; if (m.out) continue; const d = Math.hypot(p[0] - (m.lo[0] + m.hi[0]) / 2, p[1] - (m.lo[1] + m.hi[1]) / 2, p[2] - (m.lo[2] + m.hi[2]) / 2 - (m.part ? A.pivot[2] : 0)); if (d < 2.4) hit(i, 40 * k * (1 - d / 2.8)); } },
   track(A, side) { return A.mods.length - 3 + (side ? 0 : 1); },
   // f(module, its number, how far) for everything inside that a line from p along d meets within l metres, nearest first
@@ -7225,7 +7239,7 @@ KINDS.tank = {
     const G = b.round, k = Math.pow(Math.min(1, bv / b.v0), 1.35), pen = b.pen * k; b.pos.copy(b.old).addScaledVector(L, Math.max(0, E.t)); if (b.k) b.own.mslHits++; else b.own.hits++; const R = Armour.shot(q, P, D, pen, G ? { k: G.k, cal: G.cal, hurt: G.hurt * (b.own.hits_ || 1), r: w.rand, blast: G.he && G.he.blast, boom: G.boom } : { k: 'small', cal: 30, hurt: b.dmg * 1.5 * (b.own.hits_ || 1), r: w.rand }); w.pierce(q, R, b.own, b.arm || (G ? 'shell' : 'gun'), b.pos, G); if (G && G.he) w.explode(b.pos.clone(), G.he, b.own, b.arm || 'shell', q); return true;
   },
   // something went off d metres away
-  shock(q, pos, d, E, by, how, w) { if (!E.blast) return; const A = Armour.of(q.spec.id); _tq.copy(q.q).conjugate(); const a = _t3.copy(pos).sub(q.pos).applyQuaternion(_tq), hurt = new Map(), k = clamp(1.25 - d / E.r, 0, 1), R = { k: 'he', out: 'blast', name: '', path: [], bits: [], harm: [], at: [a.x, a.y, a.z], dir: [0, -1, 0], yaw: q.tk.yaw, pit: q.tk.pit }; Armour.blast(A, q, R.at, k, { blast: E.blast * (E.big || 1) }, (i, v) => hurt.set(i, (hurt.get(i) || 0) + v), R); if (!hurt.size) return; R.harm = [...hurt].map(([i, v]) => [i, Math.round(v * 10) / 10]); w.pierce(q, R, by, how, pos, null); },
+  shock(q, pos, d, E, by, how, w) { if (!E.blast) return; const A = Armour.of(q.spec.id); _tq.copy(q.q).conjugate(); const a = _t3.copy(pos).sub(q.pos).applyQuaternion(_tq), hurt = new Map(), k = clamp(1.25 - d / E.r, 0, 1), R = { k: 'he', out: 'blast', name: '', path: [], bits: [], harm: [], at: [a.x, a.y, a.z], dir: [0, -1, 0], yaw: q.tk.yaw, pit: q.tk.pit }; Armour.blast(A, q, R.at, k, { blast: E.blast * (E.big || 1), fall: E.fall }, (i, v) => hurt.set(i, (hurt.get(i) || 0) + v), R); if (!hurt.size) return; R.harm = [...hurt].map(([i, v]) => [i, Math.round(v * 10) / 10]); w.pierce(q, R, by, how, pos, null); },
   // take what a shell did (R from armour.js). Returns what to tell about it
   harm(p, R, by, how, w) {
     const k = p.tk, A = Armour.of(p.spec.id), M = k.mods, was = Float32Array.from(M), news = []; for (const [i, v] of R.harm) if (M[i] > 0 || A.mods[i].k === 'track') M[i] -= v; const down = (i, f) => { if (was[i] > 0 && M[i] <= 0) f(A.mods[i]); }; let fire = R.fire || 0, boom = R.boom || false; A.mods.forEach((m, i) => down(i, m => { news.push(m.n); if (m.k === 'fuel' && !R.told && w.rand() < 0.62) fire = 1; if (m.k === 'engine' && !R.told && w.rand() < 0.35) fire = 1; if (m.k === 'ammo' && !R.told && w.rand() < 0.88) boom = true; if (m.k === 'track') { k.stillT = 0; if (k.mendOf < 0 || A.mods[k.mendOf].k !== 'track') k.mendOf = -1; } }));
@@ -7734,7 +7748,7 @@ Object.assign(Pilot.prototype, {
     const p = this.p, w = this.w, S = p.store; if (!S || !w.field || p.spec.drone) return false; const air = p.kit === 'air'; if (!air && S.agm * 3 + S.bomb * 2 + S.rkt / 4 < 2) return false;
     if (p.gt && (!p.gt.alive || p.gt.gone)) p.gt = null; if (p.gt && (this.dutyT = (this.dutyT || 0) - 0.12) > 0) return true; this.dutyT = 1.6;
     let best = null, top = -1e9, first = null; for (const q of w.units) {
-      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground && !air || q.kind === 'heli')) continue; const m = w.marked(q, p.team); if (!m && q.seenBy === false) continue; let s = (m ? (m.by.human ? 6 : 1.6) : 0) - q.pos.distanceTo(p.pos) / 3500 + (q === p.gt ? 1.6 : 0) + (q.spec.stream ? 0.5 : 0) - (q.V > 6 ? 0.3 : 0) + (q.spec.camp ? -1.1 : 0); if (q.spec.camp && !(m && m.by.human)) continue; let on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.3; if (q.human && w.maxOnHuman !== undefined && on >= Math.min(2, w.maxOnHuman)) s -= 6; if (s > top) { top = s; best = q; first = m; } }
+      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground && !air || q.kind === 'heli')) continue; const m = w.marked(q, p.team); if (!m && q.seenBy === false) continue; let s = (m ? (m.by.human ? 6 : 1.6) : 0) - q.pos.distanceTo(p.pos) / 3500 + (q === p.gt ? 1.6 : 0) + (q.spec.stream ? 0.5 : 0) - (p.arm === 'bomb' ? q.V > 3 ? 1.4 : 0 : q.V > 6 ? 0.3 : 0) + (q.spec.camp ? -1.1 : 0); if (q.spec.camp && !(m && m.by.human)) continue; let on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.3; if (q.human && w.maxOnHuman !== undefined && on >= Math.min(2, w.maxOnHuman)) s -= 6; if (s > top) { top = s; best = q; first = m; } }
     if (best !== p.gt) { p.gt = best; p.gLock = 0; p.gLocked = false; this.run = null; if (best && first && first.by !== p && !first.told) { first.told = p; w.emit('answer', { p, m: first }); } } return !!best;
   },
   // nothing left for the ground: home for more, and back when everything hangs there again
@@ -7743,7 +7757,7 @@ Object.assign(Pilot.prototype, {
     else if (S.agm * 3 + S.bomb * 2 + S.rkt / 4 < 2 && !(this.run && this.run.st === 'out')) { this.rearm = true; this.run = null; p.gt = null; this.w.emit('empty', { p }); } return this.rearm;
   },
   homeward(dir) {
-    const p = this.p, b = this.w.baseOf(p), x = b.x - p.pos.x, z = b.z - p.pos.z, d = Math.hypot(x, z); if (d > b.r * 0.6) dir.set(x / d, 0, z / d); else dir.copy(p.vh).setY(0).addScaledVector(p.r, 0.5); dir.normalize(); dir.y = clamp((1300 - p.agl) / 3000, -0.2, 0.25); dir.normalize(); goSpeed(p, p.spec.vc * 1.6);
+    const p = this.p, b = this.w.baseOf(p), deep = (p.pos.z - b.z) * b.s; if (deep < 500) dir.set(clamp((b.x - p.pos.x) / 5000, -0.4, 0.4), 0, b.s); else dir.copy(p.vh).setY(0).addScaledVector(p.r, 0.5); dir.normalize(); dir.y = clamp((1300 - p.agl) / 3000, -0.2, 0.25); dir.normalize(); goSpeed(p, p.spec.vc * 1.6);
   },
   // which weapon for the next run
   arm() { const p = this.p, S = p.store; if (p.gt && p.gt.kind === 'heli') { p.arm = S.agm > 0 && this.r() < 0.55 && this.fair(p.gt) ? 'agm' : 'heat'; return; } p.arm = S.agm > 0 && (this.r() < 0.5 || !S.bomb && !S.rkt) && this.fair(p.gt) ? 'agm' : S.bomb > 0 && p.gt && p.gt.V < 5 && this.r() < 0.6 ? 'bomb' : S.rkt >= 6 ? 'rkt' : S.bomb > 0 ? 'bomb' : S.agm > 0 ? 'agm' : 'rkt'; },
@@ -7763,10 +7777,11 @@ Object.assign(Pilot.prototype, {
       } else if (p.arm === 'agm') { if (p.gLocked && d < lerp(2900, 3900, s) && R.t > lerp(1.6, 0.5, s)) { c.drop = (w.n + p.id) % 40 === 0; if (c.drop) { R.shots++; if (q.human) q.agmAt = w.t; } } if (R.shots && !(p.store.agm > 0 && R.shots < 1)) done = true; }
       else {
         // bring the place where it would come down onto the target, a little at a time: the way it flies follows its nose only slowly
-        const bomb = p.arm === 'bomb', t = fallAt(p, p.arm, w, _s5, 14), C = R.corr || (R.corr = v3(0, bomb ? 0.09 : 0.02, 0)); if (t !== null) {
-          const at = _s3.copy(q.pos).addScaledVector(q.vel, t * lerp(0.4, 1, s)), h = _s1.copy(p.vh).setY(0).normalize(), x = _s5.x - at.x, z = _s5.z - at.z, along = x * h.x + z * h.z, side = x * -h.z + z * h.x, e = Math.hypot(x, z), clearOf = !this.friendNear(at, bomb ? 40 : 26); at.sub(p.pos).normalize(); const id = _s5.sub(p.pos).normalize(); _s2.copy(at).sub(id);
-          if (bomb) { // flying straight at it with the nose a little up: it falls short, then less and less. Only the line has to be right
-            const k = clamp(-side / Math.max(400, flat), -0.12, 0.12); C.x += -h.z * k * 0.3 * dt; C.z += h.x * k * 0.3 * dt; dir.copy(at).add(C); dir.x += -h.z * k * 1.0; dir.z += h.x * k * 1.0; dir.normalize(); if (along > -7 && along < 45 && Math.abs(side) < lerp(30, 20, s) && clearOf) { c.drop = !p.dropWas; if (c.drop && p.dropCd <= 0 && ++R.shots >= 2) done = true; } else if (along > 90 && R.t > 1.5 && flat < 2600) done = true; }
+        const bomb = p.arm === 'bomb', t = fallAt(p, p.arm, w, _s5, 14), C = R.corr || (R.corr = v3(0, bomb ? 0 : 0.02, 0)); if (t !== null) {
+          const at = _s3.copy(q.pos).addScaledVector(q.vel, t * lerp(0.4, 1, s)), h = _s1.copy(p.vh).setY(0).normalize(), x = _s5.x - at.x, z = _s5.z - at.z, along = x * h.x + z * h.z, side = x * -h.z + z * h.x, e = Math.hypot(x, z), clearOf = !this.friendNear(at, bomb ? 40 : 26); if (bomb) at.y += 200; at.sub(p.pos).normalize(); const id = _s5.sub(p.pos).normalize(); _s2.copy(at).sub(id);
+          if (bomb) { // it aims at a place high over the target, so the spot where they would land runs up to it and past it. Only the line has to be right
+            const k = clamp(-side / Math.max(400, flat), -0.12, 0.12); C.x += -h.z * k * 0.3 * dt; C.z += h.x * k * 0.3 * dt; dir.copy(at).add(C); dir.x += -h.z * k * 1.0; dir.z += h.x * k * 1.0; dir.normalize(); // a row of them, its middle on the target
+            const n = p.load.bomb > 4 ? 4 : 2; if (R.row === undefined && along > -12 - 14 * (n - 1) && along < 45 && Math.abs(side) < lerp(30, 20, s) && clearOf) R.row = p.store.bomb; if (R.row) { c.drop = true; R.shots = R.row - p.store.bomb; if (R.shots >= n || !p.store.bomb) { c.drop = false; done = true; } } else if (along > 90 && R.t > 1.5 && flat < 2600) done = true; }
           else { if (_s2.length() < 0.35) C.addScaledVector(_s2, 1.05 * dt); if (C.length() > 0.24) C.setLength(0.24); if (_s2.length() > 0.12) _s2.setLength(0.12); dir.copy(at).add(C).addScaledVector(_s2, 0.55).normalize(); if (d < 1550 && e < lerp(30, 10, s) && clearOf) { c.drop = true; R.shots++; } }
         } else dir.y += 0.02;
         if (p.arm === 'rkt' && (p.store.rkt <= 0 || R.shots > 70)) done = true;
@@ -9365,6 +9380,8 @@ const FX = {
   // missiles and falling bits are solid: they belong to the main scene
   hardware() {
     const shape = f => { const P = [], N = [], C = [], tube = (r0, r1, z0, z1, c, n = 12) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, q = [[a, r0, z0], [b, r0, z0], [b, r1, z1], [a, r0, z0], [b, r1, z1], [a, r1, z1]]; for (const [t, r, z] of q) { P.push(Math.cos(t) * r, Math.sin(t) * r, z); N.push(Math.cos(t), Math.sin(t), (r0 - r1) / Math.max(0.01, z1 - z0) * -1); C.push(...c); } } }, fin = (x0, x1, z0, z1, z2, z3, c) => { for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, cx = Math.cos(a), sy = Math.sin(a); for (const q of [[x0, z0], [x1, z2], [x1, z3], [x0, z0], [x1, z3], [x0, z1]]) { P.push(cx * q[0], sy * q[0], q[1]); N.push(-sy, cx, 0); C.push(...c); } } }; f(tube, fin, P, N, C); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(C, 3)); return g; };
+    // a box, and a small dark hole that looks forwards
+    const slab = (P, N, C, x0, x1, y0, y1, z0, z1, c) => { for (let a = 0; a < 3; a++) for (const s of [0, 1]) { const lo = [x0, y0, z0], hi = [x1, y1, z1], u = (a + 1) % 3, v = (a + 2) % 3, at = (i, j) => { const q = [0, 0, 0]; q[a] = s ? hi[a] : lo[a]; q[u] = i ? hi[u] : lo[u]; q[v] = j ? hi[v] : lo[v]; return q; }, n = [0, 0, 0]; n[a] = s ? 1 : -1; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push(...at(i, j)); N.push(...n); C.push(...c); } } }, hole = (P, N, C, x, y, z, r, c) => { for (let i = 0; i < 8; i++) for (const t of [null, i, i + 1]) { const a = t === null ? 0 : t / 8 * TAU, q = t === null ? 0 : r; P.push(x + Math.cos(a) * q, y + Math.sin(a) * q, z); N.push(0, 0, -1); C.push(...c); } };
     const W = [0.55, 0.56, 0.56], G = [0.22, 0.23, 0.24], K = [0.03, 0.03, 0.035], O = [0.13, 0.155, 0.085], Y = [0.5, 0.36, 0.05]; const g = shape((tube, fin) => { tube(0.001, 0.05, -1.5, -1.43, K); tube(0.05, 0.075, -1.43, -1.25, K); tube(0.075, 0.075, -1.25, -0.75, W); tube(0.076, 0.076, -0.75, -0.68, Y); tube(0.075, 0.075, -0.68, 1.35, W); tube(0.076, 0.076, 0.2, 0.28, [0.35, 0.16, 0.05]); tube(0.075, 0.06, 1.35, 1.45, G); tube(0.06, 0.001, 1.45, 1.4, K); fin(0.07, 0.24, -1.05, -0.8, -0.86, -0.78, G); fin(0.07, 0.30, 0.95, 1.4, 1.18, 1.42, W); });
     this.solid = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: Object.assign({ uLit: { value: 1 } }, U), vertexShader: `precision highp float; in vec3 aCol; out vec3 vN, vW, vC; void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xyz; vN = mat3(modelMatrix * instanceMatrix) * normal; vC = aCol; gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: `precision highp float; precision highp sampler2D; in vec3 vN, vW, vC; out vec4 o; ${AIR_GLSL} void main() { vec3 N = normalize(vN), rel = vW - uCam, V = -normalize(rel); if (dot(N, V) < 0.) N = -N; vec3 H = normalize(V + uSunDir); vec3 c = vC * (uSunE * max(dot(N, uSunDir), 0.) + mix(uAmbLow, uAmb, N.y * .5 + .5)) + uSunE * pow(max(dot(N, H), 0.), 60.) * .25; o = vec4(withAir(c, rel), 1.); }` });
     this.mM = new THREE.InstancedMesh(g, this.solid, 420); this.mM.frustumCulled = false; this.mM.renderOrder = 21; this.mM.count = 0; scene.add(this.mM);
@@ -9373,7 +9390,9 @@ const FX = {
       agm: inst(shape((tube, fin) => { tube(0.001, 0.09, -1.28, -1.24, K); tube(0.09, 0.15, -1.24, -1.08, [0.05, 0.05, 0.06]); tube(0.15, 0.152, -1.08, 0.9, O); tube(0.153, 0.153, -0.72, -0.62, Y); tube(0.152, 0.12, 0.9, 1.22, O); tube(0.12, 0.001, 1.22, 1.18, K); fin(0.14, 0.36, -0.25, 0.9, 0.72, 0.92, O); fin(0.13, 0.36, 0.98, 1.2, 1.02, 1.22, G); }), 160),
       rkt: inst(shape((tube, fin) => { tube(0.001, 0.035, -0.62, -0.48, G); tube(0.035, 0.035, -0.48, 0.6, O); tube(0.035, 0.001, 0.6, 0.58, K); fin(0.03, 0.10, 0.42, 0.62, 0.54, 0.64, G); }), 260),
       bomb: inst(shape((tube, fin) => { tube(0.001, 0.05, -1.12, -1.06, G); tube(0.05, 0.13, -1.06, -0.84, O); tube(0.13, 0.185, -0.84, -0.42, O); tube(0.186, 0.186, -0.42, -0.34, Y); tube(0.186, 0.186, -0.34, 0.25, O); tube(0.186, 0.13, 0.25, 0.7, O); tube(0.13, 0.08, 0.7, 1.05, O); tube(0.08, 0.001, 1.05, 1.04, K); fin(0.08, 0.27, 0.62, 1.12, 0.82, 1.14, O); }), 120),
-      pod: inst(shape(tube => { tube(0.001, 0.17, -0.82, -0.819, K); tube(0.17, 0.2, -0.82, -0.8, G); tube(0.2, 0.205, -0.8, 0.55, O); tube(0.205, 0.12, 0.55, 0.85, O); tube(0.12, 0.001, 0.85, 0.84, K); }), 80) };
+      // the pod shows its nineteen mouths; the rack is a beam with four rails, for a helicopter
+      pod: inst(shape((tube, fin, P, N, C) => { tube(0.001, 0.19, -0.82, -0.815, G, 18); tube(0.19, 0.205, -0.815, -0.79, G, 18); tube(0.205, 0.205, -0.79, 0.55, O, 18); tube(0.206, 0.206, -0.36, -0.31, G, 18); tube(0.206, 0.206, 0.18, 0.23, G, 18); tube(0.205, 0.12, 0.55, 0.85, O, 18); tube(0.12, 0.001, 0.85, 0.84, K, 18); hole(P, N, C, 0, 0, -0.832, 0.031, K); for (let i = 0; i < 6; i++) hole(P, N, C, Math.cos(i / 6 * TAU) * 0.074, Math.sin(i / 6 * TAU) * 0.074, -0.832, 0.031, K); for (let i = 0; i < 12; i++) hole(P, N, C, Math.cos(i / 12 * TAU) * 0.147, Math.sin(i / 12 * TAU) * 0.147, -0.832, 0.031, K); slab(P, N, C, -0.03, 0.03, 0.19, 0.24, -0.4, 0.3, G); }), 80),
+      rack: inst(shape((tube, fin, P, N, C) => { slab(P, N, C, -0.035, 0.035, -0.50, 0.02, -0.42, 0.5, G); for (const y of [-0.055, -0.425]) { for (const z of [-0.3, 0.32]) slab(P, N, C, -0.225, 0.225, y - 0.018, y + 0.018, z, z + 0.09, G); for (const s of [1, -1]) slab(P, N, C, s * 0.185 - 0.022, s * 0.185 + 0.022, y - 0.042, y - 0.012, -0.6, 0.62, O); } }), 40) };
     this.nArms = {}; this.hang = (k, m) => { const q = this.arms[k], n = this.nArms[k] || 0; if (n < q.instanceMatrix.count) { q.setMatrixAt(n, m); this.nArms[k] = n + 1; } }; this.hung = () => { for (const k in this.arms) { const q = this.arms[k], n = this.nArms[k] || 0; if (n || q.count) q.instanceMatrix.needsUpdate = true; q.count = n; q.visible = n > 0; this.nArms[k] = 0; } };
     // bits: torn, uneven plates
     const r = rng(4), bp = [], bn = [], bc = []; const V = []; for (let i = 0; i < 10; i++) V.push(v3((r() - 0.5) * 2, (r() - 0.5) * 0.28, (r() - 0.5) * 1.6)); for (let i = 0; i < 14; i++) { const a = pick(V, r), b = pick(V, r), c = pick(V, r); if (a === b || b === c || a === c) continue; const n = _a.copy(b).sub(a).cross(_b.copy(c).sub(a)).normalize(), k = r() < 0.5 ? [0.05, 0.05, 0.055] : [0.28, 0.29, 0.30]; for (const q of [a, b, c]) { bp.push(q.x, q.y, q.z); bn.push(n.x, n.y, n.z); bc.push(...k); } }
@@ -9448,7 +9467,7 @@ class PlaneFx {
   off() { for (const t of [...this.tips, ...this.vaps, ...this.cons]) t.on = false; this.tips = []; this.vaps = []; this.cons = []; }
   heal() { this.wounds.clear(); }
   // is this point of the jet still there? (vapor and lights don't come off a wing that is gone)
-  has(x) { const S = this.info.spans && this.info.spans[1], C = this.dmg; if (!S || !C || Math.abs(x[0]) < S.a[0]) return true; return (Math.abs(x[0]) - S.a[0]) / (S.b[0] - S.a[0]) <= C.cut[x[0] > 0 ? 1 : 2] + 0.02; }
+  has(x) { const S = this.info.spans && this.info.spans[1], C = this.dmg; if (!S || !C || Math.abs(x[0]) < S.a[0]) return true; const k = C.cut[x[0] > 0 ? 1 : 2]; return k >= 1 || (Math.abs(x[0]) - S.a[0]) / (S.b[0] - S.a[0]) <= k + 0.02; }
   at(o, x) { return o.set(x[0], x[1], x[2]).applyQuaternion(this.v.group.quaternion).multiplyScalar(this.v.group.scale.x).add(this.v.group.position); }
   update(p, dt, dist) {
     const near = dist < 2600; this.dmg = p.dmg; if (p.gone) { this.off(); this.wounds.clear(); for (const f of this.flames) f.g.visible = false; return; }
@@ -9563,6 +9582,22 @@ const Dirt = {
   },
   // high explosive
   blast(pos, size) { FX.flash(pos, 20 * size, [22, 11, 4], 0.12); FX.flash(pos, 6 * size, [190, 130, 70], 0.06); for (let i = 0; i < 4; i++) FX.puff({ x: pos.x + this.j(1.4 * size), y: pos.y + 1 + this.j(0.8), z: pos.z + this.j(1.4 * size), vx: this.j(5), vy: 5 + Math.random() * 6, vz: this.j(5), drag: 2.4, r: (2.2 + Math.random() * 1.6) * size, grow: 3.4 * size, life: 1.1 + Math.random() * 0.8, kind: i & 1, c: 0.10, heat: 1.1, spin: this.j(0.6) }); FX.burst(pos, null, 26 * size, 62, 0.7, [30, 15, 5], 0.07); if (size > 0.7) Haze.ring(pos, size * 0.7); this.earth(pos, 1.5 * size); for (let i = 0; i < 4 * FX.level; i++) this.puff(pos.x + this.j(2), pos.y + 2, pos.z + this.j(2), { vx: this.j(2), vy: 3.4 + Math.random() * 2, vz: this.j(2), drag: 0.9, r: 2.4 * size, grow: 2.2, life: 4 + Math.random() * 3, c: 0.10, a: 0.5, kind: PF.puff }); },
+  /* A bomb (k: 1 is a big one): a flash that everybody sees, a ball of fire, a wall of dust that runs away over the ground, and earth and smoke that stand there
+     like a tree for a while. What it leaves is a burnt hole (Burns) */
+  bomb(pos, k) {
+    const S = this.at(pos.x, pos.z), c = S.c, dark = c.map(v => v * 0.38), L = FX.level, R = Math.random, near = clamp(1.25 - pos.distanceTo(camera.position) / 5200, 0.35, 1), q = Math.sqrt(k); Burns.add(pos.x, pos.z, 11 * k);
+    FX.flash(pos, 150 * k, [22, 12, 5], 0.20); FX.flash(_a.copy(pos).setY(pos.y + 3 * k), 34 * k, [300, 215, 124], 0.12); Haze.ring(pos, 1.5 * k);
+    for (let i = 0; i < 8; i++) FX.puff({ x: pos.x + this.j(5 * k), y: pos.y + (1 + R() * 6) * k, z: pos.z + this.j(5 * k), vx: this.j(15), vy: 9 + R() * 17, vz: this.j(15), drag: 2.5, r: (5.5 + R() * 4.5) * k, grow: 9 * k, life: 1.2 + R() * 1.1, kind: i & 1, c: 0.09, heat: 1.45, spin: this.j(0.5) });
+    // earth in thick jets, the steep ones highest
+    for (let i = 0; i < 24 * L * near; i++) { const a = R() * TAU, out = i % 4 ? R() * 0.26 : 0.4 + R() * 0.5, v = (22 + 38 * R()) * q * (1 - out * 0.45); this.puff(pos.x + Math.cos(a) * 2 * k, pos.y + 1, pos.z + Math.sin(a) * 2 * k, { vx: Math.cos(a) * out * v, vy: v, vz: Math.sin(a) * out * v, drag: 1.15, r: (2.2 + 2.4 * R()) * k, grow: 5.4 * k, life: 2.8 + R() * 3.4, c: i % 3 ? dark : c, a: 0.92, spin: this.j(0.5) }); }
+    // the wall of dust
+    for (let i = 0, n = Math.round(22 * L * near); i < n; i++) { const a = (i + R()) / n * TAU, v = 40 + R() * 26; this.puff(pos.x + Math.cos(a) * 5 * k, pos.y + 1.2, pos.z + Math.sin(a) * 5 * k, { vx: Math.cos(a) * v * q, vy: 1.5 + R() * 2.5, vz: Math.sin(a) * v * q, drag: 1.55, r: 3 * k, grow: 4.4 * k, life: 2.4 + R() * 2.4, c, a: 0.5, spin: this.j(0.6) }); }
+    // the smoke that stays
+    for (let i = 0; i < 9 * L * near; i++) this.puff(pos.x + this.j(5 * k), pos.y + (5 + R() * 26) * k, pos.z + this.j(5 * k), { vx: 1.6 + this.j(1.4), vy: 2.2 + R() * 3, vz: this.j(1.4), drag: 0.35, r: (6 + R() * 4) * k, grow: 2.3, life: 6.5 + R() * 5.5, c: 0.13, a: 0.46, kind: PF.puff, spin: this.j(0.14) });
+    // lumps with smoke behind them, clods, sparks
+    for (let i = 0; i < 7 * L; i++) FX.bits.push({ p: pos.clone().setY(pos.y + 1.5), v: v3(this.j(1), 0.9 + R() * 1.3, this.j(1)).multiplyScalar(17 + R() * 17), q: new Q4().random(), w: v3(this.j(1), this.j(1), this.j(1)).normalize(), s: 4 + R() * 9, k: 0.16 + R() * 0.32, t: 0, life: 3.4 + R() * 2, tr: i < 5 ? FX.trail('bit') : null });
+    for (let i = 0; i < 42 * L; i++) FX.spark(_b.copy(pos).setY(pos.y + 0.6), _a.set(this.j(30), 14 + R() * 34, this.j(30)), 1.1 + R() * 1.6, dark, 0.09 + R() * 0.12, 0.012); FX.burst(pos, null, 70 * k, 105, 1, [32, 16, 5], 0.1);
+  },
   // steel on steel
   spang(pos, out, big, through) {
     FX.flash(pos, big ? 3.4 : 1.1, through ? [70, 40, 16] : [46, 36, 22], 0.07); const v = out.clone().multiplyScalar(through ? 14 : 42); FX.burst(pos, v, big ? 16 : 3, big ? 30 : 14, big ? 0.55 : 0.25, [44, 26, 10], big ? 0.055 : 0.035); for (let i = 0; i < (big ? 14 : 2); i++) FX.spark(pos, _a.copy(out).multiplyScalar(20 + Math.random() * 46).add(_b.set(this.j(11), this.j(11), this.j(11))), 0.3 + Math.random() * 0.4, [60, 34, 12], 0.035, 0.03);
@@ -9587,6 +9622,23 @@ const Ruts = {
   off() { if (this.m) this.m.visible = false; },
   add(a, b, k, along) { const i = this.n % this.N, o = i * 4, A = this.A.array, B = this.B.array; A[o] = a.x; A[o + 1] = a.y; A[o + 2] = a.z; A[o + 3] = k; B[o] = b.x; B[o + 1] = b.y; B[o + 2] = b.z; B[o + 3] = along; this.n++; this.g.instanceCount = Math.min(this.n, this.N); this.dirty = true; },
   update() { if (this.dirty && this.m) { this.A.needsUpdate = this.B.needsUpdate = true; this.dirty = false; } }
+};
+
+/* Burnt holes where bombs came down: round dark patches that follow the ground, the oldest used again. */
+const Burns = {
+  N: 40, Q: 14, n: 0, m: null,
+  make() {
+    const N = this.N, Q = this.Q, g = this.g = new THREE.BufferGeometry(), I = []; for (let k = 0; k < N; k++) for (let i = 0; i < Q; i++) for (let j = 0; j < Q; j++) { const a = k * (Q + 1) * (Q + 1) + i * (Q + 1) + j; I.push(a, a + Q + 1, a + 1, a + 1, a + Q + 1, a + Q + 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * (Q + 1) * (Q + 1) * 3), 3)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(N * (Q + 1) * (Q + 1) * 3), 3)); g.setIndex(I); this.u = Object.assign({ uCol: { value: v3(0.05, 0.035, 0.02) } }, U);
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.u, vertexShader: `precision highp float; in vec3 aS; uniform vec3 uCam; out vec3 vS; out float vA; void main() { vS = aS; float d = distance(position, uCam); vA = 1. - smoothstep(1500., 2600., d); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); gl_Position.z -= .00016 * gl_Position.w; }`,
+      fragmentShader: `precision highp float; precision highp sampler2D; in vec3 vS; in float vA; out vec4 o; uniform vec3 uCol, uSunE, uAmb; float h1(float n) { return fract(sin(n * 127.1) * 43758.5); } float nz(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); } void main() { float r = length(vS.xy), a = atan(vS.y, vS.x) * 5.0929582, w = mix(nz(a + 32. + vS.z * 71.), nz(mod(a + 16., 32.) + vS.z * 71. + 16.), smoothstep(12., 16., abs(a))), e = .62 + .38 * w, ray = pow(nz((a + 32.) * 2.7 + vS.z * 31.), 2.) * smoothstep(1., .5, r); float k = max(smoothstep(e, e * .45, r), ray * .75) * smoothstep(1., .9, r); o = vec4(mix(uCol, uCol * .22, smoothstep(.55, .1, r)) * (uSunE * .32 + uAmb), k * .9 * vA); }` })); this.m.frustumCulled = false; this.m.renderOrder = 8; scene.add(this.m);
+  },
+  begin(kind) { if (!this.m) this.make(); this.n = 0; this.g.setDrawRange(0, 0); this.m.visible = true; this.u.uCol.value.set(...[[0.085, 0.065, 0.042], [0.20, 0.19, 0.18], [0.17, 0.105, 0.06]][kind]); },
+  off() { if (this.m) this.m.visible = false; },
+  add(x, z, r) {
+    if (!this.m || Math.abs(x - FIELD.cx) > 1200 || Math.abs(z - FIELD.cz) > 1200) return; const Q = this.Q, M = (Q + 1) * (Q + 1), k = this.n % this.N, P = this.g.attributes.position, S = this.g.attributes.aS, seed = Math.random(); for (let i = 0; i <= Q; i++) for (let j = 0; j <= Q; j++) { const u = i / Q * 2 - 1, v = j / Q * 2 - 1, X = x + u * r, Z = z + v * r, o = k * M + i * (Q + 1) + j; P.setXYZ(o, X, groundAt(X, Z) + 0.05, Z); S.setXYZ(o, u, v, seed); }
+    this.n++; this.g.setDrawRange(0, Math.min(this.n, this.N) * Q * Q * 6); P.needsUpdate = S.needsUpdate = true;
+  }
 };
 
 class TankFx {
@@ -10316,12 +10368,12 @@ const TankHud = {
     for (const m of W.marks) { if (m.team !== p.team) continue; const x = clamp(px(m.pos.x), X + 6 * s, X + z - 6 * s), y = clamp(py(m.pos.z), Y + 6 * s, Y + z - 6 * s), r = (6 + 2 * Math.sin(H.blink * 7)) * s; H.ink(m.q ? HC.hot : HC.warn, 1.6 * s, c => { c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); }); } c.restore(); c.strokeStyle = 'rgba(140,251,140,.55)'; c.lineWidth = 1.4; c.strokeRect(X, Y, z, z);
   },
 
-  // a jet with nothing left for the ground: where it gets more
+  // a jet with nothing left for the ground, or shot to pieces: which way is home
   home(H, G, s) {
-    const c = H.x, p = G.me, b = G.world.baseOf(p), L = p.load, S = p.store, o = _o1, cx = H.w / 2, cy = H.h / 2; if (!b || !L) return; const all = LOADS.filter(k => k !== 'heat' && L[k]), short = all.some(k => S[k] < L[k]); if (!short) return;
-    if (p.homeT > 0) { H.text('Hanging up new weapons', cx, cy + H.h * 0.17, 15 * s, HC.good, 'center'); return; } if (all.some(k => S[k] > 0)) return;
-    _hv2.set(b.x, p.pos.y, b.z); H.at(_hv2, o); const d = Math.max(0, _hv2.distanceTo(p.pos) - b.r); let x = o.x, y = o.y; if (!(o.on && o.front)) { const a = Math.atan2(o.y - cy, o.x - cx), R = Math.min(H.w, H.h) * 0.33; x = cx + Math.cos(a) * R; y = cy + Math.sin(a) * R; c.save(); c.translate(x + Math.cos(a) * 24 * s, y + Math.sin(a) * 24 * s); c.rotate(a); H.ink(HC.good, 3 * s, c => { c.moveTo(-4 * s, -8 * s); c.lineTo(6 * s, 0); c.lineTo(-4 * s, 8 * s); }); c.restore(); }
-    c.beginPath(); c.arc(x, y, 13 * s, 0, TAU); c.fillStyle = 'rgba(6,30,14,.72)'; c.fill(); H.ink(HC.good, 2 * s, c => { c.arc(x, y, 13 * s, 0, TAU); c.moveTo(x - 5 * s, y - 6 * s); c.lineTo(x - 5 * s, y + 6 * s); c.moveTo(x + 5 * s, y - 6 * s); c.lineTo(x + 5 * s, y + 6 * s); c.moveTo(x - 5 * s, y); c.lineTo(x + 5 * s, y); }); H.text('Home, for new weapons', x, y + 24 * s, 12 * s, HC.good, 'center'); H.text(Units.dist(d), x, y + 39 * s, 12 * s, HC.good, 'center');
+    const c = H.x, p = G.me, b = G.world.baseOf(p), L = p.load, S = p.store, o = _o1, cx = H.w / 2, cy = H.h / 2; if (!b || !L) return; const all = LOADS.filter(k => k !== 'heat' && L[k]), torn = p.hp < p.hpMax * 0.6 || p.dmg.weak, none = all.length && !all.some(k => S[k] > 0);
+    if (p.homeT > 0) { const y = H.h * (H.h > H.w ? 0.28 : 0.23), w = 150 * s; H.text('New weapons and repairs', cx, y, 15 * s, HC.good, 'center'); c.fillStyle = HC.dark; c.fillRect(cx - w / 2 - 1, y + 13 * s, w + 2, 7 * s); c.fillStyle = HC.good; c.fillRect(cx - w / 2, y + 14 * s, w * clamp(p.homeT / HOME_T, 0, 1), 5 * s); return; } if (!none && !torn) return;
+    const d = Math.max(0, (b.z - p.pos.z) * b.s); _hv2.set(p.pos.x, p.pos.y, p.pos.z + b.s * Math.max(d, 600)); H.at(_hv2, o); let x = o.x, y = o.y; if (!(o.on && o.front)) { const a = Math.atan2(o.y - cy, o.x - cx), R = Math.min(H.w, H.h) * 0.33; x = cx + Math.cos(a) * R; y = cy + Math.sin(a) * R; c.save(); c.translate(x + Math.cos(a) * 24 * s, y + Math.sin(a) * 24 * s); c.rotate(a); H.ink(HC.good, 3 * s, c => { c.moveTo(-4 * s, -8 * s); c.lineTo(6 * s, 0); c.lineTo(-4 * s, 8 * s); }); c.restore(); }
+    c.beginPath(); c.arc(x, y, 13 * s, 0, TAU); c.fillStyle = 'rgba(6,30,14,.72)'; c.fill(); H.ink(HC.good, 2 * s, c => { c.arc(x, y, 13 * s, 0, TAU); c.moveTo(x - 5 * s, y - 6 * s); c.lineTo(x - 5 * s, y + 6 * s); c.moveTo(x + 5 * s, y - 6 * s); c.lineTo(x + 5 * s, y + 6 * s); c.moveTo(x - 5 * s, y); c.lineTo(x + 5 * s, y); }); H.text(none ? 'Home, for new weapons' : 'Home, for repairs', x, y + 24 * s, 12 * s, HC.good, 'center'); H.text(Units.dist(d), x, y + 39 * s, 12 * s, HC.good, 'center');
   },
   // ---- flying over it with weapons for the ground ----
   // why a ground missile doesn't lock on to q, in a few words (null: it is about to)
@@ -10338,7 +10390,7 @@ const TankHud = {
     }
     // rockets and bombs: the ring is where they would come down if they left now
     if ((A === 'rkt' || A === 'bomb') && S[A] > 0) {
-      const t = fallAt(p, A, W, _u1); if (t !== null) { const far = _u1.distanceTo(p.pos), on = q && _u1.distanceTo(_u2.copy(q.pos).addScaledVector(q.vel, t)) < (A === 'bomb' ? 9 : 7), col = on ? HC.warn : far < 1700 || A === 'bomb' ? HC.ink : HC.dim; H.at(_u1, z); if (z.on && z.front) { H.ink(col, (on ? 3 : 2) * s, c => { c.arc(z.x, z.y, 15 * s, 0, TAU); c.moveTo(z.x + 2.4 * s, z.y); c.arc(z.x, z.y, 2.4 * s, 0, TAU); }); H.text(A === 'bomb' ? t.toFixed(1) + ' s' : Units.dist(far), z.x + 22 * s, z.y, 12 * s, col, 'left', false); }
+      const t = fallAt(p, A, W, _u1); if (t !== null) { const far = _u1.distanceTo(p.pos), on = q && _u1.distanceTo(_u2.copy(q.pos).addScaledVector(q.vel, t)) < (A === 'bomb' ? 15 : 7), col = on ? HC.warn : far < 1700 || A === 'bomb' ? HC.ink : HC.dim; H.at(_u1, z); if (z.on && z.front) { H.ink(col, (on ? 3 : 2) * s, c => { c.arc(z.x, z.y, 15 * s, 0, TAU); c.moveTo(z.x + 2.4 * s, z.y); c.arc(z.x, z.y, 2.4 * s, 0, TAU); }); H.text(A === 'bomb' ? t.toFixed(1) + ' s' : Units.dist(far), z.x + 22 * s, z.y, 12 * s, col, 'left', false); }
         if (A === 'bomb') { _hv2.copy(p.rpos || p.pos).addScaledVector(p.vh, 1500); H.at(_hv2, o); if (o.front) { c.globalAlpha = 0.6; H.ink(col, 1.4 * s, c => { const e = z.front ? [z.x, z.y] : [cx, H.h]; c.moveTo(o.x, o.y); c.lineTo(e[0], e[1]); }); c.globalAlpha = 1; } } }
     }
   },
@@ -10671,7 +10723,9 @@ const Hints = {
     { id: 's-arm', say: ['Keys 1 to 4 pick what to use, Space fires it', 'Weapon changes what you use, Fire fires it', 'The D-pad picks what to use, B fires it'], when: (G, s) => s.t > 4, ok: (s, G) => s.order > 1 || G.me.fired > 2 },
     { id: 's-mark', say: ['Red diamonds are targets your side has marked. T goes to the next one', 'Red diamonds are targets your side has marked. Target goes to the next one', 'Red diamonds are targets your side has marked. Y goes to the next one'], when: G => G.world.marks.some(m => m.team === G.me.team && m.by !== G.me), ok: (s, G) => G.me.kills > 1 },
     { id: 's-agm', say: ['Hold the nose on it until it says LOCK, then press Space', 'Hold the nose on it until it says LOCK, then tap Fire', 'Hold the nose on it until it says LOCK, then press B'], when: G => G.me.arm === 'agm' && G.me.gt && G.me.gLock > 0.05, ok: (s, G) => G.me.fired > 0 },
-    { id: 's-ring', say: ['The ring is where it would land. Put it on the target, then Space', 'The ring is where it would land. Put it on the target, then Fire', 'The ring is where it would land. Put it on the target, then B'], when: G => (G.me.arm === 'bomb' || G.me.arm === 'rkt') && !!G.me.gt, ok: (s, G) => G.me.fired > 3 }
+    { id: 's-ring', say: ['The ring is where it would land. Put it on the target, then Space', 'The ring is where it would land. Put it on the target, then Fire', 'The ring is where it would land. Put it on the target, then B'], when: G => (G.me.arm === 'bomb' || G.me.arm === 'rkt') && !!G.me.gt, ok: (s, G) => G.me.fired > 3 },
+    { id: 's-row', say: ['Hold Space and the bombs go one after the other, in a long row', 'Hold Fire and the bombs go one after the other, in a long row', 'Hold B and the bombs go one after the other, in a long row'], when: G => G.me.arm === 'bomb' && G.me.store.bomb > 1 && G.me.fired > 0, ok: (s, G) => G.me.load.bomb - G.me.store.bomb > 3 },
+    { id: 's-home', say: ['Fly home, the sign shows the way: new weapons, repairs, and more of them every time', 'Fly home, the sign shows the way: new weapons, repairs, and more of them every time', 'Fly home, the sign shows the way: new weapons, repairs, and more of them every time'], when: G => G.world.baseOf(G.me) && G.me.kit !== 'air' && !LOADS.some(k => k !== 'heat' && G.me.store[k] > 0), ok: (s, G) => G.me.trips > 0 }
   ],
   // the same in a tank
   land: [
@@ -10950,16 +11004,18 @@ const JOBS = { tank: 'Battle tank', light: 'Light tank', aa: 'Anti-air', heli: '
 // who sits where, seat by seat
 const CREWS = ['tank', 'light', 'heli', 'tank', 'jet', 'aa', 'tank', 'light', 'tank', 'jet'];
 const FRONTS = { short: { n: 'Quick', tickets: 160, min: 7 }, normal: { n: 'Normal', tickets: 300, min: 12 }, long: { n: 'Long', tickets: 550, min: 20 } };
-const COST = { tank: 12, light: 9, aa: 9, heli: 9, jet: 7 };
+const COST = { tank: 12, light: 9, aa: 9, heli: 9, jet: 10 };
+// a jet that is lost isn't replaced at once: after so many seconds you can take the next one. (Until then there are tanks and helicopters)
+const NEXT_JET = 40;
 // is this a fight over a battlefield (alone, or with friends)?
 const onLand = o => !!o && (o.mode === 'front' || o.mode === 'net' && o.what === 'ground');
 const jobOf = id => { const s = SPECS[id]; return s.camp ? 'camp' : s.kind === 'jet' ? 'jet' : s.kind === 'heli' ? 'heli' : s.stream ? 'aa' : s.mass < 30 ? 'light' : 'tank'; };
 
 class Front {
-  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.picking = false; this.mis = isMission(o) ? new Mission(this) : null; }
+  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.picking = false; this.hangar = 0; this.mis = isMission(o) ? new Mission(this) : null; }
   // the battlefield and its zones, with nobody there yet
   land() {
-    const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105; w.bases = [1, -1].map(s => ({ x: F.cx, z: F.cz + s * 3300, r: 1300 }));      // (where jets get new weapons)
+    const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105; w.bases = [1, -1].map(s => ({ x: F.cx, z: F.cz + s * 1700, s }));      // (behind this line jets get new weapons)
     this.zones = F.zones.map(z => ({ ...z, own: -1, v: 0, hot: false, in: [0, 0] })); w.maxOnHuman = L.onYou; w.maxMslHuman = L.msl; w.missGap = L.missGap; w.humanPull = 0.4; return w;
   }
   build() {
@@ -11015,19 +11071,23 @@ class Front {
     const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) this.tickets[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt;
   }
   // the ones waiting to come back
-  waiting(dt) { for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t > 0 || q.p === this.me && !q.go) continue; this.queue.splice(i, 1); this.back(q.p, q.go || this.next(q.p)); } }
+  waiting(dt) { this.hangar = Math.max(0, this.hangar - dt); for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t > 0 || q.p === this.me && !q.go) continue; this.queue.splice(i, 1); this.back(q.p, q.go || this.next(q.p)); } }
   // nobody drives off the edge of the field
   edge() { const w = this.w; for (const p of w.units) if (p.K.ground && p.alive && !p.remote) { const x = clamp(p.pos.x, w.cx - w.R0, w.cx + w.R0), z = clamp(p.pos.z, w.cz - w.R0, w.cz + w.R0); if (x !== p.pos.x) { p.pos.x = x; p.vel.x *= 0.5; } if (z !== p.pos.z) { p.pos.z = z; p.vel.z *= 0.5; } } }
   // what a computer's crew comes back in: mostly the same job
   next(p) { return pick(CARS[p.team][p.job], this.r); }
   // you picked something: back as soon as the wait is over
-  choose(id, kit) { const q = this.queue.find(q => q.p === this.me); if (q) q.go = id; this.kit = kit || null; this.picking = false; }
+  choose(id, kit) { const q = this.queue.find(q => q.p === this.me); if (q) { q.go = id; q.t = Math.max(q.t, this.ready(id)); } this.kit = kit || null; this.picking = false; }
   end(winner) { if (this.over) return; this.over = { winner }; this.overT = 0; this.tickets = this.tickets.map(v => Math.max(0, v)); this.w.emit('over', { winner }); }
   event(e) {
-    if (e.t === 'fire') e.p.lastFire = this.w.t; else if (e.t === 'gunOn') e.p.lastFire = this.w.t; if (e.t !== 'kill' || this.over) return; const p = e.p, me = p === this.me; this.score[p.team ? 0 : 1]++; if (this.mis) { const t = this.mis.lost(p, e.by, true); if (t !== null) this.queue.push({ p, t }); } else { this.tickets[p.team] -= COST[p.job] || 8; this.queue.push({ p, t: me ? 5 : 8 + this.r() * 5 }); } if (me) this.picking = true;
+    if (e.t === 'fire') e.p.lastFire = this.w.t; else if (e.t === 'gunOn') e.p.lastFire = this.w.t; if (e.t !== 'kill' || this.over) return; const p = e.p, me = p === this.me; this.score[p.team ? 0 : 1]++; const T = this.again(p); if (this.mis) { const t = this.mis.lost(p, e.by, true); if (t !== null) this.queue.push({ p, t }); } else { this.tickets[p.team] -= COST[p.job] || 8; this.queue.push({ p, t: T }); } if (me) this.picking = true;
   }
   // what you can come back in: your side's tanks and helicopters, and the jet you picked on the base
   picks() { const C = CARS[this.me.team], j = this.o.jet && JETS[this.o.jet] ? this.o.jet : C.jet[0]; return [...C.tank, ...C.light, ...C.aa, ...C.heli, j]; }
+  // seconds until you can have this one
+  ready(id) { return SPECS[id].kind === 'jet' ? this.hangar : 0; }
+  // somebody lost what he sat in: when does he come back?
+  again(p) { if (p === this.me && p.kind === 'jet') this.hangar = NEXT_JET; return p === this.me ? 5 : p.kind === 'jet' ? NEXT_JET * 0.6 + this.r() * 8 : 8 + this.r() * 5; }
   wait() { const q = this.queue.find(q => q.p === this.me); return q ? Math.max(0, q.t) : 0; }
   scoreline() { return { teams: [{ name: 'Alley Cats', n: Math.ceil(this.tickets[0]) }, { name: 'Hounds', n: Math.ceil(this.tickets[1]) }], goal: this.tickets0, time: '', front: true }; }
   order() { return null; }
@@ -11116,7 +11176,7 @@ const Net = window.Net = {
     const r = this.room, p = e.p, A = v => [v.x, v.y, v.z].map(n => Math.round(n * 10) / 10);
     switch (e.t) {
       case 'claim': { const k = e.by.slot + ':' + p.slot, q = this.claims.get(k) || { d: 0 }; q.d += e.dmg; q.s = e.s || q.s; q.how = e.how; this.claims.set(k, q); break; }
-      case 'hit': if (!p.remote && e.s) this.marks.push(p.slot, e.by ? e.by.slot : -1, Math.round(e.how === 'missile' ? Math.max(400, e.dmg * 10) : Math.min(399, e.dmg * 10)), ...this.where(e.s)); break; case 'tear': if (!p.remote) r.emit(['t', p.slot, e.zone, Math.round(e.u * 100)]); break;
+      case 'hit': if (!p.remote && e.s) this.marks.push(p.slot, e.by ? e.by.slot : -1, Math.round(e.how === 'missile' ? Math.max(400, e.dmg * 10) : Math.min(399, e.dmg * 10)), ...this.where(e.s)); break; case 'tear': if (!p.remote) r.emit(['t', p.slot, e.zone, Math.round(e.u * 100)]); break; case 'home': if (!p.remote) r.emit(['u', p.slot]); break;
       case 'launch': if (!p.remote) r.emit(['m', Math.round(this.ms()), p.slot, e.q ? e.q.slot : -1, e.m.id, ...A(e.m.pos), ...A(e.m.vel), ...(e.arm ? [LOADS.indexOf(e.arm), ...[e.m.dir.x, e.m.dir.y, e.m.dir.z].map(v => Math.round(v * 1e4))] : [])]); break;
       case 'mslEnd': if (e.m.k.he) { if (!e.m.own.remote) r.emit(['x', e.m.id, 1, ...A(e.m.pos)]); } else if (e.m.who && !e.m.who.remote) r.emit(['e', e.m.id, e.m.hit ? 1 : 0]); break; case 'flares': if (!p.remote) r.emit(['f', p.slot]); break;
     }
@@ -11140,6 +11200,7 @@ const Net = window.Net = {
       case 's': for (let i = 2; i + this.N <= d.length; i += this.N) { const p = P(d[i]); if (p && p.remote && owns(d[i]) && num(i, i + this.N)) p.remote.push(d[1], d, i, W); } break;
       case 'h': for (let i = 1; i + 7 < d.length; i += 8) { const by = P(d[i]), p = P(d[i + 1]); if (by && p && !p.remote && p.K.air && by.remote && owns(d[i]) && num(i, i + 8)) { const s = this.place(d, i + 3); if (p.dmg.cut[s.zone] < s.u) s.u = p.dmg.cut[s.zone]; W.hurt(p, clamp(d[i + 2] / 10, 0, 400), by, HOWS[d[i + 7]] || 'gun', p.pos, true, s); } } break;
       // holes in somebody else's jet, told by whoever flies it. Those I made myself I have already seen
+      case 'u': { const p = P(d[1]); if (p && p.remote && p.kind === 'jet' && p.alive && owns(d[1])) { p.dmg = freshDamage(); p.hp = p.hpMax; W.emit('home', { p }); } break; }
       case 'd': for (let i = 1; i + 6 < d.length; i += 7) { const p = P(d[i]), by = P(d[i + 1]); if (p && p.remote && p.K.air && owns(d[i]) && num(i, i + 7) && !(by && !by.remote && d[i + 2] < 400)) W.emit('mark', { p, how: d[i + 2] >= 400 ? 'missile' : 'gun', dmg: clamp(d[i + 2] / 10, 0, 90), s: this.place(d, i + 3) }); } break;
       case 't': { const p = P(d[1]); if (p && p.remote && p.K.air && owns(d[1]) && num(2, 4) && d[2] > 0 && d[2] < PARTS) W.tear(p, d[2] | 0, clamp(d[3] / 100, 0.02, 0.95), null, '', true); break; }
       case 'k': { const p = P(d[1]); if (!p || !p.remote || !owns(d[1]) || !p.alive) break; if (num(6, 12)) { p.pos.set(d[6], d[7], d[8]); p.vel.set(d[9], d[10], d[11]); } const loss = LOSSES[d[5] | 0] || 'burn'; if (p.tk) p.tk.boom = loss === 'toss' || loss === 'blow'; W.kill(p, HOWS.includes(d[3]) ? d[3] : 'gun', P(d[2]) || null, { helped: (d[4] || []).map(P).filter(Boolean), loss }); break; }
@@ -11159,7 +11220,7 @@ const HOWS = ['gun', 'shell', 'missile', 'agm', 'rkt', 'bomb', 'fire', 'ground',
 
 /* What the host's machine keeps for everybody: seats, score, the end. */
 const NET_GAME = {
-  id: 'furball6', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
+  id: 'furball7', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
   init(players, rand, prev) {
     const o = { ...Net.o }, side = [[], []], mix = L => L.map(v => [rand(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), F = FLEET[o.fleet] || FLEET.modern, names = [mix(CATS), mix(DOGS)];
     for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = Net.coop ? 0 : k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: o.what === 'ground' ? Net.car(k.c, t, k.j) : k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley' }); }
@@ -11337,7 +11398,7 @@ class NetFront extends Front {
 
   // ---- telling the others ----
   frame(dt, r, hz) {
-    const W = this.w, own = Net.sendT <= 0, ai = Net.aiT <= 0 && r.isHost(); if (own || ai) { const L = ['s', Math.round(Net.ms())]; if (ai) this.turnT ^= 1; for (const p of W.units) { if (p.remote || p.slot === undefined || (p === this.me ? !own : !ai)) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; if (p.spec.still && p.told < 1 && (p.calm = (p.calm || 0) + 1) % 6) continue; if (p.K.ground) { if (p !== this.me && (p.slot & 1) !== this.turnT && p.told < 1) continue; this.packTank(p, L); } else { Net.pack(p, L); const S = p.store || {}; L.push((S.agm || 0) + 16 * (S.bomb || 0) + 256 * Math.ceil((S.rkt || 0) / 7) + (p.hl ? 16384 * (Math.round((p.hl.gy / 6 + 0.5) * 255) + 256 * Math.round((p.hl.gp / 3 + 0.5) * 255)) : 0), RIDES.indexOf(p.spec.id)); } } if (own) Net.sendT = 1 / hz; if (ai) Net.aiT = 1.5 / hz; if (L.length > 2) r.emit(L); }
+    const W = this.w, own = Net.sendT <= 0, ai = Net.aiT <= 0 && r.isHost(); if (own || ai) { const L = ['s', Math.round(Net.ms())]; if (ai) this.turnT ^= 1; for (const p of W.units) { if (p.remote || p.slot === undefined || (p === this.me ? !own : !ai)) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; if (p.spec.still && p.told < 1 && (p.calm = (p.calm || 0) + 1) % 6) continue; if (p.K.ground) { if (p !== this.me && (p.slot & 1) !== this.turnT && p.told < 1) continue; this.packTank(p, L); } else { Net.pack(p, L); const S = p.store || {}; L.push((S.agm || 0) + 32 * (S.bomb || 0) + 1024 * Math.ceil((S.rkt || 0) / 7) + (p.hl ? 65536 * (Math.round((p.hl.gy / 6 + 0.5) * 255) + 256 * Math.round((p.hl.gp / 3 + 0.5) * 255)) : 0), RIDES.indexOf(p.spec.id)); } } if (own) Net.sendT = 1 / hz; if (ai) Net.aiT = 1.5 / hz; if (L.length > 2) r.emit(L); }
     if ((this.flushT = (this.flushT || 0) - dt) <= 0) { this.flushT = 0.1; if (this.things.length) r.emit(['a', ...this.things.splice(0, 240)]); for (const q of this.small.values()) this.tellHit(q); this.small.clear(); }
     if (r.isHost()) { if ((this.zT -= dt) <= 0) this.tellZones(); } else if (this.asked > 0 && (this.asked -= dt) <= 0) r.emit(['j?']);
   }
@@ -11353,8 +11414,8 @@ class NetFront extends Front {
   event(e) {
     const r = Net.room, p = e.p; if (e.t === 'fire' || e.t === 'gunOn') p.lastFire = this.w.t; if (!r || this.over) return; const R1 = v => Math.round(v * 10) / 10;
     switch (e.t) {
-      case 'kill': if (this.mis) { const t = this.mis.lost(p, e.by, Net.host); if (Net.host) { this.zT = Math.min(this.zT, 0.05); if (p.spec.camp && e.by && !e.by.team && e.by.slot !== undefined) r.act({ caps: [e.by.slot] }); } if (p.remote) return; if (t !== null) this.queue.push({ p, t }); if (p === this.me) this.picking = true; Net.tellKill(e); return; }
-        if (Net.host) { this.tickets[p.team] -= COST[p.job] || 8; this.zT = Math.min(this.zT, 0.05); } if (p.remote) return; this.queue.push({ p, t: p === this.me ? 5 : 8 + this.r() * 5 }); if (p === this.me) this.picking = true; Net.tellKill(e); return;
+      case 'kill': { const T = p.remote ? 0 : this.again(p); if (this.mis) { const t = this.mis.lost(p, e.by, Net.host); if (Net.host) { this.zT = Math.min(this.zT, 0.05); if (p.spec.camp && e.by && !e.by.team && e.by.slot !== undefined) r.act({ caps: [e.by.slot] }); } if (p.remote) return; if (t !== null) this.queue.push({ p, t }); if (p === this.me) this.picking = true; Net.tellKill(e); return; }
+        if (Net.host) { this.tickets[p.team] -= COST[p.job] || 8; this.zT = Math.min(this.zT, 0.05); } if (p.remote) return; this.queue.push({ p, t: T }); if (p === this.me) this.picking = true; Net.tellKill(e); return; }
       case 'claim': if (!e.R) break; if (e.G || e.R.out === 'blast') { this.tellHit(e); return; } { const k = e.by.slot * 100 + p.slot, q = this.small.get(k); if (!q) this.small.set(k, { p, by: e.by, how: e.how, G: null, R: { ...e.R, harm: e.R.harm.map(h => [...h]), bits: [] } }); else for (const [i, v] of e.R.harm) { const h = q.R.harm.find(h => h[0] === i); if (h) h[1] += v; else q.R.harm.push([i, v]); } } return;
       case 'fire': if (!p.remote) r.emit(['g', p.slot, p.tk.round, ...e.pos.toArray().map(v => Math.round(v * 100) / 100), ...e.dir.toArray().map(v => Math.round(v * 1e5))]); return;
       case 'smoke': if (!p.remote) r.emit(['y', p.slot, ...e.L.flatMap(s => [R1(s.x), R1(s.z)])]); return;
@@ -11368,7 +11429,7 @@ class NetFront extends Front {
   hear(k, d, f, owns, num) {
     const W = this.w, P = i => this.slots[i], theirs = i => { const p = P(i); return p && p.remote && owns(i) ? p : null; }, F = FIELD.things;
     switch (k) {
-      case 's': for (let i = 2; i + 1 < d.length;) { const land = !!(d[i + 1] & 256), n = land ? TANK_N : AIR_N; if (i + n > d.length || !num(i, i + n)) break; const p = theirs(d[i]), id = RIDES[d[i + n - 1]]; if (p && id) { if (p.spec.id !== id) { if (d[i + 1] & 8 && (p.odd = (p.odd || 0) + 1) > 2) { p.odd = 0; this.returns(p, id); } } else p.odd = 0; if (!!p.K.ground === land && SPECS[id].kind === p.kind) { p.remote.push(d[1], d, i, W); if (!land && p.store) { const c = d[i + 14] | 0; p.store.agm = c & 15; p.store.bomb = c >> 4 & 15; p.store.rkt = (c >> 8 & 63) * 7; if (!p.load.own) p.load = { heat: 2, agm: 0, rkt: 0, bomb: 0, own: true }; for (const k of ['agm', 'rkt', 'bomb']) p.load[k] = Math.max(p.load[k], p.store[k]); if (p.hl) { p.hl.gy = ((c >> 14 & 255) / 255 - 0.5) * 6; p.hl.gp = ((c >> 22 & 255) / 255 - 0.5) * 3; } } } } i += n; } return true;
+      case 's': for (let i = 2; i + 1 < d.length;) { const land = !!(d[i + 1] & 256), n = land ? TANK_N : AIR_N; if (i + n > d.length || !num(i, i + n)) break; const p = theirs(d[i]), id = RIDES[d[i + n - 1]]; if (p && id) { if (p.spec.id !== id) { if (d[i + 1] & 8 && (p.odd = (p.odd || 0) + 1) > 2) { p.odd = 0; this.returns(p, id); } } else p.odd = 0; if (!!p.K.ground === land && SPECS[id].kind === p.kind) { p.remote.push(d[1], d, i, W); if (!land && p.store) { const c = d[i + 14] | 0; p.store.agm = c & 31; p.store.bomb = c >> 5 & 31; p.store.rkt = (c >> 10 & 63) * 7; if (!p.load.own) p.load = { heat: 2, agm: 0, rkt: 0, bomb: 0, own: true }; for (const k of ['agm', 'rkt', 'bomb']) p.load[k] = Math.max(p.load[k], p.store[k]); if (p.hl) { p.hl.gy = ((c >> 16 & 255) / 255 - 0.5) * 6; p.hl.gp = ((c >> 24 & 255) / 255 - 0.5) * 3; } } } } i += n; } return true;
       case 'p': {
         const by = theirs(d[1]), p = P(d[2]), how = HOWS[d[3]]; if (!by || !p || p.remote || !p.K.ground || !p.alive || !how) return true; const A = Armour.of(p.spec.id), M = A.mods.length, nums = (a, n) => Array.isArray(a) && a.length <= n && a.every(Number.isFinite) ? a : [], h = nums(d[6], 60), harm = [], three = a => { const q = nums(a, 3); return q.length === 3 ? q.map(v => v / 100) : null; }; for (let i = 0; i + 1 < h.length; i += 2) if (Number.isInteger(h[i]) && h[i] >= 0 && h[i] < M) harm.push([h[i], clamp(h[i + 1] / 10, 0, 600)]);
         const path = nums(d[14], 6), bits = nums(d[15], 45), at = three(d[10]) || [0, 0, 0], G = d[4] > 1 ? ROUNDS[SHELLS[d[4] - 2]] || null : d[4] === 1 ? { k: 'jet', cal: 130, n: '' } : null, R = { k: G ? G.k : 'small', out: OUTS[d[5]] || 'outside', name: String(d[7] || '').replace(/[<>&"]/g, '').slice(0, 30), eff: +d[8] || 0, ang: +d[9] || 0, harm, at, dir: three(d[11]) || [0, -1, 0], off: three(d[12]), n: three(d[13]), path: [], bits: [], yaw: d[16] / 100 || 0, pit: d[17] / 100 || 0 }; for (let i = 0; i + 2 < path.length; i += 3) R.path.push(path.slice(i, i + 3).map(v => v / 100)); for (let i = 3; i + 2 < bits.length; i += 3) R.bits.push([bits.slice(0, 3).map(v => v / 100), bits.slice(i, i + 3).map(v => v / 100)]); W.pierce(p, R, by, how, _n1.set(...at).applyQuaternion(p.q).add(p.pos), G, true); return true; }
@@ -11417,7 +11478,7 @@ const UI = {
     this.box.addEventListener('submit', e => { e.preventDefault(); const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 3) Net.enter(c); });
     this.box.addEventListener('pointerover', e => { if (e.target.closest('button') && e.pointerType === 'mouse') Sound.ui('tick'); });
     this.box.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.opt; if (k) { const t = e.target; this.option(k, t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value); } });
-    addEventListener('keydown', e => { if (this.page === 'pick') { const L = [...this.box.querySelectorAll('[data-car]:not([data-kit])')], b = e.code === 'Enter' || e.code === 'Space' ? L.find(q => q.classList.contains('on')) || L[0] : L[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } return; } if (e.code === 'Escape') { if (Game.state === 'paused') Game.pause(false); else if (Game.state === 'fight' && this.page === 'pause') Game.pause(false); else if (Game.state === 'fight' && !document.pointerLockElement) Game.pause(true); else if (Game.state === 'menu' && !this.BASE[this.page]) this.show('title'); } if (e.code === 'Tab' && Game.state === 'fight') this.table(true); }); addEventListener('keyup', e => { if (e.code === 'Tab') this.table(false); });
+    addEventListener('keydown', e => { if (this.page === 'pick') { const L = [...this.box.querySelectorAll('[data-car]:not([data-kit])')], b = e.code === 'Enter' || e.code === 'Space' ? L.find(q => q.classList.contains('on') && !q.disabled) || L[0] : L[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } return; } if (e.code === 'Escape') { if (Game.state === 'paused') Game.pause(false); else if (Game.state === 'fight' && this.page === 'pause') Game.pause(false); else if (Game.state === 'fight' && !document.pointerLockElement) Game.pause(true); else if (Game.state === 'menu' && !this.BASE[this.page]) this.show('title'); } if (e.code === 'Tab' && Game.state === 'fight') this.table(true); }); addEventListener('keyup', e => { if (e.code === 'Tab') this.table(false); });
     // turn the jet on the title and in the hangar by dragging the sky
     let d = null; canvas.addEventListener('pointerdown', e => { if (Game.scene3d) d = e.clientX; }); addEventListener('pointermove', e => { if (d === null || !Game.scene3d) return; Game.scene3d.drag -= (e.clientX - d) * 0.006; d = e.clientX; }); addEventListener('pointerup', () => { d = null; });
   },
@@ -11445,12 +11506,16 @@ const UI = {
   // what an aircraft takes along to a battle on the ground (KITS): what you picked last for this one
   kit(id) { const S = SPECS[id] && SPECS[id].sets, k = (this.set.kit || {})[id]; return !S ? null : S[k] ? k : Object.keys(S)[S.agm ? 1 : 0]; }, wear(id, k) { this.set.kit = { ...(this.set.kit || {}), [id]: k }; this.save(); },
   amount: L => LOADS.filter(k => L[k] && (k !== 'heat' || L[k] > 2)).map(k => L[k] + ' ' + { heat: 'heat-seekers', agm: 'missiles', rkt: 'rockets', bomb: 'bombs' }[k]).join(', '),
-  kits(id) { const S = SPECS[id].sets, now = this.kit(id); return `<h3>Weapons</h3><div class="kits" role="group" aria-label="Weapons">${Object.entries(S).map(([k, L]) => `<button data-set="kit:${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}"><b>${KITS[k].n}</b><small>${this.amount(L)}</small></button>`).join('')}</div><p class="note">${KITS[now].d}${SPECS[id].kind === 'jet' && now !== 'air' ? ' When they are gone, fly home for more.' : ''}</p>`; },
+  kits(id) { const S = SPECS[id].sets, now = this.kit(id); return `<h3>Weapons</h3><div class="kits" role="group" aria-label="Weapons">${Object.entries(S).map(([k, L]) => `<button data-set="kit:${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}"><b>${KITS[k].n}</b><small>${this.amount(L)}</small></button>`).join('')}</div><p class="note">${KITS[now].d}${SPECS[id].kind === 'jet' && now !== 'air' ? ' When they are gone, fly home: you get new ones, repairs, and more of them every time you bring the jet back.' : ''}</p>`; },
   // one setting: its name, and the choice with a button either side
   step(name, k, list, now, on = 'set') { let i = list.findIndex(([v]) => String(v) === String(now)); if (i < 0) i = 0; const n = list.length, at = j => `data-${on}="${k}:${list[(j + n) % n][0]}"`; return `<div class="step"><span>${name}</span><button ${at(i - 1)} aria-label="${name}: back">&#8249;</button><b>${list[i][1]}</b><button ${at(i + 1)} aria-label="${name}: next">&#8250;</button></div>`; },
   maps(now, on = 'set', from = MAPS) { return `<div class="maps">${Object.entries(from).map(([k, m]) => `<button data-${on}="map:${k}" class="map ${now === k ? 'on' : ''}" aria-pressed="${now === k}"><i style="background-image:url(${from === MAPS ? asset('pics/' + k + '.webp') : later('ground/site-' + k + '.webp')})"></i><b>${m.n}</b></button>`).join('')}</div>`; },
   LIST: { time: () => ['dawn', 'morning', 'noon', 'dusk'].map(t => [t, TIMES[t].n]), sky: () => Object.entries(SKIES).map(([k, v]) => [k, v.n]), level: () => Object.entries(LEVELS).map(([k, v]) => [k, v.n]), fleet: () => [['modern', 'Modern'], ['mixed', 'Mixed'], ['future', 'Near future']], length: () => Object.entries(LENGTHS).map(([k, v]) => [k, v.goal + ' kills']) },
   paints(s) { const paints = { ...PAINTS }; delete paints.hounds; return `<h3>Paint: ${PAINTS[s.paint].n}</h3><div class="paints">${Object.entries(paints).map(([k, p]) => `<button data-set="paint:${k}" class="${s.paint === k ? 'on' : ''}" aria-pressed="${s.paint === k}" aria-label="${p.n}" title="${p.n}"><i style="--a:${p.c[0]};--b:${p.c[1]};--c:${p.c[3]}"></i></button>`).join('')}</div>`; },
+  // the jet you lost isn't replaced at once: how long that still takes, on the page where you pick what to come back in
+  hangar() {
+    clearInterval(this.ht); const f = () => { const B = Game.battle; if (this.page !== 'pick' || !B || !B.ready) { clearInterval(this.ht); return; } for (const e of this.box.querySelectorAll('.ride')) { const L = [...e.querySelectorAll('button')], t = Math.ceil(B.ready(L[0].dataset.car)), s = e.querySelector('small'); if (s.dataset.n === undefined) s.dataset.n = s.textContent; for (const q of L) q.disabled = t > 0; s.textContent = t > 0 ? `Ready in ${t} s` : s.dataset.n; if (t > 0 || e.late) document.getElementById('hangar').textContent = t > 0 ? 'The next jet takes a moment. Bring one home instead of losing it: new weapons and repairs in three seconds, and more to drop.' : ''; e.late = t > 0; } }; f(); this.ht = setInterval(f, 250);
+  },
   // the same for a tank
   tankCard(id) {
     const T = TANKS[id], bar = (n, v) => `<div class="bar"><span>${n}</span><i><u style="width:${Math.round(clamp(v, 0.06, 1) * 100)}%"></u></i></div>`, G = T.rounds && ROUNDS[T.rounds[0]], front = Math.max(...T.turret.ring.map(r => r[2])); return `<h2>${T.n}</h2><p class="role">${T.role}, ${T.mass} tonnes</p><div class="scroll">${bar('Armour', front / 580)}${bar('Gun', G ? G.pen / 480 : 0.2)}${bar('Loads fast', T.load ? 4.2 / T.load : 1)}${bar('Speed', (T.vmax - 11) / 11)}${bar('Small', (3.4 - T.size[2]) / 1.5)}
@@ -11488,7 +11553,7 @@ const UI = {
       ${this.step(s.task === 'war' ? 'A side' : 'Your side', 'crew', [4, 5, 6, 8, 10].map(n => [n, n + ' vehicles']), s.crew)}${this.step('Hounds', 'level', L.level(), s.level)}<p class="note in">${LEVELS[s.level].g || LEVELS[s.level].d}</p>${this.step('Length', 'war', this.lengths(s.task), s.war)}${this.step('Time', 'time', L.time(), s.time)}${this.step('Clouds', 'sky', L.sky(), s.sky)}</div>`,
       `<button class="go" data-do="flyFront"><b>Roll out</b><span>${s.task === 'war' ? `${s.crew} against ${s.crew}` : TASKS[s.task].n}, ${SITES[s.map].n}</span></button>`); },
     // knocked out: what do you come back in?
-    pick() { const B = Game.battle, now = B.me.spec.id; return h`<div class="glass picks"><h2>What next?</h2><div class="cars">${B.picks().map((id, i) => { const S = SPECS[id].sets, k = this.kit(id); return `<div class="ride"><button data-car="${id}" class="${id === now ? 'on' : ''}"><canvas data-jet="${id}"></canvas><b>${SPECS[id].n}</b><small>${S ? KITS[k].n : JOBS[jobOf(id)]}</small>${Input.touch ? '' : `<kbd>${i + 1}</kbd>`}</button>${S ? `<div class="kits">${Object.keys(S).map(q => `<button data-car="${id}" data-kit="${q}" class="${q === k ? 'on' : ''}" title="${KITS[q].d}">${KITS[q].n}</button>`).join('')}</div>` : ''}</div>`; }).join('')}</div></div>`; },
+    pick() { const B = Game.battle, now = B.me.spec.id; return h`<div class="glass picks"><h2>What next?</h2><p class="note" id="hangar"></p><div class="cars">${B.picks().map((id, i) => { const S = SPECS[id].sets, k = this.kit(id); return `<div class="ride"><button data-car="${id}" class="${id === now ? 'on' : ''}"><canvas data-jet="${id}"></canvas><b>${SPECS[id].n}</b><small>${S ? KITS[k].n : JOBS[jobOf(id)]}</small>${Input.touch ? '' : `<kbd>${i + 1}</kbd>`}</button>${S ? `<div class="kits">${Object.keys(S).map(q => `<button data-car="${id}" data-kit="${q}" class="${q === k ? 'on' : ''}" title="${KITS[q].d}">${KITS[q].n}</button>`).join('')}</div>` : ''}</div>`; }).join('')}</div></div>`; },
     duel() { const s = this.set, won = store.get('aces', {}), open = ACES.findIndex(a => !won[a.id]), top = open < 0 ? ACES.length - 1 : open; if (s.ace > top) s.ace = top; const A = ACES[s.ace]; return this.base('duel', `<h2>Ace duels</h2><div class="scroll"><p class="note">The Hounds' best, one at a time. Beat one to meet the next.</p><ol class="aces">${ACES.map((a, i) => `<li><button data-set="ace:${i}" class="${i === s.ace ? 'on' : ''}" ${i > top ? 'disabled' : ''} aria-pressed="${i === s.ace}"><i style="--a:${a.paint.c[0]};--b:${a.paint.c[1]};--c:${a.paint.c[3]}"></i><b>${i > top ? 'Locked' : a.n}</b><span>${i > top ? 'Beat ' + ACES[i - 1].n + ' first' : won[a.id] ? 'Beaten' + (won[a.id] > 1 ? ' ' + won[a.id] + ' times' : '') : 'Unbeaten'}</span></button></li>`).join('')}</ol><p class="who"><b>${A.n} flies a ${JETS[A.jet].n}.</b> ${A.who}</p></div>`,
       `<button class="go" data-do="flyDuel"><b>Fight ${A.n}</b><span>One against one, ${MAPS[A.map].n}</span></button>`); },
     friends() { return this.base('net', `<h2>With friends</h2><div class="scroll"><p class="note">Up to twelve people, in one sky or in a ground war: you drive, your friend flies over you. Computers can fill the empty seats.</p>
@@ -11587,13 +11652,13 @@ const Game = {
   setQuality(q) { setSetting('quality', q); Gfx.scale = 1; this.auto = q === 'auto'; const n = this.pickQuality(); if (n === Gfx.name) { Gfx.resize(); return; } const fine = QUALITY[n].fine !== Gfx.q.fine; Gfx.setQuality(n); if (fine && LAND.map) loadLand(LAND.map, Gfx.sun, QUALITY[n].fine, undefined, LAND.field); },
 
   // ---- getting a place ready: land, light, clouds ----
-  async place(o, tell = () => {}) { const sun = sunFor(o.time); const kind = MAPS[o.map].kind; await loadLand(o.map, sun, Gfx.q.fine, o.field ? k => tell(k * 0.6) : tell, o.field ? o.task === 'base' ? 'camp' : 'war' : false); Gfx.setLight(o.time, { haze: kind === 2 ? 1.15 : kind === 1 ? 0.85 : 1, bounce: kind === 2 ? [0.30, 0.18, 0.11] : kind === 1 ? [0.20, 0.21, 0.23] : [0.08, 0.10, 0.07], expo: { noon: 1.28, morning: 1.18, dawn: 1.1, dusk: 1.08 }[o.time] || 1.15 }); Clouds.lay(o.sky, o.cloudSeed || 1); this.here = o; Land3D.uni.uSnow.value = kind === 1 ? (o.field ? 40 : 1050) : 9999; if (o.field) { FIELD.renew(); await Field3D.build(o.map, k => tell(0.6 + k * 0.4)); Dirt.kind = kind; Ruts.begin(kind); } else Field3D.off(); },
+  async place(o, tell = () => {}) { const sun = sunFor(o.time); const kind = MAPS[o.map].kind; await loadLand(o.map, sun, Gfx.q.fine, o.field ? k => tell(k * 0.6) : tell, o.field ? o.task === 'base' ? 'camp' : 'war' : false); Gfx.setLight(o.time, { haze: kind === 2 ? 1.15 : kind === 1 ? 0.85 : 1, bounce: kind === 2 ? [0.30, 0.18, 0.11] : kind === 1 ? [0.20, 0.21, 0.23] : [0.08, 0.10, 0.07], expo: { noon: 1.28, morning: 1.18, dawn: 1.1, dusk: 1.08 }[o.time] || 1.15 }); Clouds.lay(o.sky, o.cloudSeed || 1); this.here = o; Land3D.uni.uSnow.value = kind === 1 ? (o.field ? 40 : 1050) : 9999; if (o.field) { FIELD.renew(); await Field3D.build(o.map, k => tell(0.6 + k * 0.4)); Dirt.kind = kind; Ruts.begin(kind); Burns.begin(kind); } else Field3D.off(); },
   // what you look through and steer with: a jet's or a tank's
   get C() { const m = this.me; return !m ? Cam : m.K.ground ? Gunner : m.kind === 'heli' ? Hover : Cam; },
   tankView(p) { const kind = MAPS[LAND.map].kind, own = p.human && p.paint && p.paint !== 'alley' && PAINTS[p.paint], v = new TankView(TankModels.got[p.spec.id], own || TANK_PAINTS[kind][p.team], p.no || 7, kind); v.fx = new TankFx(v); p.view = v; this.views.set(p, v); return v; },
   dropView(p) { const v = this.views.get(p); if (v) { v.fx.dispose(); v.dispose(); this.views.delete(p); } p.view = null; },
   async addView(p) { if (p.K.ground) { await TankModels.get(p.spec.id); return this.tankView(p); } const M = await Models.get(p.spec.id), kind = LAND.map ? MAPS[LAND.map].kind : 0, v = p.kind === 'heli' ? new HeliView(M, p.human && p.paint && p.paint !== 'alley' && PAINTS[p.paint] ? p.paint : TANK_PAINTS[kind][p.team], p.no || 7) : new PlaneView(M, p.paint || 'alley', p.no || 7); v.fx = new PlaneFx(v); p.view = v; this.views.set(p, v); return v; },
-  wipe() { Net.live = false; for (const v of this.views.values()) { v.fx.dispose(); v.dispose(); } this.views.clear(); Husks.clear(); Ruts.off(); HitView.clear(); Gunner.leave(this.me); Hover.leave(this.me); Debris.clear(); FX.clear(); this.world = null; this.battle = null; this.me = null; this.showHud = false; this.slow = 1; this.robot = null; this.endAt = 0; this.spectating = false; this.hero = null; },
+  wipe() { Net.live = false; for (const v of this.views.values()) { v.fx.dispose(); v.dispose(); } this.views.clear(); Husks.clear(); Ruts.off(); Burns.off(); HitView.clear(); Gunner.leave(this.me); Hover.leave(this.me); Debris.clear(); FX.clear(); this.world = null; this.battle = null; this.me = null; this.showHud = false; this.slow = 1; this.robot = null; this.endAt = 0; this.spectating = false; this.hero = null; },
 
   // ---- the title: your own jet and two friends over the sea of cloud ----
   async title(o) {
@@ -11644,8 +11709,9 @@ const Game = {
         case 'back': if (e.other && e.p.view || !e.p.view) { this.dropView(e.p); if (e.p.K.ground) this.tankView(e.p); else { this.addView(e.p); } } if (e.p === me && me.kind === 'jet') Cockpit.mesh(me.spec.id); break;
         case 'zone': this.zone(e, me); break; case 'convoy': { const M = B.mis, from = `from the ${e.dir > 0 ? 'west' : 'east'}`; if (e.on) Hud.pop(`Convoy ${e.n + 1} of ${M.runs.length}`, `${M.runs[e.n]} trucks ${from}`, HC.warn); else Hud.note(`The next convoy comes ${from}`, HC.ink, 5); Sound.ui('tick'); break; } case 'passed': Hud.note(`${e.p.name} got through`, HC.foe, 3.5); break; case 'spot': if (e.m.team === me.team) { if (e.m.by !== me && e.m.q && me.alive && me.store && me.K.air && !me.gLocked && (e.m.by.human || !me.gt)) { me.gt = e.m.q; me.gLock = 0; } if (e.m.by !== me) Hud.note(`${e.m.by.name} marks ${e.m.q ? 'a ' + e.m.q.spec.n : 'a place'}${e.m.why ? ': ' + WHY[e.m.why] : ''}`, HC.warn, e.m.why ? 4 : 2.6); Sound.ui('tick'); } break;
         case 'mended': if (e.p === me) Hud.note('Mended: ' + e.n.toLowerCase(), HC.good, 2.2); break; case 'doused': if (e.p === me) Hud.note('The fire is out', HC.good, 2.2); break; case 'knock': if (e.p === me) Cam.shake = Math.min(1, Cam.shake + e.v * 0.06); break;
+        case 'home': if (e.p.view) e.p.view.clean(); if (e.p === me) { Hud.note(`Repaired and loaded${e.more ? `: ${UI.amount(me.load)} this time` : ''}`, HC.good, 5); Sound.ui('good'); } break;
         case 'mslEnd': if (e.m.trail) e.m.trail.on = false; break;
-        case 'boom': if (e.land && Field3D.on) Dirt.blast(e.pos, clamp(e.size, 0.4, 3)); else FX.boom(e.pos, e.vel, e.size, !!e.m && e.m.tgt === me && me.alive); this.thump(e.pos, e.size || 1, (e.by || e.m && e.m.own) === me); break;
+        case 'boom': if (e.land && Field3D.on) { if (e.size > 3) Dirt.bomb(e.pos, e.size / 5); else Dirt.blast(e.pos, clamp(e.size, 0.4, 3)); } else FX.boom(e.pos, e.vel, e.size, !!e.m && e.m.tgt === me && me.alive); this.thump(e.pos, e.size || 1, (e.by || e.m && e.m.own) === me); break;
         case 'splash': if (Field3D.on) { if (e.pos.distanceToSquared(camera.position) < 8e5) { const S = Dirt.at(e.pos.x, e.pos.z); Dirt.puff(e.pos.x, e.pos.y + 0.3, e.pos.z, { vy: 3.5, r: 0.5, grow: 2, life: 0.9, c: e.o ? 0.5 : S.c, a: 0.6 }); FX.spark(e.pos, _a.set(Math.random() * 8 - 4, 6, Math.random() * 8 - 4), 0.4, [20, 12, 5], 0.03); } } else if (e.pos.distanceToSquared(camera.position) < 2.2e6) FX.ground(e.pos, e.water, 0.8); break;
         case 'kill': Hud.kill(e, me); if (e.p.K.ground) { this.knocked(e, me); break; } if (e.p.view && e.how !== 'ground') { if (e.burst) Debris.shattered(e.p.view, e); else if (e.loss === 'tail') { const u = 0.6 + Math.random() * 0.08; Debris.halved(e.p.view, u, e); const V = e.p.view, P = V.u.uPart.value; V.cutAt(0, u); for (const z of [3, 4, 5, 6]) P[z].set(2, -1, 0, 0.2); FX.boom(e.pos, e.vel, 0.9); } } if (e.burst || e.how === 'ground') { FX.wreck(e.pos, e.vel, clamp(e.p.spec.len / 15, 0.6, 1.3)); this.thump(e.pos, 1.6); } else if (e.loss !== 'tail') FX.boom(e.pos, e.vel, 0.7); if (e.p.kind === 'jet' && !e.p.spec.drone && e.how !== 'ground' && e.how !== 'bump' && Math.random() < 0.7) FX.chute(e.pos, e.vel);
           if (e.by === me) { Hud.hitKill = true; Hud.hitT = 0.5; const solo = !e.helped.length; Hud.pop('Splash ' + e.p.name, e.how === 'ground' ? 'Flew into the ground trying to shake you' : e.how === 'missile' ? 'Missile kill' : 'Gun kill', HC.white); this.bump('kills'); } else if (e.helped.includes(me)) Hud.pop('Assist', e.p.name + ' went down', HC.friend);
@@ -11672,7 +11738,7 @@ const Game = {
   mark(e) { if (e.s && e.p.view) e.p.view.hurt(e.s, e.dmg, e.how); },
   /* Something went off over there. How hard that shakes the camera depends on how big and how near it was (k: 1 is a missile). The strongest one counts, they
      don't add up: a burst of rockets would shake it without end. What you fired yourself shakes less */
-  thump(p, k, mine) { const d = p.distanceTo(camera.position), far = 130 + 190 * k; if (d < far) Cam.shake = Math.max(Cam.shake, Math.min(0.95, k * 0.75 * (1 - d / far)) * (mine ? 0.5 : 1)); },
+  thump(p, k, mine) { k = Math.min(k, 2.4); const d = p.distanceTo(camera.position), far = 130 + 190 * k; if (d < far) Cam.shake = Math.max(Cam.shake, Math.min(0.95, k * 0.75 * (1 - d / far)) * (mine ? 0.5 : 1)); },
   bump(k, n = 1) { const s = store.get('stats', {}); s[k] = (s[k] || 0) + n; store.set('stats', s); },
   finish(winner) { this.slow = Net.live ? 0.6 : 0.3; this.endAt = 3.4; if (this.battle.mode === 'duel') { const d = store.get('aces', {}); if (winner === 0) { d[this.battle.ace.id] = (d[this.battle.ace.id] || 0) + 1; store.set('aces', d); } } else this.bump(winner === this.me.team ? 'wins' : 'losses'); this.bump('fights'); },
 
@@ -11687,7 +11753,7 @@ const Game = {
     this.draw(dt);
   },
   // out: choose what to come back in, while the battle goes on
-  pick() { Input.on = false; Input.drop(); Input.unlock(); UI.show('pick'); },
+  pick() { Input.on = false; Input.drop(); Input.unlock(); UI.show('pick'); UI.hangar(); },
   picked(id, kit) { if (kit) UI.wear(id, kit); this.battle.choose(id, UI.kit(id)); UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); },
   tellMark() { const m = Gunner.spot(this.me, this.world, this.C); if (m) Hud.note(m.q ? `Marked: ${m.q.spec.n}` : 'Marked this place', HC.good, 1.8); },
   // keys in a tank: 1 and 2 choose the shell, F smoke, right button the sight, Space or T or the middle button points at a target
@@ -11713,7 +11779,7 @@ const Game = {
     const cam = camera.position, tiny = Math.tan(camera.fov * DEG / 2); let mi = 0; FX.extra = FX.extra || []; FX.extra.length = 0;
     if (w) for (const p of w.units) { const v = p.view; if (!v) continue; const d = p.rpos.distanceTo(cam), hero = p === me && playing || p === this.hero && !!this.scene3d; v.hero = hero; const land = p.K.ground, heli = p.kind === 'heli', vis = hero || land ? 1 : playing ? heli ? 1 + (bigger(d) - 1) * 0.35 : bigger(d) : 1; if (!land && ((this.eyeN + p.id) % 8 === 0 || v.lit === undefined)) v.lit = sunAt(p.pos.x, p.pos.y, p.pos.z) * this.cloudLit(p.pos); const sp = p.pos, sq = p.q; p.pos = p.rpos; p.q = p.rq; v.update(p, still ? 0 : dt, d * tiny / 0.6, vis); p.pos = sp; p.q = sq; if (!still) v.fx.update(p, dt, d);
       // missiles still on their rails
-      const I = v.model.info; if (!land && !p.gone && p.alive && d < 900 && I.msl && !I.bay) { let k = 0; for (const m of I.msl) for (const s of [1, -1]) { if (k < p.rails.length && p.rails[k] && mi < 400 && v.fx.has([m[0] * s])) { _p1.set(m[0] * s, m[1], m[2]).multiplyScalar(vis).applyQuaternion(p.rq).add(p.rpos); FX.mM.setMatrixAt(mi++, _m4.compose(_p1, p.rq, _p2.setScalar(1.25 * vis))); } k++; } }
+      const I = v.model.info; if (!land && !p.gone && p.alive && d < 900 && I.msl && !I.bay) { let k = 0; const spare = I.pods ? [[I.pods[1] - 0.17, I.hang - 0.13, I.msl[0][2]], [I.pods[1] + 0.17, I.hang - 0.13, I.msl[0][2]]] : p.rails.length > I.msl.length * 2 ? I.msl.map(m => [m[0] - 0.42, m[1] - 0.06, m[2] + 0.1]) : []; for (const m of [...I.msl, ...spare]) for (const s of [1, -1]) { if (k < p.rails.length && p.rails[k] && mi < 400 && v.fx.has([m[0] * s])) { _p1.set(m[0] * s, m[1], m[2]).multiplyScalar(vis).applyQuaternion(p.rq).add(p.rpos); FX.mM.setMatrixAt(mi++, _m4.compose(_p1, p.rq, _p2.setScalar(1.25 * vis))); } k++; } }
       if (!land && p.store && !p.gone && p.alive && d < 1100 && I.msl && !I.bay) this.stores(p, v, I, vis);
       if (p.gunOn && p.alive && d < 3500) { if (land || heli) p.K.muzzle(p, _p1); else _p1.set(...v.fx.gunAt).applyQuaternion(p.rq).add(p.rpos); FX.extra.push({ p: _p1.clone(), r: 1.7 + Math.random() * 1.6, c: GUNS[land ? p.spec.stream : p.spec.gun].coil ? [20, 40, 90] : [70, 42, 18], a: Math.random() < 0.75 ? 1 : 0.2 }); } }
     if (w) for (const m of w.missiles) { if (mi >= 418) break; _p1.copy(m.pos).addScaledVector(m.vel, x); _m4.lookAt(_p2.set(0, 0, 0), m.dir, YUP); _dq.setFromRotationMatrix(_m4); const k = 1.4 + ss(200, 1800, _p1.distanceTo(cam)) * 2; if (m.arm) FX.hang(m.arm, _m4.compose(_p1, _dq, _p2.setScalar(k * 0.85))); else FX.mM.setMatrixAt(mi++, _m4.compose(_p1, _dq, _p2.setScalar(k))); if (m.trail && !still) m.trail.add(_p3.copy(_p1).addScaledVector(m.dir, -1.8).clone(), m.burn ? 1 : 0.28); } FX.hung(); FX.mM.count = mi; FX.mM.visible = mi > 0; if (mi) FX.mM.instanceMatrix.needsUpdate = true;
@@ -11723,11 +11789,19 @@ const Game = {
     Haze.update(still ? 0 : dt * (playing ? this.slow : 1), w ? w.units : null, cam); if (!this.silent) Sparks.update(still ? 0 : dt * (playing ? this.slow : 1)); const e = Gfx.eyes, rf = settings.reduceFlash; e.black = damp(e.black, me && me.alive && playing ? 0.8 * ss(0.4, 1.05, me.black) : 0, 8, dt); e.red = damp(e.red, me && playing ? me.red : 0, 6, dt); e.hurt = Math.max(0, e.hurt - dt * 1.6); e.flash = 0; e.blur = damp(e.blur, me && playing && me.alive && !rf && Cam.view !== 2 ? 0.012 * ss(230, 420, me.V) + 0.006 * me.abk : 0, 4, dt); const inC = me && playing ? Clouds.at(cam.x, cam.y, cam.z) : 0; this.inCloud = damp(this.inCloud || 0, inC, 5, dt);
     Sound.frame(this, dt); Radio.frame(dt); if (this.silent) return; const hv = me && playing && me.alive ? me.view : this.hero && this.scene3d ? this.hero.view : null; if (hv && Gfx.q.shadow && hv instanceof PlaneView) Shade.draw(hv); else Shade.on = false; Gfx.frame(dt); if (Hud.x) Hud.draw(this, dt);
   },
-  // what still hangs under the wings for the ground: missiles and pods where its other missiles would be, bombs further in
+  /* What still hangs under the wings for the ground. A helicopter has four hooks (I.pods, two on each side) with a rack of four missiles or a pod of rockets on
+     each. A jet has its missiles where the others would be, side by side when it takes more of them, and bombs further in first, then under the wings. The
+     places are listed for one side, left and right in turn, and are left empty from the end of the list */
   stores(p, v, I, vis) {
-    if (I.pods) { const S = p.store, L = p.load, put = (k, x, y, z, s) => { if (!v.fx.has([x * s])) return; _p1.set(x * s, y, z).multiplyScalar(vis).applyQuaternion(p.rq).add(p.rpos); FX.hang(k, _m4.compose(_p1, p.rq, _p2.setScalar(vis))); }, [a, b] = I.pods, z = I.msl[0][2]; if (L.rkt) for (const s of [1, -1]) put('pod', a, I.hang - 0.20, z, s); for (let i = 0; i < S.agm; i++) { const k = i >> 1; put('agm', b + (k & 1 ? 0.19 : -0.19), I.hang - 0.10 - (k >> 1) * 0.40, z + 0.05, i & 1 ? -1 : 1); } return; }
-    const S = p.store, L = p.load, a = I.msl[I.msl.length - 1], b = I.msl[Math.max(0, I.msl.length - 2)], put = (k, x, y, z, s) => { if (!v.fx.has([x * s])) return; _p1.set(x * s, y, z).multiplyScalar(vis).applyQuaternion(p.rq).add(p.rpos); FX.hang(k, _m4.compose(_p1, p.rq, _p2.setScalar(vis))); }, mid = k => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
-    let i = 0; for (const [k, y, z] of [[0, -0.2, 0], [0.52, -0.2, 0.1]]) for (const s of [1, -1]) if (i++ < S.agm) { const q = mid(k); put('agm', q[0], q[1] + y, q[2] + z, s); } if (L.rkt) { const q = mid(L.agm > 2 ? 0.86 : 0.52); for (const s of [1, -1]) put('pod', q[0], q[1] - 0.24, q[2] - 0.1, s); } i = 0; for (const z of [-0.2, 2.1]) for (const s of [1, -1]) if (i++ < S.bomb) put('bomb', Math.max(0.42, a[0] * 0.5), a[1] - 0.26, a[2] + z, s);
+    const S = p.store, L = p.load, hang = (k, x, y, z, s, size = 1) => { if (!v.fx.has([x * s])) return; _p1.set(x * s, y, z).multiplyScalar(vis).applyQuaternion(p.rq).add(p.rpos); FX.hang(k, _m4.compose(_p1, p.rq, _p2.setScalar(vis * size))); }, both = (k, q, size) => { for (const s of [1, -1]) hang(k, q[0], q[1], q[2], s, size); }, fill = (k, n, Q, size) => { for (let i = 0; i < Math.min(n, Q.length * 2); i++) { const q = Q[i >> 1]; hang(k, q[0], q[1], q[2], i & 1 ? -1 : 1, size); } };
+    if (I.pods) {
+      const [a, b] = I.pods, y = I.hang, z = I.msl[0][2], racks = !L.agm ? [] : L.heat > 2 ? [a] : L.rkt ? [b] : [b, a], Q = []; if (L.rkt) for (const x of L.agm ? [a] : [a, b]) both('pod', [x, y - 0.25, z], 1.14);
+      for (const x of racks) { both('rack', [x, y, z]); for (const h of [0.20, 0.57]) for (const e of [0.185, -0.185]) Q.push([x + e, y - h, z + 0.04]); } fill('agm', S.agm, Q, 0.72); return;
+    }
+    const a = I.msl[I.msl.length - 1], b = I.msl[Math.max(0, I.msl.length - 2)], at = (k, x = 0, y = 0, z = 0) => [lerp(a[0], b[0], k) + x, lerp(a[1], b[1], k) + y, lerp(a[2], b[2], k) + z];
+    if (L.agm) fill('agm', S.agm, L.agm > 4 ? [at(0, -0.21, -0.24), at(0, 0.21, -0.24), at(0.52, -0.21, -0.24, 0.1), at(0.52, 0.21, -0.24, 0.1)] : [at(0, 0, -0.2), at(0.52, 0, -0.2, 0.1)]);
+    if (L.rkt) { both('pod', at(0.52, 0, -0.24, -0.1)); if (L.rkt > 28) both('pod', at(0, 0, -0.24, -0.1)); }
+    if (L.bomb) { const x = Math.max(0.42, a[0] * 0.5); fill('bomb', S.bomb, [[x, a[1] - 0.26, a[2] - 0.2], [x, a[1] - 0.26, a[2] + 2.1], at(0, -0.21, -0.28), at(0.52, -0.21, -0.28, 0.1), at(0, 0.21, -0.28), at(0.52, 0.21, -0.28, 0.1)]); }
   },
   flareTrails(w) { if (!this.fl) this.fl = new Set(); for (const f of w.flares) this.fl.add(f); for (const f of this.fl) if (f.t > 3.75) { if (f.trail) f.trail.on = false; this.fl.delete(f); } },
   killerWreck() { return this.me && this.me.wreck ? this.me.pos : null; },

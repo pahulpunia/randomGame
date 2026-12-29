@@ -20,7 +20,7 @@ Object.assign(Pilot.prototype, {
     const p = this.p, w = this.w, S = p.store; if (!S || !w.field || p.spec.drone) return false; const air = p.kit === 'air'; if (!air && S.agm * 3 + S.bomb * 2 + S.rkt / 4 < 2) return false;
     if (p.gt && (!p.gt.alive || p.gt.gone)) p.gt = null; if (p.gt && (this.dutyT = (this.dutyT || 0) - 0.12) > 0) return true; this.dutyT = 1.6;
     let best = null, top = -1e9, first = null; for (const q of w.units) {
-      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground && !air || q.kind === 'heli')) continue; const m = w.marked(q, p.team); if (!m && q.seenBy === false) continue; let s = (m ? (m.by.human ? 6 : 1.6) : 0) - q.pos.distanceTo(p.pos) / 3500 + (q === p.gt ? 1.6 : 0) + (q.spec.stream ? 0.5 : 0) - (q.V > 6 ? 0.3 : 0) + (q.spec.camp ? -1.1 : 0); if (q.spec.camp && !(m && m.by.human)) continue; let on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.3; if (q.human && w.maxOnHuman !== undefined && on >= Math.min(2, w.maxOnHuman)) s -= 6; if (s > top) { top = s; best = q; first = m; } }
+      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground && !air || q.kind === 'heli')) continue; const m = w.marked(q, p.team); if (!m && q.seenBy === false) continue; let s = (m ? (m.by.human ? 6 : 1.6) : 0) - q.pos.distanceTo(p.pos) / 3500 + (q === p.gt ? 1.6 : 0) + (q.spec.stream ? 0.5 : 0) - (p.arm === 'bomb' ? q.V > 3 ? 1.4 : 0 : q.V > 6 ? 0.3 : 0) + (q.spec.camp ? -1.1 : 0); if (q.spec.camp && !(m && m.by.human)) continue; let on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.3; if (q.human && w.maxOnHuman !== undefined && on >= Math.min(2, w.maxOnHuman)) s -= 6; if (s > top) { top = s; best = q; first = m; } }
     if (best !== p.gt) { p.gt = best; p.gLock = 0; p.gLocked = false; this.run = null; if (best && first && first.by !== p && !first.told) { first.told = p; w.emit('answer', { p, m: first }); } } return !!best;
   },
   // nothing left for the ground: home for more, and back when everything hangs there again
@@ -29,7 +29,7 @@ Object.assign(Pilot.prototype, {
     else if (S.agm * 3 + S.bomb * 2 + S.rkt / 4 < 2 && !(this.run && this.run.st === 'out')) { this.rearm = true; this.run = null; p.gt = null; this.w.emit('empty', { p }); } return this.rearm;
   },
   homeward(dir) {
-    const p = this.p, b = this.w.baseOf(p), x = b.x - p.pos.x, z = b.z - p.pos.z, d = Math.hypot(x, z); if (d > b.r * 0.6) dir.set(x / d, 0, z / d); else dir.copy(p.vh).setY(0).addScaledVector(p.r, 0.5); dir.normalize(); dir.y = clamp((1300 - p.agl) / 3000, -0.2, 0.25); dir.normalize(); goSpeed(p, p.spec.vc * 1.6);
+    const p = this.p, b = this.w.baseOf(p), deep = (p.pos.z - b.z) * b.s; if (deep < 500) dir.set(clamp((b.x - p.pos.x) / 5000, -0.4, 0.4), 0, b.s); else dir.copy(p.vh).setY(0).addScaledVector(p.r, 0.5); dir.normalize(); dir.y = clamp((1300 - p.agl) / 3000, -0.2, 0.25); dir.normalize(); goSpeed(p, p.spec.vc * 1.6);
   },
   // which weapon for the next run
   arm() { const p = this.p, S = p.store; if (p.gt && p.gt.kind === 'heli') { p.arm = S.agm > 0 && this.r() < 0.55 && this.fair(p.gt) ? 'agm' : 'heat'; return; } p.arm = S.agm > 0 && (this.r() < 0.5 || !S.bomb && !S.rkt) && this.fair(p.gt) ? 'agm' : S.bomb > 0 && p.gt && p.gt.V < 5 && this.r() < 0.6 ? 'bomb' : S.rkt >= 6 ? 'rkt' : S.bomb > 0 ? 'bomb' : S.agm > 0 ? 'agm' : 'rkt'; },
@@ -49,10 +49,11 @@ Object.assign(Pilot.prototype, {
       } else if (p.arm === 'agm') { if (p.gLocked && d < lerp(2900, 3900, s) && R.t > lerp(1.6, 0.5, s)) { c.drop = (w.n + p.id) % 40 === 0; if (c.drop) { R.shots++; if (q.human) q.agmAt = w.t; } } if (R.shots && !(p.store.agm > 0 && R.shots < 1)) done = true; }
       else {
         // bring the place where it would come down onto the target, a little at a time: the way it flies follows its nose only slowly
-        const bomb = p.arm === 'bomb', t = fallAt(p, p.arm, w, _s5, 14), C = R.corr || (R.corr = v3(0, bomb ? 0.09 : 0.02, 0)); if (t !== null) {
-          const at = _s3.copy(q.pos).addScaledVector(q.vel, t * lerp(0.4, 1, s)), h = _s1.copy(p.vh).setY(0).normalize(), x = _s5.x - at.x, z = _s5.z - at.z, along = x * h.x + z * h.z, side = x * -h.z + z * h.x, e = Math.hypot(x, z), clearOf = !this.friendNear(at, bomb ? 40 : 26); at.sub(p.pos).normalize(); const id = _s5.sub(p.pos).normalize(); _s2.copy(at).sub(id);
-          if (bomb) { // flying straight at it with the nose a little up: it falls short, then less and less. Only the line has to be right
-            const k = clamp(-side / Math.max(400, flat), -0.12, 0.12); C.x += -h.z * k * 0.3 * dt; C.z += h.x * k * 0.3 * dt; dir.copy(at).add(C); dir.x += -h.z * k * 1.0; dir.z += h.x * k * 1.0; dir.normalize(); if (along > -7 && along < 45 && Math.abs(side) < lerp(30, 20, s) && clearOf) { c.drop = !p.dropWas; if (c.drop && p.dropCd <= 0 && ++R.shots >= 2) done = true; } else if (along > 90 && R.t > 1.5 && flat < 2600) done = true; }
+        const bomb = p.arm === 'bomb', t = fallAt(p, p.arm, w, _s5, 14), C = R.corr || (R.corr = v3(0, bomb ? 0 : 0.02, 0)); if (t !== null) {
+          const at = _s3.copy(q.pos).addScaledVector(q.vel, t * lerp(0.4, 1, s)), h = _s1.copy(p.vh).setY(0).normalize(), x = _s5.x - at.x, z = _s5.z - at.z, along = x * h.x + z * h.z, side = x * -h.z + z * h.x, e = Math.hypot(x, z), clearOf = !this.friendNear(at, bomb ? 40 : 26); if (bomb) at.y += 200; at.sub(p.pos).normalize(); const id = _s5.sub(p.pos).normalize(); _s2.copy(at).sub(id);
+          if (bomb) { // it aims at a place high over the target, so the spot where they would land runs up to it and past it. Only the line has to be right
+            const k = clamp(-side / Math.max(400, flat), -0.12, 0.12); C.x += -h.z * k * 0.3 * dt; C.z += h.x * k * 0.3 * dt; dir.copy(at).add(C); dir.x += -h.z * k * 1.0; dir.z += h.x * k * 1.0; dir.normalize(); // a row of them, its middle on the target
+            const n = p.load.bomb > 4 ? 4 : 2; if (R.row === undefined && along > -12 - 14 * (n - 1) && along < 45 && Math.abs(side) < lerp(30, 20, s) && clearOf) R.row = p.store.bomb; if (R.row) { c.drop = true; R.shots = R.row - p.store.bomb; if (R.shots >= n || !p.store.bomb) { c.drop = false; done = true; } } else if (along > 90 && R.t > 1.5 && flat < 2600) done = true; }
           else { if (_s2.length() < 0.35) C.addScaledVector(_s2, 1.05 * dt); if (C.length() > 0.24) C.setLength(0.24); if (_s2.length() > 0.12) _s2.setLength(0.12); dir.copy(at).add(C).addScaledVector(_s2, 0.55).normalize(); if (d < 1550 && e < lerp(30, 10, s) && clearOf) { c.drop = true; R.shots++; } }
         } else dir.y += 0.02;
         if (p.arm === 'rkt' && (p.store.rkt <= 0 || R.shots > 70)) done = true;

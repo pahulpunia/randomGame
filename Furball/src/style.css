@@ -104,3 +104,4 @@ body.menu #radio { display: none; }
   .sheet { padding: 20px 18px; max-height: 92vh; } .sheet .scroll { overflow: hidden auto; } h2.lone { font-size: 40px; } .both { grid-template-columns: 1fr; } .opt { grid-template-columns: 1fr; gap: 6px; } .opt + .note { margin-left: 0; } .chk { grid-template-columns: 22px 1fr; } .loading h2 { font-size: 48px; } #table.show { grid-template-columns: minmax(280px, 420px); }
 }
 @media (prefers-reduced-motion: reduce) { .bar u, .prog u { transition: none !important; } }
+.ride button:disabled { cursor: default; pointer-events: none; } .ride button:disabled canvas, .ride button:disabled b, .kits button:disabled { opacity: .36; } .ride > button:disabled small { color: var(--warn, #ffd23f); } #hangar { margin: -6px 0 12px; } #hangar:empty { display: none; }

@@ -39,8 +39,11 @@ class Unit {
   }
 }
 // a load for a battle on the ground instead of the usual missiles
+const HOME_T = 3;      // seconds behind its own line until a jet has new weapons
 const setOf = (T, kit) => T.sets ? T.sets[kit] || Object.values(T.sets)[T.sets.agm ? 1 : 0] : null;      // (kit: a key of KITS)
-function loadUp(p) { const L = p.load = setOf(p.spec, p.kit); if (!L) return; p.store = { ...L }; p.msl = L.heat; p.homeT = 0; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm] || p.arm === 'heat') p.arm = L.agm > 2 || L.agm && !L.rkt ? 'agm' : L.bomb ? 'bomb' : L.rkt ? 'rkt' : 'heat'; }
+/* n trips home from the front with the jet in one piece: its crew hangs up more than the first time */
+function moreOf(p, n) { const L = setOf(p.spec, p.kit); return !L || !n ? L : { heat: L.heat + (p.kit === 'air' ? 2 * n : 0), agm: L.agm && L.agm + 2 * n, rkt: L.rkt && L.rkt + 14 * n, bomb: L.bomb * (1 + n / 2) }; }
+function loadUp(p) { const L = p.load = setOf(p.spec, p.kit); if (!L) return; p.store = { ...L }; p.trips = 0; p.front = false; p.msl = L.heat; p.homeT = 0; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm] || p.arm === 'heat') p.arm = L.agm > 2 || L.agm && !L.rkt ? 'agm' : L.bomb ? 'bomb' : L.rkt ? 'rkt' : 'heat'; }
 function axes(p) { p.f.set(0, 0, -1).applyQuaternion(p.q); p.u.set(0, 1, 0).applyQuaternion(p.q); p.r.set(1, 0, 0).applyQuaternion(p.q); }
 
 /* Where to point gun G on p so a shell fired now meets t: solved as seen from the shooter. Fills out, returns the time of flight.
@@ -119,15 +122,22 @@ class World {
     if (c.msl && p.msl > 0 && p.mslCd <= 0 && p.locked) { p.mslCd = 0.9; this.launch(p, p.tgt); }
   }
   /* Weapons for the ground (p.store: how many of each are left, p.arm: the one that is picked, p.gt: what a ground missile is looking at). ctl.drop is held:
-     rockets go on leaving, a missile or a bomb takes a new press. A helicopter gets new ones while it flies, a few at a time. A jet has to go home for them:
-     w.bases says where that is, behind its own side. */
+     rockets and bombs go on leaving, a missile takes a new press. A helicopter gets new ones while it flies, a few at a time. A jet has to go home for them:
+     everything behind the line that w.bases gives for its side ({ x, z, s: which way is home }). */
   stores(p, dt) {
-    const S = p.store, L = p.load, A = p.arm, K = MISSILES[A], w = this, base = this.baseOf(p); if (base) { p.homeT = Math.hypot(p.pos.x - base.x, p.pos.z - base.z) < base.r ? p.homeT + dt : 0; if (p.homeT > 1) { const k = LOADS.find(k => k !== 'heat' && S[k] < L[k]) || (p.msl < p.rails.length ? 'heat' : null); p.homeT = 0.1; if (k === 'heat') { p.msl++; p.rails[p.rails.indexOf(false)] = true; } else if (k) S[k] = Math.min(L[k], S[k] + MISSILES[k].by); if (k) this.emit('reload', { p, k, home: LOADS.every(k => k === 'heat' || S[k] >= L[k]) }); } }
+    const S = p.store, L = p.load, A = p.arm, K = MISSILES[A], w = this, base = this.baseOf(p); if (base) this.home(p, base, dt);
     else for (const k of LOADS) { if (k === 'heat' || !(S[k] < L[k])) continue; p.fillT[k] = (p.fillT[k] || 0) + dt; if (p.fillT[k] > MISSILES[k].fill) { p.fillT[k] = 0; S[k] = Math.min(L[k], S[k] + MISSILES[k].by); this.emit('reload', { p, k }); } }
     let t = p.gt; if (t && (!t.alive || t.gone || t.team === p.team)) { t = p.gt = null; p.gLock = 0; } let see = false; const mark = t && this.marked(t, p.team);
     if (A === 'agm' && t && S.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && (p.K.sees ? p.K.sees(p, t, p.spec.sight + (p.gLocked ? 10 : 0)) : offNose(p, t) < GLOCK.cone * (p.gLocked ? 1.4 : 1))) { if ((this.n + p.id) % 12 === 0 || !p.gLock) p.gSee = this.spies(p, t); see = p.gSee; } }
     p.gLock = clamp(p.gLock + (see ? dt / (GLOCK.time * (mark ? 0.55 : 1)) : -dt * 2), 0, 1); const was = p.gLocked; p.gLocked = p.gLock >= 1; if (p.gLocked && !was) this.emit('lock', { p, q: t, land: true });
-    p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && A !== 'rkt' || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = K.gap; this.loose(p, A, A === 'agm' ? t : null);
+    p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && !K.row || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = fresh && A === 'bomb' ? 0.22 : K.gap; this.loose(p, A, A === 'agm' ? t : null);
+  }
+  /* A jet behind its own line: after three seconds everything hangs there again, its gun is full and its holes are patched. Somebody who brings it back from
+     the front gets more to take along next time, twice at the most */
+  home(p, b, dt) {
+    if (Math.hypot(p.pos.x - this.cx, p.pos.z - this.cz) < 1250) p.front = true; if ((p.pos.z - b.z) * b.s < 0) { p.homeT = 0; return; }
+    const more = !!p.human && p.front && p.trips < 2, S = p.store, L = p.load; if (!more && !p.dmg.any && p.hp >= p.hpMax && p.msl >= p.rails.length && LOADS.every(k => k === 'heat' || S[k] >= L[k])) { p.homeT = 0; return; }
+    if ((p.homeT += dt) < HOME_T) return; p.homeT = 0; p.front = false; if (more) p.trips++; p.load = moreOf(p, p.trips); p.store = { ...p.load }; p.msl = p.load.heat; p.rails = Array(p.msl).fill(true); p.hp = p.hpMax; p.dmg = freshDamage(); p.flr = p.spec.flr; p.ammo = GUNS[p.spec.gun].ammo; this.emit('home', { p, more });
   }
   // where p gets new weapons (null: it gets them where it is)
   baseOf(p) { return this.bases && p.kind === 'jet' ? this.bases[p.team] : null; }
@@ -174,7 +184,7 @@ class World {
   // an explosion: E = { r: how far it reaches, dmg: to aircraft, blast: armour it gets through }. skip: a tank that has had its share already
   explode(pos, E, by, how, skip) {
     this.emit('boom', { pos, size: E.size || E.r / 11, land: true, by, how }); for (const q of this.units) { if (q === skip || !q.alive || q.safeT > 0 || q.team === (by && by.team) && q !== by) continue; const d = q.pos.distanceTo(pos); if (d < E.r) q.K.shock(q, pos, d, E, by, how, this); }
-    if (this.field && !this.theirs(by)) this.field.near(pos.x, pos.z, E.r * 0.8, o => { const d = this.field.off(o, pos.x, pos.z); if (pos.y - (o.y || 0) > 12 || d > E.r * 0.8) return; if (o.t === 'tree') { if (!o.fall && d < E.r * 0.45) this.fell(o, (o.x - pos.x) / (d || 1), (o.z - pos.z) / (d || 1), 1.1, by); } else if (o.t === 'wall' || o.t === 'bale') this.crush(o, by); else if (o.t === 'house') this.batter(o, (E.wreck || E.r * 26) * (1 - d / E.r), by); });
+    const R = E.wide || E.r; if (this.field && !this.theirs(by)) this.field.near(pos.x, pos.z, R * 0.8, o => { const d = this.field.off(o, pos.x, pos.z); if (pos.y - (o.y || 0) > 12 || d > R * 0.8) return; if (o.t === 'tree') { if (!o.fall && d < R * 0.45) this.fell(o, (o.x - pos.x) / (d || 1), (o.z - pos.z) / (d || 1), 1.1, by); } else if (o.t === 'wall' || o.t === 'bale') this.crush(o, by); else if (o.t === 'house') this.batter(o, (E.wreck || E.r * 26) * (1 - d / R), by); });
   }
   // a house takes a hit; enough of them and it comes down
   batter(o, n, by) { if (this.theirs(by)) return; if (o.t === 'wall' || o.t === 'bale') { if (n > 40) this.crush(o, by); return; } if (o.t !== 'house' || o.ruin) return; o.hp -= n; if (o.hp <= 0) { o.h0 = o.h; o.h = 1.4; o.roof = 0; o.ruin = true; this.emit('ruin', { o, by }); } }

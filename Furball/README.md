@@ -25,7 +25,9 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 - A friend as air support: one drives, the other flies the whole time, and what the tank marks shows up on the pilot's screen.
 - Helicopters fly like real ones, with no option for it: nearly level at speed, weight and drift, never the nose in the dirt. Missiles lock on to what you look at, whatever the nose does.
 - Computers mark targets rarely, and only what their side can't deal with itself.
-- Weapons are chosen before takeoff. A jet takes one kind for the ground (bombs, rockets or guided missiles) or only heat-seekers, and flies home for more. Helicopters take the most: tanks are their job.
+- Weapons are chosen before takeoff. A jet takes one kind for the ground (bombs, rockets or guided missiles) or only heat-seekers. Helicopters take the most: tanks are their job. What you see under the wings is what there is (`Game.stores`), the same on both sides.
+- Bombs are the biggest bang: one ends everything within some 15 m, a tap drops one, holding the button a whole row.
+- A jet gets new weapons and repairs behind its own line (`w.bases`, `World.home`) in three seconds, and somebody who brings it back from the front takes more along next time (`moreOf`, twice at the most). A jet that is lost is replaced after 40 seconds (`NEXT_JET`): coming home pays.
 - Ground battles over three zones (both sides have tanks, helicopters and jets, computers fill the empty seats), and missions
   against an enemy base or convoy with friends.
 - No dropdowns in the menus: the browser opens those in a window of their own, which didn't show on the owner's PC.
