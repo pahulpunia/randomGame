@@ -83,6 +83,7 @@ const Sound = window.Sound = {
       case 'boom': this.bang(e.pos, 0.8 * (e.size || 1)); break; case 'crash': case 'burst': this.bang(e.pos, 1.1); break;
       case 'kill': this.bang(e.pos, 1.5); if (e.by === me) { this.play('tick', 0.6, { rate: 0.5 }); this.play('tick', 0.5, { rate: 0.75, wait: 0.07 }); } break;
       case 'splash': if (e.water && e.pos.distanceToSquared(camera.position) < 9e4 && this.soon('spl', 0.07)) this.play('splash', 0.35, { at: e.pos, rate: 1.4 }); break; case 'reload': if (e.p === me) this.play('click', 1.1, { rate: 0.6 }); break;
+      case 'lock': if (e.p === me && e.land) { this.beep(880, 0.07, 0.05); this.beep(1175, 0.11, 0.05, 0.09); } break;
     }
   },
   bang(p, size) { const d = p.distanceTo(camera.position); if (d < 900) this.play('boom' + (1 + Math.floor(Math.random() * 3)), Math.min(1.5, size), { at: p, ref: 170, rate: clamp(1.12 - size * 0.16, 0.8, 1.2), fall: 0.8, far: 700 }); if (d > 260) this.play('boomfar', 0.9 * Math.min(1.2, size), { at: p, ref: 420, fall: 0.85, far: 5000 }); },
@@ -105,7 +106,7 @@ const Sound = window.Sound = {
     const c = this.ctx; if (!this.on || !c) return; const t = c.currentTime, me = G.me, w = G.world, fight = G.state === 'fight' && !!me && !!w; const set = (p, v, k = 0.06) => p.setTargetAtTime(v, t, k);
     // behind the menu: a flight line some way off, and now and then a voice on the radio
     const home = G.state === 'menu' || G.state === 'boot'; if (this.playing) set(this.gS.gain, home ? 0.75 : 0, 0.6); if (home && this.playing && !document.hidden) { this.chatT = (this.chatT === undefined ? 5 : this.chatT) - dt; if (this.chatT <= 0) { this.chatT = 26 + Math.random() * 22; this.chat = this.play('chat', 0.16, { bus: this.mus, vary: 0 }); } } else if (this.chat) { try { this.chat.stop(); } catch (e) {} this.chat = null; this.chatT = 8; }
-    const live = fight && me.alive && !G.spectating, kind = me ? me.kind : 'jet'; if (fight) this.build(kind); if (!this.own) return; const O = this.own, land = O.kind === 'tank', cock = live && (kind === 'tank' ? Gunner.zoomed : Cam.view === 2), pw = live ? me.pow : 0;
+    const live = fight && me.alive && !G.spectating, kind = me ? me.kind : 'jet'; if (fight) this.build(kind); if (!this.own) return; const O = this.own, land = O.kind === 'tank', cock = live && (kind === 'tank' ? Gunner.zoomed : kind === 'heli' ? Hover.zoomed : Cam.view === 2), pw = live ? me.pow : 0;
     if (O.kind === kind) this['my_' + kind](O, me, live, cock, pw, set, G);
     // the nearest others
     if (w) {

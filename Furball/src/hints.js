@@ -28,6 +28,16 @@ const Hints = {
     { id: 't-mark', say: ['Space marks the enemy you look at, for everybody on your side', 'Mark shows everybody the enemy you look at', 'Y marks the enemy you look at, for everybody on your side'], when: (G, s) => s.t > 40 && Gunner.onto && Gunner.onto.team !== G.me.team && Gunner.onto.alive, ok: (s, G) => G.world.marks.some(m => m.by === G.me) },
     { id: 't-track', say: ['A track is off. Stand still and the crew puts it back. F hides you in smoke', 'A track is off. Stand still and the crew puts it back. Smoke hides you', 'A track is off. Stand still and the crew puts it back. X hides you in smoke'], when: G => G.me.tk && (G.me.tk.off[0] || G.me.tk.off[1]), ok: () => false }
   ],
+  // in a helicopter
+  heli: [
+    { id: 'h-move', say: ['W, S, A and D move you, the mouse looks around. E goes up, Q goes down', 'Drag on the left to move, on the right to look', 'The left stick moves you, the right stick looks. The bumpers go down and up'], when: () => true, ok: s => s.boost > 2 || s.stick > 2 },
+    { id: 'h-gun', say: ['The gun follows the cross. Hold the left button', 'The gun follows the cross. Hold Gun, and drag to aim', 'The gun follows the cross. Hold A'], when: G => { const q = G.me.gt || G.me.tgt; return Hover.onto && Hover.onto.team !== G.me.team || q && q.alive && q.pos.distanceTo(G.me.pos) < 1100; }, ok: (s, G) => G.me.hits > 4 },
+    { id: 'h-arm', say: ['Keys 1 to 3 pick a weapon, Space fires it', 'Weapon picks one, Fire fires it', 'The D-pad picks a weapon, B fires it'], when: (G, s) => s.t > 6, ok: (s, G) => s.order > 1 || G.me.fired > 1 },
+    { id: 's-mark' }, { id: 's-agm' },
+    { id: 'h-rkt', say: ['Rockets go where you look. The ring shows where they land: hold Space', 'Rockets go where you look. The ring shows where they land: hold Fire', 'Rockets go where you look. The ring shows where they land: hold B'], when: G => G.me.arm === 'rkt' && !!G.me.gt, ok: (s, G) => G.me.fired > 5 },
+    { id: 'h-sight', say: ['The right button looks through the sight, the wheel zooms', 'Sight looks closer', 'Press the right stick in to look through the sight'], when: (G, s) => s.t > 20, ok: () => Hover.step > 0 },
+    { id: 'h-low', say: ['Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you'], when: (G, s) => s.t > 45 && G.me.agl > 45, ok: () => false }
+  ],
   begin() { this.el = this.el || document.getElementById('hint'); this.s = { t: 0, swung: 0, boost: 0, lost: 0, look: 0, hard: 0, order: 0, stick: 0 }; this.hide(); this.rest = 2; this.shown = {}; },
   hide() { this.now = null; this.t = 0; if (this.el) this.el.className = ''; },
   step(G, I, dt) {
@@ -36,6 +46,6 @@ const Hints = {
     const t = p.tgt; if (t && t.alive) { const o = Hud.at(t.pos, {}); s.lost = o.on ? 0 : s.lost + dt; }
     if (this.now) { this.t += dt; const h = this.now; if (h.ok(s, G)) { this.done.add(h.id); store.set('taught', [...this.done]); this.hide(); this.rest = 1.6; } else if (this.t > 9 || G.warn > 0 || this.t > 2.5 && !h.when(G, s)) { this.hide(); this.rest = 5; } return; }
     if ((this.rest -= dt) > 0 || G.warn > 0) return; const kind = Input.kind === 'touch' ? 1 : Input.kind === 'pad' ? 2 : 0;
-    for (const h of p.K.ground ? this.land : p.store ? [this.list[0], ...this.strike, ...this.list.slice(1)] : this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer' || h.id === 't-drive') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
+    for (const h of p.K.ground ? this.land : p.kind === 'heli' ? this.heli.map(h => h.say ? h : this.strike.find(k => k.id === h.id)) : p.store ? [this.list[0], ...this.strike, ...this.list.slice(1)] : this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer' || h.id === 't-drive' || h.id === 'h-move') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
   }
 };

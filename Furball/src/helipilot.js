@@ -1,0 +1,63 @@
+/* The computer's helicopter pilots. They pick a place to shoot from (far enough away, on their own side, best with a hill in front of it), fly there
+   low, come up until they see the target, shoot, drop down again and look for another place. think() runs five times a second and decides, step() does
+   it with the same controls you have (heli.js). skill 0..1 sets how fast they notice, aim and shoot. What a friend marked comes first. */
+'use strict';
+const _i1 = v3(), _i2 = v3(), _i3 = v3(), _i4 = v3();
+class HeliPilot {
+  constructor(p, world, skill = 0.5, o = {}) { this.p = p; this.w = world; this.r = rng(p.id * 4243 + (o.seed || 1)); this.setSkill(skill); p.pilot = this; this.fresh(); }
+  setSkill(s) { this.skill = s; this.react = lerp(1.4, 0.35, s); this.err0 = lerp(0.022, 0.004, s); this.spray = lerp(2.2, 1, s); this.rush = lerp(0.55, 0.92, s); }
+  fresh() { this.tick = this.r() * 0.2; this.st = 'go'; this.t = 0; this.post = null; this.way = this.r() < 0.5 ? -1 : 1; this.flrAt = -9; this.seen = new Map(); this.inbound = null; this.shots = 0; this.on = 0; this.los = false; this.err = v3(); this.errT = 0; this.burst = 0; this.said = null; this.hop = 0; this.dry = 0; }
+  fair(q) { const w = this.w; return !q || !q.human || w.missGap === undefined || w.t - (q.agmAt || -99) > w.missGap * 4 + 18; }
+
+  // who to go for: something on the ground, or another helicopter
+  choose() {
+    const p = this.p, w = this.w; let best = null, top = -1e9, first = null; for (const q of w.units) {
+      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground || q.kind === 'heli')) continue; const m = w.marked(q, p.team), d = q.pos.distanceTo(p.pos); if (!m && q.seenBy === false && d > 700) continue;
+      let s = (m ? (m.by.human ? 5 : 1.5) : 0) - d / 900 + (q === p.gt ? 1.3 : 0) + (q.spec.stream ? 0.7 : 0) - (q.V > 7 ? 0.3 : 0), on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.1; if (q.human && w.maxOnHuman !== undefined && on >= w.maxOnHuman) s -= 6; if (s > top) { top = s; best = q; first = m; } }
+    if (best !== p.gt) { p.gt = best; p.gLock = 0; p.gLocked = false; this.post = null; this.on = 0; if (best && first && first.by !== p && !first.told) { first.told = p; w.emit('answer', { p, m: first }); } }
+  }
+  // what to use on it from there
+  arm(q) { const S = this.p.store || {}, a = S.agm > 0 && this.fair(q), k = S.rkt >= 7; return a && (!k || this.r() < 0.62) ? 'agm' : k ? 'rkt' : a ? 'agm' : 'gun'; }
+  // a place to shoot from
+  find(q) {
+    const p = this.p, w = this.w, r = this.r, side = p.team ? -1 : 1, near = this.use === 'agm' ? [1000, 1650] : this.use === 'rkt' ? [560, 880] : [380, 640], home = Math.atan2(0, side); let best = null, top = -1e9; for (let i = 0; i < 9; i++) {
+      const a = home + (r() + r() - 1) * 1.5 * (r() < 0.5 ? 1 : -1), d = lerp(near[0], near[1], r()), x = clamp(q.pos.x + Math.sin(a) * d, w.cx - 1400, w.cx + 1400), z = clamp(q.pos.z + Math.cos(a) * d, w.cz - 1400, w.cz + 1400), g = w.ground(x, z), D = Math.hypot(x - q.pos.x, z - q.pos.z); if (D < near[0] * 0.7) continue;
+      let s = -Math.hypot(x - p.pos.x, z - p.pos.z) / 700 - Math.abs(a - home) * 0.35, see = 0; for (const h of [16, 34, 56]) if (this.look(_i1.set(x, g + h, z), q)) { see = h; break; } if (!see) s -= 4; else s += see > 20 ? 1.1 : 0; for (const o of w.units) if (o.alive && !o.gone && o.team !== p.team && o !== q) { const e = Math.hypot(o.pos.x - x, o.pos.z - z); if (o.spec.stream && e < 1500) s -= (1500 - e) / 500; else if (e < 420) s -= 1; }
+      for (const o of w.air) if (o !== p && o.kind === 'heli' && o.alive && Math.hypot(o.pos.x - x, o.pos.z - z) < 160) s -= 2; if (s > top) { top = s; best = { x, z, see: see || 40 }; } } return best;
+  }
+  look(from, q) { return this.w.field ? !(this.w.field.hill(from, _i2.copy(q.pos).setY(q.pos.y + 1.4), 12) !== null) : true; }
+
+  think() {
+    const p = this.p, w = this.w, now = w.t, s = this.skill; this.inbound = null; let soon = 99; for (const m of w.missiles) { if (m.tgt !== p || m.lost) continue; if (!this.seen.has(m)) this.seen.set(m, now + this.react * lerp(0.5, 1.4, this.r())); if (now < this.seen.get(m)) continue; const d = m.pos.distanceTo(p.pos) / Math.max(80, m.vel.length()); if (d < soon) { soon = d; this.inbound = m; } } if (this.seen.size > 10) this.seen.clear(); this.soon = soon;
+    // something in the air in front of it: for the heat-seekers
+    let a = null, ad = 3000; for (const q of w.air) { if (!q.alive || q.gone || q.team === p.team || q.hidden > 0.6) continue; const d = q.pos.distanceTo(p.pos); if (d < ad && offNose(p, q) < 0.6) { a = q; ad = d; } } if (a !== p.tgt) { p.tgt = a; p.lockT = 0; }
+    if (!p.gt || !p.gt.alive || p.gt.gone || (this.hop -= 0.2) <= 0) { this.hop = 2.5; if (this.st !== 'pop') this.choose(); } const q = p.gt; if (!q) { this.los = false; return; }
+    if (!this.post) { this.use = this.arm(q); this.post = this.find(q); this.st = 'go'; this.t = 0; this.shots = 0; }
+    this.los = w.spies(p, q); if (p.store) p.arm = this.use === 'gun' ? p.arm : this.use; if (p.store && !(p.store.agm > 0) && !(p.store.rkt >= 7) && this.dry < now) { this.dry = now + 25; w.emit('empty', { p }); }
+  }
+
+  step(dt) {
+    const p = this.p, c = p.ctl, w = this.w, T = p.spec, h = p.hl, s = this.skill, q = p.gt && p.gt.alive && !p.gt.gone ? p.gt : null; this.tick -= dt; if (this.tick <= 0) { this.tick += 0.2; this.think(); } this.t += dt; c.gun = c.msl = c.flr = c.drop = false; c.up = 0;
+    if (this.inbound && this.inbound.k.guide === 'heat' && this.soon < 3.4 && p.flr > 0 && w.t - this.flrAt > lerp(2.8, 1.4, s)) { c.flr = true; this.flrAt = w.t; } c.msl = p.locked && p.msl > 0 && w.t - (this.mslAt || -9) > lerp(9, 4, s); if (c.msl) this.mslAt = w.t;
+    // ---- where to ----
+    let x, z, high = 26, face = null; const P = this.post, home = p.team ? -1 : 1; if (!q || !P) { x = w.cx + this.way * 380; z = w.cz + home * 950; high = 34; } else { x = P.x; z = P.z; }
+    const far = Math.hypot(x - p.pos.x, z - p.pos.z), d = q ? q.pos.distanceTo(p.pos) : 1e9; if (q && P) {
+      if (this.st === 'go') { high = far > 260 ? 22 : 17; if (far < 90) { this.st = 'pop'; this.t = 0; this.on = 0; this.shots = 0; } if (this.t > 45) this.post = null; if (far < 420 || this.los && d < 1500) face = q; }
+      else if (this.st === 'pop') { face = q; high = this.los ? clamp(h.hold || 20, 14, 90) : Math.min(95, P.see + this.t * 9); if (this.t > (this.shots ? 5 : 15) || this.shots >= (this.use === 'agm' ? 2 : 1) && this.t > 1.5 + (this.doneT || 0)) { this.st = 'hide'; this.t = 0; this.way = this.r() < 0.5 ? -1 : 1; } }
+      else { face = q; high = 14; const a = Math.atan2(q.pos.x - p.pos.x, -(q.pos.z - p.pos.z)); x = p.pos.x + Math.cos(a) * this.way * 200; z = p.pos.z + Math.sin(a) * this.way * 200; if (this.t > lerp(6, 3.2, s)) { this.post = null; this.choose(); } } }
+    if (this.inbound && this.soon < 6) { high = 11; const a = Math.atan2(p.f.x, -p.f.z); x = p.pos.x + Math.cos(a) * this.way * 300; z = p.pos.z + Math.sin(a) * this.way * 300; }
+    // ---- fly there ----
+    let dx = x - p.pos.x, dz = z - p.pos.z; const l = Math.hypot(dx, dz) || 1, v = Math.min(T.vmax * this.rush, l * 0.30); dx *= v / l; dz *= v / l; for (const o of w.air) { if (o === p || o.kind !== 'heli' || !o.alive || o.gone) continue; const X = p.pos.x - o.pos.x, Z = p.pos.z - o.pos.z, e = Math.hypot(X, Z); if (e < 45 && e > 0.1) { dx += X / e * (45 - e) * 0.6; dz += Z / e * (45 - e) * 0.6; } }
+    if (face) c.aim.copy(face.pos).sub(p.pos).normalize(); else if (v > 4) c.aim.set(dx, 0, dz).normalize(); const a = Math.atan2(c.aim.x, -c.aim.z), S = Math.sin(a), C = Math.cos(a), f = S * dx - C * dz, b = C * dx + S * dz; c.fwd = clamp(f / (f > 0 ? T.vmax : T.vback), -1, 1); c.side = clamp(b / T.vside, -1, 1); h.hold = damp(h.hold === null ? 20 : h.hold, high, 1.6, dt);
+    // ---- aim and shoot ----
+    this.errT -= dt; if (this.errT <= 0) { this.errT = 0.6 + this.r() * 0.8; this.err.set(this.r() - 0.5, (this.r() - 0.5) * 0.6, this.r() - 0.5).multiplyScalar(2); } if (!q) { c.at.copy(p.pos).addScaledVector(c.aim, 900); return; }
+    const tof = d / (this.use === 'rkt' && this.st === 'pop' ? 360 : 700), at = c.at.copy(q.pos).addScaledVector(q.vel, tof * lerp(0.6, 1, s)); at.y += 0.6; if (this.los) this.on += dt; else this.on = Math.max(0, this.on - dt * 2); at.addScaledVector(this.err, (this.err0 + 0.03 * Math.exp(-this.on / 1.2)) * d);
+    if (this.st === 'pop' && this.los && this.on > this.react * 0.6) {
+      if (this.use === 'agm') { if (p.gLocked && d > GLOCK.min) { c.drop = (w.n + p.id) % 30 === 0 && this.fair(q); if (c.drop && p.dropCd <= 0) { this.shots++; this.doneT = this.t + 0.8; if (q.human) q.agmAt = w.t; this.tellAway(q); } } }
+      else if (this.use === 'rkt' && d < 1150 && offNose(p, q) < 0.22 && !this.friendNear(at, 24)) { c.drop = true; if (!this.shots) { this.shots = 1; this.doneT = this.t + lerp(0.5, 1.1, this.r()); this.tellAway(q); } }
+    }
+    this.burst -= dt; if (this.burst < -lerp(1.5, 0.5, s)) this.burst = 0.7 + this.r() * 0.9; c.gun = this.los && d < 1050 && h.miss < 0.03 && this.on > this.react && this.burst > 0 && !this.friendNear(at, 9) && (q.kind !== 'tank' || q.spec.mass < 45 || d < 600);
+  }
+  tellAway(q) { const m = this.w.marked(q, this.p.team); if (m && m.by.human && this.said !== m) { this.said = m; this.w.emit('away', { p: this.p, m }); } }
+  friendNear(at, r) { for (const q of this.w.units) if (q.alive && !q.gone && q.team === this.p.team && q.K.ground && q.pos.distanceTo(at) < r) return true; return false; }
+}

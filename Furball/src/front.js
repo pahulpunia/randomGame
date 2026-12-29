@@ -4,10 +4,10 @@
 
    Everybody sits on a seat: { p: unit, team, job }. job: tank, light, aa, jet, heli. CARS says what each side has for a job. */
 'use strict';
-const CARS = [{ tank: ['manul'], light: ['munchkin'], aa: ['birder'], jet: ['ocelot', 'caracal', 'lynx'], heli: [] }, { tank: ['rottweiler'], light: ['dachshund'], aa: ['pointer'], jet: ['jackal', 'mastiff'], heli: [] }];
+const CARS = [{ tank: ['manul'], light: ['munchkin'], aa: ['birder'], jet: ['ocelot', 'caracal', 'lynx'], heli: ['oncilla'] }, { tank: ['rottweiler'], light: ['dachshund'], aa: ['pointer'], jet: ['jackal', 'mastiff'], heli: ['saluki'] }];
 const JOBS = { tank: 'Battle tank', light: 'Light tank', aa: 'Anti-air', heli: 'Helicopter', jet: 'Jet' };
 // who sits where, seat by seat
-const CREWS = ['tank', 'light', 'tank', 'jet', 'aa', 'tank', 'light', 'tank', 'jet', 'tank'];
+const CREWS = ['tank', 'light', 'heli', 'tank', 'jet', 'aa', 'tank', 'light', 'tank', 'jet'];
 const FRONTS = { short: { n: 'Quick', tickets: 160, min: 7 }, normal: { n: 'Normal', tickets: 300, min: 12 }, long: { n: 'Long', tickets: 550, min: 20 } };
 const COST = { tank: 12, light: 9, aa: 9, heli: 9, jet: 7 };
 // is this a fight over a battlefield (alone, or with friends)?
@@ -27,10 +27,12 @@ class Front {
     const k = [0, 0]; for (const p of w.units) this.place(p, k[p.team]++, true); this.plan(); return w;
   }
   // somebody to work it: the computer's driver or pilot for what it is
-  crew(p) { if (p.human) return; p.pilot = null; if (p.K.ground) new Driver(p, this.w, p.skill, { seed: p.id }); else { new Pilot(p, this.w, p.skill, { seed: p.id }); p.pilot.home = this; p.pilot.fighter = (p.spec.load || {}).heat > 2 || p.id % 3 === 0; } }
+  crew(p) { if (p.human) return; p.pilot = null; if (p.K.ground) new Driver(p, this.w, p.skill, { seed: p.id }); else if (p.kind === 'heli') new HeliPilot(p, this.w, p.skill, { seed: p.id }); else { new Pilot(p, this.w, p.skill, { seed: p.id }); p.pilot.home = this; p.pilot.fighter = (p.spec.load || {}).heat > 2 || p.id % 3 === 0; } }
   // the best of your side's places to start from: far from the enemy, nobody standing there
   place(p, i, first) {
-    const w = this.w, F = FIELD, r = this.r; if (!p.K.ground) { const s = p.team ? -1 : 1, a = (r() - 0.5) * 1.3, d = first ? 3600 : 4600, x = F.cx + Math.sin(a) * d, z = F.cz + s * Math.cos(a) * d, y = Math.max(1500 + r() * 500, groundAt(x, z) + 900); p.reset(); p.place(v3(x, y, z), v3(F.cx - x, 0, F.cz - z).normalize(), 235); p.V = 235; p.safeT = first ? 0 : 3; p.gone = false; if (p.pilot) p.pilot.fresh(); if (p === this.me && this.onMe) this.onMe(p, first); return; }
+    const w = this.w, F = FIELD, r = this.r; if (p.kind === 'heli') { // over its own side's edge of the field, already in the air
+      const s = p.team ? -1 : 1, x = F.cx + (r() - 0.5) * 1100, z = F.cz + s * (1060 + r() * 120), y = groundAt(x, z) + p.spec.legs + 26; p.reset(); p.place(v3(x, y, z), v3((F.cx - x) * 0.3, 0, F.cz - z).normalize(), first ? 0 : 20); p.gone = false; p.safeT = first ? 0 : 4; if (p.pilot) p.pilot.fresh(); if (p === this.me && this.onMe) this.onMe(p, first); return; }
+    if (!p.K.ground) { const s = p.team ? -1 : 1, a = (r() - 0.5) * 1.3, d = first ? 3600 : 4600, x = F.cx + Math.sin(a) * d, z = F.cz + s * Math.cos(a) * d, y = Math.max(1500 + r() * 500, groundAt(x, z) + 900); p.reset(); p.place(v3(x, y, z), v3(F.cx - x, 0, F.cz - z).normalize(), 235); p.V = 235; p.safeT = first ? 0 : 3; p.gone = false; if (p.pilot) p.pilot.fresh(); if (p === this.me && this.onMe) this.onMe(p, first); return; }
     const S = F.spawns[p.team]; let best = null, top = -1e9; S.forEach((q, j) => { let near = 1e9, full = 0; for (const u of w.units) { if (u === p || !u.alive || u.gone || u.K.air) continue; const d = Math.hypot(u.pos.x - q.x, u.pos.z - q.z); if (u.team !== p.team) near = Math.min(near, d); else if (d < 34) full++; } const s = Math.min(near, 500) / 100 - full * 0.8 + (first ? -Math.abs(j - i % 3) * 3 : r() * 1.6); if (s > top) { top = s; best = q; } });
     const s = p.team ? 1 : -1; let x = best.x, z = best.z; for (let k = 0; k < 24; k++) { const col = k % 4, row = Math.floor(k / 4), X = best.x + (col - 1.5) * 9 + (row & 1) * 3, Z = best.z - s * row * 11; let ok = groundAt(X, Z) > 0.05; for (const u of w.units) if (u !== p && u.K.ground && !u.gone && Math.hypot(u.pos.x - X, u.pos.z - Z) < 8.5) ok = false; if (ok) F.near(X, Z, 6, o => { if (o.t !== 'tree' && o.t !== 'bale' && F.off(o, X, Z) < 3.6 || o.t === 'tree' && Math.hypot(o.x - X, o.z - Z) < 4) ok = false; }); if (ok) { x = X; z = Z; break; } }
     p.reset(); p.place(v3(x, groundAt(x, z) + 1.2, z), v3((F.cx - x) * 0.25, 0, s).normalize(), 0); p.gone = false; p.safeT = first ? 0 : 5; if (p.pilot) p.pilot.fresh(); if (p === this.me && this.onMe) this.onMe(p, first);
@@ -48,7 +50,7 @@ class Front {
   }
   // can somebody on side `team` see q? A few pairs are looked at in every step
   watch() {
-    const w = this.w, U = w.units, n = U.length; for (let k = 0; k < 3; k++) { this.pair = (this.pair + 1) % (n * n); const p = U[Math.floor(this.pair / n)], q = U[this.pair % n]; if (p.team === q.team || !p.alive || !q.alive || p.gone || q.gone) continue; const d = p.pos.distanceTo(q.pos), far = p.K.air ? (q.K.air ? 9000 : 2300) : q.K.air ? 4200 : 1150; if (d > far) continue; const loud = q.lastFire !== undefined && w.t - q.lastFire < 2.5; if (q.K.air || (p.K.air ? w.clear(p.pos, _f1.copy(q.pos).setY(q.pos.y + 1)) : d < 60 || w.sees(_f1.copy(p.pos).setY(p.pos.y + 1.5), _f2.copy(q.pos).setY(q.pos.y + 0.7))) && (d < 700 || loud || q.V > 2 || p.K.air || this.r() < 0.4)) q.seenT = w.t; }
+    const w = this.w, U = w.units, n = U.length; for (let k = 0; k < 3; k++) { this.pair = (this.pair + 1) % (n * n); const p = U[Math.floor(this.pair / n)], q = U[this.pair % n]; if (p.team === q.team || !p.alive || !q.alive || p.gone || q.gone) continue; const d = p.pos.distanceTo(q.pos), low = q.kind === 'heli', far = p.K.air ? (low ? 3600 : q.K.air ? 9000 : 2300) : low ? (p.spec.stream ? 3000 : 1700) : q.K.air ? 4200 : 1150; if (d > far) continue; const loud = q.lastFire !== undefined && w.t - q.lastFire < 2.5; if (q.K.air && !low || (p.K.air ? w.clear(p.pos, _f1.copy(q.pos).setY(q.pos.y + 1)) : d < 60 || w.sees(_f1.copy(p.pos).setY(p.pos.y + 1.5), _f2.copy(q.pos).setY(q.pos.y + 0.7))) && (d < 700 || loud || q.V > 2 || p.K.air || this.r() < 0.4)) q.seenT = w.t; }
     for (const q of U) q.seenBy = q.seenT !== undefined && w.t - q.seenT < 3.2 || !!w.marked(q, 1 - q.team);
   }
   step(dt) {

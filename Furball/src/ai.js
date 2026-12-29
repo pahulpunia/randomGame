@@ -62,7 +62,7 @@ class Pilot {
   choose() {
     const p = this.p, w = this.w; let best = null, top = -1e9;
     for (const q of w.air) {
-      if (!q.alive || q.team === p.team || q.safeT > 1) continue; const d = q.pos.distanceTo(p.pos); let sc = -d / 900 - offNose(p, q) * 0.8, on = 0, onHuman = 0;
+      if (!q.alive || q.team === p.team || q.safeT > 1 || q.kind === 'heli') continue; const d = q.pos.distanceTo(p.pos); let sc = -d / 900 - offNose(p, q) * 0.8, on = 0, onHuman = 0;
       for (const m of w.air) { if (m === p || !m.alive || m.team !== p.team) continue; if (m.tgt === q) { on++; if (m.pilot) onHuman++; } }
       sc -= on * 1.5; if (q === p.tgt) sc += 1.4; if (q.hp < q.hpMax * 0.5) sc += 0.7; if (q.spec.drone) sc -= 0.6;
       // leave a person with no more attackers than the difficulty says

@@ -6,7 +6,8 @@
    A kind has: air (flies), ctl() (its controls), fresh(p) (as good as new), place(p), move(p, dt, w), arms(p, dt, w) (its weapons),
    muzzle(p, out) and aim(p) (where its gun is and points), struck(q, b, speed, dt, w) (did shell b hit q: if so, do it and say true),
    shock(q, pos, d, E, by, how, w) (an explosion d metres away), loss(p, how, w) (which way it goes down), wreck(p, loss, w), fall(p, dt, w);
-   aircraft also have wear, feel and parted (parts that come off), heat (how bright it is) and fuse (a heat-seeker went off beside it). */
+   aircraft also have wear, feel and parted (parts that come off), heat (how bright it is), fuse (a heat-seeker went off beside it) and nose (where its
+   rockets point); leave (how fast they leave) if that isn't simply forwards. */
 'use strict';
 const STEP = 1 / 60;
 const _a = v3(), _b = v3(), _c = v3(), _d = v3(), _e = v3(), _f = v3(), _h = v3(), _vb = v3(), _om = v3(), _wd = v3(), _qi = new Q4(), _dq = new Q4();
@@ -130,8 +131,8 @@ class World {
   // off it goes: weapon A of p, at t if it needs a target
   loose(p, A, t, told) {
     const K = MISSILES[A], S = p.store, n = S ? S[A]-- : 1, side = n & 1 ? 1 : -1, r = this.rand, dir = told ? v3().fromArray(told.d) : p.K.nose(p).clone(); if (!told && K.spread) { const a = r() * TAU, k = Math.sqrt(r()) * K.spread; dir.addScaledVector(p.r, Math.cos(a) * k).addScaledVector(p.u, Math.sin(a) * k).normalize(); }
-    const m = { k: K, arm: A, id: told ? told.id : (p.slot === undefined ? NEXT_ID++ : p.slot * 1000 + p.fired + 1), who: t, own: p, team: p.team, tgt: t, t: 0, lost: 0, a: v3(), pos: told ? v3().fromArray(told.p) : p.pos.clone().addScaledVector(p.u, -1.3).addScaledVector(p.r, side * p.spec.span * (A === 'bomb' ? 0.14 : 0.24)), vel: told ? v3().fromArray(told.v) : p.vel.clone(), dir: dir.clone(), old: v3(), best: 1e9, warned: false, round: { k: 'jet', cal: 130, hurt: K.hurt, boom: K.boom, he: K.he, n: K.n }, pen: K.pen, v0: 1 };
-    if (!told) { if (A === 'bomb') m.vel.addScaledVector(p.u, -5); else m.vel.addScaledVector(dir, A === 'rkt' ? 46 : 22).addScaledVector(p.u, A === 'rkt' ? 0 : -4); } p.fired++; m.d0 = t ? t.pos.distanceTo(m.pos) : 0; this.missiles.push(m); this.emit('launch', { p, q: t, m, arm: A }); return m;
+    const m = { k: K, arm: A, id: told ? told.id : (p.slot === undefined ? NEXT_ID++ : p.slot * 1000 + p.fired + 1), who: t, own: p, team: p.team, tgt: t, t: 0, lost: 0, a: v3(), pos: told ? v3().fromArray(told.p) : p.pos.clone().addScaledVector(p.u, p.K.leave ? -0.4 : -1.3).addScaledVector(p.r, side * p.spec.span * (A === 'bomb' ? 0.14 : p.K.leave ? 0.37 : 0.24)), vel: told ? v3().fromArray(told.v) : p.vel.clone(), dir: dir.clone(), old: v3(), best: 1e9, warned: false, round: { k: 'jet', cal: 130, hurt: K.hurt, boom: K.boom, he: K.he, n: K.n }, pen: K.pen, v0: 1 };
+    if (!told) { if (p.K.leave) p.K.leave(p, A, dir, m.vel); else if (A === 'bomb') m.vel.addScaledVector(p.u, -5); else m.vel.addScaledVector(dir, A === 'rkt' ? 46 : 22).addScaledVector(p.u, A === 'rkt' ? 0 : -4); } p.fired++; m.d0 = t ? t.pos.distanceTo(m.pos) : 0; this.missiles.push(m); this.emit('launch', { p, q: t, m, arm: A }); return m;
   }
   // flares: a burst is six of them
   flareTaps(p, dt) { p.flrCd -= dt; if (p.flr < p.spec.flr) { p.flrT += dt; if (p.flrT > 17) { p.flrT = 0; p.flr++; } } if (p.ctl.flr && p.flr > 0 && p.flrCd <= 0) { p.flr--; p.flrCd = 1.3; p.flrQ = 6; p.flrN = 0; this.emit('flares', { p }); } }

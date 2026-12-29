@@ -5,7 +5,7 @@
 const _s1 = v3(), _s2 = v3(), _s3 = v3(), _s4 = v3(), _s5 = v3();
 /* Rocket or bomb A leaves p now: where does it hit the ground? Fills out, says after how many seconds (null: not near here). */
 function fallAt(p, A, w, out, far = 18) {
-  const K = MISSILES[A], v = _s1.copy(p.vel), at = _s2.copy(p.pos).addScaledVector(p.u, -1.3); if (A === 'bomb') v.addScaledVector(p.u, -5); else v.addScaledVector(p.K.nose(p), 46);
+  const K = MISSILES[A], v = _s1.copy(p.vel), at = _s2.copy(p.pos).addScaledVector(p.u, p.K.leave ? -0.4 : -1.3); if (p.K.leave) p.K.leave(p, A, p.K.nose(p), v); else if (A === 'bomb') v.addScaledVector(p.u, -5); else v.addScaledVector(p.K.nose(p), 46);
   for (let t = 0, h = 1 / 30; t < far; t += h) { const V = v.length(), k = (t > 0.12 && t < K.boost ? K.push : 0) - K.cd * V * V * airAt(at.y); v.addScaledVector(_s3.copy(v).multiplyScalar(1 / V), k * h); v.y -= G0 * h; at.addScaledVector(v, h); const g = w.ground(at.x, at.z); if (at.y < g) { out.copy(at); out.y = g; return t; } }
   return null;
 }
@@ -24,7 +24,7 @@ Object.assign(Pilot.prototype, {
     if (best !== p.gt) { p.gt = best; p.gLock = 0; p.gLocked = false; this.run = null; if (best && first && first.by !== p && !first.told) { first.told = p; w.emit('answer', { p, m: first }); } } return !!best;
   },
   // which weapon for the next run
-  arm() { const p = this.p, S = p.store; p.arm = S.agm > 0 && (this.r() < 0.5 || !S.bomb && !S.rkt) && this.fair(p.gt) ? 'agm' : S.bomb > 0 && p.gt && p.gt.V < 5 && this.r() < 0.6 ? 'bomb' : S.rkt >= 6 ? 'rkt' : S.bomb > 0 ? 'bomb' : S.agm > 0 ? 'agm' : 'rkt'; },
+  arm() { const p = this.p, S = p.store; if (p.gt && p.gt.kind === 'heli') { p.arm = S.agm > 0 && this.r() < 0.55 && this.fair(p.gt) ? 'agm' : 'heat'; return; } p.arm = S.agm > 0 && (this.r() < 0.5 || !S.bomb && !S.rkt) && this.fair(p.gt) ? 'agm' : S.bomb > 0 && p.gt && p.gt.V < 5 && this.r() < 0.6 ? 'bomb' : S.rkt >= 6 ? 'rkt' : S.bomb > 0 ? 'bomb' : S.agm > 0 ? 'agm' : 'rkt'; },
   // a person isn't shot at with guided missiles again and again
   fair(q) { const w = this.w; return !q || !q.human || w.missGap === undefined || w.t - (q.agmAt || -99) > w.missGap * 4 + 18; },
   strike(dir, dt) {
@@ -36,7 +36,9 @@ Object.assign(Pilot.prototype, {
       else { _s5.copy(p.vh).setY(0).normalize(); const out = _s3.copy(to).setY(0).normalize().negate(); dir.copy(_s5).lerp(out, flat < 900 ? 0.15 : 0.5); if (dir.lengthSq() < 0.05) dir.copy(p.r).setY(0); dir.normalize(); dir.y = clamp((q.pos.y + 1200 - p.pos.y) / 1500, -0.2, 0.4); dir.normalize(); goSpeed(p, J.vc * 1.3); c.glim = 7; }
     } else if (R.st === 'run') {
       quick = true; dir.copy(to); goSpeed(p, J.vc * (p.arm === 'bomb' ? 1.05 : 1.15), false); const near = p.arm === 'agm' ? 1050 : p.arm === 'bomb' ? 900 : 640; let done = d < near || p.agl < 190 && high < 260 || off > 1.2 && R.t > 3;
-      if (p.arm === 'agm') { if (p.gLocked && d < lerp(2900, 3900, s) && R.t > lerp(1.6, 0.5, s)) { c.drop = (w.n + p.id) % 40 === 0; if (c.drop) { R.shots++; if (q.human) q.agmAt = w.t; } } if (R.shots && !(p.store.agm > 0 && R.shots < 1)) done = true; }
+      if (p.arm === 'heat') { // a helicopter: with the gun, and a heat-seeker if it sees the engines
+        done = d < 340 || p.agl < 90 || off > 1.2 && R.t > 3; p.tgt = q; leadDir(p, q, GUNS[J.gun], dir); dir.add(this.err).normalize(); this.shoot(dir, d, dt, 1.3); if (c.gun) R.shots++; this.missile(q, d, off, 1);
+      } else if (p.arm === 'agm') { if (p.gLocked && d < lerp(2900, 3900, s) && R.t > lerp(1.6, 0.5, s)) { c.drop = (w.n + p.id) % 40 === 0; if (c.drop) { R.shots++; if (q.human) q.agmAt = w.t; } } if (R.shots && !(p.store.agm > 0 && R.shots < 1)) done = true; }
       else {
         // bring the place where it would come down onto the target, a little at a time: the way it flies follows its nose only slowly
         const bomb = p.arm === 'bomb', t = fallAt(p, p.arm, w, _s5, 14), C = R.corr || (R.corr = v3(0, bomb ? 0.09 : 0.02, 0)); if (t !== null) {

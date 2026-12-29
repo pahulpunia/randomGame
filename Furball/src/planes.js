@@ -5,7 +5,7 @@ const Models = {
   all: {}, marks: null,
   async get(id) { return this.all[id] || (this.all[id] = this.load(id)); },
   async load(id) {
-    const b = await (await fetch(asset(`models/${id}.jet`))).arrayBuffer(), n = new DataView(b).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), at = 8 + n, lods = head.lod.map((L, li) => {
+    const b = await (await fetch(SPECS[id].kind === 'heli' ? later(`models/${id}.heli`) : asset(`models/${id}.jet`))).arrayBuffer(), n = new DataView(b).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), at = 8 + n, lods = head.lod.map((L, li) => {
       const out = {}; for (const [name, q] of Object.entries(L)) {
         const P = new Int16Array(b.slice(at + q.p, at + q.p + q.nv * 6)), N = new Int8Array(b.slice(at + q.n, at + q.n + q.nv * 3)), A = new Uint8Array(b.slice(at + q.a, at + q.a + q.nv * 4)), I = new Uint16Array(b.slice(at + q.i, at + q.i + q.ni * 2)), side = /R$/.test(name);
         const geo = (both, flip) => { const m = both ? 2 : 1, p = new Float32Array(q.nv * 3 * m), nn = new Int8Array(q.nv * 4 * m), a = new Uint8Array(q.nv * 4 * m), ix = new Uint32Array(q.ni * m); for (let c = 0; c < m; c++) { const mir = both ? c === 1 : flip, o = c * q.nv; for (let i = 0; i < q.nv; i++) { const s = mir ? -1 : 1; p[(o + i) * 3] = P[i * 3] * q.k * s; p[(o + i) * 3 + 1] = P[i * 3 + 1] * q.k; p[(o + i) * 3 + 2] = P[i * 3 + 2] * q.k; nn[(o + i) * 4] = N[i * 3] * s; nn[(o + i) * 4 + 1] = N[i * 3 + 1]; nn[(o + i) * 4 + 2] = N[i * 3 + 2]; const z = A[i * 4 + 2]; a[(o + i) * 4] = mir && A[i * 4] === 15 ? 14 : A[i * 4]; a[(o + i) * 4 + 1] = A[i * 4 + 1]; a[(o + i) * 4 + 2] = z === 9 ? 5 : z && mir ? z + 1 : z; a[(o + i) * 4 + 3] = A[i * 4 + 3]; } for (let i = 0; i < q.ni; i += 3) { ix[c * q.ni + i] = I[i] + o; ix[c * q.ni + i + 1] = I[i + (mir ? 2 : 1)] + o; ix[c * q.ni + i + 2] = I[i + (mir ? 1 : 2)] + o; } }
@@ -20,7 +20,7 @@ const Models = {
 };
 // room in the skin picture: seen from above, from below, from the side
 const SKIN = { S: 2048, top: [0, 0.36], bot: [0.36, 0.36], side: [0.72, 0.28] };
-function skinSpace(M) { const J = JETS[M.id], L = M.info.L; return { z0: -M.info.cg - 0.2, zl: L + 0.8, x1: J.span / 2 + 0.25, y0: -1.75, yl: M.info.tall || 5.4 }; }
+function skinSpace(M) { const J = SPECS[M.id], L = M.info.L; return { z0: -M.info.cg - 0.2, zl: L + 0.8, x1: J.span / 2 + 0.25, y0: -1.75, yl: M.info.tall || 5.4 }; }
 /* Panel lines, screws, hatches, dirt and soot, drawn once per type as two grey pictures (how dark, how deep) and packed into one texture. */
 function paintSkin(M) {
   const S = QUALITY[Gfx.name || 'high'].fine ? SKIN.S : SKIN.S / 2, sp = skinSpace(M), r = rng(M.id.length * 7 + M.id.charCodeAt(0)), P = M.info.prof, cv = () => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#808080'; x.fillRect(0, 0, S, S); x.lineCap = 'round'; return x; }, deep = cv(), dark = cv(), k = S / 2048;
@@ -151,7 +151,7 @@ const GLASS_FRAG = `
 const Shade = {
   rt: null, cam: new THREE.OrthographicCamera(-12, 12, 12, -12, 1, 60), m: new THREE.Matrix4(), mat: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }), on: false,
   size(n) { if (this.rt) { this.rt.dispose(); this.rt = null; } this.n = n; if (!n) return; this.rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); this.rt.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter; },
-  draw(view) { if (!this.rt || !view) { this.on = false; return; } const r = JETS[view.id].len * 0.62, c = this.cam; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 2 + 40; c.position.copy(view.group.position).addScaledVector(U.uSunDir.value, r + 20); c.up.set(0, 0, 1); c.lookAt(view.group.position); c.updateProjectionMatrix(); c.updateMatrixWorld(); c.layers.set(3); view.group.updateMatrixWorld(true); this.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); scene.overrideMaterial = this.mat; renderer.setRenderTarget(this.rt); renderer.clear(true, true, false); renderer.render(scene, c); scene.overrideMaterial = null; this.on = true; }
+  draw(view) { if (!this.rt || !view) { this.on = false; return; } const r = SPECS[view.id].len * 0.62, c = this.cam; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 2 + 40; c.position.copy(view.group.position).addScaledVector(U.uSunDir.value, r + 20); c.up.set(0, 0, 1); c.lookAt(view.group.position); c.updateProjectionMatrix(); c.updateMatrixWorld(); c.layers.set(3); view.group.updateMatrixWorld(true); this.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); scene.overrideMaterial = this.mat; renderer.setRenderTarget(this.rt); renderer.clear(true, true, false); renderer.render(scene, c); scene.overrideMaterial = null; this.on = true; }
 };
 const _hex = h => new THREE.Color(h);
 /* Where a jet has been hit: a small box of numbers round it (0 untouched .. 255 gone), which the shader reads at every point of the skin. */
@@ -167,7 +167,7 @@ class PlaneView {
     model.lods.forEach((L, i) => { const g = new THREE.Group(), parts = {}; for (const [n, q] of Object.entries(L)) { const m = new THREE.Mesh(q.g, n === 'glass' ? this.glass : this.mat); m.renderOrder = n === 'glass' ? 60 : 20; m.matrixAutoUpdate = false; if (i === 0 && n !== 'glass') m.layers.enable(3); parts[n] = { m, pivot: v3(...q.pivot), axis: v3(...q.axis).normalize(), at: 0 }; g.add(m); } g.visible = false; this.group.add(g); this.lods.push({ g, parts }); }); this.paint(paint); scene.add(this.group);
   }
   paint(name) {
-    const P = typeof name === 'string' ? PAINTS[name] : name, u = this.u, I = this.model.info; P.c.forEach((c, i) => u.uC.value[i].copy(_hex(c))); u.uPat.value = P.pat; const D = [], a = (P.mark === 'dog'), sp = JETS[this.id].span, no = String(this.no % 100).padStart(2, '0'), m = I.marks || { wing: [sp * 0.33, 1.6], fin: [4.6, 2.0, 0.95], num: [-4.3, 0.05, 0.42] };
+    const P = typeof name === 'string' ? PAINTS[name] : name, u = this.u, I = this.model.info; P.c.forEach((c, i) => u.uC.value[i].copy(_hex(c))); u.uPat.value = P.pat; const D = [], a = (P.mark === 'dog'), sp = SPECS[this.id].span, no = String(this.no % 100).padStart(2, '0'), m = I.marks || { wing: [sp * 0.33, 1.6], fin: [4.6, 2.0, 0.95], num: [-4.3, 0.05, 0.42] };
     // [along, across or up, size, size] [picture, colour 0 accent 1 white 2 black, seen from 0 above 1 below 2 side]
     D.push([[m.wing[1], -m.wing[0], 1.15, 1.15], [a ? 11 : 10, 1, 0]], [[m.wing[1], m.wing[0], 1.15, 1.15], [a ? 11 : 10, 2, 1]], [[m.fin[0], m.fin[1], m.fin[2], m.fin[2]], [a ? 13 : 12, P.pat === 3 || P.pat === 2 ? 1 : 0, 2]], [[m.num[0], m.num[1], m.num[2] * 1.3, m.num[2]], [+no[0], 1, 2, +no[1] + 1]]);
     for (let i = 0; i < 8; i++) { const d = D[i]; if (d) { u.uDp.value[i].set(...d[0]); u.uDq.value[i].set(d[1][0], d[1][1], d[1][2], d[1][3] || 0); } else u.uDp.value[i].set(0, 0, 0, 0); }

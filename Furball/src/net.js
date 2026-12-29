@@ -118,7 +118,7 @@ const HOWS = ['gun', 'shell', 'missile', 'agm', 'rkt', 'bomb', 'fire', 'ground',
 
 /* What the host's machine keeps for everybody: seats, score, the end. */
 const NET_GAME = {
-  id: 'furball3', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
+  id: 'furball4', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
   init(players, rand, prev) {
     const o = { ...Net.o }, side = [[], []], mix = L => L.map(v => [rand(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), F = FLEET[o.fleet] || FLEET.modern, names = [mix(CATS), mix(DOGS)];
     for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: o.what === 'ground' ? Net.car(k.c, t, k.j) : k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley' }); }
@@ -146,7 +146,7 @@ const NET_GAME = {
   }
 };
 
-/* A jet flown on somebody else's machine: where it was told to be, carried on along its curve to now, and eased towards when it was wrong. */
+/* A jet or a helicopter flown on somebody else's machine: where it was told to be, carried on along its curve to now, and eased towards when it was wrong. */
 class Mover {
   constructor(p) { this.p = p; this.s = null; this.fresh = true; this.pos = v3(); this.vel = v3(); this.q = new Q4(); this.acc = v3(); this.w = v3(); this.t = 0; this.skew = 0; this.old = v3(); this.oq = new Q4(); this.dead = 0; this.silent = 0; }
   push(t, d, i, W) {
@@ -161,11 +161,11 @@ class Mover {
   }
   back(W) { const p = this.p; if (Game.battle.returns) { Game.battle.returns(p, p.spec.id); return; } if (p.wreck) W.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; p.reset(); p.gone = !this.s; p.safeT = 3; this.fresh = true; this.dead = 0; W.emit('back', { p }); }
   step(dt, W) {
-    const p = this.p; if (!this.s || !p.alive) return; this.silent += dt; if (this.silent > 7) { p.gone = true; return; } if (p.gone) return; const age = clamp((Net.ms() - this.skew - this.t) / 1000, 0, 1.1), V = Math.max(40, this.vel.length());
+    const p = this.p; if (!this.s || !p.alive) return; this.silent += dt; if (this.silent > 7) { p.gone = true; return; } if (p.gone) return; const age = clamp((Net.ms() - this.skew - this.t) / 1000, 0, 1.1), heli = p.kind === 'heli', V = Math.max(heli ? 0.01 : 40, this.vel.length());
     const vel = _mv.copy(this.vel).addScaledVector(this.acc, Math.min(age, 0.6)).setLength(V), to = _mp.copy(this.pos).addScaledVector(this.vel, age).addScaledVector(this.acc, 0.5 * Math.min(age, 0.6) ** 2 + Math.max(0, age - 0.6) * 0.6), a = this.w.length() * Math.min(age, 0.45), q = _mq.copy(this.q); if (a > 1e-4) q.premultiply(_mr.setFromAxisAngle(_ma.copy(this.w).normalize(), a));
     this.oq.copy(p.q); if (this.fresh || to.distanceTo(p.pos) > 320) { p.pos.copy(to); p.q.copy(q); this.fresh = false; } else { p.pos.addScaledVector(vel, dt); to.addScaledVector(vel, dt); p.pos.lerp(to, 1 - Math.exp(-6.5 * dt)); p.q.slerp(q, 1 - Math.exp(-11 * dt)); }
-    p.vel.copy(vel); axes(p); const r = _mr.copy(this.oq).conjugate().multiply(p.q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); p.w.set(r.x, r.y, r.z).multiplyScalar(2 / dt).clampLength(0, 6); p.acc.copy(this.acc); p.V = V; p.M = V / SOUND; p.vh.copy(vel).multiplyScalar(1 / V); p.gs = _ma.copy(this.acc).setY(this.acc.y + G0).length() / G0; p.alpha = 0.02 + p.gs * 0.018; p.lift.copy(p.u);
-    const f = this.fl, c = p.ctl; c.gun = !!(f & 1); p.abk = damp(p.abk, f & 2 ? 1 : 0, 6, dt); p.brk = damp(p.brk, f & 4 ? 1 : 0, 6, dt); p.pow = damp(p.pow, (f >> 5 & 7) / 7, 5, dt); p.locked = !!(f & 16); p.hp = this.hp * p.hpMax; p.ammo = 99; p.tgt = Game.battle.slots[this.tg] || null; p.agl = p.pos.y - W.ground(p.pos.x, p.pos.z);
+    p.vel.copy(vel); axes(p); const r = _mr.copy(this.oq).conjugate().multiply(p.q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); p.w.set(r.x, r.y, r.z).multiplyScalar(2 / dt).clampLength(0, 6); p.acc.copy(this.acc); p.V = V; p.M = V / SOUND; if (heli && V < 2) p.vh.copy(p.f); else p.vh.copy(vel).multiplyScalar(1 / V); p.gs = _ma.copy(this.acc).setY(this.acc.y + G0).length() / G0; p.alpha = 0.02 + p.gs * 0.018; p.lift.copy(p.u);
+    const f = this.fl, c = p.ctl; c.gun = !!(f & 1); p.abk = damp(p.abk, f & 2 ? 1 : 0, 6, dt); p.brk = damp(p.brk, f & 4 ? 1 : 0, 6, dt); p.pow = damp(p.pow, (f >> 5 & 7) / 7, 5, dt); p.locked = !!(f & 16); p.hp = this.hp * p.hpMax; p.ammo = 99; p.tgt = Game.battle.slots[this.tg] || null; p.agl = p.pos.y - W.ground(p.pos.x, p.pos.z) - (p.spec.legs || 0); if (heli) p.hl.load = p.gs;
   }
 }
 const _mv = v3(), _mp = v3(), _ma = v3(), _mq = new Q4(), _mr = new Q4();

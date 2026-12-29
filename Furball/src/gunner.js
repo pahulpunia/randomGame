@@ -10,10 +10,12 @@ const Gunner = {
   zoom(d) { const n = clamp(this.step + d, 0, this.ZOOMS.length - 1); if (n === this.step) return; this.step = n; if (n) this.last = n; Sound.ui('tick'); },
   toggle() { this.step = this.step ? 0 : this.last; Sound.ui('tick'); },
   /* What the hands do: every frame. */
-  hands(I, p, dt) {
-    const A = Cam.aim, lim = (a, b, c) => clamp(a, b, c), turn = (x, y) => { let yaw = Math.atan2(A.x, -A.z) + x, pit = Math.asin(clamp(A.y, -1, 1)) + y; pit = lim(pit, -0.62, p.spec.stream ? 1.46 : 0.62); A.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)); };
-    if (I.free) { this.free.x = clamp(this.free.x + I.ax * 1.4, -3.1, 3.1); this.free.y = clamp(this.free.y + I.ay * 1.4, -0.6, 0.6); } else { this.free.x = damp(this.free.x, 0, 9, dt); this.free.y = damp(this.free.y, 0, 9, dt); if (Input.loose && !this.zoomed) { const e = v => Math.sign(v) * Math.max(0, Math.abs(v) - 0.25) / 0.75; turn(e(Input.cx) * 1.7 * dt, -e(Input.cy) * 0.9 * dt); } else turn(I.ax, I.ay); }
-    const slow = this.zoomed ? 0.9 / this.ZOOMS[this.step] : 1; if (I.lx || I.ly) turn(I.lx * 1.9 * slow * dt, I.ly * 1.1 * slow * dt); if (I.wheel) this.zoom(-I.wheel); if (I.drag) turn(I.drag[0], I.drag[1]);
+  hands(I, p, dt) { this.swing(I, dt, this, -0.62, p.spec.stream ? 1.46 : 0.62); },
+  // (o: whose view it is, this one or a helicopter's; lo, hi: how far down and up)
+  swing(I, dt, o, lo, hi) {
+    const A = Cam.aim, F = o.free, turn = (x, y) => { const yaw = Math.atan2(A.x, -A.z) + x, pit = clamp(Math.asin(clamp(A.y, -1, 1)) + y, lo, hi); A.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)); };
+    if (I.free) { F.x = clamp(F.x + I.ax * 1.4, -3.1, 3.1); F.y = clamp(F.y + I.ay * 1.4, -0.6, 0.6); } else { F.x = damp(F.x, 0, 9, dt); F.y = damp(F.y, 0, 9, dt); if (Input.loose && !o.zoomed) { const e = v => Math.sign(v) * Math.max(0, Math.abs(v) - 0.25) / 0.75; turn(e(Input.cx) * 1.7 * dt, -e(Input.cy) * 0.9 * dt); } else turn(I.ax, I.ay); }
+    const slow = o.zoomed ? 0.9 / o.ZOOMS[o.step] : 1; if (I.lx || I.ly) turn(I.lx * 1.9 * slow * dt, I.ly * 1.1 * slow * dt); if (I.wheel) o.zoom(-I.wheel); if (I.drag) turn(I.drag[0], I.drag[1]);
   },
   /* What the tank should do: every step of the fight. */
   fly(p, I, dt) {
@@ -21,12 +23,12 @@ const Gunner = {
     gunLine(p, _u1, _u2); c.aim.copy(this.point).sub(_u1); const d = c.aim.length(); c.aim.multiplyScalar(1 / Math.max(1, d)); c.fire = c.gun = false; if (T.stream) { c.gun = !!I.gun; c.over = 0; } else { c.fire = !!I.gun; c.over = holdOver(ROUNDS[T.rounds[k.round]], Math.min(d, 2600)); } c.round = Math.min(c.round, k.ammo.length - 1);
   },
   // what is under the cross: the ground, a house, a tank
-  look(p, W) {
-    const from = _u1.copy(camera.position), d = _u2.copy(this.zoomed ? Cam.look : Cam.look), near = this.zoomed ? 2 : this.back + 2.5, far = p.spec.stream ? 3000 : 2400; let t = far, on = null; const F = W.field, y0 = from.y;
+  look(p, W) { const far = p.spec.stream ? 3000 : 2400, S = this.under(camera.position, Cam.look, this.zoomed ? 2 : this.back + 2.5, far, p, W); this.point.copy(camera.position).addScaledVector(Cam.look, S.t); this.onto = S.on; gunLine(p, _u5, _u6); this.range = this.point.distanceTo(_u5); this.open = S.t >= far; },
+  under(at, dir, near, far, p, W) {
+    const from = _u1.copy(at), d = _u2.copy(dir); let t = far, on = null; const F = W.field, y0 = from.y;
     for (let s = near, st = 3; s < far; s += st, st = Math.min(16, st * 1.045)) { const g = W.ground(from.x + d.x * s, from.z + d.z * s); if (y0 + d.y * s < g) { let a = s - st, b = s; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; if (y0 + d.y * m < W.ground(from.x + d.x * m, from.z + d.z * m)) b = m; else a = m; } t = b; break; } if (d.y > 0 && y0 + d.y * s > (F ? F.top : 400) + 30) break; }
     if (F) { _u3.copy(from).addScaledVector(d, near); _u4.copy(from).addScaledVector(d, t); const h = F.block(_u3, _u4); if (h) t = near + (t - near) * h.t; }
-    for (const q of W.units) { if (q === p || q.gone || q.kind !== 'tank') continue; _u3.copy(q.pos).sub(from); const a = _u3.dot(d); if (a < near || a > t + 5) continue; const R = Armour.of(q.spec.id).R; if (_u3.addScaledVector(d, -a).lengthSq() > R * R) continue; _tq.copy(q.q).conjugate(); _u3.copy(from).sub(q.pos).applyQuaternion(_tq); _u4.copy(d).applyQuaternion(_tq); const e = Armour.through(Armour.of(q.spec.id), q.tk, [_u3.x, _u3.y, _u3.z], [_u4.x, _u4.y, _u4.z]).find(e => e.in); if (e && e.t < t) { t = e.t; on = q; } }
-    this.point.copy(from).addScaledVector(d, t); this.onto = on; gunLine(p, _u5, _u6); this.range = this.point.distanceTo(_u5); this.open = t >= far;
+    for (const q of W.units) { if (q === p || q.gone || q.kind !== 'tank') continue; _u3.copy(q.pos).sub(from); const a = _u3.dot(d); if (a < near || a > t + 5) continue; const R = Armour.of(q.spec.id).R; if (_u3.addScaledVector(d, -a).lengthSq() > R * R) continue; _tq.copy(q.q).conjugate(); _u3.copy(from).sub(q.pos).applyQuaternion(_tq); _u4.copy(d).applyQuaternion(_tq); const e = Armour.through(Armour.of(q.spec.id), q.tk, [_u3.x, _u3.y, _u3.z], [_u4.x, _u4.y, _u4.z]).find(e => e.in); if (e && e.t < t) { t = e.t; on = q; } } return { t, on };
   },
   /* Where a shell fired right now would come down, and whether it would get through what it hits. */
   mark(p, W) {
@@ -50,8 +52,8 @@ const Gunner = {
     if (W) { this.look(p, W); this.mark(p, W); }
   },
   // point something out to everybody on your side: the enemy nearest the cross, or the place under it
-  spot(p, W) {
-    let best = null, top = this.zoomed ? 0.03 : 0.06; for (const q of W.units) { if (!q.alive || q.gone || q.team === p.team || q.seenBy === false) continue; _u1.copy(q.pos).sub(camera.position); const d = _u1.length(), a = Math.acos(clamp(_u1.dot(Cam.look) / d, -1, 1)); if (a - 3 / d < top && W.sees(_u2.copy(p.pos).addScaledVector(YUP, 1.6), _u3.copy(q.pos).addScaledVector(YUP, 0.6))) { top = a - 3 / d; best = q; } } if (!best && this.open) return null; return W.spot(p, best, best ? null : this.point);
+  spot(p, W, V = this) {      // (V: whose view)
+    let best = null, top = V.zoomed ? 0.03 : 0.06; for (const q of W.units) { if (!q.alive || q.gone || q.team === p.team || q.seenBy === false) continue; _u1.copy(q.pos).sub(camera.position); const d = _u1.length(), a = Math.acos(clamp(_u1.dot(Cam.look) / d, -1, 1)); if (a - 3 / d < top && W.sees(_u2.copy(p.pos).addScaledVector(YUP, 1.6), _u3.copy(q.pos).addScaledVector(YUP, 0.6))) { top = a - 3 / d; best = q; } } if (!best && V.open) return null; return W.spot(p, best, best ? null : V.point);
   },
   leave(p) { Land3D.mid = null; FU.uClear.value = 0; if (p && p.view) p.view.hide = false; }
 };

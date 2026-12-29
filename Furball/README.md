@@ -1,12 +1,13 @@
 # Furball
 
 Fighter-pilot slang for a dogfight with too many jets in it. The Alley Cats against the Hounds: big team battles with
-wingmen who take orders, a ground war with tanks and jets over three zones, duels against eight enemy aces, and rooms where
+wingmen who take orders, a ground war with tanks, helicopters and jets over three zones, duels against eight enemy aces, and rooms where
 up to twelve friends fly in one sky or fight one ground war together. Modern jets first, near-future ones after.
 
 You move an aim point and the jet flies itself there (War Thunder style "mouse aim"), but speed, height and G are real
 enough to decide who wins: hard turns cost speed, every jet has a speed where it turns tightest, thin air helps nobody.
 A tank is driven with the keys while its turret follows the mouse, and what a shell does depends on the plate it meets.
+A helicopter goes where the keys say, as seen from where you look; its gun and rockets go to the cross.
 
 ## What the owner asked for (keep it that way)
 
@@ -34,22 +35,24 @@ A tank is driven with the keys while its turret follows the mouse, and what a sh
 | File | What it is |
 | --- | --- |
 | `core.js` | Vectors, random numbers, saved settings (shared with the other games through RGSettings), air density. |
-| `arms.js`, `jets.js`, `tanks.js` | Every number: guns and missiles, jets, tanks (their armour, plate by plate, and what sits inside). Tune here. |
-| `jet-parts.js`, `damage.js` | Points all over every jet (written by `tools/make-jets.mjs`), and what a hit does: which part, when it comes off, how the jet flies without it (`feel()`). |
+| `arms.js`, `jets.js`, `helis.js`, `tanks.js` | Every number: guns and missiles, jets, helicopters, tanks (their armour, plate by plate, and what sits inside). Tune here. |
+| `jet-parts.js`, `heli-parts.js`, `damage.js` | Points all over every jet and helicopter (written by `tools/make-jets.mjs` and `make-helis.mjs`), and what a hit does: which part, when it comes off, how the jet flies without it (`feel()`). |
 | `../libs/webgpu/` | Draws all of it with WebGPU, or WebGL where there is none (`Gfx.start`, `Gfx.gpu`). The shaders in these files are GLSL and run on both, so write them once. `?webgl` / `?webgpu` in the address picks one for testing. A graphics card that keeps refusing something gets WebGL by itself (`Gfx.trouble`). |
 | `sim.js` | The fight with no graphics in it. A `Unit` is anything that fights and `KINDS` says how each kind moves, shoots and comes apart; `World` has guns, missiles, blasts, smoke, marks. 60 steps a second. |
 | `flight.js` | `KINDS.jet`: `fly()` (forces, energy), `steer()` (the computer pilots' autopilot) and `steerHand()` (yours). |
 | `tank.js`, `armour.js` | `KINDS.tank`: springs, tracks, turret and gun, the crew at work; what a shell does on its way through plates, people and ammunition. |
+| `heli.js`, `helipilot.js` | `KINDS.heli`: the rotor pulls along the machine's own up, a flight computer does the leaning, keeps the height above the ground and climbs over what is in the way; the gun under the nose; what hits do (no tail: it spins). The computers' helicopter pilots: hide, come up, shoot, drop down again. |
 | `ai.js`, `drivers.js`, `strike.js` | Computer pilots, tank crews, and what pilots do to the ground: answer a mark, line up, drop, get out (`fallAt` says where a bomb or rocket would land, also for the ring on your screen). They use the same machines and controls as you; `LEVELS` and the skill number only change how well they see, aim and think ahead. |
 | `field.js`, `props.js`, `field3d.js` | The battlefield on each map: hills made gentler, roads, villages, woods, walls and rocks that break or give cover, the zones (`SITES`); how all that is drawn. Its pictures are in `ground/` and only fetched for a ground battle (`later()`), like the tank models and their sounds. |
 | `sky.js`, `land.js`, `gfx.js`, `land3d.js`, `clouds.js` | Light and air for five times of day, the three maps, the picture pipeline, ground and water, clouds you can hide in (`Clouds.between` is what blocks missile locks and eyes). |
 | `planes.js`, `jet-lines.js`, `models/` | Jets, their paint and squadron marks. The models are made by `tools/make-jets.mjs`. |
 | `fx.js`, `sparks.js`, `haze.js` | Tracers, smoke, vapor, explosions, the afterburner; sparks by the ten thousand, worked out by the graphics card (WebGPU only); air that shimmers behind engines and round blasts. |
+| `heli3d.js`, `heli-lines.js` | Helicopters: a jet's paint and wounds (`planes.js`) plus rotors, the gun that turns, dust under the rotor. |
 | `tank3d.js`, `tankfx.js` | Tanks with moving wheels, tracks, turret and dents where they were hit; dust, muzzle blast, fires, smoke, track marks, burnt-out hulls. |
 | `debris.js` | Pieces of jets that fall, and what a wound does afterwards: fuel, fire, smoke. A piece is the same model showing only one stretch of it (`uPart` in `planes.js`). |
 | `cockpit.js` | The view from the seat with its working screens. |
-| `input.js`, `pilot.js`, `gunner.js` | Mouse and keys, controller, phone; the camera and hands of a pilot (`Cam`) and of a tank gunner (`Gunner`: the gun sight, where the shell will land, marking targets). |
-| `hud.js`, `tankhud.js`, `hints.js` | The display in the air and in a tank, the picture of what a shell did inside (`HitView`); short hints the first few times. |
+| `input.js`, `pilot.js`, `gunner.js`, `hover.js` | Mouse and keys, controller, phone; the camera and hands of a jet pilot (`Cam`), of a tank gunner (`Gunner`: the gun sight, where the shell will land, marking targets) and of a helicopter pilot (`Hover`). |
+| `hud.js`, `tankhud.js`, `helihud.js`, `hints.js` | The display in a jet, a tank and a helicopter, the picture of what a shell did inside (`HitView`); short hints the first few times. |
 | `sounds.js`, `audio.js` | The list of sounds (written by `tools/make-sounds.py`) and what plays when: engine by throttle, flybys timed to the closest moment, guns, warnings. |
 | `lines.js`, `radio.js` | Radio voices and their captions: who says what, and when. |
 | `battle.js`, `front.js` | The rules: dogfights, aces and score; the ground battle with its zones and tickets, who sits in what, and what you come back in. |
@@ -58,7 +61,7 @@ A tank is driven with the keys while its turret follows the mouse, and what a sh
 
 ## Tools
 
-`tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`), `make-tanks.mjs [names]` the tanks from the same
+`tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`), `make-helis.mjs [names]` the helicopters, `make-tanks.mjs [names]` the tanks from the same
 numbers their armour uses, `make-land.mjs` the maps, `make-ground.py` and `make-trees.mjs` what lies and grows on a
 battlefield, `make-boom.mjs` the explosion and dust pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json`,
 `make-sounds.py` the sounds from free recordings (it says where to get them).
