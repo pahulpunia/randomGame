@@ -51,6 +51,7 @@ class Pilot {
     else if (this.threat && this.threatD < 1150 && this.threatOn < 0.32 && this.threatBack > 1) this.plan = 'break';
     else if (this.threat && worst > (this.hab.wary ? lerp(0.62, 0.5, s) : 0.6) && this.threatBack > 1.25 && !(t && offNose(p, t) < 0.25 && p.pos.distanceTo(t.pos) < 1100 && this.nerve > 0.55)) this.plan = 'turn';
     else if (this.lead && this.lead.alive && this.order === 'form') this.plan = 'form';
+    else if (p.store && this.rearming()) this.plan = 'home';
     else if (p.store && !(t && this.fighter && p.pos.distanceTo(t.pos) < 2600) && this.duty()) this.plan = 'strike';
     else if (!t) this.plan = this.lead && this.lead.alive ? 'form' : 'patrol';
     else if (this.plan !== 'extend' || this.busy <= 0) {
@@ -90,6 +91,7 @@ class Pilot {
     else if ((this.plan === 'break' || this.plan === 'turn') && this.threat && this.threat.alive) { this.defend(dir, dt); quick = true; }
     else if (this.plan === 'extend' && p.tgt) { _p2.copy(p.pos).sub(p.tgt.pos).setY(0).normalize(); dir.copy(p.vh).setY(0).normalize().lerp(_p2, 0.4).normalize(); dir.y = p.agl > 900 ? -0.32 : 0.02; dir.normalize(); c.glim = 4; c.thr = 1; c.ab = true; }
     else if (this.plan === 'strike' && p.gt) quick = this.strike(dir, dt);
+    else if (this.plan === 'home') this.homeward(dir);
     else if (this.plan === 'attack' && p.tgt && p.tgt.alive) quick = this.attack(dir, dt);
     else if (this.lead && this.lead.alive) this.form(dir);
     else { _p2.set(w.cx - p.pos.x, 0, w.cz - p.pos.z); dir.copy(p.vh).setY(0); if (_p2.length() > w.R * 0.35) dir.lerp(_p2.normalize(), 0.5); dir.normalize(); dir.y = clamp((2200 - p.pos.y) / 4000, -0.3, 0.3); goSpeed(p, J.vc * 1.25, false); }

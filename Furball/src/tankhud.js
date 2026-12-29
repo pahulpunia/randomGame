@@ -72,6 +72,13 @@ const TankHud = {
     for (const m of W.marks) { if (m.team !== p.team) continue; const x = clamp(px(m.pos.x), X + 6 * s, X + z - 6 * s), y = clamp(py(m.pos.z), Y + 6 * s, Y + z - 6 * s), r = (6 + 2 * Math.sin(H.blink * 7)) * s; H.ink(m.q ? HC.hot : HC.warn, 1.6 * s, c => { c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); }); } c.restore(); c.strokeStyle = 'rgba(140,251,140,.55)'; c.lineWidth = 1.4; c.strokeRect(X, Y, z, z);
   },
 
+  // a jet with nothing left for the ground: where it gets more
+  home(H, G, s) {
+    const c = H.x, p = G.me, b = G.world.baseOf(p), L = p.load, S = p.store, o = _o1, cx = H.w / 2, cy = H.h / 2; if (!b || !L) return; const all = LOADS.filter(k => k !== 'heat' && L[k]), short = all.some(k => S[k] < L[k]); if (!short) return;
+    if (p.homeT > 0) { H.text('Hanging up new weapons', cx, cy + H.h * 0.17, 15 * s, HC.good, 'center'); return; } if (all.some(k => S[k] > 0)) return;
+    _hv2.set(b.x, p.pos.y, b.z); H.at(_hv2, o); const d = Math.max(0, _hv2.distanceTo(p.pos) - b.r); let x = o.x, y = o.y; if (!(o.on && o.front)) { const a = Math.atan2(o.y - cy, o.x - cx), R = Math.min(H.w, H.h) * 0.33; x = cx + Math.cos(a) * R; y = cy + Math.sin(a) * R; c.save(); c.translate(x + Math.cos(a) * 24 * s, y + Math.sin(a) * 24 * s); c.rotate(a); H.ink(HC.good, 3 * s, c => { c.moveTo(-4 * s, -8 * s); c.lineTo(6 * s, 0); c.lineTo(-4 * s, 8 * s); }); c.restore(); }
+    c.beginPath(); c.arc(x, y, 13 * s, 0, TAU); c.fillStyle = 'rgba(6,30,14,.72)'; c.fill(); H.ink(HC.good, 2 * s, c => { c.arc(x, y, 13 * s, 0, TAU); c.moveTo(x - 5 * s, y - 6 * s); c.lineTo(x - 5 * s, y + 6 * s); c.moveTo(x + 5 * s, y - 6 * s); c.lineTo(x + 5 * s, y + 6 * s); c.moveTo(x - 5 * s, y); c.lineTo(x + 5 * s, y); }); H.text('Home, for new weapons', x, y + 24 * s, 12 * s, HC.good, 'center'); H.text(Units.dist(d), x, y + 39 * s, 12 * s, HC.good, 'center');
+  },
   // ---- flying over it with weapons for the ground ----
   // why a ground missile doesn't lock on to q, in a few words (null: it is about to)
   why(p, q) { const d = q.pos.distanceTo(p.pos), m = p.world.marked(q, p.team); return d > (m ? GLOCK.marked : GLOCK.max) ? 'too far away' : d < GLOCK.min ? 'too close' : p.K.sees ? !p.K.sees(p, q) ? 'turn towards it' : !p.gSee ? 'something is in the way' : null : null; },

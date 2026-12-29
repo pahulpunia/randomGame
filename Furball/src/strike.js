@@ -17,11 +17,19 @@ function nextGround(p, w, dir, skip) {
 Object.assign(Pilot.prototype, {
   // is there work on the ground for me? Sets p.gt
   duty() {
-    const p = this.p, w = this.w, S = p.store; if (!S || !w.field || p.spec.drone) return false; const load = S.agm * 3 + S.bomb * 2 + S.rkt / 4; if (this.dry > w.t) return false; if (load < 2) { this.dry = w.t + 14; w.emit('empty', { p }); return false; }
+    const p = this.p, w = this.w, S = p.store; if (!S || !w.field || p.spec.drone) return false; const air = p.kit === 'air'; if (!air && S.agm * 3 + S.bomb * 2 + S.rkt / 4 < 2) return false;
     if (p.gt && (!p.gt.alive || p.gt.gone)) p.gt = null; if (p.gt && (this.dutyT = (this.dutyT || 0) - 0.12) > 0) return true; this.dutyT = 1.6;
     let best = null, top = -1e9, first = null; for (const q of w.units) {
-      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground || q.kind === 'heli')) continue; const m = w.marked(q, p.team); if (!m && q.seenBy === false) continue; let s = (m ? (m.by.human ? 6 : 1.6) : 0) - q.pos.distanceTo(p.pos) / 3500 + (q === p.gt ? 1.6 : 0) + (q.spec.stream ? 0.5 : 0) - (q.V > 6 ? 0.3 : 0) + (q.spec.camp ? -1.1 : 0); if (q.spec.camp && !(m && m.by.human)) continue; let on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.3; if (q.human && w.maxOnHuman !== undefined && on >= Math.min(2, w.maxOnHuman)) s -= 6; if (s > top) { top = s; best = q; first = m; } }
+      if (!q.alive || q.gone || q.team === p.team || !(q.K.ground && !air || q.kind === 'heli')) continue; const m = w.marked(q, p.team); if (!m && q.seenBy === false) continue; let s = (m ? (m.by.human ? 6 : 1.6) : 0) - q.pos.distanceTo(p.pos) / 3500 + (q === p.gt ? 1.6 : 0) + (q.spec.stream ? 0.5 : 0) - (q.V > 6 ? 0.3 : 0) + (q.spec.camp ? -1.1 : 0); if (q.spec.camp && !(m && m.by.human)) continue; let on = 0; for (const o of w.air) if (o !== p && o.alive && o.team === p.team && o.gt === q) on++; s -= on * 1.3; if (q.human && w.maxOnHuman !== undefined && on >= Math.min(2, w.maxOnHuman)) s -= 6; if (s > top) { top = s; best = q; first = m; } }
     if (best !== p.gt) { p.gt = best; p.gLock = 0; p.gLocked = false; this.run = null; if (best && first && first.by !== p && !first.told) { first.told = p; w.emit('answer', { p, m: first }); } } return !!best;
+  },
+  // nothing left for the ground: home for more, and back when everything hangs there again
+  rearming() {
+    const p = this.p, S = p.store, L = p.load; if (!L || p.kit === 'air' || !this.w.baseOf(p)) return false; if (this.rearm) this.rearm = LOADS.some(k => k !== 'heat' && S[k] < L[k]);
+    else if (S.agm * 3 + S.bomb * 2 + S.rkt / 4 < 2 && !(this.run && this.run.st === 'out')) { this.rearm = true; this.run = null; p.gt = null; this.w.emit('empty', { p }); } return this.rearm;
+  },
+  homeward(dir) {
+    const p = this.p, b = this.w.baseOf(p), x = b.x - p.pos.x, z = b.z - p.pos.z, d = Math.hypot(x, z); if (d > b.r * 0.6) dir.set(x / d, 0, z / d); else dir.copy(p.vh).setY(0).addScaledVector(p.r, 0.5); dir.normalize(); dir.y = clamp((1300 - p.agl) / 3000, -0.2, 0.25); dir.normalize(); goSpeed(p, p.spec.vc * 1.6);
   },
   // which weapon for the next run
   arm() { const p = this.p, S = p.store; if (p.gt && p.gt.kind === 'heli') { p.arm = S.agm > 0 && this.r() < 0.55 && this.fair(p.gt) ? 'agm' : 'heat'; return; } p.arm = S.agm > 0 && (this.r() < 0.5 || !S.bomb && !S.rkt) && this.fair(p.gt) ? 'agm' : S.bomb > 0 && p.gt && p.gt.V < 5 && this.r() < 0.6 ? 'bomb' : S.rkt >= 6 ? 'rkt' : S.bomb > 0 ? 'bomb' : S.agm > 0 ? 'agm' : 'rkt'; },

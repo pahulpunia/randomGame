@@ -26,5 +26,11 @@ const MISSILES = {
   rkt: { n: 'rockets', s: 'RKT', guide: 'free', boost: 0.95, push: 520, lag: 0.1, gMax: 1, cd: 0.0003, life: 7, gimbal: 9, turn: 0, slow: 0, spread: 0.0075, pen: 250, hurt: 1, boom: 20, he: { r: 8.5, dmg: 95, blast: 56, size: 0.75 }, gap: 0.09, fill: 11, by: 7 },
   bomb: { n: 'bombs', s: 'BOMB', guide: 'drop', boost: 0, push: 0, lag: 0.1, gMax: 1, cd: 0.00002, life: 40, gimbal: 9, turn: 0, slow: 0, pen: 0, hurt: 1, he: { r: 26, dmg: 480, blast: 330, size: 2.5, wreck: 2600 }, gap: 0.25, fill: 30, by: 1 }
 };
+/* What an aircraft takes along to a battle on the ground. It is one of these, chosen before it takes off: a jet has room for one kind of weapon, a
+   helicopter for two. (How many of each: `kits` in jets.js, `sets` in helis.js.) n: name, d: what it is good for */
+const KITS = {
+  mix: { n: 'Mixed', d: 'Guided missiles for tanks, rockets for everything else.' }, hunt: { n: 'Tank hunter', d: 'Nothing but guided missiles, and a lot of them.' }, agm: { n: 'Guided missiles', d: 'They lock from far away and find their own way.' },
+  bomb: { n: 'Bombs', d: 'They end anything they land beside. You have to fly right over it.' }, rkt: { n: 'Rockets', d: 'A whole salvo on one pass. Best against light armour.' }, air: { n: 'Air to air', d: 'Only heat-seekers: keep their aircraft off your side.' }
+};
 // what can be picked in a battle on the ground, in the order of the keys, and how near and how far a ground missile locks (further when somebody has marked the target)
 const LOADS = ['heat', 'agm', 'rkt', 'bomb'], GLOCK = { min: 350, max: 4200, marked: 5800, time: 1.3, cone: 17 * DEG };

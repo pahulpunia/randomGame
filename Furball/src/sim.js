@@ -39,7 +39,8 @@ class Unit {
   }
 }
 // a load for a battle on the ground instead of the usual missiles
-function loadUp(p) { const L = p.spec.load; if (!L) return; p.store = { ...L }; p.msl = L.heat; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm]) p.arm = L.agm ? 'agm' : 'heat'; }
+const setOf = (T, kit) => T.sets ? T.sets[kit] || Object.values(T.sets)[T.sets.agm ? 1 : 0] : null;      // (kit: a key of KITS)
+function loadUp(p) { const L = p.load = setOf(p.spec, p.kit); if (!L) return; p.store = { ...L }; p.msl = L.heat; p.homeT = 0; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm] || p.arm === 'heat') p.arm = L.agm > 2 || L.agm && !L.rkt ? 'agm' : L.bomb ? 'bomb' : L.rkt ? 'rkt' : 'heat'; }
 function axes(p) { p.f.set(0, 0, -1).applyQuaternion(p.q); p.u.set(0, 1, 0).applyQuaternion(p.q); p.r.set(1, 0, 0).applyQuaternion(p.q); }
 
 /* Where to point gun G on p so a shell fired now meets t: solved as seen from the shooter. Fills out, returns the time of flight.
@@ -118,14 +119,18 @@ class World {
     if (c.msl && p.msl > 0 && p.mslCd <= 0 && p.locked) { p.mslCd = 0.9; this.launch(p, p.tgt); }
   }
   /* Weapons for the ground (p.store: how many of each are left, p.arm: the one that is picked, p.gt: what a ground missile is looking at). ctl.drop is held:
-     rockets go on leaving, a missile or a bomb takes a new press. New ones are hung up while it flies, a few at a time. */
+     rockets go on leaving, a missile or a bomb takes a new press. A helicopter gets new ones while it flies, a few at a time. A jet has to go home for them:
+     w.bases says where that is, behind its own side. */
   stores(p, dt) {
-    const S = p.store, L = p.spec.load, A = p.arm, K = MISSILES[A], w = this; for (const k of LOADS) { if (k === 'heat' || !(S[k] < L[k])) continue; p.fillT[k] = (p.fillT[k] || 0) + dt; if (p.fillT[k] > MISSILES[k].fill) { p.fillT[k] = 0; S[k] = Math.min(L[k], S[k] + MISSILES[k].by); this.emit('reload', { p, k }); } }
+    const S = p.store, L = p.load, A = p.arm, K = MISSILES[A], w = this, base = this.baseOf(p); if (base) { p.homeT = Math.hypot(p.pos.x - base.x, p.pos.z - base.z) < base.r ? p.homeT + dt : 0; if (p.homeT > 1) { const k = LOADS.find(k => k !== 'heat' && S[k] < L[k]) || (p.msl < p.rails.length ? 'heat' : null); p.homeT = 0.1; if (k === 'heat') { p.msl++; p.rails[p.rails.indexOf(false)] = true; } else if (k) S[k] = Math.min(L[k], S[k] + MISSILES[k].by); if (k) this.emit('reload', { p, k, home: LOADS.every(k => k === 'heat' || S[k] >= L[k]) }); } }
+    else for (const k of LOADS) { if (k === 'heat' || !(S[k] < L[k])) continue; p.fillT[k] = (p.fillT[k] || 0) + dt; if (p.fillT[k] > MISSILES[k].fill) { p.fillT[k] = 0; S[k] = Math.min(L[k], S[k] + MISSILES[k].by); this.emit('reload', { p, k }); } }
     let t = p.gt; if (t && (!t.alive || t.gone || t.team === p.team)) { t = p.gt = null; p.gLock = 0; } let see = false; const mark = t && this.marked(t, p.team);
     if (A === 'agm' && t && S.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && (p.K.sees ? p.K.sees(p, t, p.spec.sight + (p.gLocked ? 10 : 0)) : offNose(p, t) < GLOCK.cone * (p.gLocked ? 1.4 : 1))) { if ((this.n + p.id) % 12 === 0 || !p.gLock) p.gSee = this.spies(p, t); see = p.gSee; } }
     p.gLock = clamp(p.gLock + (see ? dt / (GLOCK.time * (mark ? 0.55 : 1)) : -dt * 2), 0, 1); const was = p.gLocked; p.gLocked = p.gLock >= 1; if (p.gLocked && !was) this.emit('lock', { p, q: t, land: true });
     p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && A !== 'rkt' || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = K.gap; this.loose(p, A, A === 'agm' ? t : null);
   }
+  // where p gets new weapons (null: it gets them where it is)
+  baseOf(p) { return this.bases && p.kind === 'jet' ? this.bases[p.team] : null; }
   // from up there down to something on the ground: hills, houses and smoke are in the way, single trees are not
   spies(p, q) { const a = _e.copy(p.pos), b = _d.copy(q.pos).setY(q.pos.y + 1.2); if (!this.field) return this.clear(a, b); if (!this.clear(a, b) || this.field.hill(a, b, 9) !== null) return false; const h = this.field.block(a, b); if (h && h.o.t === 'house') return false; return !this.smoked(a, b); }
   smoked(a, b) { for (const s of this.smokes) { if (s.t < 0.5) continue; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, k = clamp(((s.x - a.x) * dx + (s.y - a.y) * dy + (s.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1); if (Math.hypot(a.x + dx * k - s.x, a.y + dy * k - s.y, a.z + dz * k - s.z) < s.r) return true; } return false; }
