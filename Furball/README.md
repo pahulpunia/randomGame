@@ -39,6 +39,9 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
   Helicopters are flown from the back seat (`Cyclic`, `byHand` in heli.js): the mouse leans them, W and S move the lever that lifts them, the gun looks where the eyes look, H lets the
   computer hold a hover, and it also flies while you look through the sight. Tanks are only seen from the hatch and through the sight (`Gunner`, `TankHud.inside`): no coloured circle,
   and R measures the distance the gun is laid for.
+- Two people in one helicopter ("maybe even allow two people in one helicopter"): one flies with the rockets, heat-seekers and flares, the other sits in front as "Gunner" with the gun
+  and the ground missiles (`World.board`, `Mate`). In a room a friend flies, alone (or when no friend does) a computer does, and takes you to where you can see what you look at
+  (`HeliPilot` with `p.mate`). What the gunner hits is worked out on his own machine; his kills are his, the pilot gets the assist.
 
 ## Files
 
@@ -63,11 +66,11 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 | `heli3d.js`, `heli-lines.js` | Helicopters: a jet's paint and wounds (`planes.js`) plus rotors, the gun that turns, dust under the rotor. |
 | `tank3d.js`, `tankfx.js` | Tanks with moving wheels, tracks, turret and dents where they were hit; dust, muzzle blast, fires, smoke, track marks, burnt-out hulls. |
 | `debris.js` | Pieces of jets that fall, and what a wound does afterwards: fuel, fire, smoke. A piece is the same model showing only one stretch of it (`uPart` in `planes.js`). |
-| `cockpit.js` | The view from the seat with its working screens: `shape` for jets, `back` for a helicopter's back seat. What lies behind the seat is cut from the jet's own model (`behind`), and the skin round the pilot's head is left out (`inside()` in planes.js). |
-| `input.js`, `pilot.js`, `stick.js`, `cyclic.js`, `gunner.js`, `hover.js` | Mouse and keys, controller, phone; the camera and hands of a jet pilot (`Cam`), of those who fly by hand (`Stick` a jet, `Cyclic` a helicopter), of a tank gunner (`Gunner`: the gun sight, where the shell will land, marking targets) and of a helicopter pilot (`Hover`). |
+| `cockpit.js` | The view from the seat with its working screens: `shape` for jets, `back` for a helicopter's back seat, `fore` for its front seat. What lies behind the seat is cut from the jet's own model (`behind`), and the skin round the pilot's head is left out (`inside()` in planes.js). |
+| `input.js`, `pilot.js`, `stick.js`, `cyclic.js`, `gunner.js`, `hover.js`, `mate.js` | Mouse and keys, controller, phone; the camera and hands of a jet pilot (`Cam`), of those who fly by hand (`Stick` a jet, `Cyclic` a helicopter), of a tank gunner (`Gunner`: the gun sight, where the shell will land, marking targets), of a helicopter pilot (`Hover`) and of the one in its front seat (`Mate`). |
 | `hud.js`, `glass.js`, `tankhud.js`, `helihud.js`, `hints.js` | The display in a jet, a tank and a helicopter (in realistic mode `Glass` is the sight glass, `Monocle` the helicopter pilot's helmet), the picture of what a shell did inside (`HitView`); short hints the first few times. |
 | `sounds.js`, `audio.js` | The list of sounds (written by `tools/make-sounds.py`) and what plays when: engine by throttle, flybys timed to the closest moment, guns, warnings. |
-| `lines.js`, `radio.js`, `talk.js` | Radio voices and their captions: who says what, and when. One talks at a time. `talk.js` has the gunner in your helicopter, the Major (he leads the Hounds and talks to the Cats) and small talk. The first recordings are in the page itself (`voice/`), all others are fetched when somebody says them (`voice/more/`, `ground/voice/`). |
+| `lines.js`, `radio.js`, `talk.js` | Radio voices and their captions: who says what, and when. One talks at a time. `talk.js` has the gunner in your helicopter, or the computer that flies you when you are the gunner, the Major (he leads the Hounds and talks to the Cats) and small talk. The first recordings are in the page itself (`voice/`), all others are fetched when somebody says them (`voice/more/`, `ground/voice/`). |
 | `battle.js`, `front.js` | The rules: dogfights, aces and score; the ground battle with its zones and tickets, who sits in what, and what you come back in. |
 | `camp.js`, `mission.js` | The co-op missions: what a truck and the base's buildings can take (they are vehicles to the rest of the game, models in `models/*.tank`); convoys, guards, reserves, and when it is won or lost. Everybody plays for the Cats. |
 | `ui.js`, `main.js` | The menus (one base screen, `UI.base`); the game loop. |

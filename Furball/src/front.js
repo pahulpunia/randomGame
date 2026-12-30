@@ -20,7 +20,7 @@ const onLand = o => !!o && (o.mode === 'front' || o.mode === 'net' && o.what ===
 const jobOf = id => { const s = SPECS[id]; return s.camp ? 'camp' : s.kind === 'jet' ? 'jet' : s.kind === 'heli' ? 'heli' : s.stream ? 'aa' : s.mass < 30 ? 'light' : 'tank'; };
 
 class Front {
-  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.orders = [null, null]; this.picking = false; this.hangar = 0; this.mis = isMission(o) ? new Mission(this) : null; }
+  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.orders = [null, null]; this.picking = false; this.front = o.seat === 'front'; this.hangar = 0; this.mis = isMission(o) ? new Mission(this) : null; }
   // the battlefield and its zones, with nobody there yet
   land() {
     const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105; w.real = !!o.real; w.bases = [1, -1].map(s => ({ x: F.cx, z: F.cz + s * 1700, s }));      // (behind this line jets get new weapons)
@@ -31,8 +31,12 @@ class Front {
     const me = this.me = w.add(new Unit(o.car, o.team || 0, pilotName())); me.human = true; me.no = 7; me.paint = o.paint; me.kit = o.kit; me.assist = settings.assist && !o.real ? 1.9 * DEG : 0; me.job = jobOf(o.car); const n = o.n || 5; this.seats = [];
     if (this.mis) me.team = 0; for (const team of this.mis ? [0] : [0, 1]) { const crew = CREWS.slice(0, n), own = team === me.team; if (own) { const i = crew.indexOf(me.job); crew.splice(i < 0 ? crew.length - 1 : i, 1); } crew.forEach((job, i) => { const id = pick(CARS[team][job], r), p = w.add(new Unit(id, team, names[team][used[team]++ % names[team].length])); p.job = job; p.no = (team ? 40 : 10) + i * 3; p.skill = vary(own ? L.mate : L.foe); p.paint = team ? 'hounds' : 'alley'; if (!own) p.hits_ = L.dmg; }); }
     if (this.mis) { FOES[this.mis.k].forEach((id, i) => { const p = w.add(new Unit(id, 1, names[1][i % names[1].length])); p.job = jobOf(id); p.no = 40 + i * 3; p.skill = vary(L.foe); p.paint = 'hounds'; p.hits_ = L.dmg; }); this.mis.ready(n); }
-    for (const p of w.units) if (p !== me) { this.outfit(p); this.crew(p); }
+    for (const p of w.units) if (p !== me) { this.outfit(p); this.crew(p); } this.sit(me);
     const k = [0, 0]; for (const p of w.units) this.place(p, k[p.team]++, true); this.plan(); return w;
+  }
+  /* Where I sit in a helicopter: in the back, flying it, or in front with the gun and the guided missiles (this.front). A computer flies then */
+  sit(p) {
+    const w = this.w; if (this.front && p.kind === 'heli') { if (!p.mate || p.mate.unit !== p) w.board(p, p, true); if (!p.pilot) new HeliPilot(p, w, 0.8, { seed: 5 }); } else if (p.mate && p.mate.unit === p) { w.alight(p); p.pilot = null; }
   }
   // somebody to work it: the computer's driver or pilot for what it is
   crew(p) { if (p.human) return; p.pilot = null; if (p.spec.camp) { if (p.spec.wheeled) new Trucker(p, this.w, this.mis); } else if (p.K.ground) new Driver(p, this.w, p.skill, { seed: p.id }); else if (p.kind === 'heli') new HeliPilot(p, this.w, p.skill, { seed: p.id }); else { new Pilot(p, this.w, p.skill, { seed: p.id }); p.pilot.home = this; p.pilot.fighter = p.kit === 'air'; } }
@@ -52,7 +56,7 @@ class Front {
     p.reset(); p.place(v3(x, groundAt(x, z) + 1.2, z), v3((F.cx - x) / 1000, 0, s).normalize(), 0); p.gone = false; p.safeT = first ? 0 : 5; if (p.pilot) p.pilot.fresh(); if (p === this.me && this.onMe) this.onMe(p, first);
   }
   // come back in vehicle id
-  back(p, id) { const w = this.w; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } if (p === this.me && this.kit) p.kit = this.kit; this.outfit(p); if (!p.human && (other || p.kind === 'jet')) this.crew(p); this.place(p, 0, false); w.emit('back', { p, other }); if (p === this.me) this.picking = false; }
+  back(p, id) { const w = this.w; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } if (p === this.me && this.kit) p.kit = this.kit; this.outfit(p); if (!p.human && (other || p.kind === 'jet')) this.crew(p); if (p === this.me) this.sit(p); this.place(p, 0, false); w.emit('back', { p, other }); if (p === this.me) this.picking = false; }
 
   /* ---- orders ---- What somebody told the computers on their side to do: 'z0'... go to a zone (in a mission: for a truck or a building), 'follow' come with
      me, 'hold' keep what we have, 'free' decide for yourselves. A zone order is done when the zone is theirs and quiet. */
@@ -116,8 +120,8 @@ class Front {
   edge() { const w = this.w; for (const p of w.units) if (p.K.ground && p.alive && !p.remote) { const x = clamp(p.pos.x, w.cx - w.R0, w.cx + w.R0), z = clamp(p.pos.z, w.cz - w.R0, w.cz + w.R0); if (x !== p.pos.x) { p.pos.x = x; p.vel.x *= 0.5; } if (z !== p.pos.z) { p.pos.z = z; p.vel.z *= 0.5; } } }
   // what a computer's crew comes back in: mostly the same job
   next(p) { return pick(CARS[p.team][p.job], this.r); }
-  // you picked something: back as soon as the wait is over
-  choose(id, kit) { const q = this.queue.find(q => q.p === this.me); if (q) { q.go = id; q.t = Math.max(q.t, this.ready(id)); } this.kit = kit || null; this.picking = false; }
+  // you picked something: back as soon as the wait is over. front: the front seat of it
+  choose(id, kit, front) { const q = this.queue.find(q => q.p === this.me); if (q) { q.go = id; q.t = Math.max(q.t, this.ready(id)); } this.kit = kit || null; this.front = !!front; this.picking = false; }
   end(winner) { if (this.over) return; this.over = { winner }; this.overT = 0; this.tickets = this.tickets.map(v => Math.max(0, v)); this.w.emit('over', { winner }); }
   event(e) {
     if (e.t === 'fire') e.p.lastFire = this.w.t; else if (e.t === 'gunOn') e.p.lastFire = this.w.t; if (e.t !== 'kill' || this.over) return; const p = e.p, me = p === this.me; this.score[p.team ? 0 : 1]++; const T = this.again(p); if (this.mis) { const t = this.mis.lost(p, e.by, true); if (t !== null) this.queue.push({ p, t }); } else { this.tickets[p.team] -= COST[p.job] || 8; this.queue.push({ p, t: T }); } if (me) this.picking = true;

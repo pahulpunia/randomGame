@@ -58,8 +58,8 @@ const Gunner = {
     if (W) { this.look(p, W); this.mark(p, W); }
   },
   // point something out to everybody on your side: the enemy nearest the cross, or the place under it
-  spot(p, W, V = this) {      // (V: whose view)
-    let best = null, top = V.zoomed ? 0.03 : 0.06; for (const q of W.units) { if (!q.alive || q.gone || q.team === p.team || q.seenBy === false) continue; _u1.copy(q.pos).sub(camera.position); const d = _u1.length(), a = Math.acos(clamp(_u1.dot(Cam.look) / d, -1, 1)); if (a - 3 / d < top && W.sees(_u2.copy(p.pos).addScaledVector(YUP, 1.6), _u3.copy(q.pos).addScaledVector(YUP, 0.6))) { top = a - 3 / d; best = q; } } if (!best && V.open) return null; return W.spot(p, best, best ? null : V.point);
+  spot(p, W, V = this, by = p) {      // (V: whose view, by: who says so)
+    let best = null, top = V.zoomed ? 0.03 : 0.06; for (const q of W.units) { if (!q.alive || q.gone || q.team === p.team || q.seenBy === false) continue; _u1.copy(q.pos).sub(camera.position); const d = _u1.length(), a = Math.acos(clamp(_u1.dot(Cam.look) / d, -1, 1)); if (a - 3 / d < top && W.sees(_u2.copy(p.pos).addScaledVector(YUP, 1.6), _u3.copy(q.pos).addScaledVector(YUP, 0.6))) { top = a - 3 / d; best = q; } } if (!best && V.open) return null; return W.spot(by, best, best ? null : V.point);
   },
   leave(p) { Land3D.mid = null; FU.uClear.value = 0; if (p && p.view) p.view.hide = false; }
 };

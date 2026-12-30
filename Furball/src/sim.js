@@ -19,7 +19,7 @@ class Unit {
     this.id = NEXT_ID++; this.spec = SPECS[what]; this.team = team; this.name = name || this.spec.n;
     this.pos = v3(); this.vel = v3(0, 0, -200); this.q = new Q4(); this.w = v3();          // where, how fast, which way up, turning how fast (own axes)
     this.f = v3(0, 0, -1); this.u = v3(0, 1, 0); this.r = v3(1, 0, 0); this.lift = v3(0, 1, 0); this.acc = v3(); this.vh = v3(0, 0, -1);
-    this.ctl = this.K.ctl(); this.pilot = null; this.human = false; this.remote = false;
+    this.ctl = this.K.ctl(); this.pilot = null; this.human = false; this.remote = false; this.mate = this.aboard = null;      // (two in one helicopter: World.board)
     this.kills = 0; this.deaths = 0; this.assists = 0; this.shots = 0; this.hits = 0; this.fired = 0; this.mslHits = 0; this.hurtDone = 0;
     this.reset();
   }
@@ -28,7 +28,7 @@ class Unit {
   reset() {
     this.alive = true; this.gone = false; this.wreck = null; this.hp = this.hpMax = this.spec.hp * (this.tough || 1); this.w.set(0, 0, 0);
     this.gunHot = 0; this.gunOn = false; this.gunAcc = 0; this.mslT = 0; this.mslCd = 0; this.flr = this.spec.flr || 0; this.flrT = 0; this.flrCd = 0; this.flrQ = 0; this.flrN = 0;
-    this.tgt = null; this.lockT = 0; this.locked = false; this.seeing = false; this.life = (this.life || 0) + 1; this.spree = 0; this.hitBy = new Map(); this.lastHit = null; this.safeT = 0; this.age = 0; this.agl = 1000; this.K.fresh(this);
+    if (this.mate) hands0(this.mate, this); this.tgt = null; this.lockT = 0; this.locked = false; this.seeing = false; this.life = (this.life || 0) + 1; this.spree = 0; this.hitBy = new Map(); this.lastHit = null; this.safeT = 0; this.age = 0; this.agl = 1000; this.K.fresh(this);
   }
   // a different vehicle from now on (call place() next)
   become(what) { this.spec = SPECS[what]; this.ctl = this.K.ctl(); this.pilot = null; this.reset(); }
@@ -43,7 +43,9 @@ const HOME_T = 3;      // seconds behind its own line until a jet has new weapon
 const setOf = (T, kit) => T.sets ? T.sets[kit] || Object.values(T.sets)[T.sets.agm ? 1 : 0] : null;      // (kit: a key of KITS)
 /* n trips home from the front with the jet in one piece: its crew hangs up more than the first time */
 function moreOf(p, n) { const L = setOf(p.spec, p.kit); return !L || !n ? L : { heat: L.heat + (p.kit === 'air' ? 2 * n : 0), agm: L.agm && L.agm + 2 * n, rkt: L.rkt && L.rkt + 14 * n, bomb: L.bomb * (1 + n / 2) }; }
-function loadUp(p) { const L = p.load = setOf(p.spec, p.kit); if (!L) return; p.store = { ...L }; p.trips = 0; p.front = false; p.msl = L.heat; p.homeT = 0; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm] || p.arm === 'heat') p.arm = L.agm > 2 || L.agm && !L.rkt ? 'agm' : L.bomb ? 'bomb' : L.rkt ? 'rkt' : 'heat'; }
+function loadUp(p) { const L = p.load = setOf(p.spec, p.kit); if (!L) return; p.store = { ...L }; p.trips = 0; p.front = false; p.msl = L.heat; p.homeT = 0; p.fillT = {}; p.dropCd = 0; p.gt = null; p.gLock = 0; p.gLocked = false; p.gSee = false; p.dropWas = false; if (!p.arm || !L[p.arm] || p.arm === 'heat') p.arm = L.agm > 2 || L.agm && !L.rkt ? 'agm' : L.bomb ? 'bomb' : L.rkt ? 'rkt' : 'heat'; if (p.mate && p.arm === 'agm') p.arm = L.rkt ? 'rkt' : 'heat'; }
+// what somebody in the front seat does, at the beginning: nothing
+function hands0(M, p) { M.at.copy(p.pos).addScaledVector(p.f, 900); M.gun = M.drop = M.was = M.gLocked = M.gSee = false; M.gt = null; M.gLock = M.cd = 0; M.firedT = -9; return M; }
 function axes(p) { p.f.set(0, 0, -1).applyQuaternion(p.q); p.u.set(0, 1, 0).applyQuaternion(p.q); p.r.set(1, 0, 0).applyQuaternion(p.q); }
 
 /* Where to point gun G on p so a shell fired now meets t: solved as seen from the shooter. Fills out, returns the time of flight.
@@ -103,11 +105,21 @@ class World {
     if (this.field) this.stir(dt); this.bump(); this.moveBullets(dt); this.moveFlares(dt); for (let i = 0; i < 2; i++) this.moveMissiles(dt / 2);
   }
 
+  /* ---- two people in one helicopter ---- p.mate is whoever sits in front of the pilot, with the gun under the nose and the ground missiles; the pilot keeps the
+     rest. unit: whom the shots are counted for. Online that is the gunner's own place in the crew, which has no vehicle meanwhile (unit.aboard: what he sits in);
+     alone, with a computer flying, it is the helicopter itself. mine: it's me. at, gun, drop: where he aims and what he presses, gt, gLock, gLocked: what he has
+     picked and whether a missile sees it, n: how many of those he has fired. What he hits is worked out on his machine (unit isn't remote there), so that lag
+     doesn't spoil his aim. */
+  board(p, unit, mine) {
+    if (p.mate) this.alight(p); p.mate = hands0({ unit, mine, arm: 'agm', at: v3(), n: 0 }, p); if (p.arm === 'agm') p.arm = p.store && p.store.rkt > 0 ? 'rkt' : 'heat'; if (unit !== p) { if (unit.wreck && unit.K.ground) this.leave(unit); unit.become(p.spec.id); unit.alive = false; unit.gone = true; unit.wreck = null; unit.aboard = p; unit.pos.copy(p.pos); } this.emit('board', { p, unit, mine }); return p.mate;
+  }
+  alight(p) { const M = p.mate; if (!M) return; p.mate = null; if (M.unit.aboard === p) M.unit.aboard = null; this.emit('alight', { p, unit: M.unit, mine: M.mine }); }
+
   // ---- what aircraft carry, shared by their kinds ----
   // a gun fires in a stream; it reloads itself slowly when it has been quiet for a while
   stream(p, G, dt, want) {
     const on = want && p.ammo > 0 && p.alive; if (on !== p.gunOn) { p.gunOn = on; this.emit(on ? 'gunOn' : 'gunOff', { p }); }
-    if (on) { p.gunAcc += dt * G.rof; p.gunHot = 2.2; while (p.gunAcc >= 1 && p.ammo > 0) { p.gunAcc--; p.ammo--; p.shots++; this.shoot(p, G); } }
+    if (on) { const by = p.mate ? p.mate.unit : p; p.gunAcc += dt * G.rof; p.gunHot = 2.2; while (p.gunAcc >= 1 && p.ammo > 0) { p.gunAcc--; p.ammo--; by.shots++; this.shoot(p, G, by); } }
     else { p.gunAcc = 0; p.gunHot -= dt; if (p.gunHot <= 0) p.ammo = Math.min(G.ammo, p.ammo + G.ammo * dt / 16); }
   }
   flareStep(p, dt) { if (p.flrQ > 0) { p.flrN -= dt; if (p.flrN <= 0) { p.flrN = 0.11; p.flrQ--; this.dropFlare(p, p.flrQ % 2 ? 1 : -1); } } }
@@ -125,13 +137,19 @@ class World {
      rockets and bombs go on leaving, a missile takes a new press. A helicopter gets new ones while it flies, a few at a time. A jet has to go home for them:
      everything behind the line that w.bases gives for its side ({ x, z, s: which way is home }). */
   stores(p, dt) {
-    const S = p.store, L = p.load, A = p.arm, K = MISSILES[A], w = this, base = this.baseOf(p); if (base) this.home(p, base, dt);
+    const S = p.store, L = p.load, A = p.arm, K = MISSILES[A], M = p.mate, base = this.baseOf(p); if (base) this.home(p, base, dt);
     else for (const k of LOADS) { if (k === 'heat' || !(S[k] < L[k])) continue; p.fillT[k] = (p.fillT[k] || 0) + dt; if (p.fillT[k] > MISSILES[k].fill) { p.fillT[k] = 0; S[k] = Math.min(L[k], S[k] + MISSILES[k].by); this.emit('reload', { p, k }); } }
-    let t = p.gt; if (t && (!t.alive || t.gone || t.team === p.team)) { t = p.gt = null; p.gLock = 0; } let see = false; const mark = t && this.marked(t, p.team);
-    if (A === 'agm' && t && S.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && (p.K.sees ? p.K.sees(p, t, p.spec.sight + (p.gLocked ? 10 : 0)) : offNose(p, t) < GLOCK.cone * (p.gLocked ? 1.4 : 1))) { if ((this.n + p.id) % 12 === 0 || !p.gLock) p.gSee = this.spies(p, t); see = p.gSee; } }
-    p.gLock = clamp(p.gLock + (see ? dt / (GLOCK.time * (mark ? 0.55 : 1)) : -dt * 2), 0, 1); const was = p.gLocked; p.gLocked = p.gLock >= 1; if (p.gLocked && !was) this.emit('lock', { p, q: t, land: true });
-    p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && !K.row || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && !p.gLocked) return; p.dropCd = fresh && A === 'bomb' ? 0.22 : K.gap; this.loose(p, A, A === 'agm' ? t : null);
+    if (M) { if (M.mine) this.second(p, dt); } else this.lockOn(p, p, dt, A === 'agm');
+    p.dropCd -= dt; const c = p.ctl, now = !!c.drop, fresh = now && !p.dropWas; p.dropWas = now; if (A === 'heat' || !now || !fresh && !K.row || p.dropCd > 0 || S[A] <= 0 || A === 'agm' && (M || !p.gLocked)) return; p.dropCd = fresh && A === 'bomb' ? 0.22 : K.gap; this.loose(p, A, A === 'agm' ? p.gt : null);
   }
+  // does a ground missile on p see what was picked for it? o: who picked it, the pilot (p itself) or whoever sits in front (p.mate)
+  lockOn(p, o, dt, on) {
+    let t = o.gt; if (t && (!t.alive || t.gone || t.team === p.team)) { t = o.gt = null; o.gLock = 0; } let see = false; const mark = t && this.marked(t, p.team);
+    if (on && t && p.store.agm > 0) { const d = p.pos.distanceTo(t.pos); if (d > GLOCK.min && d < (mark ? GLOCK.marked : GLOCK.max) && (p.K.sees ? p.K.sees(p, t, p.spec.sight + (o.gLocked ? 10 : 0)) : offNose(p, t) < GLOCK.cone * (o.gLocked ? 1.4 : 1))) { if ((this.n + p.id) % 12 === 0 || !o.gLock) o.gSee = this.spies(p, t); see = o.gSee; } }
+    o.gLock = clamp(o.gLock + (see ? dt / (GLOCK.time * (mark ? 0.55 : 1)) : -dt * 2), 0, 1); const was = o.gLocked; o.gLocked = o.gLock >= 1; if (o.gLocked && !was) this.emit('lock', { p, q: t, land: true, front: o !== p });
+  }
+  // the hands of the one in front, on his own machine: one missile for every press
+  second(p, dt) { const M = p.mate; this.lockOn(p, M, dt, true); M.cd -= dt; const fresh = M.drop && !M.was; M.was = M.drop; if (!fresh || M.cd > 0 || !M.gLocked || !(p.store.agm > 0)) return; M.cd = MISSILES.agm.gap; M.firedT = this.t; this.loose(p, 'agm', M.gt); }
   /* A jet behind its own line: after three seconds everything hangs there again, its gun is full and its holes are patched. Somebody who brings it back from
      the front gets more to take along next time, twice at the most */
   home(p, b, dt) {
@@ -146,19 +164,19 @@ class World {
   smoked(a, b) { for (const s of this.smokes) { if (s.t < 0.5) continue; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, k = clamp(((s.x - a.x) * dx + (s.y - a.y) * dy + (s.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1); if (Math.hypot(a.x + dx * k - s.x, a.y + dy * k - s.y, a.z + dz * k - s.z) < s.r) return true; } return false; }
   // off it goes: weapon A of p, at t if it needs a target
   loose(p, A, t, told) {
-    const K = MISSILES[A], S = p.store, n = S ? S[A]-- : 1, side = n & 1 ? 1 : -1, r = this.rand, dir = told ? v3().fromArray(told.d) : p.K.nose(p).clone(); if (!told && K.spread) { const a = r() * TAU, k = Math.sqrt(r()) * K.spread; dir.addScaledVector(p.r, Math.cos(a) * k).addScaledVector(p.u, Math.sin(a) * k).normalize(); }
-    const m = { k: K, arm: A, id: told ? told.id : (p.slot === undefined ? NEXT_ID++ : p.slot * 1000 + p.fired + 1), who: t, own: p, team: p.team, tgt: t, t: 0, lost: 0, a: v3(), pos: told ? v3().fromArray(told.p) : p.pos.clone().addScaledVector(p.u, p.K.leave ? -0.4 : -1.3).addScaledVector(p.r, side * p.spec.span * (A === 'bomb' ? 0.14 : p.K.leave ? 0.37 : 0.24)), vel: told ? v3().fromArray(told.v) : p.vel.clone(), dir: dir.clone(), old: v3(), best: 1e9, warned: false, round: { k: 'jet', cal: 130, hurt: K.hurt, boom: K.boom, he: K.he, n: K.n }, pen: K.pen, v0: 1 };
-    if (!told) { if (p.K.leave) p.K.leave(p, A, dir, m.vel); else if (A === 'bomb') m.vel.addScaledVector(p.u, -5); else m.vel.addScaledVector(dir, A === 'rkt' ? 46 : 22).addScaledVector(p.u, A === 'rkt' ? 0 : -4); } p.fired++; m.d0 = t ? t.pos.distanceTo(m.pos) : 0; this.missiles.push(m); this.emit('launch', { p, q: t, m, arm: A }); return m;
+    const K = MISSILES[A], S = p.store, M = A === 'agm' ? p.mate : null, by = M ? M.unit : p, n = S ? S[A]-- : 1, side = n & 1 ? 1 : -1, r = this.rand, dir = told ? v3().fromArray(told.d) : p.K.nose(p, A, M ? M.gt.pos : p.ctl.at).clone(); if (M) M.n++; if (!told && K.spread) { const a = r() * TAU, k = Math.sqrt(r()) * K.spread; dir.addScaledVector(p.r, Math.cos(a) * k).addScaledVector(p.u, Math.sin(a) * k).normalize(); }
+    const m = { k: K, arm: A, id: told ? told.id : (by.slot === undefined ? NEXT_ID++ : by.slot * 1000 + by.fired + 1), who: t, own: by, team: p.team, tgt: t, t: 0, lost: 0, a: v3(), pos: told ? v3().fromArray(told.p) : p.pos.clone().addScaledVector(p.u, p.K.leave ? -0.4 : -1.3).addScaledVector(p.r, side * p.spec.span * (A === 'bomb' ? 0.14 : p.K.leave ? 0.37 : 0.24)), vel: told ? v3().fromArray(told.v) : p.vel.clone(), dir: dir.clone(), old: v3(), best: 1e9, warned: false, round: { k: 'jet', cal: 130, hurt: K.hurt, boom: K.boom, he: K.he, n: K.n }, pen: K.pen, v0: 1 };
+    if (!told) { if (p.K.leave) p.K.leave(p, A, dir, m.vel); else if (A === 'bomb') m.vel.addScaledVector(p.u, -5); else m.vel.addScaledVector(dir, A === 'rkt' ? 46 : 22).addScaledVector(p.u, A === 'rkt' ? 0 : -4); } p.fired++; if (by !== p) by.fired++; m.d0 = t ? t.pos.distanceTo(m.pos) : 0; this.missiles.push(m); this.emit('launch', { p, q: t, m, arm: A }); return m;
   }
   // flares: a burst is six of them
   flareTaps(p, dt) { p.flrCd -= dt; if (p.flr < p.spec.flr) { p.flrT += dt; if (p.flrT > 17) { p.flrT = 0; p.flr++; } } if (p.ctl.flr && p.flr > 0 && p.flrCd <= 0) { p.flr--; p.flrCd = 1.3; p.flrQ = 6; p.flrN = 0; this.emit('flares', { p }); } }
-  shoot(p, G) {
+  shoot(p, G, by = p) {
     const b = this.spare.pop() || { pos: v3(), old: v3(), vel: v3() }, r = this.rand; _a.copy(p.K.aim(p));
     // a little help for people: shells bend towards the lead mark when it is nearly on it
-    if (p.assist && p.tgt && p.tgt.alive) { const d = p.pos.distanceTo(p.tgt.pos); leadDir(p, p.tgt, G, _b); const o = Math.acos(clamp(_a.dot(_b), -1, 1)); if (d < G.reach && o < Math.min(p.assist, 11 / d)) _a.lerp(_b, 0.62).normalize(); }
-    const s = G.spread * (p.pilot && p.pilot.spray || 1), th = r() * TAU, k = Math.sqrt(r()) * s; _a.addScaledVector(p.r, Math.cos(th) * k).addScaledVector(p.u, Math.sin(th) * k).normalize();
+    if (by.assist && p.tgt && p.tgt.alive) { const d = p.pos.distanceTo(p.tgt.pos); leadDir(p, p.tgt, G, _b); const o = Math.acos(clamp(_a.dot(_b), -1, 1)); if (d < G.reach && o < Math.min(by.assist, 11 / d)) _a.lerp(_b, 0.62).normalize(); }
+    const s = G.spread * (!p.mate && p.pilot && p.pilot.spray || 1), th = r() * TAU, k = Math.sqrt(r()) * s; _a.addScaledVector(p.r, Math.cos(th) * k).addScaledVector(p.u, Math.sin(th) * k).normalize();
     p.K.muzzle(p, b.pos); b.old.copy(b.pos); b.vel.copy(p.vel).addScaledVector(_a, G.v); b.pos.addScaledVector(b.vel, r() * STEP);
-    b.own = p; b.t = 0; b.life = G.life; b.dmg = G.dmg; b.pen = G.pen; b.v0 = b.vel.length(); b.drag = G.drag; b.g = SHELL_G; b.n = p.shots; b.coil = !!G.coil; b.round = null; b.flak = p.K.ground; this.bullets.push(b);
+    b.own = by; b.t = 0; b.life = G.life; b.dmg = G.dmg; b.pen = G.pen; b.v0 = b.vel.length(); b.drag = G.drag; b.g = SHELL_G; b.n = p.shots; b.coil = !!G.coil; b.round = null; b.flak = p.K.ground; this.bullets.push(b);
   }
   moveBullets(dt) {
     const B = this.bullets, F = this.field;
@@ -289,7 +307,7 @@ class World {
     // flying into the ground with someone on you counts as theirs
     if (!by && p.lastHit && this.t - p.lastHit.t < 14) by = p.lastHit.by;
     if (!by && how === 'ground' && !told && p.K.air) { let best = 1500; for (const q of this.foes(p)) { const d = q.pos.distanceTo(p.pos); if (d < best && offNose(q, p) < 0.6) { best = d; by = q; } } }
-    const helped = told ? told.helped : []; if (by) by.spree = (by.spree || 0) + 1; if (by && !told) { by.kills++; for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }
+    const helped = told ? told.helped : []; if (by) by.spree = (by.spree || 0) + 1; if (by && !told) { by.kills++; const H = by.aboard; if (H) p.hitBy.set(H, 1e4); for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }      // (somebody flew him there)
     const loss = told ? told.loss : p.K.loss(p, how, this), whole = loss === 'burst'; p.wreck = p.K.wreck(p, loss, this);
     this.emit('kill', { p, by, how, helped, loss, burst: whole, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); if (!p.K.air) { /* it stays where it is */ } else if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
     for (const q of this.units) if (q.tgt === p) { q.tgt = null; q.lockT = 0; q.locked = false; }

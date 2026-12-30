@@ -117,7 +117,7 @@ function bumpHeli(p, w) {
 // bring the gun round to ctl.at
 const flightOf = (G, d) => (Math.exp(Math.min(3, G.drag * d)) - 1) / (G.drag * G.v);      // how long a shell of gun G takes for d metres
 function layChin(p, dt) {
-  const T = p.spec, G = GUNS[T.gun], h = p.hl, M = KINDS.heli.muzzle(p, _w1), to = _w2.copy(p.ctl.at).sub(M), d = Math.max(20, to.length()), t = flightOf(G, d); to.multiplyScalar(1 / d); to.y += SHELL_G * t * t * 0.42 / d; to.normalize().multiplyScalar(G.v).sub(p.vel).normalize(); h.want.copy(to); _wq.copy(p.q).conjugate(); to.applyQuaternion(_wq);
+  const T = p.spec, G = GUNS[T.gun], h = p.hl, M = KINDS.heli.muzzle(p, _w1), to = _w2.copy(p.mate ? p.mate.at : p.ctl.at).sub(M), d = Math.max(20, to.length()), t = flightOf(G, d); to.multiplyScalar(1 / d); to.y += SHELL_G * t * t * 0.42 / d; to.normalize().multiplyScalar(G.v).sub(p.vel).normalize(); h.want.copy(to); _wq.copy(p.q).conjugate(); to.applyQuaternion(_wq);
   const K = T.chin, y = clamp(Math.atan2(-to.x, -to.z), -K.side * DEG, K.side * DEG), q = clamp(Math.asin(clamp(to.y, -1, 1)), -K.down * DEG, K.up * DEG), s = 2.6 * dt; h.gy += clamp(y - h.gy, -s, s); h.gp += clamp(q - h.gp, -s, s); h.miss = Math.hypot(wrapPi(Math.atan2(-to.x, -to.z) - h.gy), Math.asin(clamp(to.y, -1, 1)) - h.gp);
 }
 
@@ -130,12 +130,13 @@ KINDS.heli = {
   },
   place(p) { p.vh.copy(p.f); p.lift.copy(p.u); p.ctl.aim.copy(p.f); p.ctl.at.copy(p.pos).addScaledVector(p.f, 900); if (p.world) p.hl.ref = p.world.ground(p.pos.x, p.pos.z); },
   move(p, dt, w) { p.hl.turn += p.spec.rotor.rpm / 60 * TAU * dt; flyHeli(p, dt, w); if (!p.alive) return; bumpHeli(p, w); if (p.alive) layChin(p, dt); },
-  arms(p, dt, w) { if (p.remote) p.hl.turn += p.spec.rotor.rpm / 60 * TAU * dt; w.stream(p, GUNS[p.spec.gun], dt, p.ctl.gun && p.dmg.d[0] < 9); w.flareStep(p, dt); if (p.remote) return; w.seeker(p, dt, p.spec.seek); w.flareTaps(p, dt); if (p.store) w.stores(p, dt); },
+  arms(p, dt, w) {
+    const M = p.mate, far = p.remote; if (far) { p.hl.turn += p.spec.rotor.rpm / 60 * TAU * dt; if (M && M.mine) layChin(p, dt); } w.stream(p, GUNS[p.spec.gun], dt, (M && (M.mine || !far) ? M.gun : p.ctl.gun) && p.dmg.d[0] < 9); w.flareStep(p, dt); if (far) { if (M && M.mine && p.store) w.second(p, dt); return; } w.seeker(p, dt, p.spec.seek); w.flareTaps(p, dt); if (p.store) w.stores(p, dt); },
   // where a rocket or missile is pointed: at the place it is meant for, as far as that is near enough to the nose
-  nose(p) {
-    const d = _w5.copy(p.ctl.at).sub(p.pos), l = Math.max(60, d.length()); d.multiplyScalar(1 / l); if (p.arm === 'rkt') d.y += rktUp(l); d.normalize();
+  nose(p, arm = p.arm, at = p.ctl.at) {
+    const d = _w5.copy(at).sub(p.pos), l = Math.max(60, d.length()); d.multiplyScalar(1 / l); if (arm === 'rkt') d.y += rktUp(l); d.normalize();
     // a missile turns by itself: it leaves as far towards its target as the rail lets it, and a little upwards if that isn't far enough, so that it doesn't meet the ground on the way round
-    if (p.arm === 'agm') { const h = Math.atan2(p.f.x, -p.f.z), o = wrapPi(Math.atan2(d.x, -d.z) - h), a = h + clamp(o, -28 * DEG, 28 * DEG), up = Math.asin(clamp(d.y, -1, 1)), n = Math.asin(clamp(p.f.y, -1, 1)), e = clamp(up + 7 * DEG * ss(15 * DEG, 50 * DEG, Math.abs(o)), Math.min(n, 0) - 14 * DEG, Math.max(n, 0) + 22 * DEG), q = Math.cos(e); return d.set(Math.sin(a) * q, Math.sin(e), -Math.cos(a) * q); }
+    if (arm === 'agm') { const h = Math.atan2(p.f.x, -p.f.z), o = wrapPi(Math.atan2(d.x, -d.z) - h), a = h + clamp(o, -28 * DEG, 28 * DEG), up = Math.asin(clamp(d.y, -1, 1)), n = Math.asin(clamp(p.f.y, -1, 1)), e = clamp(up + 7 * DEG * ss(15 * DEG, 50 * DEG, Math.abs(o)), Math.min(n, 0) - 14 * DEG, Math.max(n, 0) + 22 * DEG), q = Math.cos(e); return d.set(Math.sin(a) * q, Math.sin(e), -Math.cos(a) * q); }
     const c = clamp(d.dot(p.f), -1, 1), o = Math.acos(c), lim = 28 * DEG; if (o > lim) { d.addScaledVector(p.f, -c); d.normalize().multiplyScalar(Math.sin(lim)).addScaledVector(p.f, Math.cos(lim)); } return d;
   },
   /* Can the sight under the nose look at t? It turns by itself, so how far the machine leans doesn't matter, only which way it faces. wide: how far to the

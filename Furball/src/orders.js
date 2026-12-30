@@ -10,7 +10,7 @@ const Orders = {
     L.push({ k: 'follow', t: 'With me', d: me.K.ground ? 'Tanks behind you' : 'Look after me' }); if (!M) L.push({ k: 'hold', t: 'Defend', d: 'Keep what we have' }); L.push({ k: 'free', t: 'Your call', d: 'They decide' }); return L;
   },
   // what the order that stands says, for the display
-  words: (G, O) => O.k === 'follow' ? O.by === G.me ? 'Everybody with you' : `Everybody with ${O.by.name}` : O.k === 'hold' ? 'Defending' : G.battle.mis ? `Going for ${B_(G, O.z)}` : `Everybody to ${B_(G, O.z)}`,
+  words: (G, O) => O.k === 'follow' ? O.by === G.self ? 'Everybody with you' : `Everybody with ${O.by.name}` : O.k === 'hold' ? 'Defending' : G.battle.mis ? `Going for ${B_(G, O.z)}` : `Everybody to ${B_(G, O.z)}`,
   can: G => !!(G.battle && G.battle.orders && G.me && G.me.alive && !G.spectating && !G.battle.over),
   show(G) {
     const e = this.el || (this.el = document.getElementById('orders')); this.L = this.list(G); this.open = true; this.sel = -1; this.x = this.y = 0; const n = this.L.length, now = G.battle.orders[G.me.team];

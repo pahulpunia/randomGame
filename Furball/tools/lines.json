@@ -17,7 +17,8 @@
     "cerberus": { "v": ["am_onyx", "bm_george", "af_nicole"], "lang": "en-us", "speed": 0.95, "pitch": 0.9 },
     "major": { "v": "bm_george", "lang": "en-gb", "speed": 0.96, "pitch": 0.9 },
     "crew": { "v": "am_michael", "lang": "en-us", "speed": 1.22, "cab": 1 },
-    "gunner": { "v": "af_heart", "lang": "en-us", "speed": 1.22, "cab": 1 }
+    "gunner": { "v": "af_heart", "lang": "en-us", "speed": 1.22, "cab": 1 },
+    "pilot": { "v": "bm_lewis", "lang": "en-gb", "speed": 1.16, "cab": 1 }
   },
   "lines": {
     "perch": {
@@ -363,6 +364,23 @@
       "h_wire": ["That was a tree.", "Trees don't move. We do.", "Careful, I've got twigs in here.", "A little higher over the trees, please."],
       "h_quiet": ["Quiet. I don't trust it.", "I brought sardines. Want one?", "You fly nicely when nobody's shooting.", "I'm looking, and there's nothing to see."],
       "h_home": ["We're clear. Nicely done.", "Safe. You can breathe now.", "I'd fly with you again.", "Good flying. I'll only say it once."]
+    },
+    "pilot": {
+      "p_start": ["Strapped in? I fly, you shoot.", "The front seat's yours. Don't press the red one.", "Good morning up front. Did you bring anything to eat?"],
+      "p_go": ["Moving. Keep your eyes open.", "Going round the side.", "I've seen a better spot.", "Hold on, I know a nice hedge."],
+      "p_pop": ["Coming up. Get ready.", "Up we go. Find them.", "Here's your window. Make it quick.", "Popping up. They're all yours."],
+      "p_run": ["Going in with rockets. You take the gun.", "Low and fast. Shoot at everything.", "Here we go. Your gun, my rockets."],
+      "p_gun": ["Nothing left but the gun. Going in close.", "Close in, gun only. I trust you."],
+      "p_hide": ["Getting us down.", "That's enough of that. Down.", "Back behind the hill.", "Ducking."],
+      "p_hit": ["Good shooting up front.", "That one's done.", "Lovely. Next one, please.", "I felt that from back here."],
+      "p_miss": ["A bit to the left, perhaps.", "Missed. Nobody saw that.", "Not that one, then."],
+      "p_missile": ["Missile! Hold on!", "Incoming! Flares!", "Missile! Hold on to your breakfast!"],
+      "p_ouch": ["We're hit. Still flying.", "That noise was us.", "Took one. She's fine. Mostly."],
+      "p_tail": ["Tail's gone! Hold on to something!", "No tail! This will be a short landing!"],
+      "p_flak": ["Flak's looking at us. Going lower.", "That's a flak tank. I don't like it here."],
+      "p_empty": ["That was the last missile.", "The racks are empty. Gun only."],
+      "p_new": ["Fresh missiles on the rails.", "There are new ones for you out there."],
+      "p_quiet": ["All quiet. I could land and stretch my legs.", "See anything? I see cows.", "You're very quiet up there."]
     }
   },
   "chat": [
