@@ -67,19 +67,22 @@ function blurTile(h, N, r) {   // box blur twice, wrapping round
   for (let p = 0; p < 2; p++) { for (let y = 0; y < N; y++) { const o = y * N; let s = 0; for (let k = -r; k <= r; k++) s += a[o + (k & m)]; for (let x = 0; x < N; x++) { b[o + x] = s * w; s += a[o + (x + r + 1 & m)] - a[o + (x - r & m)]; } } for (let x = 0; x < N; x++) { let s = 0; for (let k = -r; k <= r; k++) s += b[(k & m) * N + x]; for (let y = 0; y < N; y++) { c[y * N + x] = s * w; s += b[(y + r + 1 & m) * N + x] - b[(y - r & m) * N + x]; } } a = c.slice(); } return a;
 }
 
-// field: get this map's battlefield ready too ('camp': with the Hounds' camp on it)
+// field: get this map's battlefield ready too ('camp': with the Hounds' camp on it). bare: without its woods (nobody sees them in the menu)
 // (one after the other: two at the same time would mix their maps)
 function loadLand(...a) { const p = LAND.busy.then(() => layLand(...a)); LAND.busy = p.catch(() => {}); return p; }
-async function layLand(id, sun, fine = true, tell = () => {}, field = false) {
+async function layLand(id, sun, fine = true, tell = () => {}, field = false, bare = false) {
   const L = LAND, N = L.N, D = MAPS[id];
   if (L.map !== id || L.fine !== fine || L.field !== field) {
-    const b = await mapFile(id); await tell(0.25); L.fine = null; L.C = unpackHeights(b, N); L.riv = unpackRivers(b, N); FIELD.on = false; await tell(0.3);
+    const b = await mapFile(id); await tell(0.25); L.fine = null; L.C = unpackHeights(b, N); L.riv = unpackRivers(b, N); FIELD.on = false; WOODS.grow = null; await tell(0.3);
     // the map takes the battlefield's shape where that is, so that both agree from far away
-    if (field) { if (FIELD.key !== id + (field === 'camp' ? '+camp' : '')) await FIELD.make(id, broadAt, k => tell(0.3 + k * 0.2), field === 'camp'); FIELD.on = false; const c = L.S / N, F = FIELD; for (let j = Math.floor((F.Z0 / L.S + 0.5) * N); j <= (F.Z0 + F.S) / c + N / 2; j++) for (let i = Math.floor((F.X0 / L.S + 0.5) * N); i <= (F.X0 + F.S) / c + N / 2; i++) { const x = (i + 0.5 - N / 2) * c, z = (j + 0.5 - N / 2) * c, k = F.share(x, z); if (!k) continue; let s = 0; for (let b = -2; b < 3; b++) for (let a = -2; a < 3; a++) s += F.at(x + a * c / 5, z + b * c / 5); const o = (j & N - 1) * N + (i & N - 1); L.C[o] = lerp(L.C[o], s / 25, k); } }
+    if (field) { if (FIELD.key !== id + (field === 'camp' ? '+camp' : '')) await FIELD.make(id, broadAt, k => tell(0.3 + k * 0.2), field === 'camp'); FIELD.on = false; const c = L.S / N, F = FIELD; for (let j = Math.floor((F.Z0 / L.S + 0.5) * N); j <= (F.Z0 + F.S) / c + N / 2; j++) for (let i = Math.floor((F.X0 / L.S + 0.5) * N); i <= (F.X0 + F.S) / c + N / 2; i++) { const x = (i + 0.5 - N / 2) * c, z = (j + 0.5 - N / 2) * c, k = F.share(x, z); if (!k) continue; let s = 0; for (let b = -2; b < 3; b++) for (let a = -2; a < 3; a++) s += F.at(x + a * c / 5, z + b * c / 5); const o = (j & N - 1) * N + (i & N - 1); L.C[o] = lerp(L.C[o], s / 25, k); }
+      // a river that runs at the battlefield begins in the hills round it
+      for (let j = -52; j <= 52; j++) for (let i = -52; i <= 52; i++) { const a = Math.floor((F.cx / L.S + 0.5) * N) + i, b = Math.floor((F.cz / L.S + 0.5) * N) + j, e = F.S / 2, o = (b & N - 1) * N + (a & N - 1), d = Math.hypot(Math.max(0, Math.abs((a + 0.5 - N / 2) * c - F.cx) - e), Math.max(0, Math.abs((b + 0.5 - N / 2) * c - F.cz) - e)); L.riv[o] = Math.min(255, L.riv[o] + 78 * (1 - ss(430, 800, d))); } }
     await tell(0.5);
     L.H = fine ? finerHeights(L.C, N, D.kind) : L.C; L.M = fine ? N * 2 : N; L.map = id; L.fine = fine; L.field = field; FIELD.on = !!field; await tell(0.6);
     const b1 = blurTile(L.C, N, 2), b2 = blurTile(L.C, N, 7), b3 = blurTile(L.C, N, 22); L.ao = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { const z = Math.max(0, L.C[i]); L.ao[i] = clamp(1 - 0.0055 * Math.max(-20, b1[i] - z) - 0.0024 * Math.max(-30, b2[i] - z) - 0.0011 * Math.max(-60, b3[i] - z), 0.25, 1.15); }
     L.sunKey = null; await tell(0.75);
   }
+  const wk = id + (field ? '+field' : ''); if (!bare && (WOODS.key !== wk || !WOODS.grow)) { WOODS.bake(D.kind, !!field); WOODS.key = wk; WOODS.fresh = true; } WOODS.bare = bare; await tell(0.82);
   const key = [sun.x, sun.y, sun.z].map(v => v.toFixed(3)).join(); if (L.sunKey !== key) { L.sunKey = key; L.shade = sunShade(L.C, N, sun, L.S / N); L.fresh = true; } await tell(0.85); return L;
 }

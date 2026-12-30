@@ -22,7 +22,8 @@ A frame ends when something is drawn to the canvas (`setRenderTarget(null)`): th
 
 Mesh, InstancedMesh, InstancedBufferGeometry, groups, layers, `renderOrder`, frustum culling, `scene.overrideMaterial` (depth only); render
 targets with several colours, antialiasing (`samples: 4`) and a `depthTexture` that shaders read with `texture()` as usual; Data, Data3D,
-DataArray and Canvas textures (RGBA, RG or R; 8-bit, half or full float) with small versions made for you; every blending ShaderMaterial has.
+DataArray and Canvas textures (RGBA, RG or R; 8-bit, half or full float) with small versions made for you; normal, additive and custom blending; `alphaToCoverage`
+(soft edges for leaves and grass in an antialiased target).
 
 It doesn't draw three.js's own lit materials (MeshStandardMaterial, lights, shadow maps, sprites, lines, points). A game that uses those needs
 three's own `WebGPURenderer`, which in turn doesn't take GLSL.
@@ -30,7 +31,8 @@ three's own `WebGPURenderer`, which in turn doesn't take GLSL.
 ## Writing shaders
 
 GLSL ES 3.00 (`glslVersion: THREE.GLSL3`), as for WebGL. Not supported: structs, `switch`, `inverse()`, textures as function parameters,
-assignments inside expressions, `#define` with parameters. The error says which line. A reversed `smoothstep(b, a, x)` works.
+assignments inside expressions, `#define` with parameters. The error says which line. A reversed `smoothstep(b, a, x)` works, and so do
+variables outside of functions (`vec3 at; bool plant() { at = ...; }`).
 
 - Integers in vertex data (`Uint8Array`, not normalised) arrive as floats, like in WebGL. Use 2 or 4 per vertex, not 3 (WebGPU can't).
 - `c ? a : b` works both sides out, unless one of them reads a texture or calls a function (then it becomes an `if`).

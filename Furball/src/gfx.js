@@ -9,10 +9,10 @@ const scene = new THREE.Scene(), fxScene = new THREE.Scene(), camera = new THREE
 scene.matrixWorldAutoUpdate = true;
 
 const QUALITY = {
-  low: { msaa: 0, dpr: 1, cloud: 0.25, steps: 26, light: 2, grid: 88, glow: 4, shadow: 0, trees: 0, puffs: 0.45, fine: false, smoke: 0, burn: 9, haze: 0, sparks: 0, shafts: 0 },
-  medium: { msaa: 4, dpr: 1.25, cloud: 0.34, steps: 44, light: 3, grid: 128, glow: 5, shadow: 1024, trees: 0.4, puffs: 0.7, fine: true, smoke: 3, burn: 13, haze: 1, sparks: 8192, shafts: 0 },
-  high: { msaa: 4, dpr: 1.5, cloud: 0.5, steps: 66, light: 5, grid: 176, glow: 6, shadow: 2048, trees: 1, puffs: 1, fine: true, smoke: 5, burn: 18, haze: 1, sparks: 32768, shafts: 1 },
-  ultra: { msaa: 4, dpr: 2, cloud: 0.6, steps: 96, light: 6, grid: 224, glow: 6, shadow: 4096, trees: 1.6, puffs: 1, fine: true, smoke: 8, burn: 30, haze: 1, sparks: 98304, ss: 1.4, shafts: 1 }
+  low: { msaa: 0, dpr: 1, cloud: 0.25, steps: 26, light: 2, grid: 88, glow: 4, shadow: 0, trees: 0, woods: { r: 700, k: 0.5 }, puffs: 0.45, fine: false, smoke: 0, burn: 9, haze: 0, sparks: 0, shafts: 0 },
+  medium: { msaa: 4, dpr: 1.25, cloud: 0.34, steps: 44, light: 3, grid: 128, glow: 5, shadow: 1024, trees: 0.4, woods: { r: 1400, k: 0.45 }, puffs: 0.7, fine: true, smoke: 3, burn: 13, haze: 1, sparks: 8192, shafts: 0 },
+  high: { msaa: 4, dpr: 1.5, cloud: 0.5, steps: 66, light: 5, grid: 176, glow: 6, shadow: 2048, trees: 1, woods: { r: 2400, k: 0.36 }, puffs: 1, fine: true, smoke: 5, burn: 18, haze: 1, sparks: 32768, shafts: 1 },
+  ultra: { msaa: 4, dpr: 2, cloud: 0.6, steps: 96, light: 6, grid: 224, glow: 6, shadow: 4096, trees: 1.6, woods: { r: 3400, k: 0.32 }, puffs: 1, fine: true, smoke: 8, burn: 30, haze: 1, sparks: 98304, ss: 1.4, shafts: 1 }
 };
 // what every shader knows
 const U = {
@@ -93,7 +93,7 @@ const Gfx = {
   },
   frame(dt) {
     renderer.info.reset(); U.uCam.value.copy(camera.position); camera.updateMatrixWorld(); const Q = this.q;
-    Land3D.update(); if (Field3D.on) Field3D.update(camera, this.near || 12, dt); renderer.setRenderTarget(this.main); renderer.clear(true, true, false); renderer.render(scene, camera);
+    Woods3D.update(camera); Land3D.update(); if (Field3D.on) Field3D.update(camera, this.near || 12, dt); renderer.setRenderTarget(this.main); renderer.clear(true, true, false); renderer.render(scene, camera);
     Clouds.draw(this.main, dt); UC.tScene.value = this.main.texture; UC.tDepth.value = this.main.depthTexture; UC.tCloud.value = Clouds.out.textures[0]; UC.tCloudD.value = Clouds.out.textures[1]; UC.uLow.value.set(Clouds.out.width, Clouds.out.height); fsDraw(this.mComp, this.hdr);
     if (fxScene.children.length) { renderer.setRenderTarget(this.hdr); renderer.render(fxScene, camera); }
     if (Haze.on) { Haze.mA.material.uniforms.uTall.value = camera.projectionMatrix.elements[5] * 0.5; renderer.setRenderTarget(this.haze); renderer.clear(true, false, false); renderer.render(Haze.scene, camera); }

@@ -48,12 +48,12 @@
     name() { if (this.now.k !== 'i') this.fail('expected a name'); return this.t[this.i++].v; }
     type() { while (PRECISION.includes(this.now.v)) this.i++; if (!isType(this.now.v)) this.fail('expected a type (structs are not supported)'); return this.t[this.i++].v; }
     unit() {
-      const u = { uniforms: [], ins: [], outs: [], consts: [], fns: [] };
+      const u = { uniforms: [], ins: [], outs: [], consts: [], vars: [], fns: [] };
       while (this.i < this.t.length) {
         if (this.eat(';')) continue; if (this.eat('precision')) { while (!this.eat(';')) this.i++; continue; } let loc = -1, flat = false, q = '';
         for (;;) { if (this.eat('layout')) { this.need('('); while (!this.eat(')')) { if (this.eat('location')) { this.need('='); loc = +this.now.v; } this.i++; } } else if (this.eat('flat')) flat = true; else if (['smooth', 'centroid', 'invariant', ...PRECISION].includes(this.now.v)) this.i++; else if (['in', 'out', 'uniform', 'const'].includes(this.now.v)) q = this.t[this.i++].v; else break; }
-        const type = this.type(); let name = this.name(); if (!q && this.is('(')) { const f = this.fn(type, name); if (f) u.fns.push(f); continue; } if (!q) this.fail('expected a function, uniform, in, out or const');
-        const list = { uniform: u.uniforms, in: u.ins, out: u.outs, const: u.consts }[q]; for (;;) { list.push(this.after({ type, name, loc, flat })); if (!this.eat(',')) break; name = this.name(); } this.need(';');
+        const type = this.type(); let name = this.name(); if (!q && this.is('(')) { const f = this.fn(type, name); if (f) u.fns.push(f); continue; } if (!q && !this.is(';') && !this.is(',') && !this.is('=') && !this.is('[')) this.fail('expected a function, uniform, in, out, const or variable');
+        const list = { uniform: u.uniforms, in: u.ins, out: u.outs, const: u.consts, '': u.vars }[q]; for (;;) { list.push(this.after({ type, name, loc, flat })); if (!this.eat(',')) break; name = this.name(); } this.need(';');
       } return u;
     }
     after(d) { d.size = 0; if (this.eat('[')) { d.size = +this.now.v; this.i++; this.need(']'); } d.init = this.eat('=') ? this.assign() : null; return d; }
@@ -106,7 +106,7 @@
     global(e) {
       const v = e.v, find = l => l && l.find(x => x.name === v); let g;
       if ((g = find(this.u.uniforms))) { if (g.type in SAMPLERS) { this.used.tex.set(v, g.type); return { t: g.type, c: v }; } this.used.uni.set(v, g); return { t: g.type, c: `u.${v}_`, arr: g.size, wide: g.size && dim(g.type) < 3 && !isMat(g.type) ? (dim(g.type) === 1 ? '.x' : '.xy') : '' }; }
-      if ((g = find(this.u.ins))) { if (this.stage === 'v') this.used.attr.set(v, g.type); else this.used.vary.add(v); return { t: g.type, c: v + '_' }; } if ((g = find(this.u.outs))) return { t: g.type, c: v + '_' }; if ((g = find(this.u.consts))) return { t: g.type, c: v + '_', arr: g.size };
+      if ((g = find(this.u.ins))) { if (this.stage === 'v') this.used.attr.set(v, g.type); else this.used.vary.add(v); return { t: g.type, c: v + '_' }; } if ((g = find(this.u.outs))) return { t: g.type, c: v + '_' }; if ((g = find(this.u.consts)) || (g = find(this.u.vars))) return { t: g.type, c: v + '_', arr: g.size };
       if (this.stage === 'v' && BUILTIN[v]) { this.used.attr.set(v, BUILTIN[v]); return { t: BUILTIN[v], c: v + '_' }; } if (MATRICES[v]) { this.used.uni.set(v, { name: v, type: MATRICES[v], size: 0 }); return { t: MATRICES[v], c: `u.${v}_` }; }
       if (v === 'gl_Position') return { t: 'vec4', c: 'gl_Position_' }; if (v === 'gl_FragCoord') return { t: 'vec4', c: 'gl_FragCoord_' }; if (v === 'gl_FrontFacing') return { t: 'bool', c: 'gl_FrontFacing_' }; if (v === 'gl_InstanceID') return { t: 'int', c: 'gl_InstanceID_' }; if (v === 'gl_VertexID') return { t: 'int', c: 'gl_VertexID_' }; this.err(e, `"${v}" isn't declared`);
     }
@@ -211,7 +211,7 @@
       this.scopes.push(new Map()); this.ret = F.type; const copy = [], ps = F.params.map(p => { if (p.type in SAMPLERS) this.err(null, `${F.name}: a texture can't be a parameter`); if (p.q !== 'in') { this.scopes[this.scopes.length - 1].set(p.name, { t: p.type, c: `(*${p.name}_)` }); return `${p.name}_: ptr<function, ${W[p.type]}>`; } const c = this.declare(p.name, p.type); if (!set.has(p.name)) return `${c}: ${W[p.type]}`; copy.push(`var ${c}: ${W[p.type]} = ${c}0;`); return `${c}0: ${W[p.type]}`; });
       const code = `fn ${this.fname(F)}(${ps.join(', ')})${F.type === 'void' ? '' : ` -> ${W[F.type]}`} {\n${[...copy, ...this.body(F.body)].join('\n')}\n}`; this.scopes.pop(); return code;
     }
-    run() { const main = this.u.fns.find(f => f.name === 'main'); if (!main) this.err(null, 'there is no main()'); this.need = new Set([main]); this.todo = [main]; const out = []; while (this.todo.length) out.push(this.fn(this.todo.shift())); const cs = this.u.consts.map(c => { const r = this.ex(c.init); return `const ${c.name}_: ${W[c.type]} = ${r.c};`; }); this.code = out.reverse().join('\n'); this.constCode = cs.join('\n'); return this; }
+    run() { const main = this.u.fns.find(f => f.name === 'main'); if (!main) this.err(null, 'there is no main()'); this.need = new Set([main]); this.todo = [main]; const out = []; while (this.todo.length) out.push(this.fn(this.todo.shift())); const cs = this.u.consts.map(c => { const r = this.ex(c.init); return `const ${c.name}_: ${W[c.type]} = ${r.c};`; }); this.code = out.reverse().join('\n'); this.constCode = [...cs, ...this.u.vars.map(g => `var<private> ${g.name}_: ${g.size ? `array<${W[g.type]}, ${g.size}>` : W[g.type]}${g.init ? ' = ' + this.to(this.ex(g.init), base(g.type)) : ''};`)].join('\n'); return this; }
   }
 
   // ---- where uniforms sit in their block (WGSL's rules, which are std140's) ----

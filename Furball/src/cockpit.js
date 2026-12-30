@@ -199,16 +199,16 @@ const Cockpit = {
   FAR: 3400, INKS: [[[98, 132, 80], [52, 98, 58], [142, 152, 88]], [[122, 136, 148], [56, 82, 74], [106, 118, 114]], [[182, 148, 104], [124, 126, 80], [164, 146, 92]]],
   paper(W) {
     if (this.land && this.land.W === W) return this.land; const F = FIELD, big = Gfx.q.fine && !Input.touch, cx = F.X0 + F.S / 2, cz = F.Z0 + F.S / 2, [low, wood, crop] = this.INKS[MAPS[LAND.map].kind], sea = [24, 62, 92];
-    // n points a side, every d metres from x0, z0. what(i, j, x, z): 0 grass, 1 wood, 2 a field, 3 a road
+    // n points a side, every d metres from x0, z0. what(i, j, x, z): 0 grass, 1 wood, 2 a field, 3 a road, 4 water
     const draw = (n, x0, z0, d, high, what) => {
       const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), I = x.createImageData(n, n), D = I.data, H = new Float32Array((n + 1) * (n + 1)); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = high(x0 + i * d, z0 + j * d);
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * (n + 1) + i, h = H[o], sl = clamp((h - H[o + 1] + h - H[o + n + 1]) / d * 1.1, -0.45, 0.45), k = 0.80 + sl + Math.min(0.28, h / 2600), w = h < 0.05 ? sea : what(i, j, x0 + i * d, z0 + j * d), q = w === sea ? sea : w === 3 ? [232, 222, 186] : (w === 1 ? wood : w === 2 ? crop : low).map(v => v * k), e = (j * n + i) * 4;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * (n + 1) + i, h = H[o], sl = clamp((h - H[o + 1] + h - H[o + n + 1]) / d * 1.1, -0.45, 0.45), k = 0.80 + sl + Math.min(0.28, h / 2600), v = h < 0.05 ? 4 : what(i, j, x0 + i * d, z0 + j * d), w = v === 4 ? sea : v, q = w === sea ? sea : w === 3 ? [232, 222, 186] : (w === 1 ? wood : w === 2 ? crop : low).map(v => v * k), e = (j * n + i) * 4;
         // (a line every 20 metres of height, the way maps have them)
         const l = w !== sea && w !== 3 && d < 9 && (Math.floor(h / 20) !== Math.floor(H[o + 1] / 20) || Math.floor(h / 20) !== Math.floor(H[o + n + 1] / 20)) ? 0.80 : 1; D[e] = q[0] * l; D[e + 1] = q[1] * l; D[e + 2] = q[2] * l; D[e + 3] = 255; } x.putImageData(I, 0, 0); return c;
     };
     const n = big ? 1024 : 512, st = F.N / n, near = draw(n, F.X0, F.Z0, F.S / n, (x, z) => F.at(x, z), (i, j) => { const o = (Math.min(F.N - 1, Math.floor(j * st)) * F.N + Math.min(F.N - 1, Math.floor(i * st))) * 4; return F.M[o] > 90 ? 3 : F.M[o + 1] > 77 ? 1 : F.M[o + 3] > 128 ? 2 : 0; }), y = near.getContext('2d'), k = n / F.S;
     for (const [L, col] of [[F.houses, '#3b3a36'], [F.forts, '#7c1c14']]) { y.fillStyle = col; for (const h of L) { y.save(); y.translate((h.x - F.X0) * k, (h.z - F.Z0) * k); y.rotate(-h.yaw); y.fillRect(-h.hx * k - 0.8, -h.hz * k - 0.8, h.hx * 2 * k + 1.6, h.hz * 2 * k + 1.6); y.restore(); } }
-    const m = big ? 512 : 256, R = this.FAR * 1.02, far = draw(m, cx - R, cz - R, 2 * R / m, (x, z) => groundAt(x, z), () => 0), z = far.getContext('2d'), g = m / (2 * R); z.imageSmoothingQuality = 'high'; z.drawImage(near, (F.X0 - cx + R) * g, (F.Z0 - cz + R) * g, F.S * g, F.S * g); return this.land = { W, near, far, R, cx, cz };
+    const m = big ? 512 : 256, R = this.FAR * 1.02, far = draw(m, cx - R, cz - R, 2 * R / m, (x, z) => groundAt(x, z), (i, j, x, z) => WOODS.river(x, z) < 0 ? 4 : WOODS.grow && WOODS.thick(0, x, z) + WOODS.thick(2, x, z) > 0.46 ? 1 : 0), z = far.getContext('2d'), g = m / (2 * R); z.imageSmoothingQuality = 'high'; z.drawImage(near, (F.X0 - cx + R) * g, (F.Z0 - cz + R) * g, F.S * g, F.S * g); return this.land = { W, near, far, R, cx, cz };
   },
   chart(G, p, x, T, L, col) {
     const W = G.world, B = G.battle, F = FIELD, A = this.paper(W), half = F.S / 2, out = Math.max(Math.abs(p.pos.x - A.cx), Math.abs(p.pos.z - A.cz)), front = G.gunner; if (p.kind === 'jet' || out > half * 1.16) this.reach = this.FAR; else if (out < half * 1.08 || !this.reach) this.reach = half * 1.13;
