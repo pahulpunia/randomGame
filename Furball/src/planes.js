@@ -186,17 +186,17 @@ class PlaneView {
     // the row of kills, empty at first (update fills it)
     { const z = ez - (heli ? 0.75 : 0.30), g = G(z); this.tally = D.length; D.push([[z, g[1] - (heli ? 0.42 : 0.34), heli ? 1.28 : 1.5, heli ? 0.16 : 0.19], [dog ? MARK.bone : MARK.fish, INK.pale, 3, -0.6]]); }
     // the type's own emblem, behind the seat
-    if (own && !P.quiet) { const s = heli ? 0.50 : clamp(hi * 0.38, 0.44, 0.66), M = I.mouth, box = !heli && M && M[0] > G(M[2] + 0.4)[0] + 0.12, z = box ? M[2] + 1.15 : ez + (heli ? -0.95 : 2.35), g = G(z); D.push([[z, box ? M[1] + 0.06 : lerp(g[2], g[1], heli ? 0.36 : 0.60), s, s], [own, INK.own, 3]]); }
+    if (own && !P.quiet) { const s = clamp(hi * 0.38, 0.44, 0.66), M = I.mouth, box = M && M[0] > G(M[2] + 0.4)[0] + 0.12, z = box ? M[2] + 1.15 : ez + 2.35, g = G(z); D.push([m.own ? [m.own[0], m.own[1], m.own[2], m.own[2]] : [z, box ? M[1] + 0.06 : lerp(g[2], g[1], 0.60), s, s], [own, INK.own, 3]]); }
     if (!heli) D.push([[wz + 0.1, w, 1.5, 1.05], [dog ? MARK.HD : MARK.AC, soft === null ? INK.pale : soft, 0]]);
     // a face on the nose
-    if (P.face) {
-      const nose = I.prof[0][0], f = P.face, wide = f === 'grin' || f === 'snarl'; if (heli) { const z = nose + (wide ? 1.42 : 1.30), g = G(z), h = g[1] - g[2]; if (wide) D.push([[z, lerp(g[2], g[1], 0.24), 1.62, 0.62], [MARK[f], INK.own, 3, -20]]); D.push([[nose + 1.62, lerp(G(nose + 1.62)[2], G(nose + 1.62)[1], 0.72), 0.44, 0.34], [dog ? MARK.dogEye : MARK.catEye, INK.own, 3]]); }
+    if (P.face || heli && !P.quiet) {      // (helicopters always have one: the cats grin, the hounds show their teeth)
+      const nose = I.prof[0][0], f = P.face || (dog ? 'snarl' : 'grin'), wide = f === 'grin' || f === 'snarl'; if (heli) { if (wide) D.push([m.mouth, [MARK[f], INK.own, 3, -20]]); D.push([m.eye, [dog ? MARK.dogEye : MARK.catEye, INK.own, 3]]); }
       else if (!wide) { const z = m.num[0] - 0.98, g = G(z), h = g[1] - g[2]; if (f === 'scars') D.push([[z, lerp(g[2], g[1], 0.5), 0.95, Math.min(0.6, h * 0.62)], [MARK.scars, INK.accent, 3]]); else D.push([[z - 0.05, lerp(g[2], g[1], 0.58), 0.52, 0.36], [MARK[f], INK.own, 3]]); }
     }
     // the small print
     { const z = ez + (heli ? 0.35 : 0.72), g = G(z); D.push([[z, g[1] - 0.40, 0.44, 0.30], [MARK.rescue, INK.yellow, 2]]); } if (I.mouth && !heli) { const [x, y, z] = I.mouth, g = G(z); if (x > g[0] * 0.7) D.push([[z + 0.42, y - (x > g[0] + 0.12 ? 0.30 : 0), 0.30, 0.30], [MARK.intake, INK.red, 2]]); }
     { const z = heli ? ez + 0.9 : m.num[0] + 0.82, g = G(z); D.push([[z, lerp(g[2], g[1], 0.24), 0.34, 0.30], [MARK.print, dark || P.quiet ? INK.black : INK.pale, 2]]); }
-    if (!heli) for (const s of [-1, 1]) D.push([[wz + 1.02, s * w * 0.62, 0.62, 0.52], [MARK.noStep, INK.black, 0]]); else { const z = m.num[0] + 0.85, g = G(z); D.push([[z, (g[1] + g[2]) / 2, 0.34, 0.44], [MARK.stripes, INK.accent, 2]]); }
+    if (!heli) for (const s of [-1, 1]) D.push([[wz + 1.02, s * w * 0.62, 0.62, 0.52], [MARK.noStep, INK.black, 0]]); else { const z = m.num[0] + 1.45, g = G(z); D.push([[z, (g[1] + g[2]) / 2, 0.34, 0.44], [MARK.stripes, INK.accent, 2]]); for (const s of [-1, 1]) D.push([[wz + 0.05, s * sp * 0.35, 0.50, 0.42], [MARK.noStep, INK.black, 0]]); }
     if (!heli) D.push([[ez + 2.95, G(ez + 1.45)[2] * 0.35, 0.30, 0.26], [MARK.danger, INK.yellow, 2]]);
     return D.slice(0, 18);
   }

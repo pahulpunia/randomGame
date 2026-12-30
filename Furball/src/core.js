@@ -16,7 +16,9 @@ const asset = p => (typeof window !== 'undefined' && window.ASSETS && window.ASS
    longer. The numbers for it come from its place in the room, so that pilot and gunner tumble the same way. Nothing for everybody else */
 const ridden = (p, w) => w.real && p.human && !p.K.ground ? rng((p.slot || 0) * 131 + (p.sortie || 0) * 17 + p.deaths * 7 + 5) : null;
 // a file that was packed with gzip (maps and models)
-async function unpacked(url) { const r = await fetch(url); if (!r.ok) throw new Error(url.slice(0, 80) + ' ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
+async function unpacked(url) { const b = await fetched(url), m = new Uint8Array(b, 0, 2); return m[0] === 31 && m[1] === 139 ? new Response(new Response(b).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }
+// a file from the site: asks whether the browser's own copy is still the newest one (an old model in a new page does not work), and tries again when the line drops
+async function fetched(url) { for (let i = 0; ; i++) try { const r = await fetch(url, url.startsWith('data:') ? {} : { cache: i ? 'reload' : 'no-cache' }); if (!r.ok) throw new Error(url.slice(0, 80) + ' ' + r.status); return await r.arrayBuffer(); } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 500 * (i + 1))); } }
 
 // ---- the save (this browser) and the settings every game on the site shares (libs/settings) ----
 const store = {

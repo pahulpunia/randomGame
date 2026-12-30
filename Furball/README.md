@@ -81,7 +81,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 
 ## Tools
 
-`tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`, antennas, scoops and other small parts in `fittings.mjs`), `make-helis.mjs [names]` the helicopters, `make-tanks.mjs [names]` the tanks from the same
+`tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`, antennas, scoops and other small parts in `fittings.mjs`), `make-helis.mjs [names]` the helicopters (their rotor heads are made in `heli3d.js`, because they turn), `make-tanks.mjs [names]` the tanks from the same
 numbers their armour uses, `make-land.mjs` the maps, `make-ground.py` and `make-trees.mjs` what lies and grows on a
 battlefield, `make-boom.mjs` the explosion and dust pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json` (`--new` records what has no recording yet),
 `make-sounds.py` the sounds from free recordings (it says where to get them).

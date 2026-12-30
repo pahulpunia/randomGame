@@ -89,7 +89,7 @@ const MARK_GLSL = `
   vec2 markAt(vec2 q, vec4 b) {
     if (max(abs(q.x), abs(q.y)) > .5) return vec2(-1.); float i = b.x, w = 1.;
     if (b.w > 0.) { if (q.x > 0.) i = b.w - 1.; float h = q.x * 2. - sign(q.x) * .5; q.x = (abs(h) < .5 ? h : .5) * .68; }
-    else if (b.w < -10.) w = 2.; else if (b.w < -.5) { float k = (q.x + .5) * 8.; if (k > -b.w) return vec2(-1.); q.x = fract(k) - .5; }
+    else if (b.w < -10.) w = 2.; else if (b.w < -.5) { float k = (q.x + .5) * 8.; if (k > floor(-b.w)) return vec2(-1.); q.x = fract(k) - .5; }
     return (vec2((q.x + .5) * w, q.y + .5) + vec2(mod(i, ${SHEET.W}.), floor(i / ${SHEET.W}.))) / vec2(${SHEET.W}., ${SHEET.H}.); }
   // how fast the place on the sheet moves for every metre along and across (for picking the right size of the picture)
   vec2 markStep(vec2 size, vec4 b) { return vec2(b.w > 0. ? 1.36 : b.w < -10. ? 2. : b.w < -.5 ? 8. : 1., 1.) / (size * vec2(${SHEET.W}., ${SHEET.H}.)); }
