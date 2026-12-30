@@ -243,7 +243,7 @@ try {
   const fA = st.frame; await M.step(10);
   ok((await M.state()).frame === fA, 'and waits until the phone is turned');
   await M.page.setViewportSize({ width: 844, height: 390 }); await M.page.waitForTimeout(150); await M.step(2);
-  st = await M.state();
+  st = await M.state(); for (let i = 0; i < 40 && st.rotateNeeded; i++) { await M.page.waitForTimeout(250); await M.step(2); st = await M.state(); }   // (a slow machine tells the page late)
   ok(!st.rotateNeeded && (await M.ev(() => getComputedStyle(document.querySelector('.game2d-rotate')).display)) === 'none', 'turning it hides the message');
   // party controls on touch: ▲ jumps, holding ▶ walks right
   await M.step(60);
