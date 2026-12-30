@@ -7,7 +7,7 @@
 const ownKey = (T, k, or) => typeof k === 'string' && Object.hasOwn(T, k) ? k : or, plainName = s => String(s || 'Pilot').replace(/[<>&"]/g, '').slice(0, 16) || 'Pilot';
 const Net = window.Net = {
   room: null, live: false, code: '', picks: {}, pick: { t: null }, auto: true, made: false, round: 0, clk: 0, clkR: 0, clkT: 0, clkOff: 0, seatT: 0, joined: 0, sendT: 0, aiT: 0, claims: new Map(), marks: [], claimT: 0, copied: 0,
-  o: Object.assign({ what: 'sky', task: 'war', map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'normal', fill: true, listed: true }, store.get('room', {})),
+  o: Object.assign({ what: 'sky', task: 'war', map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'normal', fill: true, listed: true, real: false }, store.get('room', {})),
   RATE: { mqtt: 10, peer: 14, torrent: 14, rtdb: 5, nostr: 4 },
   name() { const n = String(settings.name || (RG && RG.playerName && RG.playerName()) || '').trim().slice(0, 16); return n || 'Pilot ' + (10 + Math.floor(this.luck * 89)); }, luck: Math.random(),
   get me() { return this.room ? this.room.me : null; }, get host() { return !!this.room && this.room.isHost(); }, get S() { return this.room ? this.room.state : null; }, get playing() { const s = this.S; return !!s && s.phase === 'play'; },
@@ -51,7 +51,7 @@ const Net = window.Net = {
     this.clkT = t; return t + this.clkOff;
   },
   // whatever arrives from another machine is checked before it's used
-  opts(o) { o = o || {}; return { what: o.what === 'ground' ? 'ground' : 'sky', task: ownKey(TASKS, o.task, 'war'), map: ownKey(MAPS, o.map, 'isles'), time: ownKey(TIMES, o.time, 'morning'), sky: ownKey(SKIES, o.sky, 'puffs'), n: clamp(Math.round(+o.n) || 4, 1, 10), level: ownKey(LEVELS, o.level, 'normal'), fleet: ownKey(FLEET, o.fleet, 'modern'), length: ownKey(LENGTHS, o.length, 'normal'), fill: !!o.fill, listed: !!o.listed }; },
+  opts(o) { o = o || {}; return { what: o.what === 'ground' ? 'ground' : 'sky', task: ownKey(TASKS, o.task, 'war'), map: ownKey(MAPS, o.map, 'isles'), time: ownKey(TIMES, o.time, 'morning'), sky: ownKey(SKIES, o.sky, 'puffs'), n: clamp(Math.round(+o.n) || 4, 1, 10), level: ownKey(LEVELS, o.level, 'normal'), fleet: ownKey(FLEET, o.fleet, 'modern'), length: ownKey(LENGTHS, o.length, 'normal'), fill: !!o.fill, listed: !!o.listed, real: !!o.real && o.what !== 'ground' }; },
   jet(j) { const k = ownKey(JETS, j, 'ocelot'); return JETS[k].drone ? 'ocelot' : k; },
   // a ground battle is on, or about to be
   get ground() { const s = this.S; return (s && s.phase !== 'lobby' && s.o ? s.o : this.o).what === 'ground'; },
@@ -178,14 +178,14 @@ class NetBattle extends Battle {
   constructor(o) { super({ ...o, mode: 'team' }); this.net = true; this.S = Net.S; }
   build() {
     const S = this.S, o = this.o, L = this.L, D = MAPS[o.map], w = this.w = new World({ ground: groundAt, cloudy: (a, b) => Clouds.between(a, b), seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: D.home[0], cz: D.home[1], radius: 13500, ceil: 9500 });
-    this.ax = this.r() * TAU; w.net = true; w.auth = p => !p.remote; w.maxOnHuman = L.onYou + 1; w.maxMslHuman = L.msl + 1; w.missGap = L.missGap; w.humanPull = 0.2; this.slots = []; this.score = S.sc.slice(); Net.host1 = Net.host; const n = [0, 0];
+    this.ax = this.r() * TAU; w.net = true; w.real = !!o.real; w.auth = p => !p.remote; w.maxOnHuman = L.onYou + 1; w.maxMslHuman = L.msl + 1; w.missGap = L.missGap; w.humanPull = 0.2; this.slots = []; this.score = S.sc.slice(); Net.host1 = Net.host; const n = [0, 0];
     S.crew.forEach((c, i) => { const p = this.seat(c, i), k = n[c.t]++; if (!p.remote) this.place(p, k, S.sc[0] + S.sc[1] === 0 && Net.ms() < 15000); }); this.lead(); return w;
   }
   seat(c, i) { const p = this.w.add(new Unit(c.j, c.t, c.n)); p.slot = i; this.slots[i] = p; this.give(p, c); return p; }
   // who flies this one from now on
   give(p, c) {
     const L = this.L, mine = c.id ? c.id === Net.me : Net.host; p.pid = c.id; p.human = !!c.id; p.name = c.n; p.paint = c.p; p.no = c.id === Net.me ? 7 : 10 + p.slot * 3; p.tough = c.id ? 1.2 : 1; p.hits_ = c.id ? 1 : L.dmg; p.assist = 0;
-    if (mine) { p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p) Game.take(p); } else if (!p.pilot) new Pilot(p, this.w, clamp(L.foe + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1), { seed: p.slot }); } else { p.pilot = null; p.remote = new Mover(p); if (p.alive) p.gone = true; }
+    if (mine) { p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist && !this.o.real ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p) Game.take(p); } else if (!p.pilot) new Pilot(p, this.w, clamp(L.foe + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1), { seed: p.slot }); } else { p.pilot = null; p.remote = new Mover(p); if (p.alive) p.gone = true; }
   }
   // computer pilots fly with the people on their side
   lead() { for (const t of [0, 1]) { const H = this.slots.filter(p => p.team === t && p.human), A = this.slots.filter(p => p.team === t && !p.human); A.forEach((p, i) => { p.mine = false; if (!p.pilot) return; const l = H.length ? H[i % H.length] : A[i - i % 4]; p.pilot.lead = l === p ? null : l; p.pilot.slot = Math.floor(i / Math.max(1, H.length)) % 3; }); } }

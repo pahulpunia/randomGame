@@ -12,6 +12,18 @@ const Hints = {
     { id: 'hard', say: ['Hold G to pull more G than the jet likes. It costs a lot of speed', 'Pull the stick all the way over to turn hardest', 'Press the left stick in to pull harder. It costs a lot of speed'], when: (G, s) => G.me.gs > 6.5 && G.me.V > 200 && s.t > 25, ok: s => s.hard > 0.5 },
     { id: 'orders', team: 1, say: ['Your wingmen take orders: 1 attack my target, 2 cover me', '', 'Your wingmen take orders: D-pad up attack my target, right cover me'], when: (G, s) => s.t > 50 && !(G.warn > 0), ok: s => s.order > 0 }
   ],
+  // a jet by hand (realistic mode)
+  hand: [
+    { id: 'r-stick', say: ['The mouse is the stick: pull it back to climb, move it sideways to roll', 'Your left thumb is the stick: down climbs, sideways rolls', 'The left stick flies the jet: pull it back to climb, sideways to roll'], when: () => true, ok: s => s.pull > 1 && s.bank > 1 },
+    { id: 'r-pick', say: ['T picks the enemy nearest to where you look', 'Target picks the enemy nearest to where you look', 'Y picks the enemy nearest to where you look'], when: (G, s) => !G.me.tgt, ok: (s, G) => !!G.me.tgt },
+    { id: 'r-turn', say: ['To turn, roll until he is above your head, then pull', 'To turn, roll until he is above your head, then pull', 'To turn, roll until he is above your head, then pull'], when: (G, s) => s.t > 8, ok: s => s.turn > 3 },
+    { id: 'r-lever', say: ['W and S move the throttle. Hold W past the stop for the afterburner', 'Burner pushes the throttle forwards, Brake pulls it back', 'The triggers move the throttle. Keep the right one down for the afterburner'], when: (G, s) => s.t > 14, ok: s => s.boost > 1.2 },
+    { id: 'r-eyes', say: ['Lost him? Hold R to look at him. Hold the right button to look around', 'Lost him? Hold Follow to look at him', 'Lost him? Hold Y to look at him. The right stick looks around'], when: (G, s) => s.lost > 2, ok: s => s.look > 0.8 },
+    { id: 'r-gun', say: ['The circle on the glass is where your shells go. Put it on him, then the left button', 'The circle on the glass is where your shells go. Put it on him, then hold Gun', 'The circle on the glass is where your shells go. Put it on him, then hold A'], when: G => { const p = G.me, t = p.tgt; return t && t.alive && !(t.hidden > 0.6) && t.pos.distanceTo(p.pos) < 900 && offNose(p, t) < 0.35; }, ok: (s, G) => G.me.hits > 4 },
+    { id: 'missile' },
+    { id: 'r-low', say: ['Too low: level the wings, then pull', 'Too low: level the wings, then pull', 'Too low: level the wings, then pull'], when: G => G.me.pulling, ok: () => false },
+    { id: 'orders' }
+  ],
   // a jet over a battlefield
   strike: [
     { id: 's-arm', say: ['Keys 1 to 4 pick what to use, Space fires it', 'Weapon changes what you use, Fire fires it', 'The D-pad picks what to use, B fires it'], when: (G, s) => s.t > 4, ok: (s, G) => s.order > 1 || G.me.fired > 2 },
@@ -47,14 +59,14 @@ const Hints = {
     { id: 'g-order', say: ['Hold Z and push the mouse to tell your side where to go', 'Orders tells your side where to go', 'Hold the D-pad left to tell your side where to go'], when: (G, s) => s.t > 30 && !!G.battle.orders && !G.battle.orders[G.me.team], ok: (s, G) => !!(G.battle.orders && G.battle.orders[G.me.team]) },
     { id: 'h-low', say: ['Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you'], when: (G, s) => s.t > 45 && G.me.agl > 45, ok: () => false }
   ],
-  begin() { this.el = this.el || document.getElementById('hint'); this.s = { t: 0, swung: 0, boost: 0, lost: 0, look: 0, hard: 0, order: 0, stick: 0 }; this.hide(); this.rest = 2; this.shown = {}; },
+  begin() { this.el = this.el || document.getElementById('hint'); this.s = { t: 0, pull: 0, bank: 0, turn: 0, swung: 0, boost: 0, lost: 0, look: 0, hard: 0, order: 0, stick: 0 }; this.hide(); this.rest = 2; this.shown = {}; },
   hide() { this.now = null; this.t = 0; if (this.el) this.el.className = ''; },
   step(G, I, dt) {
     const p = G.me, s = this.s; if (!p.alive || G.spectating || !G.battle || G.battle.over) { if (this.now) this.hide(); return; }
-    s.t += dt; s.swung += Math.abs(I.ax) + Math.abs(I.ay) + (Math.abs(I.sx) + Math.abs(I.sy)) * dt; if (I.boost) s.boost += dt; if (Math.abs(I.sx) + Math.abs(I.sy) > 0.3) s.stick += dt; if (I.look) s.look += dt; if (I.hard) s.hard += dt; for (const t of I.taps) if (t.startsWith('order')) s.order++;
+    s.t += dt; s.swung += Math.abs(I.ax) + Math.abs(I.ay) + (Math.abs(I.sx) + Math.abs(I.sy)) * dt; if (I.boost) s.boost += dt; if (Math.abs(I.sx) + Math.abs(I.sy) > 0.3) s.stick += dt; if (I.look) s.look += dt; if (G.real && p.kind === 'jet') { const b = p.u.y < 0.75; if (Math.abs(Stick.y) > 0.25) s.pull += dt; if (b) s.bank += dt; if (b && p.gs > 3) s.turn += dt; } if (I.hard) s.hard += dt; for (const t of I.taps) if (t.startsWith('order')) s.order++;
     const t = p.tgt; if (t && t.alive) { const o = Hud.at(t.pos, {}); s.lost = o.on ? 0 : s.lost + dt; }
     if (this.now) { this.t += dt; const h = this.now; if (h.ok(s, G)) { this.done.add(h.id); store.set('taught', [...this.done]); this.hide(); this.rest = 1.6; } else if (this.t > 9 || G.warn > 0 || this.t > 2.5 && !h.when(G, s)) { this.hide(); this.rest = 5; } return; }
     if ((this.rest -= dt) > 0 || G.warn > 0) return; const kind = Input.kind === 'touch' ? 1 : Input.kind === 'pad' ? 2 : 0;
-    for (const h of p.K.ground ? this.land : p.kind === 'heli' ? this.heli.map(h => h.say ? h : this.strike.find(k => k.id === h.id)) : p.store ? [this.list[0], ...this.strike, ...this.list.slice(1)] : this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || h.task && !(h.task === 'any' ? G.battle.mis : (G.battle.mis ? G.battle.mis.k : 'war') === h.task) || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer' || h.id === 't-drive' || h.id === 'h-move') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
+    for (const h of G.real && p.kind === 'jet' ? this.hand.map(h => h.say ? h : this.list.find(k => k.id === h.id)) : p.K.ground ? this.land : p.kind === 'heli' ? this.heli.map(h => h.say ? h : this.strike.find(k => k.id === h.id)) : p.store ? [this.list[0], ...this.strike, ...this.list.slice(1)] : this.list) { if (this.done.has(h.id) || h.team && G.battle.mode !== 'team' || h.task && !(h.task === 'any' ? G.battle.mis : (G.battle.mis ? G.battle.mis.k : 'war') === h.task) || !h.say[kind]) continue; if (h.ok(s, G)) { this.done.add(h.id); continue; } if ((this.shown[h.id] || 0) > 2 || !h.when(G, s)) { if (h.id === 'steer' || h.id === 't-drive' || h.id === 'h-move' || h.id === 'r-stick') return; continue; } this.shown[h.id] = (this.shown[h.id] || 0) + 1; this.now = h; this.t = 0; this.el.textContent = h.say[kind]; this.el.className = 'on'; return; }
   }
 };

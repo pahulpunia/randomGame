@@ -52,12 +52,15 @@ const Input = {
 
   // one answer for all of them. ax, ay: how far to swing the aim this frame (radians); sx, sy: a stick held over
   read() {
-    const s = settings.sens, inv = settings.invertY ? -1 : 1, P = this.gamepad(), k = 2 * Math.tan(camera.fov * DEG / 2) / innerHeight * 1.15 * s, h = this.held, o = { ax: this.dx * k, ay: -this.dy * k * inv, sx: 0, sy: 0, lx: 0, ly: 0, wheel: this.wheel };
+    const s = settings.sens, inv = settings.invertY ? -1 : 1, P = this.gamepad(), k = 2 * Math.tan(camera.fov * DEG / 2) / innerHeight * 1.15 * s, h = this.held, o = { ax: this.dx * k, ay: -this.dy * k * inv, sx: 0, sy: 0, lx: 0, ly: 0, wheel: this.wheel, px: this.dx, py: this.dy };
     this.dx = this.dy = this.wheel = 0; if (this.tx || this.ty) o.drag = [this.tx * k * 1.25, -this.ty * k * 1.25 * inv]; this.tx = this.ty = 0; o.sx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0); o.sy = ((this.key('up') ? 1 : 0) - (this.key('down') ? 1 : 0)) * inv;
     if (P) { o.sx += P.x * s; o.sy += P.y * -inv * s; o.lx = P.lx; o.ly = -P.ly; } o.sx += this.stick.x * 1.05; o.sy += -this.stick.y * inv * 1.05;
     // the same stick for driving: forwards is forwards, whatever climbing is set to
     o.mx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0) + this.stick.x + (P ? P.x : 0); o.my = (this.key('up') ? 1 : 0) - (this.key('down') ? 1 : 0) - this.stick.y - (P ? P.y : 0);
     o.boost = this.key('boost') || !!h.boost || P && P.boost > 0.3; o.brake = this.key('brake') || !!h.brake || P && P.brake > 0.3; o.roll = (this.key('rollR') || P && P.rollR ? 1 : 0) - (this.key('rollL') || P && P.rollL ? 1 : 0); o.yaw = (this.key('yawR') ? 1 : 0) - (this.key('yawL') ? 1 : 0); o.slide = (this.key('rollR') ? 1 : 0) - (this.key('rollL') ? 1 : 0); o.rise = (h.rise || P && P.rollR ? 1 : 0) - (h.sink || P && P.rollL ? 1 : 0);      // (a helicopter: sideways, and up or down)
+    
+    // for somebody who flies by hand (stick.js, collective.js): the throttle pushed forwards or pulled back, the burner, the air brake, turning the head
+    o.lever = clamp((this.keys.has('KeyW') || h.boost ? 1 : 0) - (this.keys.has('KeyS') || h.brake ? 1 : 0) + (P ? P.boost - P.brake : 0), -1, 1); o.burn = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'); o.airbrake = this.keys.has('KeyB'); o.peek = this.rmb;
     o.gun = this.lmb || !!h.gun || P && P.gun; o.hard = this.key('hard') || !!h.hard || P && P.hard; o.look = this.key('look') || !!h.look || P && P.look; o.free = this.key('free'); o.loose = this.key('drop') || !!h.missile || P && P.drop; o.drop = o.loose || this.rmb; o.score = this.key('score'); o.orders = this.key('orders') || P && P.orders; o.taps = this.taps; this.taps = new Set(); return o;
   }
 };

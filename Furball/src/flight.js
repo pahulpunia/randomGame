@@ -121,7 +121,7 @@ KINDS.jet = {
   // a shell on its way from a to b (in the jet's own axes): a slab round its body and wings, then the nearest place on the model
   struck(q, b, bv, dt, w) {
     _qi.copy(q.q).conjugate(); _a.copy(b.old).sub(q.pos).addScaledVector(q.vel, dt).applyQuaternion(_qi); _b.copy(b.pos).sub(q.pos).applyQuaternion(_qi);
-    const pad = b.own.human ? 1.6 - 0.9 * ss(0.5, 1.3, b.t) : 0.7, J = q.spec; if (!slab(_a, _b, J.span * 0.46 + pad, 1.5 + pad, J.len * 0.5 + pad)) return false;
+    const pad = b.own.human && !w.real ? 1.6 - 0.9 * ss(0.5, 1.3, b.t) : 0.7, J = q.spec; if (!slab(_a, _b, J.span * 0.46 + pad, 1.5 + pad, J.len * 0.5 + pad)) return false;
     b.own.hits++; w.hurt(q, b.dmg * Math.pow(Math.min(1, bv / b.v0), 1.6), b.own, 'gun', b.pos, false, spotOn(q, _a, _b)); return true;
   },
   // a warhead goes off beside it: most of it goes into one part, splinters into everything on that side

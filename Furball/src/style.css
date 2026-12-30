@@ -54,7 +54,7 @@ input[type=text], .route { font: inherit; user-select: text; -webkit-user-select
 
 /* ---- one page at a time: help, settings, pause, results ---- */
 .sheet { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 94vw); max-height: 88vh; display: flex; flex-direction: column; min-height: 0; padding: 26px 30px 24px; background: rgba(5, 17, 11, .90); border-top: 2px solid var(--mark); } .sheet.wide { width: min(900px, 94vw); } .sheet.menu { width: min(380px, 90vw); }
-.sheet header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 14px; } .sheet header .one button { min-width: 92px; } .back { border: 1px solid var(--line); padding: 7px 18px; } .back:hover { border-color: var(--mark); color: var(--mark); }
+.sheet header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 14px; } .sheet header h2 { white-space: nowrap; } .sheet header .one button { min-width: 74px; padding: 8px 9px; } .back { border: 1px solid var(--line); padding: 7px 18px; } .back:hover { border-color: var(--mark); color: var(--mark); }
 .sheet .scroll { margin-right: -14px; padding-right: 14px; } h2.lone { font-size: 52px; } h2.won { color: var(--mark); } h2.lost { color: var(--dog); } .lede { color: var(--ink2); font-size: 15.5px; margin: 8px 0 14px; }
 .sheet.menu nav { margin: 18px 0 4px; } .big { display: block; width: 100%; padding: 12px 14px; border-top: 1px solid var(--line); } .big b { font-size: 17px; } .big:hover { background: var(--lit); color: var(--mark); }
 table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 14px 0; } td, th { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; } tr:first-child th, tr:first-child td { font-weight: 700; }
@@ -71,6 +71,8 @@ table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 14px 
 #dead { bottom: 21vh; opacity: 0; transition: opacity .3s; } #dead.show { opacity: 1; } #dead b { display: block; font-size: 26px; line-height: 1.25; } #dead span { font-size: 16px; } #dead i { font-style: normal; font-weight: 700; }
 #radio { bottom: 9vh; width: min(620px, 74vw); font-size: 16px; line-height: 1.4; } #radio p { opacity: 0; transition: opacity .2s; } #radio p.on { opacity: 1; } #radio b { margin-right: 9px; } #radio .t0 b { color: #74c4ff; } #radio .t1 b { color: #ff7565; } #radio .t2 b { color: #8cfb8c; }
 body.menu #radio { display: none; }
+body.byhand:not(.touch) #radio { left: 28px; top: 24px; bottom: auto; transform: none; text-align: left; width: min(440px, 34vw); font-size: 15px; } body.byhand #hint { top: 26vh; } body.byhand.touch #hint { font-size: 14px; }
+@media (orientation: portrait) { body.byhand.touch #hint { top: 17.5vh; } }
 #hint { top: 73vh; width: max-content; font-size: 18px; font-weight: 700; max-width: min(620px, 84vw); opacity: 0; transition: opacity .25s; } #hint.on { opacity: 1; }
 #table { position: fixed; inset: 0; display: none; place-content: center; pointer-events: none; } #table.show { display: grid; grid-template-columns: repeat(2, minmax(300px, 400px)); gap: 0 44px; background: rgba(4,14,9,.72); padding: 0 4vw; } #table .sc { align-self: start; font-size: 15px; }
 #nogl { display: none; position: fixed; inset: 0; padding: 12vh 10vw; background: #0b1a12; } body.nogl #nogl { display: block; } body.nogl #ui { display: none; }
