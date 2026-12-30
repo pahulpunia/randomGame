@@ -75,6 +75,29 @@ try {
       ok(await until(async () => (await a.ev('__room.people().length')) === 2 && (await b.ev('__room.people().length')) === 2), 'still together');
     }
   }));
+  // side links: { fast: true } links the browsers directly as well, whatever route the room is on
+  const pair = async (label, noRtc) => {
+    console.log(`\n${label}`); const code = 'S' + Math.random().toString(36).slice(2, 6).toUpperCase(), P = [];
+    for (const name of ['Ann', 'Bob']) {
+      const p = await newPage(browser, 'desktop', { init: noRtc && name === 'Bob' ? ['delete window.RTCPeerConnection'] : [] }); await p.page.goto(await pageUrl(`libs/netroom/demo.html?${both}`)); p.ev = (js) => p.page.evaluate(js); P.push(p);
+      await p.ev(`window.got = []; window.sent = {}; { const S = NetRoom.MqttLink.prototype.send; NetRoom.MqttLink.prototype.send = function (t, q) { const k = JSON.parse(t).k; sent[k] = (sent[k] || 0) + 1; return S.call(this, t, q); }; }
+        window.rm = NetRoom.session({ id: 'side', min: 2, init: () => ({ n: 0 }), reduce: (s, a) => a.add ? { ...s, n: s.n + a.add } : null }, '${code}', '${name}', () => {}, { fast: true, listed: false, onEvent: (d) => got.push([d, performance.now()]) });
+        window.him = () => (rm.people().find(p => !p.me) || {}).id; void 0`);
+      await sleep(200);
+    }
+    const [a, b] = P; ok(await until(async () => (await a.ev('rm.people().length')) === 2 && (await b.ev('rm.people().length')) === 2, 25000), 'both players see each other'); return { a, b };
+  };
+  const burst = async (a, b, n = 60) => { await b.ev('got.length = 0'); await a.ev(`new Promise(r => { let i = 0; const t = setInterval(() => { rm.emit(['pos', i], { fast: true }); if (++i >= ${n}) { clearInterval(t); r(); } }, 16); })`); await sleep(500); return b.ev('got.length'); };
+  { const { a, b } = await pair('Side links: the browsers link directly too');
+    ok(await until(async () => (await a.ev('rm.way(him()).direct')) && (await b.ev('rm.way(him()).direct')), 20000), 'a side link opens');
+    ok(await until(async () => { const w = await a.ev('rm.way(him())'), v = await b.ev('rm.way(him())'); return w.rtt !== null && v.rtt !== null && w.rtt < 200 && Math.abs(w.off) < 60 && Math.abs(v.off) < 60; }, 8000), 'both know how far it is, and that their clocks agree'); console.log('  ', JSON.stringify(await a.ev('rm.way(him())')));
+    await a.ev('sent.x = 0'); const n = await burst(a, b); ok(n >= 57 && (await a.ev('sent.x')) === 0, `positions go straight across (${n} of 60, ${await a.ev('sent.x')} through the relay)`);
+    await a.ev('rm.act({ start: true })'); await until(async () => (await b.ev('rm.state && rm.state.phase')) === 'play'); await b.ev('got.length = 0'); await a.ev("for (let i = 0; i < 20; i++) rm.emit(['sure', i])"); await sleep(700); const g = await b.ev('got.map(q => q[0][1])'); ok(g.length === 20 && g.every((v, i) => v === i), `what matters goes both ways and arrives once, in order (${g.length})`);
+    for (const p of [a, b]) await p.ev('rm.net.links.forEach(l => { l.send = () => {}; })'); await b.ev('rm.act({ add: 5 })'); ok(await until(async () => (await a.ev('rm.state.n')) === 5 && (await b.ev('rm.state.n')) === 5, 2000), 'the relay goes silent: the game goes on over the side link'); for (const p of [a, b]) await p.ev('rm.net.links.forEach(l => { delete l.send; })');
+    await a.ev('rm.net.breakSide()'); await sleep(100); const m = await burst(a, b, 40); ok(m >= 36, `the side link breaks: through the relay at once (${m} of 40)`); ok(await until(async () => (await a.ev('rm.way(him()).direct')) && (await b.ev('rm.way(him()).direct')), 25000), 'and a new one opens');
+    const errs = [...a.errors, ...b.errors].filter(e => !/WebSocket|ERR_CONNECTION|net::/i.test(e)); ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '')); await a.ctx.close(); await b.ctx.close(); }
+  { const { a, b } = await pair('Side links: one browser has no WebRTC', true); await sleep(3000); const n = await burst(a, b), m = await burst(b, a); ok(n === 60 && m === 60 && !(await a.ev('rm.way(him()).direct')), `everything goes through the relay (${n}, ${m} of 60)`); ok(await until(async () => { const w = await b.ev('rm.way(him())'); return w.rtt !== null && w.rtt < 300 && Math.abs(w.off) < 80; }, 9000), 'and they still know how far it is'); await a.ctx.close(); await b.ctx.close(); }
+
   const r = await game('The relay in use dies mid-game', both, { killBroker: true });
 
   console.log('\nHost leaves: the guest takes over');

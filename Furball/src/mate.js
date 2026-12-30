@@ -19,7 +19,7 @@ const Mate = {
     Cam.f.lerp(Cam.aim, 1 - Math.exp(-34 * dt)).normalize(); const look = Cam.look.copy(Cam.f), e = p.view.model.info.points.eye, S = p.spec.front; Cam.shake = Math.max(0, Cam.shake - dt * 2.2); const n = (Cam.shake * Cam.shake * 0.5 + (p.gunOn ? 0.06 : 0) + p.hl.mast * 0.12 + 0.006) * (settings.shakes && !settings.reduceFlash ? 1 : 0.15), F = Hover.free;
     if (Math.abs(F.x) > 0.001 || Math.abs(F.y) > 0.001) { const r = _u1.copy(look).cross(YUP).normalize(); look.applyQuaternion(_dq.setFromAxisAngle(r, F.y)).applyQuaternion(_dq.setFromAxisAngle(YUP, -F.x)); }
     // the head stays half upright when the machine leans
-    const up = _u2.set(0, 1, 0).applyQuaternion(q).add(YUP).normalize(); Cockpit.at.set(e[0], e[1] + S[0], e[2] + S[1]).applyQuaternion(q).add(pos); camera.position.copy(Cockpit.at).addScaledVector(up, clamp((p.gs - 1) * -0.02, -0.03, 0.02) + wob(n) * 0.012);
+    const up = _u2.set(0, 1, 0).applyQuaternion(q).add(YUP).normalize(); Cockpit.at.set(e[0], e[1] + S[0], e[2] + S[1]).applyQuaternion(q).add(pos); Cockpit.at.y = Math.max(Cockpit.at.y, groundAt(Cockpit.at.x, Cockpit.at.z) + 0.7); camera.position.copy(Cockpit.at).addScaledVector(up, clamp((p.gs - 1) * -0.02, -0.03, 0.02) + wob(n) * 0.012);
     _m4.lookAt(_a.set(0, 0, 0), look, up); camera.quaternion.setFromRotationMatrix(_m4); if (n > 0.004) camera.quaternion.multiply(_dq.setFromEuler(_he.set(wob(n) * 0.022, wob(n) * 0.022, wob(n) * 0.03))); Cam.up.copy(up);
     Hover.fov = Cam.fov = damp(Cam.fov, innerWidth < innerHeight ? 72 : 62, 9, dt); Gfx.lens(Cam.fov, 0.5); Gfx.near = 1; camera.updateMatrixWorld(); if (Game.world) Hover.look(p, Game.world);
   },

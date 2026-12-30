@@ -20,7 +20,7 @@ class Unit {
     this.pos = v3(); this.vel = v3(0, 0, -200); this.q = new Q4(); this.w = v3();          // where, how fast, which way up, turning how fast (own axes)
     this.f = v3(0, 0, -1); this.u = v3(0, 1, 0); this.r = v3(1, 0, 0); this.lift = v3(0, 1, 0); this.acc = v3(); this.vh = v3(0, 0, -1);
     this.ctl = this.K.ctl(); this.pilot = null; this.human = false; this.remote = false; this.mate = this.aboard = null;      // (two in one helicopter: World.board)
-    this.kills = 0; this.deaths = 0; this.assists = 0; this.shots = 0; this.hits = 0; this.fired = 0; this.mslHits = 0; this.hurtDone = 0;
+    this.kills = 0; this.deaths = 0; this.assists = 0; this.shots = 0; this.hits = 0; this.fired = 0; this.mslHits = 0; this.hurtDone = 0; this.sortie = 0;      // (how many times it has come back, 0 to 63: net.js)
     this.reset();
   }
   get kind() { return this.spec.kind; }
@@ -302,6 +302,7 @@ class World {
     const down = p.K.parted(p, z, u); if (!told && p.alive && down) this.kill(p, how || 'gun', by); return true;
   }
   tearQuiet(p, z, u) { const D = p.dmg, from = D.cut[z]; if (u >= from) return; D.cut[z] = u; p.K.feel(p); this.emit('tear', { p, zone: z, u, from, quiet: true }); p.K.parted(p, z, u, true); }
+  // told: news from the machine it sits at (blind: nobody said how it happened)
   kill(p, how, by, told) {
     if (!p.alive) return; p.alive = false; p.hp = 0; p.deaths++; p.ctl.gun = false; if (p.gunOn) { p.gunOn = false; this.emit('gunOff', { p }); }
     // flying into the ground with someone on you counts as theirs
@@ -309,7 +310,7 @@ class World {
     if (!by && how === 'ground' && !told && p.K.air) { let best = 1500; for (const q of this.foes(p)) { const d = q.pos.distanceTo(p.pos); if (d < best && offNose(q, p) < 0.6) { best = d; by = q; } } }
     const helped = told ? told.helped : []; if (by) by.spree = (by.spree || 0) + 1; if (by && !told) { by.kills++; const H = by.aboard; if (H) p.hitBy.set(H, 1e4); for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }      // (somebody flew him there)
     const loss = told ? told.loss : p.K.loss(p, how, this), whole = loss === 'burst'; p.wreck = p.K.wreck(p, loss, this);
-    this.emit('kill', { p, by, how, helped, loss, burst: whole, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); if (!p.K.air) { /* it stays where it is */ } else if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
+    this.emit('kill', { p, by, how, helped, loss, blind: !!(told && told.blind), burst: whole, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); if (!p.K.air) { /* it stays where it is */ } else if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
     for (const q of this.units) if (q.tgt === p) { q.tgt = null; q.lockT = 0; q.locked = false; }
   }
   // two enemies in the same place

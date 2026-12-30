@@ -21,7 +21,14 @@ everyone on Auto along. The routes, in the order Auto prefers them for a new roo
 
 Relays (MQTT, Nostr) work on any network that lets the page reach them; direct links have lower latency but can
 fail between some home and school networks, so Auto tries relays first (real-time games can set
-`NetRoom.configure({ direct: true })` to try direct links first).
+`NetRoom.configure({ direct: true })` to try direct links first; better: side links).
+
+**Side links** (`session(..., { fast: true })`, `open({ ..., fast: true })`), for real-time games: once players have met in a
+room, on whatever route, their browsers also link directly (WebRTC, set up through the room itself, so no other server is
+needed). Then everything goes both ways at once and whichever comes first counts, and what you send with
+`{ fast: true }` (positions: old news a moment later) goes straight across only, never twice, and not at all while the line
+is full. Where two networks don't allow it, or while the link is down, everything goes through the route, as without it.
+An everyday pair of players gets 20 to 60 ms instead of a relay's 150 to 400, and a relay that stalls doesn't matter any more.
 
 | File | What it is |
 | --- | --- |
@@ -60,9 +67,11 @@ room.act({ move: 5 });       // anyone: sent to the host, which runs reduce() an
 - `room.state` is the same on every screen: `{ phase: 'lobby' | 'play' | 'over', players: [{ id, name }], ...yours }`.
 - `room.me` is your id; `room.isHost()`, `room.people()` (`[{ id, name, host, me }]`), `room.present(id)`.
 - Built-in actions: `{ start: true }` (host, lobby), `{ rematch: true }` (after `phase: 'over'`; `init` gets the old state as `prev`), `{ lobby: true }` (host), `{ join: true }` (someone not seated, during play: calls the optional `def.join(state, { id, name })`, which returns the state with them seated, or null).
-- `room.now()` is the host's clock as estimated from the state messages. Deadlines your `reduce` sets with `Date.now()` (it runs on the host) should be counted down with `room.now()`, so timers agree on every screen.
+- `room.now()` is the host's clock (measured there and back, so within a few milliseconds of right). Deadlines your `reduce` sets with `Date.now()` (it runs on the host) should be counted down with `room.now()`, so timers agree on every screen.
 - The host is whoever joined earliest and is still here. If they leave or lose connection for 11 s, the next player becomes host and carries on from their copy. Reloading the page keeps your id (sessionStorage), so you keep your seat.
 - `room.emit(data)` + `opts.onEvent(data, fromId)` (5th argument of `session`) send quick messages that aren't part of the state, like cursors or emotes.
+  `room.emit(data, { fast: true })` for what is old news a moment later: it never waits in a queue, and may get lost or arrive out of order, so number it.
+- `room.way(id)`: how somebody is linked: `{ direct, rtt, off, quiet }` (a side link is open; ms there and back, or null; their clock minus mine; ms since anything came from them).
 - `NetRoom.myId(app)` is this tab's player id for an app (the same one `session` uses), `NetRoom.newCode()` a fresh room code.
 - `room.net.route` is the route in use (null while it looks), `room.net.upCount()` is 1 when it's connected, `room.net.routes()` lists every route with `{ name, type, ready, up, active }`.
 - `NetRoom.picker(room)` returns a `<select>` ("Auto (EMQX)", "HiveMQ", ...) that saves the player's choice in this browser and switches the room; call its `refresh()` when `onChange` gets `'links'`. Or do it yourself: `NetRoom.prefer('HiveMQ')` (or `'auto'`) before opening, `room.net.use('HiveMQ')` in a room.

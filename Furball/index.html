@@ -565,7 +565,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0093,0.7884,0.8713,0.875,0.8783,0.8843,0.8846,0.885,0.8856,0.8859,0.8873,0.8876,0.8892,0.8896,0.89,0.8937,0.8953,0.8969,0.8993,0.902,0.9043,0.9063,0.9072,0.9086,0.9091,0.9136,0.9146,0.9168,0.9188,0.9227,0.9256,0.9271,0.9282,0.9283,0.9326,0.9359,0.9403,0.941,0.9415,0.9439,0.9448,0.9457,0.9498,0.951,0.952,0.953,0.9542,0.9547,0.9555,0.9561,0.9591,0.9616,0.9656,0.9662,0.9663,0.9688,0.9733,0.9749,0.9756,0.9776,0.9781,0.9791,0.9814,0.9836,0.9868,0.9896,0.9898,0.9954,1],N=10028411,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0093,0.7869,0.8696,0.8733,0.8766,0.8836,0.8838,0.8843,0.8849,0.8852,0.8865,0.8869,0.8885,0.8889,0.8892,0.893,0.8946,0.8962,0.8986,0.9013,0.9036,0.9055,0.9065,0.9078,0.9084,0.9128,0.9138,0.916,0.918,0.9219,0.9248,0.9263,0.9274,0.9275,0.9318,0.9351,0.9395,0.9402,0.9407,0.9431,0.944,0.9449,0.949,0.9502,0.9512,0.9522,0.9534,0.9539,0.9547,0.9552,0.9583,0.9609,0.9649,0.9654,0.9656,0.968,0.9725,0.9742,0.9748,0.9769,0.9773,0.9783,0.9806,0.9828,0.9867,0.9896,0.9898,0.9955,1],N=10047218,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -5274,8 +5274,11 @@ three/build/three.module.js:
      - PeerJS: a direct WebRTC link between browsers, set up through the PeerJS cloud server
      - WebTorrent trackers and Nostr relays (see below, when those link types are present in this file)
 
+   Real-time games can also ask for side links (fast: true): players who have met in a room then link their browsers
+   directly as well, and messages go both ways at once (see SideLink below).
+
    Two levels:
-     NetRoom.open({ app, game, code, onMsg, onLinks })   -> raw room: send(kind, data) to everyone
+     NetRoom.open({ app, game, code, onMsg, onLinks, fast })   -> raw room: send(kind, data) to everyone
      NetRoom.session(def, code, name, onChange, opts)     -> shared game state with an automatic host:
         the earliest player still here applies moves (def.reduce) and broadcasts the state; if they
         leave, the next player carries on. Same interface for one device: NetRoom.local(def, names, onChange)
@@ -5351,6 +5354,8 @@ three/build/three.module.js:
     return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
 
+  const SLOW = 12000;   // bytes still waiting to leave: with more than this, messages sent with { fast: true } are left out (they would only arrive too late)
+
   /* --- a tiny MQTT 3.1.1 client over WebSocket (QoS 0 is all a relay needs) --- */
   const enc = new TextEncoder(), dec = new TextDecoder();
   function mqttStr(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
@@ -5418,8 +5423,8 @@ three/build/three.module.js:
       }
     }
     get ready() { return this.up; }
-    send(text) {
-      if (!this.up || !this.ws) return;
+    send(text, quick) {
+      if (!this.up || !this.ws || quick && this.ws.bufferedAmount > SLOW) return;
       try { this.ws.send(mqttPacket(0x30, [...mqttStr(this.topic), ...enc.encode(text)])); } catch (e) {}
     }
     close() {
@@ -5533,7 +5538,7 @@ three/build/three.module.js:
       try { ws.send(JSON.stringify(['EVENT', ev])); } catch (e) {}
     }
     get ready() { return this.up; }
-    send(text) { if (this.up) this.publish(text); }
+    send(text, quick) { if (this.up && !(quick && this.ws && this.ws.bufferedAmount > SLOW)) this.publish(text); }
     close() {
       this.closed = true; clearTimeout(this.rt);
       const ws = this.ws; this.ws = null; this.up = false;
@@ -5631,7 +5636,7 @@ three/build/three.module.js:
       pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') gone(); };
     }
     setUp() { const u = [...this.peers.values()].some(p => p.open); if (u !== this.up) { this.up = u; this.onChange(); } }
-    send(text) { for (const p of this.peers.values()) if (p.open && p.dc.readyState === 'open') try { p.dc.send(text); } catch (e) {} }
+    send(text, quick) { for (const p of this.peers.values()) if (p.open && p.dc.readyState === 'open' && !(quick && p.dc.bufferedAmount > SLOW)) try { p.dc.send(text); } catch (e) {} }
     close() {
       this.closed = true; clearTimeout(this.rt); clearInterval(this.iv);
       const ws = this.ws; this.ws = null; this.ready = this.up = false;
@@ -5721,7 +5726,7 @@ three/build/three.module.js:
       const gone = () => { this.conns = this.conns.filter(x => x !== c); this.setUp(); };
       c.on('close', gone); c.on('error', gone);
     }
-    send(text) { this.conns.forEach(c => { if (c.open) try { c.send(text); } catch (e) {} }); }
+    send(text, quick) { this.conns.forEach(c => { if (c.open && !(quick && c.dataChannel && c.dataChannel.bufferedAmount > SLOW)) try { c.send(text); } catch (e) {} }); }
     close() { this.closed = true; clearTimeout(this.rt); this.reset(); }
   }
 
@@ -5836,8 +5841,9 @@ three/build/three.module.js:
         if (res.status !== 401 || i) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'HTTP ' + res.status); }
       }
     }
-    send(text) {
+    send(text, quick) {
       if (!this.up || text.length > 16000) return;
+      if (quick && this.out.length > 5) return;
       this.out.push(text); this.flush();
     }
     flush() {
@@ -5867,8 +5873,65 @@ three/build/three.module.js:
     }
   }
 
+  /* --- side links (open({ fast: true }), session(..., { fast: true })) ---
+     Two players who have met in a room, on whatever route, also link their browsers directly (WebRTC). They set it up
+     through the room itself, so it needs no other server. It's a lot quicker than a relay and has nobody's limits.
+     While it is down, or where two networks don't allow it, everything goes through the route as before.
+     Two channels: 'r' keeps the order and is sure to arrive, 'u' is for what is old news a moment later (positions).
+     first: the one of the two who makes the offers. say(d) tells the other one something through the route.          */
+  class SideLink {
+    constructor(id, first, say, onMsg, onChange) { Object.assign(this, { id, first, say, onMsg, onChange, open: false, closed: false, tries: 0, heard: 0, laps: [] }); if (first) this.offer(); }
+    make() {
+      const pc = this.pc = new RTCPeerConnection({ iceServers: CFG.ice });
+      pc.onconnectionstatechange = () => { if (this.pc === pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) this.down(); };
+      return pc;
+    }
+    async offer() {
+      if (this.closed) return;
+      this.drop(); this.tries++; this.t0 = Date.now();
+      this.later(Math.min(90000, 9000 + 3000 * 2 ** Math.min(this.tries, 5)));      // not open by then? once more
+      try {
+        const n = this.n = randId(6), pc = this.make();
+        this.wire(pc.createDataChannel('r')); this.wire(pc.createDataChannel('u', { ordered: false, maxRetransmits: 0 }));
+        await pc.setLocalDescription(await pc.createOffer()); await gather(pc);
+        if (this.pc === pc) this.say({ t: 'o', n, s: pc.localDescription.sdp });
+      } catch (e) {}
+    }
+    async hear(d) {
+      if (this.closed || !d) return;
+      try {
+        if (d.t === 'o' && !this.first && typeof d.s === 'string') {
+          this.drop(); const pc = this.make(); pc.ondatachannel = (e) => { if (this.pc === pc) this.wire(e.channel); };
+          await pc.setRemoteDescription({ type: 'offer', sdp: d.s }); await pc.setLocalDescription(await pc.createAnswer()); await gather(pc);
+          if (this.pc === pc) this.say({ t: 'a', n: d.n, s: pc.localDescription.sdp });
+        } else if (d.t === 'a' && this.first && d.n === this.n && typeof d.s === 'string' && this.pc && this.pc.signalingState === 'have-local-offer') await this.pc.setRemoteDescription({ type: 'answer', sdp: d.s });
+        else if (d.t === 'q' && this.first && Date.now() - this.t0 > 5000) { if (this.open) this.down(); else this.offer(); }      // the other one has lost it, or has just come back
+      } catch (e) {}
+    }
+    wire(dc) {
+      const k = dc.label === 'u' ? 'u' : 'r'; this[k] = dc;
+      const up = () => { if (this.open || !this.r || !this.u || this.r.readyState !== 'open' || this.u.readyState !== 'open') return; this.open = true; this.tries = 0; this.heard = Date.now(); this.laps = []; clearTimeout(this.rt); this.beat(); this.onChange(); };
+      dc.onopen = up; dc.onclose = () => { if (this[k] === dc) this.down(); };
+      dc.onmessage = (e) => { if (this[k] !== dc || typeof e.data !== 'string') return; this.heard = Date.now(); this.onMsg(e.data, this); };
+      if (dc.readyState === 'open') up();
+    }
+    // once a second: how far is it, and is anybody still there
+    beat() { if (!this.open) return; if (Date.now() - this.heard > 3500) { this.down(); return; } this.send(JSON.stringify({ k: '_t', d: Date.now() }), true); }
+    lap(rtt, off) { if (!(rtt >= 0 && rtt < 20000)) return; this.laps.push([rtt, off]); if (this.laps.length > 8) this.laps.shift(); }
+    // quick: on the channel that never sends twice, and not at all while the line is full. False: it couldn't be sent
+    send(text, quick) {
+      const c = quick ? this.u : this.r; if (!this.open || !c || c.readyState !== 'open') return false;
+      if (quick && c.bufferedAmount > SLOW * 2) return true;
+      try { c.send(text); return true; } catch (e) { return false; }
+    }
+    later(ms) { clearTimeout(this.rt); if (!this.closed && this.first) this.rt = setTimeout(() => this.offer(), ms); }
+    down() { const was = this.open; this.drop(); if (this.closed) return; if (this.first) this.later(was ? 600 : 4000 * 2 ** Math.min(this.tries, 4)); else if (was) this.say({ t: 'q' }); if (was) this.onChange(); }
+    drop() { this.open = false; const pc = this.pc; this.pc = this.r = this.u = null; if (pc) try { pc.close(); } catch (e) {} }
+    close() { this.closed = true; clearTimeout(this.rt); this.drop(); }
+  }
+
   // the link types, by route type: each has name, ready (reached its server), up (can deliver now), failed (its
-  // last try didn't connect), send(text), close(); ctx = { topic, hub, onMsg(text), onChange() }
+  // last try didn't connect), send(text, quick), close(); ctx = { topic, hub, onMsg(text), onChange() }
   const LINKS = {
     mqtt: (r, c) => new MqttLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
     peer: (r, c) => new PeerLink(c.hub, c.onMsg, c.onChange, r.name),
@@ -5878,8 +5941,8 @@ three/build/three.module.js:
   };
   // opts: { app: 'mygame' (namespace, keep it unique per project), game: 'mode', code: 'ABCD', onMsg(m), onLinks() }
   // onMsg gets { f: senderId, k: kind, d: data } for every message from someone else. onLinks() runs when the
-  // route changes or connects/drops.
-  function open({ app = 'randomgame', game = 'main', code, onMsg, onLinks }) {
+  // route changes or connects/drops. fast: true: side links as well.
+  function open({ app = 'randomgame', game = 'main', code, onMsg, onLinks, fast = false }) {
     const me = myId(app);
     const topic = `${app}/v1/${game}/${String(code).toLowerCase()}`;
     const hub = `nr1-${app}-${game}-${code}`.toLowerCase().replace(/[^a-z0-9-]/g, '');
@@ -5887,9 +5950,11 @@ three/build/three.module.js:
     const seen = new Map(), live = new Map(), bad = new Set();   // live: route name -> open link; bad: routes that didn't connect here
     let seq = 0, closed = false, active = null, probing = false, probeT0 = 0, grace = null, lostAt = 0, searchAt = 0, searchEnd = 0, moving = null;
     let forced = preferred();
+    const known = new Map(), sides = new Map();   // player id -> when last heard from; -> the side link to them
     const changed = () => { if (onLinks) try { onLinks(); } catch (e) { console.error(e); } };
     const idx = (name) => all.findIndex(r => r.name === name);
-    const pack = (k, d) => JSON.stringify({ i: me + '.' + Date.now().toString(36) + '.' + (++seq), f: me, k, d });
+    let lastId = '';
+    const pack = (k, d) => JSON.stringify({ i: lastId = me + '.' + Date.now().toString(36) + '.' + (++seq), f: me, k, d });
     const alone = () => !active || Date.now() - (active.heard || 0) > CFG.hostTimeout;
     const about = () => ({ a: alone(), x: [...bad] });   // sent with probes and answers
 
@@ -5960,9 +6025,26 @@ three/build/three.module.js:
         } else return;
       }
       if (m.k === '_h' || seen.has(m.i)) return;
+      got(m);
+    }
+    function got(m) {
       seen.set(m.i, 1); if (seen.size > 4000) seen.delete(seen.keys().next().value);
+      if (typeof m.f !== 'string') return;
+      if (m.k === 'bye') { known.delete(m.f); const l = sides.get(m.f); if (l) { sides.delete(m.f); l.close(); } } else known.set(m.f, Date.now());
+      if (fast && !sides.has(m.f) && m.k !== 'bye' && typeof RTCPeerConnection !== 'undefined') sides.set(m.f, new SideLink(m.f, me < m.f, (d) => viaRoute(pack('_d', Object.assign({ to: m.f }, d))), takeSide, changed));
+      if (m.k === '_d') { const l = sides.get(m.f); if (l && m.d && m.d.to === me) l.hear(m.d); return; }
       if (onMsg) onMsg(m);
     }
+    // from a side link: only what its own player says
+    function takeSide(text, l) {
+      let m; try { m = JSON.parse(text); } catch (e) { return; }
+      if (closed || !m) return;
+      if (m.k === '_t') { l.send(JSON.stringify({ k: '_T', d: [m.d, Date.now()] }), true); return; }
+      if (m.k === '_T') { if (Array.isArray(m.d)) { const r = Date.now() - m.d[0]; l.lap(r, m.d[1] + r / 2 - Date.now()); } return; }
+      if (typeof m.i !== 'string' || m.f !== l.id || m.k === '_d' || seen.has(m.i)) return;
+      got(m);
+    }
+    function viaRoute(s, quick) { if (active && !probing) active.send(s, quick); else for (const l of live.values()) if (l.ready) l.send(s, quick); }
     function search() {
       searchAt = Date.now(); searchEnd = Date.now() + 5000;
       for (const r of all) if (!live.has(r.name)) { const l = mk(r); if (l) l.search = true; }
@@ -5976,6 +6058,8 @@ three/build/three.module.js:
     }
     const watch = setInterval(() => {
       if (closed) return;
+      for (const l of sides.values()) l.beat();
+      for (const [id, t] of known) if (Date.now() - t > CFG.hostTimeout) { known.delete(id); const l = sides.get(id); if (l) { sides.delete(id); l.close(); } }
       if (searchEnd && Date.now() > searchEnd) endSearch();
       if (forced || probing || moving) return;
       if (!active) { probeAll(); return; }
@@ -5995,12 +6079,16 @@ three/build/three.module.js:
       get links() { return [...live.values()]; },
       routes() { return all.map(r => { const l = live.get(r.name); return { name: r.name, type: r.type, ready: !!(l && l.ready), up: !!(l && l.up), active: !!active && active.name === r.name }; }); },
       forced: () => forced,
-      send(k, d) {
-        const s = pack(k, d); seen.set(JSON.parse(s).i, 1);
-        if (active && !probing) active.send(s);
-        else for (const l of live.values()) if (l.ready) l.send(s);
+      // o.fast: old news a moment later (a position). It may get lost, and it isn't sent at all while the line is full
+      send(k, d, o) {
+        const s = pack(k, d), quick = !!(o && o.fast); seen.set(lastId, 1);
+        let all = known.size > 0; for (const id of known.keys()) { const l = sides.get(id); if (!l || !l.send(s, quick)) all = false; }
+        if (!(quick && all)) viaRoute(s, quick);       // (what matters goes both ways: whichever comes first counts)
       },
-      upCount() { return active && active.up ? 1 : 0; },
+      upCount() { return active && active.up || [...sides.values()].some(l => l.open) ? 1 : 0; },
+      // the side link to somebody: { open, rtt (ms there and back, or null), off (their clock minus mine) }, or null
+      heard: (id) => Math.max(known.get(id) || 0, (sides.get(id) || {}).heard || 0),      // when somebody was last heard from
+      side(id) { const l = sides.get(id); if (!l) return null; const b = l.laps.length ? l.laps.reduce((a, q) => q[0] < a[0] ? q : a) : null; return { open: l.open, rtt: b ? l.laps.map(q => q[0]).sort((x, y) => x - y)[l.laps.length >> 1] : null, off: b ? b[1] : null }; },
       // switch this room to a route by hand ('auto' to go back to automatic); everyone on Auto follows
       use(name) {
         if (!name || name === 'auto') { if (!forced) return; forced = null; probeAll(); return; }
@@ -6009,7 +6097,8 @@ three/build/three.module.js:
         forced = name;
         const l = mk(r); if (l) setTimeout(() => { if (!closed && forced === name) choose(l); }, active ? 150 : 0);
       },
-      close() { closed = true; clearInterval(watch); clearTimeout(grace); for (const l of [...live.values()]) drop(l); }
+      breakSide() { for (const l of sides.values()) l.down(); },     // (for the test)
+      close() { closed = true; clearInterval(watch); clearTimeout(grace); for (const l of [...live.values()]) drop(l); for (const l of sides.values()) l.close(); sides.clear(); }
     };
   }
 
@@ -6101,7 +6190,7 @@ three/build/three.module.js:
     let state = null, v = 0, lastAid = 0, closed = false;
     let pending = [];
     let clockOff = 0, clockFrom = null, clockSamples = [];   // estimated (host clock - my clock), see now()
-    const net = open({ app: opts.app || def.app || 'randomgame', game: def.id, code, onMsg, onLinks: () => onChange('links') });
+    const net = open({ app: opts.app || def.app || 'randomgame', game: def.id, code, onMsg, onLinks: () => onChange('links'), fast: !!opts.fast });
     const me = net.id;
     peers.set(me, { n: myName, j: joined, last: Infinity });
     let listing = null;
@@ -6116,7 +6205,11 @@ three/build/three.module.js:
       .sort((a, b) => a[1].j - b[1].j || (a[0] < b[0] ? -1 : 1));
     const hostId = () => alive()[0][0];
     const isHost = () => hostId() === me;
-    const hello = () => net.send('hi', { n: peers.get(me).n, j: joined, v });
+    // every hello says when it left, and how long ago the last one from everybody else came (so they can tell how far it is, and how our clocks compare)
+    const hello = () => { const e = {}; for (const [id, p] of peers) if (id !== me && p.ht) e[id] = [p.ht, Date.now() - p.hr]; net.send('hi', { n: peers.get(me).n, j: joined, v, t: Date.now(), e }); };
+    const best = (p) => p && p.laps && p.laps.length ? p.laps.reduce((a, q) => q[0] < a[0] ? q : a) : null;
+    // milliseconds to somebody and back, their clock minus mine, and for how long there has been nothing from them: over the side link if there is one, else from the hellos
+    function way(id) { const s = net.side(id), b = best(peers.get(id)), quiet = Date.now() - net.heard(id); return s && s.open && s.rtt !== null ? { direct: true, rtt: s.rtt, off: s.off, quiet } : { direct: !!(s && s.open), rtt: b ? b[0] : null, off: b ? b[1] : null, quiet }; }
     const pushState = () => { if (state) net.send('st', { v, s: state, t: Date.now() }); };
     const seed = () => (Math.random() * 2 ** 31) | 0;
 
@@ -6125,8 +6218,9 @@ three/build/three.module.js:
       const p = peers.get(m.f);
       if (m.k === 'bye') { peers.delete(m.f); onChange('peers'); return; }
       if (m.k === 'hi') {
-        const fresh = !p || Date.now() - p.last > CFG.hostTimeout;
-        peers.set(m.f, { n: String(m.d.n || 'Player').slice(0, 16), j: +m.d.j || Date.now(), last: Date.now() });
+        const fresh = !p || Date.now() - p.last > CFG.hostTimeout, now = Date.now(), laps = (p && p.laps) || [], echo = m.d.e && m.d.e[me];
+        if (Array.isArray(echo) && typeof m.d.t === 'number') { const rtt = now - echo[0] - echo[1]; if (rtt >= 0 && rtt < 20000) { laps.push([rtt, m.d.t + rtt / 2 - now]); if (laps.length > 6) laps.shift(); } }
+        peers.set(m.f, { n: String(m.d.n || 'Player').slice(0, 16), j: +m.d.j || now, last: now, ht: typeof m.d.t === 'number' ? m.d.t : 0, hr: now, laps });
         if (fresh) { hello(); if (isHost()) pushState(); onChange('peers'); }
         else if (p.n !== m.d.n) onChange('peers');
         return;
@@ -6145,7 +6239,7 @@ three/build/three.module.js:
           const done = (state.acks && state.acks[me]) || 0;
           pending = pending.filter(a => a.aid > done);
           onChange('state');
-        } else if (d.v < v && isHost()) pushState();
+        } else if (d.v < v && (isHost() || m.f === hostId())) pushState();      // (the host was away for a while and the game went on without them: here is how it stands)
       } else if (m.k === 'act' && isHost()) apply(m.f, m.d);
       else if (m.k === 'x' && opts.onEvent) opts.onEvent(m.d, m.f);
     }
@@ -6211,9 +6305,11 @@ three/build/three.module.js:
       get pending() { return pending.length; },
       isHost, hostId, act,
       // the host's clock, estimated (use it for deadlines kept in the state, which the host sets with Date.now())
-      now: () => (isHost() || clockFrom !== hostId()) ? Date.now() : Date.now() + clockOff,
-      // fire-and-forget messages that aren't part of the state (cursor positions, emotes); arrive in opts.onEvent(data, fromId)
-      emit(d) { net.send('x', d); },
+      now: () => { if (isHost()) return Date.now(); const h = hostId(), w = way(h); return Date.now() + (w.off !== null ? w.off : clockFrom === h ? clockOff : 0); },
+      // fire-and-forget messages that aren't part of the state (cursor positions, emotes); arrive in opts.onEvent(data, fromId).
+      // o = { fast: true } for what is old news a moment later: it never waits in a queue, and may get lost
+      emit(d, o) { net.send('x', d, o); },
+      way,                                                       // way(id): { direct (a side link is open), rtt (ms there and back, or null), off, quiet }
       people: () => alive().map(([id, p]) => ({ id, name: p.n, host: id === alive()[0][0], me: id === me })),
       present: (id) => alive().some(([x]) => x === id),
       rename(n) { peers.get(me).n = n; hello(); onChange('peers'); },
@@ -6238,6 +6334,7 @@ three/build/three.module.js:
         if (next) { state = next; onChange('state'); }
       },
       emit() {},
+      way: () => ({ direct: true, rtt: 0, off: 0, quiet: 0 }),
       people: () => players.map(p => ({ id: p.id, name: p.name })),
       present: () => true,
       now: () => Date.now(),
@@ -6585,7 +6682,7 @@ class Unit {
     this.pos = v3(); this.vel = v3(0, 0, -200); this.q = new Q4(); this.w = v3();          // where, how fast, which way up, turning how fast (own axes)
     this.f = v3(0, 0, -1); this.u = v3(0, 1, 0); this.r = v3(1, 0, 0); this.lift = v3(0, 1, 0); this.acc = v3(); this.vh = v3(0, 0, -1);
     this.ctl = this.K.ctl(); this.pilot = null; this.human = false; this.remote = false; this.mate = this.aboard = null;      // (two in one helicopter: World.board)
-    this.kills = 0; this.deaths = 0; this.assists = 0; this.shots = 0; this.hits = 0; this.fired = 0; this.mslHits = 0; this.hurtDone = 0;
+    this.kills = 0; this.deaths = 0; this.assists = 0; this.shots = 0; this.hits = 0; this.fired = 0; this.mslHits = 0; this.hurtDone = 0; this.sortie = 0;      // (how many times it has come back, 0 to 63: net.js)
     this.reset();
   }
   get kind() { return this.spec.kind; }
@@ -6867,6 +6964,7 @@ class World {
     const down = p.K.parted(p, z, u); if (!told && p.alive && down) this.kill(p, how || 'gun', by); return true;
   }
   tearQuiet(p, z, u) { const D = p.dmg, from = D.cut[z]; if (u >= from) return; D.cut[z] = u; p.K.feel(p); this.emit('tear', { p, zone: z, u, from, quiet: true }); p.K.parted(p, z, u, true); }
+  // told: news from the machine it sits at (blind: nobody said how it happened)
   kill(p, how, by, told) {
     if (!p.alive) return; p.alive = false; p.hp = 0; p.deaths++; p.ctl.gun = false; if (p.gunOn) { p.gunOn = false; this.emit('gunOff', { p }); }
     // flying into the ground with someone on you counts as theirs
@@ -6874,7 +6972,7 @@ class World {
     if (!by && how === 'ground' && !told && p.K.air) { let best = 1500; for (const q of this.foes(p)) { const d = q.pos.distanceTo(p.pos); if (d < best && offNose(q, p) < 0.6) { best = d; by = q; } } }
     const helped = told ? told.helped : []; if (by) by.spree = (by.spree || 0) + 1; if (by && !told) { by.kills++; const H = by.aboard; if (H) p.hitBy.set(H, 1e4); for (const [q, d] of p.hitBy) if (q !== by && q.team === by.team && d > p.hpMax * 0.22) { q.assists++; helped.push(q); } }      // (somebody flew him there)
     const loss = told ? told.loss : p.K.loss(p, how, this), whole = loss === 'burst'; p.wreck = p.K.wreck(p, loss, this);
-    this.emit('kill', { p, by, how, helped, loss, burst: whole, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); if (!p.K.air) { /* it stays where it is */ } else if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
+    this.emit('kill', { p, by, how, helped, loss, blind: !!(told && told.blind), burst: whole, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); if (!p.K.air) { /* it stays where it is */ } else if (how === 'ground') { p.gone = true; p.wreck = null; this.emit('crash', { p, pos: p.pos.clone() }); } else if (whole) { p.gone = true; p.wreck = null; }
     for (const q of this.units) if (q.tgt === p) { q.tgt = null; q.lockT = 0; q.locked = false; }
   }
   // two enemies in the same place
@@ -10554,7 +10652,7 @@ const Mate = {
     Cam.f.lerp(Cam.aim, 1 - Math.exp(-34 * dt)).normalize(); const look = Cam.look.copy(Cam.f), e = p.view.model.info.points.eye, S = p.spec.front; Cam.shake = Math.max(0, Cam.shake - dt * 2.2); const n = (Cam.shake * Cam.shake * 0.5 + (p.gunOn ? 0.06 : 0) + p.hl.mast * 0.12 + 0.006) * (settings.shakes && !settings.reduceFlash ? 1 : 0.15), F = Hover.free;
     if (Math.abs(F.x) > 0.001 || Math.abs(F.y) > 0.001) { const r = _u1.copy(look).cross(YUP).normalize(); look.applyQuaternion(_dq.setFromAxisAngle(r, F.y)).applyQuaternion(_dq.setFromAxisAngle(YUP, -F.x)); }
     // the head stays half upright when the machine leans
-    const up = _u2.set(0, 1, 0).applyQuaternion(q).add(YUP).normalize(); Cockpit.at.set(e[0], e[1] + S[0], e[2] + S[1]).applyQuaternion(q).add(pos); camera.position.copy(Cockpit.at).addScaledVector(up, clamp((p.gs - 1) * -0.02, -0.03, 0.02) + wob(n) * 0.012);
+    const up = _u2.set(0, 1, 0).applyQuaternion(q).add(YUP).normalize(); Cockpit.at.set(e[0], e[1] + S[0], e[2] + S[1]).applyQuaternion(q).add(pos); Cockpit.at.y = Math.max(Cockpit.at.y, groundAt(Cockpit.at.x, Cockpit.at.z) + 0.7); camera.position.copy(Cockpit.at).addScaledVector(up, clamp((p.gs - 1) * -0.02, -0.03, 0.02) + wob(n) * 0.012);
     _m4.lookAt(_a.set(0, 0, 0), look, up); camera.quaternion.setFromRotationMatrix(_m4); if (n > 0.004) camera.quaternion.multiply(_dq.setFromEuler(_he.set(wob(n) * 0.022, wob(n) * 0.022, wob(n) * 0.03))); Cam.up.copy(up);
     Hover.fov = Cam.fov = damp(Cam.fov, innerWidth < innerHeight ? 72 : 62, 9, dt); Gfx.lens(Cam.fov, 0.5); Gfx.near = 1; camera.updateMatrixWorld(); if (Game.world) Hover.look(p, Game.world);
   },
@@ -10720,8 +10818,14 @@ const Hud = {
   score(G, s) {
     const b = G.battle; if (!b || !b.scoreline) return; const L = b.scoreline(), c = this.x, cx = this.w / 2, y = (this.small ? 19 : 28) * s, bw = (this.small ? 110 : 170) * s; if (L.teams) { const mine = G.me && G.me.team === 1 ? 1 : 0, f = v => clamp(v / L.goal, 0, 1); for (const [T, d, col] of [[L.teams[mine], -1, HC.friend], [L.teams[1 - mine], 1, HC.foe]]) { const x = cx + d * 46 * s, w = bw * f(T.n); c.fillStyle = HC.dark; c.fillRect(d < 0 ? x - bw - 1 : x - 1, y - 4 * s, bw + 2, 7 * s + 2); c.fillStyle = HC.faint; c.fillRect(d < 0 ? x - bw : x, y - 4 * s + 1, bw, 7 * s); c.fillStyle = col; c.fillRect(d < 0 ? x - w : x, y - 4 * s + 1, w, 7 * s); this.text(String(T.n), cx + d * 24 * s, y, 22 * s, HC.white, 'center'); this.text(T.name, d < 0 ? x - bw : x + bw, y + 17 * s, 12 * s, col, d < 0 ? 'left' : 'right', false); } this.text(L.time, cx, y + 25 * s, 13 * s, L.last ? HC.hot : HC.white, 'center'); } else if (L.text) this.text(L.text, cx, y, 16 * s, HC.white, 'center');
   },
+  // online: how far everybody is (there and back), small in the corner; louder when it's bad, or when nothing comes from them any more
+  wire(s) {
+    const c = this.x, y = this.low ? this.low + 60 * s : 13 * s; let x = this.w - 28 * s - (Input.touch && !this.low ? 44 : 0); for (const p of Net.pals.slice(0, 5)) {
+      const out = p.quiet > (p.direct ? 3 : 6.5); if (!out && p.ms === null) continue; const t = out ? `${p.name}: no connection` : `${p.name} ${Math.round(p.ms)} ms`; this.text(t, x, y, (out ? 13 : 11) * s, out ? HC.foe : p.ms > 350 ? HC.foe : p.ms > 170 ? HC.warn : HC.dim, 'right', out); x -= c.measureText(t).width + 14 * s;
+    }
+  },
   news(dt, s) {
-    const c = this.x, w = this.w; let y = this.low ? this.low + 78 * s : (this.small ? 16 : 30) * s; for (let i = 0; i < this.feed.length; i++) { const f = this.feed[i]; f.t += dt; if (f.t > 7) { this.feed.splice(i--, 1); continue; } c.globalAlpha = clamp(7 - f.t, 0, 1); const z = 13 * s, col = t => t === (Game.me ? Game.me.team : 0) ? HC.friend : HC.foe; let x = w - 28 * s; c.font = `700 ${z}px B612, sans-serif`; this.text(f.b, x, y, z, col(f.tb), 'right'); x -= c.measureText(f.b).width + 9 * s; const how = { gun: 'guns', shell: '', fire: 'burnt', missile: 'missile', bump: 'rammed', ground: f.a ? 'into the ground' : 'hit the ground' }[f.how] || ''; this.text(how, x, y, 11.5 * s, HC.dim, 'right', false); c.font = `400 ${11.5 * s}px B612, sans-serif`; x -= c.measureText(how).width + 9 * s; if (f.a) this.text(f.a, x, y, z, col(f.ta), 'right'); if (f.me) { c.fillStyle = HC.ink; c.fillRect(w - 20 * s, y - 7 * s, 3 * s, 14 * s); } c.globalAlpha = 1; y += 21 * s; }
+    const c = this.x, w = this.w; let y = this.low ? this.low + 78 * s : (this.small ? Net.live ? 30 : 16 : 30) * s; if (Net.live && Net.pals.length) this.wire(s); for (let i = 0; i < this.feed.length; i++) { const f = this.feed[i]; f.t += dt; if (f.t > 7) { this.feed.splice(i--, 1); continue; } c.globalAlpha = clamp(7 - f.t, 0, 1); const z = 13 * s, col = t => t === (Game.me ? Game.me.team : 0) ? HC.friend : HC.foe; let x = w - 28 * s; c.font = `700 ${z}px B612, sans-serif`; this.text(f.b, x, y, z, col(f.tb), 'right'); x -= c.measureText(f.b).width + 9 * s; const how = { gun: 'guns', shell: '', fire: 'burnt', missile: 'missile', bump: 'rammed', ground: f.a ? 'into the ground' : 'hit the ground' }[f.how] || ''; this.text(how, x, y, 11.5 * s, HC.dim, 'right', false); c.font = `400 ${11.5 * s}px B612, sans-serif`; x -= c.measureText(how).width + 9 * s; if (f.a) this.text(f.a, x, y, z, col(f.ta), 'right'); if (f.me) { c.fillStyle = HC.ink; c.fillRect(w - 20 * s, y - 7 * s, 3 * s, 14 * s); } c.globalAlpha = 1; y += 21 * s; }
     let py = this.h * 0.205; for (let i = 0; i < this.pops.length; i++) { const p = this.pops[i]; p.t += dt; if (p.t > 2.3) { this.pops.splice(i--, 1); continue; } c.globalAlpha = clamp((2.3 - p.t) * 2, 0, 1); const k = 1 + 0.25 * ss(0.16, 0, p.t); this.big(p.s, w / 2, py, 44 * s * k, p.col); if (p.sub) this.text(p.sub, w / 2, py + 32 * s, 14 * s, HC.ink, 'center'); c.globalAlpha = 1; py += 66 * s; } this.popY = this.pops.length ? py : 0;
     let ny = Math.max(this.h * (this.low ? 0.27 : 0.125), this.under); if (this.popY && ny + 14 * s > this.h * 0.205 - 26 * s) ny = Math.max(ny, this.popY); for (let i = 0; i < this.notes.length; i++) { const n = this.notes[i]; n.t += dt; if (n.t > n.life) { this.notes.splice(i--, 1); continue; } if (i > 1 && this.pops.length) continue; c.globalAlpha = clamp((n.life - n.t) * 2, 0, 1); this.text(n.s, w / 2, ny, 15 * s, n.col, 'center'); c.globalAlpha = 1; ny += 22 * s; }
   }
@@ -11897,14 +12001,19 @@ const _f1 = v3(), _f2 = v3();
 <script>GameShell.at(63)</script><script>
 /* ===== Furball/src/net.js ===== */
 /* Flying with friends, through libs/netroom (no server of our own). Everybody's machine flies their own jet, and the host's also flies the
-   computer pilots; the others are told where each one is about ten times a second and work out the rest in between (Mover). Gun hits are
-   decided where the shooter sits (what you see is what you hit), missiles where the target sits (so flares and hard turns count), and going
-   down where the jet's own pilot sits. That machine also tells the others where the jet has holes ('d') and what came off it ('t').
-   The score, who flies what and when it ends live in the room's shared state, which the host keeps. A ground battle has more to tell: netfront.js. */
+   computer pilots; the others are told where each one is (25 times a second when the browsers are linked directly, about ten through a relay) and
+   work out the rest in between (Mover). Gun hits are decided where the shooter sits (what you see is what you hit), missiles where the target sits
+   (so flares and hard turns count), and going down where the jet's own pilot sits. That machine also tells the others where the jet has holes ('d')
+   and what came off it ('t'). The score, who flies what and when it ends live in the room's shared state, which the host keeps. A ground battle has
+   more to tell: netfront.js.
+   News can be late, overtake each other or get lost. So: positions carry their sender's clock (line: how that compares with ours), whoever is lost is
+   told again and again until he is back (hush), and every vehicle says which sortie it is on (p.sortie), so that a loss or a return nobody heard about
+   is noticed with the next number that gets through (news). */
 'use strict';
 const ownKey = (T, k, or) => typeof k === 'string' && Object.hasOwn(T, k) ? k : or, plainName = s => String(s || 'Pilot').replace(/[<>&"]/g, '').slice(0, 16) || 'Pilot';
 const Net = window.Net = {
   room: null, live: false, code: '', picks: {}, pick: { t: null }, auto: true, made: false, round: 0, clk: 0, clkR: 0, clkT: 0, clkOff: 0, seatT: 0, joined: 0, sendT: 0, aiT: 0, claims: new Map(), marks: [], claimT: 0, copied: 0,
+  lines: {}, pals: [], hz: 8, waysT: 0,
   o: Object.assign({ what: 'sky', task: 'war', map: 'isles', time: 'morning', sky: 'puffs', n: 4, level: 'normal', fleet: 'modern', length: 'normal', fill: true, listed: true, real: false }, store.get('room', {})),
   RATE: { mqtt: 10, peer: 14, torrent: 14, rtdb: 5, nostr: 4 },
   name() { const n = String(settings.name || (RG && RG.playerName && RG.playerName()) || '').trim().slice(0, 16); return n || 'Pilot ' + (10 + Math.floor(this.luck * 89)); }, luck: Math.random(),
@@ -11912,8 +12021,8 @@ const Net = window.Net = {
 
   // ---- the room ----
   enter(code, made = false) {
-    this.quit(); this.code = code; this.made = made; this.auto = true; this.clkR = 0; this.picks = {}; this.pick = { t: null, j: UI.set.jet, p: UI.set.paint, c: SPECS[UI.set.car] ? jobOf(UI.set.car) : 'tank', s: UI.set.seat }; this.joined = Date.now(); this.round = 0; this.host1 = false;
-    this.room = NetRoom.session(NET_GAME, code, this.name(), why => this.on(why), { title: 'Furball', listed: this.o.listed, onEvent: (d, f) => { try { this.msg(d, f); } catch (e) { console.warn('net: ' + e.message); } } }); UI.show('room');
+    this.quit(); this.code = code; this.made = made; this.auto = true; this.clkR = 0; this.picks = {}; this.lines = {}; this.pals = []; this.pick = { t: null, j: UI.set.jet, p: UI.set.paint, c: SPECS[UI.set.car] ? jobOf(UI.set.car) : 'tank', s: UI.set.seat }; this.joined = Date.now(); this.round = 0; this.host1 = false;
+    this.room = NetRoom.session(NET_GAME, code, this.name(), why => this.on(why), { title: 'Furball', listed: this.o.listed, fast: true, onEvent: (d, f) => { try { this.msg(d, f); } catch (e) { console.warn('net: ' + e.message); } } }); UI.show('room');
   },
   rename() { if (this.room && this.room.rename) this.room.rename(this.name()); },
   quit() { if (!this.room) return; const r = this.room; this.room = null; this.live = false; r.close(); },
@@ -11934,7 +12043,7 @@ const Net = window.Net = {
       else if (pals && this.auto && boss && !this.playing && (boss.t === 0 || boss.t === 1)) this.pick.t = boss.t;
       // two who sat down at the same moment: the last of them moves over
       else if (t !== null && this.auto && !this.made && !this.playing && n[t] + 1 - n[1 - t] > 1 && !L.some(p => !p.me && p.t === t && p.auto && p.id > r.me)) this.pick.t = 1 - t;
-      this.tell(); if (this.playing && r.isHost()) { for (const c of s.crew) if (c.id && !r.present(c.id)) { r.act({ drop: c.id }); break; } }
+      this.ways(); this.tell(); if (this.playing && r.isHost()) { for (const c of s.crew) if (c.id && !r.present(c.id)) { r.act({ drop: c.id }); break; } }
     }
     if (why === 'state' && s) {
       this.tidy(s); if (s.phase === 'play' && s.crew && s.r !== this.round && s.crew.some(c => c.id === r.me)) { this.round = s.r; Game.begin({ ...s.o, mode: 'net', seed: s.seed, cloudSeed: s.cs, jet: s.o.what === 'ground' ? this.pick.j : s.crew.find(c => c.id === r.me).j }); return; }
@@ -11950,6 +12059,36 @@ const Net = window.Net = {
     const s = this.S; if (!s || !s.t0) return 0; const t = performance.now(), off = this.room.now() - s.t0 - t; if (this.clkR !== s.r) { this.clkR = s.r; this.clkOff = off; this.clkBad = 0; } else { const d = off - this.clkOff, dt = Math.min(1000, t - this.clkT); if (Math.abs(d) < 1500) { this.clkOff += d * (1 - Math.exp(-dt / 900)); this.clkBad = 0; } else if ((this.clkBad += dt) > 3000) { this.clkOff = off; this.clkBad = 0; } }
     this.clkT = t; return t + this.clkOff;
   },
+  // ---- how news travels ----
+  // my own clock, in milliseconds: what everybody stamps their news with. (now: with fractions; the world stands at the last step, a little behind it)
+  now: () => performance.timeOrigin + performance.now() - 1.79e12, stamp() { return Math.round(this.now() - (Game.acc || 0) * 1000); },
+  // something stamped t came in from f. Clocks differ, so what counts is how much longer it took than the quickest of the last ten seconds (lo; jit: how much that varies, s)
+  line(f, t) {
+    const L = this.lines[f] || (this.lines[f] = { win: [], lo: 0, jit: 0.03, heard: 0, half: 0.04, odd: 0 }), now = this.now(), d = now - t, W = L.win; if (!W.length) L.lo = d;
+    if (d - L.lo > 4000) { if (!L.odd) L.odd = now; else if (now - L.odd > 1500) W.length = L.odd = 0; } else L.odd = 0;      // (their computer slept, or its clock was put back)
+    const w = W[W.length - 1]; if (!w || now - w.t > 2000) { W.push({ t: now, d }); if (W.length > 5) W.shift(); } else if (d < w.d) w.d = d;
+    L.lo = W.reduce((a, q) => Math.min(a, q.d), Infinity); L.jit = Math.min(1, Math.max((d - L.lo) / 1000, L.jit * Math.exp((L.heard - now) / 4000))); L.heard = now; return L;
+  },
+  // how long ago (s) something with that stamp was true
+  age(L, t) { return (this.now() - t - L.lo) / 1000 + L.half; },
+  // twice a second: how far everybody is, and how often it's worth telling them something
+  ways() {
+    const r = this.room; this.pals = this.people().filter(p => !p.me).map(p => { const w = r.way(p.id), L = this.lines[p.id]; if (L && w.rtt !== null) L.half = clamp(w.rtt / 2000, 0, 0.5); return { id: p.id, name: p.name, ms: w.rtt, direct: w.direct, quiet: w.quiet / 1000 }; });
+    this.hz = this.pals.length && this.pals.every(p => p.direct) ? 25 : this.RATE[this.type()] || 8;
+  },
+  // how we are linked, in words, for the room and the pause page
+  words() { const via = this.room && this.room.net.route; return this.pals.map(p => p.quiet > 8 ? `No connection to ${p.name} right now` : p.direct ? `${p.name}: linked directly${p.ms === null ? '' : `, ${Math.round(p.ms)} ms`}` : `${p.name}: ${via ? 'through ' + via : 'connecting'}${p.ms === null ? '' : `, ${Math.round(p.ms)} ms`}`); },
+  // whoever is lost is told again and again until he is back (more slowly after a while). True: not this time
+  hush(p) { if (p.alive) { p.told = 0; return false; } const n = p.told = (p.told || 0) + 1; return n > 4 && n % (n < 60 ? 4 : 12) > 0; },
+  /* One vehicle's numbers (at i in d, stamped t) from the machine it sits at; id: what it is, in a ground battle. On another sortie than we thought: it has been
+     lost, and may be back, and the messages about that didn't get here, or not yet. */
+  news(p, t, d, i, W, L, id) {
+    const B = Game.battle, fl = d[i + 1], n = fl >> 9 & 63, up = !!(fl & 8); if (p.remote.stale(t)) return; if (p.sortie < 0) p.sortie = n;
+    if (n !== p.sortie) { this.missed(p, W); p.sortie = n; if (up) { if (B.returns) B.returns(p, id || p.spec.id, n, t - 1); else p.remote.back(W, n, t - 1); } }
+    if (!id || SPECS[id].kind === p.kind) p.remote.push(t, d, i, W, L);
+  },
+  missed(p, W) { if (p.alive && !p.gone && !p.spec.camp) W.kill(p, p.K.ground ? 'shell' : 'gun', null, { helped: [], loss: p.K.ground ? 'still' : 'burst', blind: true }); },
+
   // whatever arrives from another machine is checked before it's used
   opts(o) { o = o || {}; return { what: o.what === 'ground' ? 'ground' : 'sky', task: ownKey(TASKS, o.task, 'war'), map: ownKey(MAPS, o.map, 'isles'), time: ownKey(TIMES, o.time, 'morning'), sky: ownKey(SKIES, o.sky, 'puffs'), n: clamp(Math.round(+o.n) || 4, 1, 10), level: ownKey(LEVELS, o.level, 'normal'), fleet: ownKey(FLEET, o.fleet, 'modern'), length: ownKey(LENGTHS, o.length, 'normal'), fill: !!o.fill, listed: !!o.listed, real: !!o.real }; },
   jet(j) { const k = ownKey(JETS, j, 'ocelot'); return JETS[k].drone ? 'ocelot' : k; },
@@ -11966,11 +12105,11 @@ const Net = window.Net = {
 
   // ---- while flying ----
   frame(dt) {
-    const B = Game.battle, W = Game.world, r = this.room; if (!this.live || !r || !W || !B.slots) return; const hz = this.RATE[this.type()] || 8; this.sendT -= dt; this.aiT -= dt; this.claimT -= dt;
+    const B = Game.battle, W = Game.world, r = this.room; if (!this.live || !r || !W || !B.slots) return; if ((this.waysT -= dt) <= 0) { this.waysT = 0.5; this.ways(); } const hz = this.hz; this.sendT -= dt; this.aiT -= dt; this.claimT -= dt;
     if (this.claimT <= 0 && this.claims.size) { this.claimT = 0.1; const L = ['h']; for (const [k, q] of this.claims) L.push(...k.split(':').map(Number), Math.round(q.d * 10), ...this.where(q.s), Math.max(0, HOWS.indexOf(q.how))); this.claims.clear(); r.emit(L); }
     if (this.claimT <= 0.05 && this.marks.length) { r.emit(['d', ...this.marks.splice(0, 60)]); }
-    if (B.frame) { B.frame(dt, r, hz); return; } const own = this.sendT <= 0, ai = this.aiT <= 0 && r.isHost(); if (!own && !ai) return; const L = ['s', Math.round(this.ms())]; for (const p of W.units) { if (p.remote || (p === Game.me ? !own : !ai) || p.slot === undefined) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; this.pack(p, L); }
-    if (own) this.sendT = 1 / hz; if (ai) this.aiT = 1.5 / hz; if (L.length > 2) r.emit(L);
+    if (B.frame) { B.frame(dt, r, hz); return; } const own = this.sendT <= 0, ai = this.aiT <= 0 && r.isHost(); if (!own && !ai) return; const L = ['s', this.stamp()]; for (const p of W.units) { if (p.remote || (p === Game.me ? !own : !ai) || p.slot === undefined || this.hush(p)) continue; this.pack(p, L); }
+    if (own) this.sendT = 1 / hz; if (ai) this.aiT = 1.5 / hz; if (L.length > 2) r.emit(L, { fast: true });
   },
   // something happened to one of ours: tell the others (what tanks add to this is in netfront.js)
   relay(e) {
@@ -11978,18 +12117,18 @@ const Net = window.Net = {
     switch (e.t) {
       case 'claim': { const k = e.by.slot + ':' + p.slot, q = this.claims.get(k) || { d: 0 }; q.d += e.dmg; q.s = e.s || q.s; q.how = e.how; this.claims.set(k, q); break; }
       case 'hit': if (!p.remote && e.s) this.marks.push(p.slot, e.by ? e.by.slot : -1, Math.round(e.how === 'missile' ? Math.max(400, e.dmg * 10) : Math.min(399, e.dmg * 10)), ...this.where(e.s)); break; case 'tear': if (!p.remote) r.emit(['t', p.slot, e.zone, Math.round(e.u * 100)]); break; case 'home': if (!p.remote) r.emit(['u', p.slot]); break;
-      case 'launch': if (!e.m.own.remote) r.emit(['m', Math.round(this.ms()), p.slot, e.q ? e.q.slot : -1, e.m.id, ...A(e.m.pos), ...A(e.m.vel), ...(e.arm ? [LOADS.indexOf(e.arm), ...[e.m.dir.x, e.m.dir.y, e.m.dir.z].map(v => Math.round(v * 1e4))] : [])]); break;
+      case 'launch': if (!e.m.own.remote) r.emit(['m', this.stamp(), p.slot, e.q ? e.q.slot : -1, e.m.id, ...A(e.m.pos), ...A(e.m.vel), ...(e.arm ? [LOADS.indexOf(e.arm), ...[e.m.dir.x, e.m.dir.y, e.m.dir.z].map(v => Math.round(v * 1e4))] : [])]); break;
       case 'mslEnd': if (e.m.k.he) { if (!e.m.own.remote) r.emit(['x', e.m.id, 1, ...A(e.m.pos)]); } else if (e.m.who && !e.m.who.remote) r.emit(['e', e.m.id, e.m.hit ? 1 : 0]); break; case 'flares': if (!p.remote) r.emit(['f', p.slot]); break;
     }
   },
-  tellKill(e) { const A = v => [v.x, v.y, v.z].map(n => Math.round(n * 10) / 10), p = e.p; this.room.emit(['k', p.slot, e.by ? e.by.slot : -1, e.how, e.helped.map(h => h.slot), Math.max(0, LOSSES.indexOf(e.loss)), ...A(e.pos), ...A(e.vel)]); this.room.act({ k: [p.slot, e.by ? e.by.slot : -1, e.helped.map(h => h.slot)] }); },
+  tellKill(e) { const A = v => [v.x, v.y, v.z].map(n => Math.round(n * 10) / 10), p = e.p; this.room.emit(['k', p.slot, e.by ? e.by.slot : -1, e.how, e.helped.map(h => h.slot), Math.max(0, LOSSES.indexOf(e.loss)), ...A(e.pos), ...A(e.vel), p.sortie, this.stamp()]); this.room.act({ k: [p.slot, e.by ? e.by.slot : -1, e.helped.map(h => h.slot)] }); },
   // a place on a jet in four whole numbers (its own axes, centimetres; which part and how far along), and back again
   where(s) { return s ? [Math.round(s.x * 100), Math.round(s.y * 100), Math.round(s.z * 100), s.zone * 128 + Math.round(clamp(s.u, 0, 0.99) * 127)] : [0, 0, 0, 0]; },
   place(d, i) { const z = Math.min(PARTS - 1, d[i + 3] >> 7); return { x: clamp(d[i] / 100, -9, 9), y: clamp(d[i + 1] / 100, -3, 5), z: clamp(d[i + 2] / 100, -14, 14), zone: Math.max(0, z), u: (d[i + 3] & 127) / 127 }; },
   // how much is left of every part, three bits each: 7 is all of it
   cuts(p) { let k = 0; for (let z = 1; z < PARTS; z++) k = k * 8 + Math.round(clamp(p.dmg.cut[z], 0, 1) * 7); return k; },
-  // one jet in fifteen whole numbers
-  pack(p, L) { const q = p.q.w < 0 ? -1 : 1, c = p.ctl; L.push(p.slot, (p.gunOn ? 1 : 0) | (p.abk > 0.4 ? 2 : 0) | (p.brk > 0.3 ? 4 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (Math.round(clamp(p.pow, 0, 1) * 7) << 5), p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 10), Math.round(p.pos.y * 10), Math.round(p.pos.z * 10), Math.round(p.vel.x * 10), Math.round(p.vel.y * 10), Math.round(p.vel.z * 10), Math.round(p.q.x * q * 1e4), Math.round(p.q.y * q * 1e4), Math.round(p.q.z * q * 1e4), Math.round(100 * p.hp / p.hpMax), this.cuts(p)); },
+  // one jet in fourteen whole numbers (the second: what its hands do, whether it is up, and in the bits from 512 up which sortie this is)
+  pack(p, L) { const q = p.q.w < 0 ? -1 : 1, c = p.ctl; L.push(p.slot, (p.gunOn ? 1 : 0) | (p.abk > 0.4 ? 2 : 0) | (p.brk > 0.3 ? 4 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (Math.round(clamp(p.pow, 0, 1) * 7) << 5) | (p.sortie & 63) << 9, p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 100), Math.round(p.pos.y * 100), Math.round(p.pos.z * 100), Math.round(p.vel.x * 100), Math.round(p.vel.y * 100), Math.round(p.vel.z * 100), Math.round(p.q.x * q * 1e5), Math.round(p.q.y * q * 1e5), Math.round(p.q.z * q * 1e5), Math.round(100 * p.hp / p.hpMax), this.cuts(p)); },
   N: 14,
   msg(d, f) {
     if (!Array.isArray(d)) return; const r = this.room, k = d[0]; if (!r) return;
@@ -11998,15 +12137,15 @@ const Net = window.Net = {
     const B = Game.battle, W = Game.world, S = this.S; if (!this.live || !B || !B.slots || !W || !S.crew) return; const owns = i => { const c = S.crew[i]; return !!c && (c.id ? c.id === f : f === r.hostId()); }, P = i => B.slots[i], num = (a, b) => { for (let i = a; i < b; i++) if (!Number.isFinite(d[i])) return false; return true; };
     if (B.hear && B.hear(k, d, f, owns, num)) return;
     switch (k) {
-      case 's': for (let i = 2; i + this.N <= d.length; i += this.N) { const p = P(d[i]); if (p && p.remote && owns(d[i]) && num(i, i + this.N)) p.remote.push(d[1], d, i, W); } break;
+      case 's': { if (!Number.isFinite(d[1])) break; const L = this.line(f, d[1]); for (let i = 2; i + this.N <= d.length; i += this.N) { const p = P(d[i]); if (p && p.remote && owns(d[i]) && num(i, i + this.N)) this.news(p, d[1], d, i, W, L); } break; }
       case 'h': for (let i = 1; i + 7 < d.length; i += 8) { const by = P(d[i]), p = P(d[i + 1]); if (by && p && !p.remote && p.K.air && by.remote && owns(d[i]) && num(i, i + 8)) { const s = this.place(d, i + 3); if (p.dmg.cut[s.zone] < s.u) s.u = p.dmg.cut[s.zone]; W.hurt(p, clamp(d[i + 2] / 10, 0, 400), by, HOWS[d[i + 7]] || 'gun', p.pos, true, s); } } break;
       // holes in somebody else's jet, told by whoever flies it. Those I made myself I have already seen
       case 'u': { const p = P(d[1]); if (p && p.remote && p.kind === 'jet' && p.alive && owns(d[1])) { p.dmg = freshDamage(); p.hp = p.hpMax; W.emit('home', { p }); } break; }
       case 'd': for (let i = 1; i + 6 < d.length; i += 7) { const p = P(d[i]), by = P(d[i + 1]); if (p && p.remote && p.K.air && owns(d[i]) && num(i, i + 7) && !(by && !by.remote && d[i + 2] < 400)) W.emit('mark', { p, how: d[i + 2] >= 400 ? 'missile' : 'gun', dmg: clamp(d[i + 2] / 10, 0, 90), s: this.place(d, i + 3) }); } break;
       case 't': { const p = P(d[1]); if (p && p.remote && p.K.air && owns(d[1]) && num(2, 4) && d[2] > 0 && d[2] < PARTS) W.tear(p, d[2] | 0, clamp(d[3] / 100, 0.02, 0.95), null, '', true); break; }
-      case 'k': { const p = P(d[1]); if (!p || !p.remote || !owns(d[1]) || !p.alive) break; if (num(6, 12)) { p.pos.set(d[6], d[7], d[8]); p.vel.set(d[9], d[10], d[11]); } const loss = LOSSES[d[5] | 0] || 'burn'; if (p.tk) p.tk.boom = loss === 'toss' || loss === 'blow'; W.kill(p, HOWS.includes(d[3]) ? d[3] : 'gun', P(d[2]) || null, { helped: (d[4] || []).map(P).filter(Boolean), loss }); break; }
-      case 'b': { const p = P(d[1]); if (p && p.remote && owns(d[1])) p.remote.back(W); break; }
-      case 'm': { const p = P(d[2]), t = P(d[3]), A = d.length > 11 && num(11, 15) ? LOADS[d[11]] : 'heat', M = A === 'agm' && p && p.mate; if (!p || !(M ? M.unit.pid === f && M.unit.remote : p.remote && owns(d[2])) || !num(4, 11)) break; if (!A || A === 'heat' && (!t || !p.rails) || A !== 'heat' && !p.store) break; const m = A === 'heat' ? W.launch(p, t, d[4]) : W.loose(p, A, t || null, { id: d[4], p: [d[5], d[6], d[7]], v: [d[8], d[9], d[10]], d: [d[12] / 1e4, d[13] / 1e4, d[14] / 1e4] }), age = clamp((this.ms() - d[1]) / 1000, 0, 0.6); m.vel.set(d[8], d[9], d[10]); m.dir.copy(m.vel).normalize(); m.pos.set(d[5], d[6], d[7]).addScaledVector(m.vel, age); break; }
+      case 'k': { const p = P(d[1]); if (!p || !p.remote || !owns(d[1]) || !p.alive || p.sortie >= 0 && d[12] !== p.sortie) break; if (d[13] > p.remote.t) p.remote.t = d[13]; if (num(6, 12)) { p.pos.set(d[6], d[7], d[8]); p.vel.set(d[9], d[10], d[11]); } const loss = LOSSES[d[5] | 0] || 'burn'; if (p.tk) p.tk.boom = loss === 'toss' || loss === 'blow'; W.kill(p, HOWS.includes(d[3]) ? d[3] : 'gun', P(d[2]) || null, { helped: (d[4] || []).map(P).filter(Boolean), loss }); break; }
+      case 'b': { const p = P(d[1]); if (p && p.remote && owns(d[1]) && num(3, 5) && d[3] !== p.sortie && !p.remote.stale(d[4])) { this.missed(p, W); p.remote.back(W, d[3] & 63, d[4]); } break; }
+      case 'm': { const p = P(d[2]), t = P(d[3]), A = d.length > 11 && num(11, 15) ? LOADS[d[11]] : 'heat', M = A === 'agm' && p && p.mate; if (!p || !(M ? M.unit.pid === f && M.unit.remote : p.remote && owns(d[2])) || !num(4, 11)) break; if (!A || A === 'heat' && (!t || !p.rails) || A !== 'heat' && !p.store) break; const m = A === 'heat' ? W.launch(p, t, d[4]) : W.loose(p, A, t || null, { id: d[4], p: [d[5], d[6], d[7]], v: [d[8], d[9], d[10]], d: [d[12] / 1e4, d[13] / 1e4, d[14] / 1e4] }), age = clamp(this.age(this.line(f, d[1]), d[1]), 0, 0.6); m.vel.set(d[8], d[9], d[10]); m.dir.copy(m.vel).normalize(); m.pos.set(d[5], d[6], d[7]).addScaledVector(m.vel, age); break; }
       case 'e': { const m = W.missiles.find(m => m.id === d[1]); if (!m || !m.who || !m.who.remote || !owns(m.who.slot)) break; if (d[2]) { W.emit('boom', { pos: m.who.pos.clone(), size: 1, m, vel: m.who.vel.clone() }); m.hit = true; m.t = 99; } else m.lost = m.lost || m.t; break; }
       // something for the ground came down, or lost its way in smoke
       case 'x': { const m = W.missiles.find(m => m.id === d[1]); if (!m || !m.k.he || !m.own.remote || !owns(m.own.slot) || !num(2, 6)) break; m.t = 99; if (d[2]) W.explode(m.pos.set(d[3], d[4], d[5]).clone(), m.k.he, m.own, m.arm); else { m.t = 0; m.tgt = null; } break; }
@@ -12021,7 +12160,7 @@ const HOWS = ['gun', 'shell', 'missile', 'agm', 'rkt', 'bomb', 'fire', 'ground',
 
 /* What the host's machine keeps for everybody: seats, score, the end. */
 const NET_GAME = {
-  id: 'furball8', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
+  id: 'furball9', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
   init(players, rand, prev) {
     const o = { ...Net.o }, side = [[], []], mix = L => L.map(v => [rand(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), F = FLEET[o.fleet] || FLEET.modern, names = [mix(CATS), mix(DOGS)];
     for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = Net.coop ? 0 : k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: o.what === 'ground' ? Net.car(k.c, t, k.j) : k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley', front: o.what === 'ground' && k.c === 'heli' && k.s === 'front' }); }
@@ -12051,26 +12190,45 @@ const NET_GAME = {
   }
 };
 
-/* A jet or a helicopter flown on somebody else's machine: where it was told to be, carried on along its curve to now, and eased towards when it was wrong. */
+/* A jet or a helicopter flown on somebody else's machine: where it was told to be, carried on along its curve to now, and eased towards when it was wrong.
+   The one I sit in myself (the front seat) is played back a moment behind instead (follow): it goes exactly where it went over there, and as smoothly. */
 class Mover {
-  constructor(p) { this.p = p; this.s = null; this.fresh = true; this.pos = v3(); this.vel = v3(); this.q = new Q4(); this.acc = v3(); this.w = v3(); this.t = 0; this.skew = 0; this.old = v3(); this.oq = new Q4(); this.dead = 0; this.silent = 0; }
-  push(t, d, i, W) {
-    const p = this.p, dt = (t - this.t) / 1000; if (this.s && dt <= 0) { if (dt > -1.5) return; this.fresh = true; } // their clock was put back
-    const late = Net.ms() - t; this.skew = late < -400 || late > 1500 ? late - 120 : 0; const fl = d[i + 1], alive = !!(fl & 8), v = _mv.set(d[i + 6] / 10, d[i + 7] / 10, d[i + 8] / 10), x = d[i + 9] / 1e4, y = d[i + 10] / 1e4, z = d[i + 11] / 1e4, q = _mq.set(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))).normalize();
+  constructor(p, t = 0) { this.p = p; this.s = null; this.fresh = true; this.pos = v3(); this.vel = v3(); this.q = new Q4(); this.acc = v3(); this.w = v3(); this.t = t; this.line = null; this.log = []; this.gap = 0.1; this.D = 0.15; this.T = 0; this.h0 = 1000; this.oq = new Q4(); this.dead = 0; this.silent = 0; }
+  // something newer has overtaken it (more than five seconds back: their clock was put back)
+  stale(t) { const dt = t - this.t; return this.t > 0 && dt <= 0 && dt > -5000; }
+  push(t, d, i, W, L) {
+    const p = this.p, dt = (t - this.t) / 1000; if (this.stale(t)) return; if (dt < 0) { this.fresh = true; this.log.length = 0; } this.line = L;
+    const fl = d[i + 1], alive = !!(fl & 8), v = _mv.set(d[i + 6] / 100, d[i + 7] / 100, d[i + 8] / 100), x = d[i + 9] / 1e5, y = d[i + 10] / 1e5, z = d[i + 11] / 1e5, q = _mq.set(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))).normalize();
     if (this.s && dt > 0 && dt < 0.9 && !this.fresh) { this.acc.copy(v).sub(this.vel).multiplyScalar(1 / dt).clampLength(0, 120); const r = _mr.copy(this.q).conjugate().premultiply(q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const a = 2 * Math.acos(clamp(r.w, -1, 1)), s = Math.sqrt(Math.max(1e-9, 1 - r.w * r.w)); this.w.set(r.x / s, r.y / s, r.z / s).multiplyScalar(a > 1e-4 ? clamp(a / dt, 0, 5) : 0); } else { this.acc.set(0, 0, 0); this.w.set(0, 0, 0); }
-    this.t = t; this.s = true; this.silent = 0; this.pos.set(d[i + 3] / 10, d[i + 4] / 10, d[i + 5] / 10); this.vel.copy(v); this.q.copy(q); this.fl = fl; this.hp = d[i + 12] / 100; this.tg = d[i + 2];
+    if (this.s && dt > 0 && dt < 1) this.gap += (dt - this.gap) * 0.1;
+    this.t = t; this.s = true; this.silent = 0; this.pos.set(d[i + 3] / 100, d[i + 4] / 100, d[i + 5] / 100); this.vel.copy(v); this.q.copy(q); this.h0 = this.pos.y - W.ground(this.pos.x, this.pos.z) - (p.spec.legs || 0);
+    if (p.mate && p.mate.mine) { this.log.push({ t, pos: this.pos.clone(), vel: v.clone(), q: q.clone() }); if (this.log.length > 60) this.log.shift(); } else this.log.length = 0; this.fl = fl; this.hp = d[i + 12] / 100; this.tg = d[i + 2];
     // parts that are gone over there and still here: we came later, or the message was lost
     if (alive && p.alive) { let k = d[i + 13] | 0; for (let z = PARTS - 1; z > 0; z--) { const c = (d[i + 13] / 8 ** (PARTS - 1 - z)) % 8 | 0; if (c < 7 && p.dmg.cut[z] > c / 7 + 0.12) { if ((this.gone = (this.gone || 0) + 1) > 3) { this.gone = 0; W.tearQuiet(p, z, Math.max(0.05, c / 7)); } } } }
     // told by the numbers alone, in case the message about it got lost
-    if (alive && !p.alive && (this.dead += dt) > 0.35) this.back(W); if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.35) W.kill(p, 'gun', null, { helped: [], loss: 'burst' }); if (alive === p.alive) this.dead = 0; if (alive && p.alive) p.heard = true; if (alive && p.alive && p.gone) { p.gone = false; this.fresh = true; p.pos.copy(this.pos); p.q.copy(q); axes(p); p.vel.copy(v); }
+    if (alive && !p.alive && (this.dead += dt) > 0.35) this.back(W, p.sortie, t); if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.35) W.kill(p, 'gun', null, { helped: [], loss: 'burst', blind: true }); if (alive === p.alive) this.dead = 0; if (alive && p.alive) p.heard = true; if (alive && p.alive && p.gone) { p.gone = false; this.fresh = true; p.pos.copy(this.pos); p.q.copy(q); axes(p); p.vel.copy(v); }
   }
-  back(W) { const p = this.p; if (Game.battle.returns) { Game.battle.returns(p, p.spec.id); return; } if (p.wreck) W.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; p.reset(); p.gone = !this.s; p.safeT = 3; this.fresh = true; this.dead = 0; W.emit('back', { p }); }
+  back(W, n, t) { const p = this.p; if (Game.battle.returns) { Game.battle.returns(p, p.spec.id, n, t); return; } p.sortie = n; this.t = t; if (p.wreck) W.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; p.reset(); p.gone = !this.s; p.safeT = 3; this.fresh = true; this.dead = 0; W.emit('back', { p }); }
   step(dt, W) {
-    const p = this.p; if (!this.s || !p.alive) return; this.silent += dt; if (this.silent > 7) { p.gone = true; return; } if (p.gone) return; const age = clamp((Net.ms() - this.skew - this.t) / 1000, 0, 1.1), heli = p.kind === 'heli', V = Math.max(heli ? 0.01 : 40, this.vel.length());
-    const vel = _mv.copy(this.vel).addScaledVector(this.acc, Math.min(age, 0.6)).setLength(V), to = _mp.copy(this.pos).addScaledVector(this.vel, age).addScaledVector(this.acc, 0.5 * Math.min(age, 0.6) ** 2 + Math.max(0, age - 0.6) * 0.6), a = this.w.length() * Math.min(age, 0.45), q = _mq.copy(this.q); if (a > 1e-4) q.premultiply(_mr.setFromAxisAngle(_ma.copy(this.w).normalize(), a));
-    this.oq.copy(p.q); if (this.fresh || to.distanceTo(p.pos) > 320) { p.pos.copy(to); p.q.copy(q); this.fresh = false; } else { p.pos.addScaledVector(vel, dt); to.addScaledVector(vel, dt); p.pos.lerp(to, 1 - Math.exp(-6.5 * dt)); p.q.slerp(q, 1 - Math.exp(-11 * dt)); }
+    const p = this.p, aboard = !!(p.mate && p.mate.mine); if (!this.s || !p.alive) return; this.silent += dt; if (this.silent > (aboard ? 4 : 7)) { p.gone = true; return; } if (p.gone) return;
+    const heli = p.kind === 'heli', V = Math.max(heli ? 0.01 : 40, this.vel.length()), vel = _mv; this.oq.copy(p.q); if (aboard && this.log.length) this.follow(dt, vel); else this.lead(dt, vel, V, heli);
+    // never into the ground: when news is late, the way it was going may well lead there
+    const low = W.ground(p.pos.x, p.pos.z) + (p.spec.legs || 0) + clamp(this.h0, 0, 6) * 0.6; if (p.pos.y < low) { p.pos.y = low; if (vel.y < 0) vel.y = 0; }
     p.vel.copy(vel); axes(p); const r = _mr.copy(this.oq).conjugate().multiply(p.q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); p.w.set(r.x, r.y, r.z).multiplyScalar(2 / dt).clampLength(0, 6); p.acc.copy(this.acc); p.V = V; p.M = V / SOUND; if (heli && V < 2) p.vh.copy(p.f); else p.vh.copy(vel).multiplyScalar(1 / V); p.gs = _ma.copy(this.acc).setY(this.acc.y + G0).length() / G0; p.alpha = 0.02 + p.gs * 0.018; p.lift.copy(p.u);
     const f = this.fl, c = p.ctl; c.gun = !!(f & 1); p.abk = damp(p.abk, f & 2 ? 1 : 0, 6, dt); p.brk = damp(p.brk, f & 4 ? 1 : 0, 6, dt); p.pow = damp(p.pow, (f >> 5 & 7) / 7, 5, dt); p.locked = !!(f & 16); p.hp = this.hp * p.hpMax; if (!(p.mate && p.mate.mine)) p.ammo = 99; p.tgt = Game.battle.slots[this.tg] || null; p.agl = p.pos.y - W.ground(p.pos.x, p.pos.z) - (p.spec.legs || 0); if (heli) p.hl.load = p.gs;
+  }
+  // where it must be by now. Without news for long, it comes to rest
+  lead(dt, vel, V, heli) {
+    const p = this.p, age = clamp(Net.age(this.line, this.t), 0, 1.1), k = 1 - ss(0.8, 1.1, age), to = _mp.copy(this.pos).addScaledVector(this.vel, age).addScaledVector(this.acc, 0.5 * Math.min(age, 0.6) ** 2 + Math.max(0, age - 0.6) * 0.6), a = this.w.length() * Math.min(age, 0.45), q = _mq.copy(this.q); if (a > 1e-4) q.premultiply(_mr.setFromAxisAngle(_ma.copy(this.w).normalize(), a));
+    vel.copy(this.vel).addScaledVector(this.acc, Math.min(age, 0.6)).setLength(heli ? Math.max(0.01, V * k) : V); if (this.fresh || to.distanceTo(p.pos) > 320) { p.pos.copy(to); p.q.copy(q); this.fresh = false; } else { p.pos.addScaledVector(vel, dt); to.addScaledVector(vel, dt); p.pos.lerp(to, 1 - Math.exp(-6.5 * dt)); p.q.slerp(q, 1 - Math.exp(-11 * dt)); }
+  }
+  // where it was, D seconds behind the news: long enough that the next numbers are nearly always here already. If they aren't, on for a moment, and then it hangs in the air
+  follow(dt, vel) {
+    const p = this.p, G = this.log, L = this.line, want = clamp(this.gap * 1.25 + L.jit * 1.1 + 0.015, 0.06, 0.7); this.D += clamp(want - this.D, -0.05 * dt, (want - this.D > 0.1 ? 0.6 : 0.15) * dt);
+    const at = Net.now() - L.lo - this.D * 1000; this.T += dt * 1000; if (this.fresh || !(Math.abs(at - this.T) < 500)) { this.T = at; this.fresh = false; } else this.T += (at - this.T) * (1 - Math.exp(-2.5 * dt)); const T = this.T; while (G.length > 1 && G[1].t <= T) G.shift(); const a = G[0], b = G[1];
+    if (b && T > a.t) { const h = (b.t - a.t) / 1000, u = (T - a.t) / 1000 / h, v = u * u, w = v * u, m = 6 * (v - u) / h; vel.copy(a.pos).sub(b.pos).multiplyScalar(m).addScaledVector(a.vel, 3 * v - 4 * u + 1).addScaledVector(b.vel, 3 * v - 2 * u); p.pos.copy(a.pos).multiplyScalar(2 * w - 3 * v + 1).addScaledVector(a.vel, (w - 2 * v + u) * h).addScaledVector(b.pos, 3 * v - 2 * w).addScaledVector(b.vel, (w - v) * h); _mq.copy(a.q).slerp(b.q, u); }
+    else { const k = clamp((T - a.t) / 1000, 0, 0.6); vel.copy(a.vel).multiplyScalar(1 - k / 0.6); p.pos.copy(a.pos).addScaledVector(a.vel, k - k * k / 1.2); _mq.copy(a.q); }
+    p.q.slerp(_mq, 1 - Math.exp(-28 * dt));
   }
 }
 const _mv = v3(), _mp = v3(), _ma = v3(), _mq = new Q4(), _mr = new Q4();
@@ -12081,13 +12239,13 @@ class NetBattle extends Battle {
   build() {
     const S = this.S, o = this.o, L = this.L, D = MAPS[o.map], w = this.w = new World({ ground: groundAt, cloudy: (a, b) => Clouds.between(a, b), seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: D.home[0], cz: D.home[1], radius: 13500, ceil: 9500 });
     this.ax = this.r() * TAU; w.net = true; w.real = !!o.real; w.auth = p => !p.remote; w.maxOnHuman = L.onYou + 1; w.maxMslHuman = L.msl + 1; w.missGap = L.missGap; w.humanPull = 0.2; this.slots = []; this.score = S.sc.slice(); Net.host1 = Net.host; const n = [0, 0];
-    S.crew.forEach((c, i) => { const p = this.seat(c, i), k = n[c.t]++; if (!p.remote) this.place(p, k, S.sc[0] + S.sc[1] === 0 && Net.ms() < 15000); }); this.lead(); return w;
+    const young = S.sc[0] + S.sc[1] === 0 && Net.ms() < 15000; S.crew.forEach((c, i) => { const p = this.seat(c, i), k = n[c.t]++; if (!p.remote) this.place(p, k, young); else if (!young) p.sortie = -1; }); this.lead(); return w;
   }
   seat(c, i) { const p = this.w.add(new Unit(c.j, c.t, c.n)); p.slot = i; this.slots[i] = p; this.give(p, c); return p; }
   // who flies this one from now on
   give(p, c) {
     const L = this.L, mine = c.id ? c.id === Net.me : Net.host; p.pid = c.id; p.human = !!c.id; p.name = c.n; p.paint = c.p; p.no = c.id === Net.me ? 7 : 10 + p.slot * 3; p.tough = c.id ? 1.2 : 1; p.hits_ = c.id ? 1 : L.dmg; p.assist = 0;
-    if (mine) { p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist && !this.o.real ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p) Game.take(p); } else if (!p.pilot) new Pilot(p, this.w, clamp(L.foe + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1), { seed: p.slot }); } else { p.pilot = null; p.remote = new Mover(p); if (p.alive) p.gone = true; }
+    if (mine) { p.remote = false; p.sortie = Math.max(0, p.sortie); if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist && !this.o.real ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p) Game.take(p); } else if (!p.pilot) new Pilot(p, this.w, clamp(L.foe + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1), { seed: p.slot }); } else { p.pilot = null; p.remote = new Mover(p); if (p.alive) p.gone = true; }
   }
   // computer pilots fly with the people on their side
   lead() { for (const t of [0, 1]) { const H = this.slots.filter(p => p.team === t && p.human), A = this.slots.filter(p => p.team === t && !p.human); A.forEach((p, i) => { p.mine = false; if (!p.pilot) return; const l = H.length ? H[i % H.length] : A[i - i % 4]; p.pilot.lead = l === p ? null : l; p.pilot.slot = Math.floor(i / Math.max(1, H.length)) % 3; }); } }
@@ -12096,7 +12254,7 @@ class NetBattle extends Battle {
     // the room thought we had gone (a bad line, a sleeping computer): sit down again
     if (s.phase === 'play' && !s.crew.some(c => c.id === Net.me) && performance.now() - Net.seatT > 3000) { Net.seatT = performance.now(); Net.join(); }
     this.S = s; this.score = s.sc.slice(); let again = false; s.crew.forEach((c, i) => {
-      let p = this.slots[i]; if (!p) { p = this.seat(c, i); Game.addView(p); again = true; return; } const mine = c.id ? c.id === Net.me : Net.host, was = p.pid; if (was !== c.id || mine === !!p.remote) { this.give(p, c); again = true; if (!mine && was !== c.id && p.alive) { p.gone = true; } if (mine && !p.alive && !this.queue.some(q => q.p === p)) this.queue.push({ p, t: 3 }); if (mine && p.alive && p.gone) this.place(p, 0, false); }
+      let p = this.slots[i]; if (!p) { p = this.seat(c, i); if (p.remote) p.sortie = -1; Game.addView(p); again = true; return; } const mine = c.id ? c.id === Net.me : Net.host, was = p.pid; if (was !== c.id || mine === !!p.remote) { this.give(p, c); again = true; if (!mine && was !== c.id && p.alive) { p.gone = true; } if (mine && !p.alive && !this.queue.some(q => q.p === p)) this.queue.push({ p, t: 3 }); if (mine && p.alive && p.gone) this.place(p, 0, false); }
       if (p.spec.id !== c.j || p.paint !== c.p || was !== c.id) { p.want = c; if (p.remote || !p.alive) this.dress(p); }
     }); if (again) this.lead(); if (s.phase === 'over' && !this.over) this.end(s.w);
   }
@@ -12104,7 +12262,7 @@ class NetBattle extends Battle {
   dress(p) { const c = p.want; if (!c) return; p.want = null; p.name = c.n; p.paint = c.p; if (p.spec.id !== c.j) { p.spec = JETS[c.j]; const h = p.hp / p.hpMax; p.reset(); p.hp = p.hpMax * (p.remote ? h : 1); } const v = Game.views.get(p); if (v) { v.fx.dispose(); v.dispose(); Game.views.delete(p); p.view = null; } Game.addView(p); }
   step(dt) {
     this.t += dt; if (this.over) { this.overT += dt; return; } this.left = Math.max(0, this.T.min * 60 - Net.ms() / 1000); if (this.left <= 0 && Net.host && !this.called) { this.called = true; Net.room.act({ time: 1 }); }
-    for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i], p = q.p; q.t -= dt; if (q.t > 0) continue; this.queue.splice(i, 1); if (p.remote) continue; if (p.wreck) { this.w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } if (p.want) this.dress(p); this.place(p, 0, false); this.w.emit('back', { p }); Net.room.emit(['b', p.slot]); }
+    for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i], p = q.p; q.t -= dt; if (q.t > 0) continue; this.queue.splice(i, 1); if (p.remote) continue; if (p.wreck) { this.w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } if (p.want) this.dress(p); this.place(p, 0, false); p.sortie = p.sortie + 1 & 63; this.w.emit('back', { p }); Net.room.emit(['b', p.slot, 0, p.sortie, Net.stamp()]); }
   }
   event(e) {
     const p = e.p; if (!Net.room || this.over) return; if (e.t !== 'kill') { Net.relay(e); return; } if (p.remote) return; this.queue.push({ p, t: p === this.me ? 5.2 : 6 + this.r() * 3 }); Net.tellKill(e);
@@ -12128,7 +12286,7 @@ class NetBattle extends Battle {
    works out what he hits; his own unit is nowhere meanwhile and only stands for him (World.board). */
 'use strict';
 const RIDES = Object.keys(SPECS), OUTS = ['past', 'outside', 'bounce', 'stopped', 'through', 'blast'], THINGS = ['crush', 'ruin', 'fell'], SAYS = ['answer', 'away', 'empty'], SHELLS = Object.keys(ROUNDS);
-const AIR_N = 16, TANK_N = 14;      // whole numbers per vehicle on the wire: Net.pack's 14, weapons left (and where a helicopter's gun points), what it is; or packTank's
+const AIR_N = 16, TANK_N = 14;      // whole numbers per vehicle on the wire: Net.pack's 14, weapons left (and where a helicopter's gun points), what it is; or packTank's (positions in centimetres)
 // who sits where when the battle begins: people in what they picked, computers in the seats that are left
 function groundCrew(o, side, names, rand) {
   const task = isMission(o), crew = []; for (const t of task ? [0] : [0, 1]) { const L = task ? [...side[0], ...side[1]] : side[t], jobs = o.fill ? CREWS.slice(0, Math.max(1, o.n)) : [], n0 = crew.length; for (const c of L) { const k = c.front ? L.findIndex((q, i) => q !== c && isHeli(q.j) && !q.front && !L.some(r => r.w === n0 + i)) : -1; c.w = k < 0 ? -1 : n0 + k; } for (const c of L) { c.f = c.front && c.w < 0 ? 1 : 0; delete c.front; } crew.push(...L); for (const c of L) { if (c.w >= 0) continue; const i = jobs.indexOf(jobOf(c.j)); if (jobs.length) jobs.splice(i < 0 ? jobs.length - 1 : i, 1); } jobs.forEach((job, i) => { const C = CARS[t][job]; crew.push({ id: null, n: names[t][i % 12], t, j: C[Math.floor(rand() * C.length)], p: t ? 'hounds' : 'alley' }); }); } if (task) FOES[o.task].forEach((j, i) => crew.push({ id: null, n: names[1][i % 12], t: 1, j, p: 'hounds' })); return { crew, sc: [0, 0], st: crew.map(() => [0, 0, 0, 0]) };
@@ -12137,20 +12295,21 @@ const _n1 = v3(), _nq = new Q4(), isHeli = j => Object.hasOwn(HELIS, j);
 
 /* A tank driven on somebody else's machine. */
 class TankMover {
-  constructor(p) { this.p = p; this.s = false; this.fresh = true; this.t = this.skew = this.silent = this.dead = 0; this.x = this.z = this.vx = this.vz = this.yaw = this.spin = this.go = this.tn = this.ay = this.ap = this.fl = 0; this.tg = -1; }
-  push(t, d, i, W) {
-    const p = this.p, k = p.tk, dt = (t - this.t) / 1000; if (this.s && dt <= 0) { if (dt > -1.5) return; this.fresh = true; } const late = Net.ms() - t; this.skew = late < -400 || late > 1500 ? late - 120 : 0;
-    const fl = this.fl = d[i + 1], alive = !!(fl & 8); this.t = t; this.s = true; this.silent = 0; this.tg = d[i + 2]; this.x = d[i + 3] / 10; this.z = d[i + 4] / 10; this.vx = clamp(d[i + 5] / 10, -40, 40); this.vz = clamp(d[i + 6] / 10, -40, 40); this.yaw = d[i + 7] / 1e3; this.spin = clamp(d[i + 8] / 1e3, -3, 3); this.go = clamp(((d[i + 9] >> 5) - 10) / 10, -1, 1); this.tn = clamp(((d[i + 9] & 31) - 10) / 10, -1, 1); this.ay = d[i + 10] / 1e4; this.ap = clamp(d[i + 11] / 1e4, -1.5, 1.5);
+  constructor(p, t = 0) { this.p = p; this.s = false; this.fresh = true; this.t = t; this.line = null; this.silent = this.dead = 0; this.x = this.z = this.vx = this.vz = this.yaw = this.spin = this.go = this.tn = this.ay = this.ap = this.fl = 0; this.tg = -1; }
+  stale(t) { const dt = t - this.t; return this.t > 0 && dt <= 0 && dt > -5000; }
+  push(t, d, i, W, L) {
+    const p = this.p, k = p.tk, dt = (t - this.t) / 1000; if (this.stale(t)) return; if (dt < 0) this.fresh = true; this.line = L;
+    const fl = this.fl = d[i + 1], alive = !!(fl & 8); this.t = t; this.s = true; this.silent = 0; this.tg = d[i + 2]; this.x = d[i + 3] / 100; this.z = d[i + 4] / 100; this.vx = clamp(d[i + 5] / 100, -40, 40); this.vz = clamp(d[i + 6] / 100, -40, 40); this.yaw = d[i + 7] / 1e3; this.spin = clamp(d[i + 8] / 1e3, -3, 3); this.go = clamp(((d[i + 9] >> 5) - 10) / 10, -1, 1); this.tn = clamp(((d[i + 9] & 31) - 10) / 10, -1, 1); this.ay = d[i + 10] / 1e4; this.ap = clamp(d[i + 11] / 1e4, -1.5, 1.5);
     if (fl & 64) { p.gone = true; if (p.spec.camp) p.alive = false; return; }      // it isn't there any more, but nobody shot it
     // what is left of every part: 0 broken, 3 fine
     if (alive && p.alive) { let m = d[i + 12], news = false; const A = Armour.of(p.spec.id).mods; for (let j = 0; j < A.length; j++) { const v = m % 4; m = Math.floor(m / 4); const T = TOUGH[A[j].k]; if (part(k.mods[j], T) !== v) { k.mods[j] = v ? T * v / 3 : -1; news = true; } } if (news) tankFeel(p); if (fl & 32) k.fire = k.fire || 0.01; else k.fire = 0; }
-    if (alive && !p.alive && (this.dead += dt) > 0.5) { Game.battle.returns(p, p.spec.id); return; } if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.5) W.kill(p, 'shell', null, { helped: [], loss: 'still' }); if (alive === p.alive) this.dead = 0; if (alive && p.alive) { p.heard = true; if (p.gone) { p.gone = false; this.snap(W, this.x, this.z, this.yaw, this.vx, this.vz); } }
+    if (alive && !p.alive && (this.dead += dt) > 0.5) { Game.battle.returns(p, p.spec.id, p.sortie, t); return; } if (!alive && p.alive && p.age > 0.6 && (this.dead += dt) > 0.5) W.kill(p, 'shell', null, { helped: [], loss: 'still', blind: true }); if (alive === p.alive) this.dead = 0; if (alive && p.alive) { p.heard = true; if (p.gone) { p.gone = false; this.snap(W, this.x, this.z, this.yaw, this.vx, this.vz); } }
   }
   // there it is, all at once
   snap(W, x, z, yaw, vx, vz) { const p = this.p; p.pos.set(x, W.ground(x, z) + p.spec.cg, z); p.f.set(Math.sin(yaw), 0, -Math.cos(yaw)); p.K.stand(p, W); p.vel.set(vx, 0, vz); p.tk.yaw = wrapPi(yaw - this.ay); p.tk.pit = this.ap; this.fresh = false; }
   step(dt, W) {
     const p = this.p, k = p.tk, c = p.ctl; if (!this.s || !p.alive) return; this.silent += dt; if (this.silent > 9) { p.gone = true; return; } if (p.gone) return;
-    const age = clamp((Net.ms() - this.skew - this.t) / 1000, 0, 0.9), a = this.spin * Math.min(age, 0.5), yaw = this.yaw + a, C = Math.cos(a / 2), S = Math.sin(a / 2), vx = this.vx * C - this.vz * S, vz = this.vz * C + this.vx * S, x = this.x + vx * age, z = this.z + vz * age;
+    const age = clamp(Net.age(this.line, this.t), 0, 0.9), a = this.spin * Math.min(age, 0.5), yaw = this.yaw + a, C = Math.cos(a / 2), S = Math.sin(a / 2), vx = this.vx * C - this.vz * S, vz = this.vz * C + this.vx * S, x = this.x + vx * age, z = this.z + vz * age;
     if (this.fresh || Math.hypot(x - p.pos.x, z - p.pos.z) > 12) this.snap(W, x, z, yaw, vx, vz);
     c.go = this.go; c.turn = this.tn; c.brake = !this.go; for (let i = 0; i < 3; i++) rollTank(p, dt / 3, W);
     const e = 1 - Math.exp(-4.5 * dt), g = 1 - Math.exp(-6 * dt); p.pos.x += (x - p.pos.x) * e; p.pos.z += (z - p.pos.z) * e; p.vel.x += (vx - p.vel.x) * g; p.vel.z += (vz - p.vel.z) * g; const off = wrapPi(yaw - Math.atan2(p.f.x, -p.f.z)); p.q.premultiply(_nq.setFromAxisAngle(YUP, -off * g)).normalize(); axes(p);
@@ -12166,14 +12325,14 @@ class NetFront extends Front {
   build() {
     const S = this.S, w = this.land(); w.net = true; w.auth = p => !p.remote; w.maxOnHuman = this.L.onYou + 1; w.maxMslHuman = this.L.msl + 1; Net.host1 = Net.host; S.crew.forEach((c, i) => this.seat(c, i)); if (this.mis) this.mis.ready(S.crew.filter(c => !c.t).length, S.crew.filter(c => c.id).length);
     // at the very start every machine puts everybody in the same place, by the same dice; later, only its own
-    const young = Net.ms() < 25000 && !S.st.some(v => v[0] + v[2]), k = [0, 0]; for (const p of this.slots) { const i = k[p.team]++; if (young || !p.remote || p.spec.still) this.place(p, i, young); if (p.remote && !p.spec.still) p.gone = !p.alive || p.K.air || !young; } this.seats(); if (!this.me.aboard) this.sit(this.me); this.asked = young ? 0 : 3; this.plan(); return w;
+    const young = Net.ms() < 25000 && !S.st.some(v => v[0] + v[2]), k = [0, 0]; for (const p of this.slots) { const i = k[p.team]++; if (young || !p.remote || p.spec.still) this.place(p, i, young); if (p.remote && !p.spec.still) p.gone = !p.alive || p.K.air || !young; if (p.remote && !young) p.sortie = -1; } this.seats(); if (!this.me.aboard) this.sit(this.me); this.asked = young ? 0 : 3; this.plan(); return w;
   }
   seat(c, i) { const p = this.w.add(new Unit(c.j, c.t, c.n)); p.slot = i; p.job = jobOf(c.j); this.slots[i] = p; p.reset(); this.give(p, c); return p; }
-  mover(p) { return p.K.ground ? new TankMover(p) : new Mover(p); }
+  mover(p, t) { return p.K.ground ? new TankMover(p, t) : new Mover(p, t); }
   // who has this one from now on
   give(p, c) {
     const L = this.L, mine = c.id ? c.id === Net.me : Net.host; p.pid = c.id; p.human = !!c.id; if (!p.spec.camp) p.name = c.n; p.paint = c.p; p.no = c.id === Net.me ? 7 : 10 + p.slot * 3; p.hits_ = c.id ? 1 : L.dmg; p.assist = 0; p.skill = clamp((this.mis && !p.team ? L.mate : L.foe) + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1);
-    if (mine) { if (p.remote && p.alive && p.load) this.took(p); else if (c.id) p.kit = UI.kit(p.spec.id); else this.outfit(p); p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist && !this.o.real ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p && !(c.w >= 0)) Game.take(p); if (Game.battle === this && !(c.w >= 0)) this.sit(p); } else if (!p.pilot) this.crew(p); } else { p.pilot = null; p.remote = this.mover(p); if (p.alive) p.gone = true; }
+    if (mine) { p.sortie = Math.max(0, p.sortie); if (p.remote && p.alive && p.load) this.took(p); else if (c.id) p.kit = UI.kit(p.spec.id); else this.outfit(p); p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist && !this.o.real ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p && !(c.w >= 0)) Game.take(p); if (Game.battle === this && !(c.w >= 0)) this.sit(p); } else if (!p.pilot) this.crew(p); } else { p.pilot = null; p.remote = this.mover(p); if (p.alive) p.gone = true; }
   }
   // somebody else flew this one until now: which of its loadouts was it?
   took(p) { const S = p.spec.sets; p.kit = S ? Object.keys(S).find(k => LOADS.every(w => w === 'heat' || !!S[k][w] === !!p.load[w])) || Object.keys(S)[0] : null; if (S) p.load = S[p.kit]; }
@@ -12182,9 +12341,10 @@ class NetFront extends Front {
   seats() {
     this.S.crew.forEach((c, i) => { const p = this.slots[i], H = c.w >= 0 && !(p && p.ownT > this.t) ? this.slots[c.w] : null; if (!p) return; if (p.aboard && p.aboard !== H) this.w.alight(p.aboard); if (!H || H.kind !== 'heli' || H.mate && H.mate.unit === p) return; this.w.board(H, p, c.id === Net.me); });
   }
-  // me in somebody's front seat: I am where he is. When it is shot down I can wait until he comes with the next one, or take something of my own
+  /* me in somebody's front seat: I am where he is. When it is shot down I can wait until he comes with the next one, or take something of my own; and so I can when
+     nothing has come from him for a while (Mover: gone) */
   ride(dt) {
-    for (const p of this.slots) if (p.aboard) { p.pos.copy(p.aboard.pos); p.vel.copy(p.aboard.vel); p.f.copy(p.aboard.f); } if ((this.seatT = (this.seatT || 0) - dt) <= 0) { this.seatT = 0.3; this.seats(); } const me = this.me, H = me.aboard, q = this.queue.find(q => q.p === me); if (H) { if (H.alive && !H.gone && !(q && q.go)) { if (q) this.queue = this.queue.filter(o => o !== q); this.picking = false; if (Game.me !== H || Game.spectating) Game.take(H); } }
+    for (const p of this.slots) if (p.aboard) { p.pos.copy(p.aboard.pos); p.vel.copy(p.aboard.vel); p.f.copy(p.aboard.f); } if ((this.seatT = (this.seatT || 0) - dt) <= 0) { this.seatT = 0.3; this.seats(); } const me = this.me, H = me.aboard, q = this.queue.find(q => q.p === me); if (H) { if (H.alive && !H.gone && !(q && q.go)) { if (q) this.queue = this.queue.filter(o => o !== q); this.picking = false; this.alone = 0; if (Game.me !== H || Game.spectating) Game.take(H); if (H.remote && H.remote.silent > 1.2) Hud.note('Waiting for ' + H.name, HC.warn, 0.5); } else if (!q && (H.alive ? H.gone && H.remote && H.remote.silent > 3 : (this.alone = (this.alone || 0) + dt) > 1)) { this.queue.push({ p: me, t: 2 }); this.picking = true; if (H.alive) Hud.note('No connection to ' + H.name, HC.foe, 5); Game.eject(); } }
     else if (!me.alive && !q) { this.queue.push({ p: me, t: 2 }); this.picking = true; Game.eject(); }
     for (const p of this.slots) { const M = p.mate; if (M && !M.mine && M.unit !== p && !p.remote && this.t - (M.heardT || 0) > 1) M.gun = false; }
   }
@@ -12195,7 +12355,7 @@ class NetFront extends Front {
   sync(s) {
     if (s.phase === 'play' && !s.crew.some(c => c.id === Net.me) && performance.now() - Net.seatT > 3000) { Net.seatT = performance.now(); Net.join(); }
     this.S = s; s.crew.forEach((c, i) => {
-      let p = this.slots[i]; if (!p) { p = this.seat(c, i); if (this.mis) this.mis.cats++; if (p.remote) p.gone = true; else this.place(p, 0, false); Game.addView(p); return; } const mine = c.id ? c.id === Net.me : Net.host, was = p.pid; if (was === c.id && mine === !p.remote) return;
+      let p = this.slots[i]; if (!p) { p = this.seat(c, i); if (this.mis) this.mis.cats++; if (p.remote) { p.gone = true; p.sortie = -1; } else this.place(p, 0, false); Game.addView(p); return; } const mine = c.id ? c.id === Net.me : Net.host, was = p.pid; if (was === c.id && mine === !p.remote) return;
       this.give(p, c); if (was !== c.id && p.spec.id !== c.j) { if (mine) this.back(p, c.j); else this.returns(p, c.j); return; } if (was !== c.id) { Game.dropView(p); Game.addView(p); }
       if (mine && this.mis && p.team) { this.mis.adopt(p); return; }
       if (mine) { if (!p.alive && !this.queue.some(q => q.p === p)) this.queue.push({ p, t: 3, go: p.spec.id }); if (p.alive && p.gone && !this.found(p)) this.place(p, 0, false); if (p.alive && p.K.ground) p.tk.W.set(0, 0, 0); }
@@ -12211,24 +12371,24 @@ class NetFront extends Front {
   // orders: the host's machine drives the computers, so it hears them from everybody, and tells everybody
   command(k, by = this.me) { if (!Net.host) { Net.room.emit(['w', CMDS.indexOf(k)]); return; } super.command(k, by); Net.room.emit(['c', CMDS.indexOf(k), by.slot, -1]); }
   orderFrom(pid, k) { const p = this.slots.find(q => q.pid === pid); if (p && CMDS[k]) this.command(CMDS[k], p); }
-  back(p, id) { if (p.aboard) this.w.alight(p.aboard); if (p.mate && !isHeli(id)) this.w.alight(p); p.ownT = this.t + 4; super.back(p, id); Net.room.emit(['b', p.slot, RIDES.indexOf(id)]); const c = this.S.crew[p.slot], f = p === this.me && this.front && isHeli(id) ? 1 : 0; if (c && (c.j !== id || c.w >= 0 || (c.f || 0) !== f)) Net.room.act({ car: [p.slot, id, f] }); }
+  back(p, id) { if (p.aboard) this.w.alight(p.aboard); if (p.mate && !isHeli(id)) this.w.alight(p); p.ownT = this.t + 4; super.back(p, id); p.sortie = p.sortie + 1 & 63; Net.room.emit(['b', p.slot, RIDES.indexOf(id), p.sortie, Net.stamp()]); const c = this.S.crew[p.slot], f = p === this.me && this.front && isHeli(id) ? 1 : 0; if (c && (c.j !== id || c.w >= 0 || (c.f || 0) !== f)) Net.room.act({ car: [p.slot, id, f] }); }
   // somebody else's is back, maybe in something different
-  returns(p, id) { const w = this.w; if (p.aboard) w.alight(p.aboard); if (p.mate && !isHeli(id)) w.alight(p); p.ownT = this.t + 4; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } else p.reset(); p.remote = this.mover(p); p.gone = true; p.heard = false; p.safeT = 5; w.emit('back', { p, other }); }
+  returns(p, id, n, t) { const w = this.w; p.sortie = n; if (p.aboard) w.alight(p.aboard); if (p.mate && !isHeli(id)) w.alight(p); p.ownT = this.t + 4; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } else p.reset(); p.remote = this.mover(p, t); p.gone = true; p.heard = false; p.safeT = 5; w.emit('back', { p, other }); }
   // it was somebody else's and now it is ours, and we had lost sight of it: carry on where it was
   found(p) { if (!p.heard) return false; p.gone = false; if (p.K.ground) p.K.stand(p, this.w); return true; }
   picks() { const C = CARS[this.me.team], j = JETS[Net.pick.j] ? Net.pick.j : C.jet[0]; return [...C.tank, ...C.light, ...C.aa, ...C.heli, j]; }
 
   // ---- telling the others ----
   frame(dt, r, hz) {
-    const W = this.w, own = Net.sendT <= 0, ai = Net.aiT <= 0 && r.isHost(); { const H = this.me.aboard, M = H && H.mate; if (own && M && M.mine && H.remote && H.alive && !H.gone) r.emit(['n', H.slot, M.gun ? 1 : 0, Math.round(M.at.x * 10), Math.round(M.at.y * 10), Math.round(M.at.z * 10), M.gt && M.gt.slot !== undefined ? M.gt.slot : -1, M.gLocked ? 1 : 0]); }
-    if (own || ai) { const L = ['s', Math.round(Net.ms())]; if (ai) this.turnT ^= 1; for (const p of W.units) { if (p.remote || p.aboard || p.slot === undefined || (p === this.me ? !own : !ai)) continue; if (!p.alive) { p.told = (p.told || 0) + 1; if (p.told > 4) continue; } else p.told = 0; if (p.spec.still && p.told < 1 && (p.calm = (p.calm || 0) + 1) % 6) continue; if (p.K.ground) { if (p !== this.me && (p.slot & 1) !== this.turnT && p.told < 1) continue; this.packTank(p, L); } else { Net.pack(p, L); const S = p.store || {}; L.push((S.agm || 0) + 32 * (S.bomb || 0) + 1024 * Math.ceil((S.rkt || 0) / 7) + (p.hl ? 65536 * (Math.round((p.hl.gy / 6 + 0.5) * 255) + 256 * Math.round((p.hl.gp / 3 + 0.5) * 255)) : 0), RIDES.indexOf(p.spec.id)); } } if (own) Net.sendT = 1 / hz; if (ai) Net.aiT = 1.5 / hz; if (L.length > 2) r.emit(L); }
+    const W = this.w, own = Net.sendT <= 0, ai = Net.aiT <= 0 && r.isHost(); { const H = this.me.aboard, M = H && H.mate; if (own && M && M.mine && H.remote && H.alive && !H.gone) r.emit(['n', H.slot, M.gun ? 1 : 0, Math.round(M.at.x * 10), Math.round(M.at.y * 10), Math.round(M.at.z * 10), M.gt && M.gt.slot !== undefined ? M.gt.slot : -1, M.gLocked ? 1 : 0], { fast: true }); }
+    if (own || ai) { const L = ['s', Net.stamp()]; if (ai) this.turnT ^= 1; for (const p of W.units) { if (p.remote || p.aboard || p.slot === undefined || (p === this.me ? !own : !ai) || Net.hush(p)) continue; if (p.spec.still && p.told < 1 && (p.calm = (p.calm || 0) + 1) % 6) continue; if (p.K.ground) { if (p !== this.me && (p.slot & 1) !== this.turnT && p.told < 1) continue; this.packTank(p, L); } else { Net.pack(p, L); const S = p.store || {}; L.push((S.agm || 0) + 32 * (S.bomb || 0) + 1024 * Math.ceil((S.rkt || 0) / 7) + (p.hl ? 65536 * (Math.round((p.hl.gy / 6 + 0.5) * 255) + 256 * Math.round((p.hl.gp / 3 + 0.5) * 255)) : 0), RIDES.indexOf(p.spec.id)); } } if (own) Net.sendT = 1 / hz; if (ai) Net.aiT = 1.5 / hz; if (L.length > 2) r.emit(L, { fast: true }); }
     if ((this.flushT = (this.flushT || 0) - dt) <= 0) { this.flushT = 0.1; if (this.things.length) r.emit(['a', ...this.things.splice(0, 240)]); for (const q of this.small.values()) this.tellHit(q); this.small.clear(); }
     if (r.isHost()) { if ((this.zT -= dt) <= 0) this.tellZones(); } else if (this.asked > 0 && (this.asked -= dt) <= 0) r.emit(['j?']);
   }
   tellZones() { this.zT = 0.5; Net.room.emit(['z', Math.round(this.tickets[0] * 10), Math.round(this.tickets[1] * 10), ...(this.mis ? this.mis.tell() : this.zones.flatMap(z => [z.own, Math.round(z.v * 100)]))]); }
   packTank(p, L) {
     const k = p.tk, c = p.ctl, A = Armour.of(p.spec.id).mods; let m = 0; for (let j = A.length - 1; j >= 0; j--) m = m * 4 + part(k.mods[j], TOUGH[A[j].k]);
-    L.push(p.slot, 256 | (p.gunOn ? 1 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (k.fire > 0 ? 32 : 0) | (p.gone ? 64 : 0), p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 10), Math.round(p.pos.z * 10), Math.round(p.vel.x * 10), Math.round(p.vel.z * 10), Math.round(Math.atan2(p.f.x, -p.f.z) * 1e3), Math.round(-k.yawV * 1e3) || 0, (Math.round(clamp(c.go, -1, 1) * 10) + 10) * 32 + Math.round(clamp(c.turn, -1, 1) * 10) + 10, Math.round(Math.atan2(c.aim.x, -c.aim.z) * 1e4), Math.round((Math.asin(clamp(c.aim.y, -1, 1)) + (c.over || 0)) * 1e4), m, RIDES.indexOf(p.spec.id));
+    L.push(p.slot, 256 | (p.gunOn ? 1 : 0) | (p.alive ? 8 : 0) | (p.locked ? 16 : 0) | (k.fire > 0 ? 32 : 0) | (p.gone ? 64 : 0) | (p.sortie & 63) << 9, p.tgt && p.tgt.slot !== undefined ? p.tgt.slot : -1, Math.round(p.pos.x * 100), Math.round(p.pos.z * 100), Math.round(p.vel.x * 100), Math.round(p.vel.z * 100), Math.round(Math.atan2(p.f.x, -p.f.z) * 1e3), Math.round(-k.yawV * 1e3) || 0, (Math.round(clamp(c.go, -1, 1) * 10) + 10) * 32 + Math.round(clamp(c.turn, -1, 1) * 10) + 10, Math.round(Math.atan2(c.aim.x, -c.aim.z) * 1e4), Math.round((Math.asin(clamp(c.aim.y, -1, 1)) + (c.over || 0)) * 1e4), m, RIDES.indexOf(p.spec.id));
   }
   // what a shell of ours did to somebody else's tank (R: armour.js)
   tellHit(e) {
@@ -12253,7 +12413,7 @@ class NetFront extends Front {
   hear(k, d, f, owns, num) {
     const W = this.w, P = i => this.slots[i], theirs = i => { const p = P(i); return p && p.remote && owns(i) ? p : null; }, F = FIELD.things;
     switch (k) {
-      case 's': for (let i = 2; i + 1 < d.length;) { const land = !!(d[i + 1] & 256), n = land ? TANK_N : AIR_N; if (i + n > d.length || !num(i, i + n)) break; const p = theirs(d[i]), id = RIDES[d[i + n - 1]]; if (p && id) { if (p.spec.id !== id) { if (d[i + 1] & 8 && (p.odd = (p.odd || 0) + 1) > 2) { p.odd = 0; this.returns(p, id); } } else p.odd = 0; if (!!p.K.ground === land && SPECS[id].kind === p.kind) { p.remote.push(d[1], d, i, W); if (!land && p.store) { const c = d[i + 14] | 0, I = p.mate && p.mate.mine; if (!I || W.t - p.mate.firedT > 1.5) p.store.agm = c & 31; p.store.bomb = c >> 5 & 31; p.store.rkt = (c >> 10 & 63) * 7; if (!p.load.own) p.load = { heat: 2, agm: 0, rkt: 0, bomb: 0, own: true }; for (const k of ['agm', 'rkt', 'bomb']) p.load[k] = Math.max(p.load[k], p.store[k]); if (p.hl && !I) { p.hl.gy = ((c >> 16 & 255) / 255 - 0.5) * 6; p.hl.gp = ((c >> 24 & 255) / 255 - 0.5) * 3; } } } } i += n; } return true;
+      case 's': { if (!Number.isFinite(d[1])) return true; const L = Net.line(f, d[1]); for (let i = 2; i + 1 < d.length;) { const land = !!(d[i + 1] & 256), n = land ? TANK_N : AIR_N; if (i + n > d.length || !num(i, i + n)) break; const p = theirs(d[i]), id = RIDES[d[i + n - 1]]; if (p && id && SPECS[id].kind === 'tank' === land && !p.remote.stale(d[1])) { const same = p.sortie < 0 || p.sortie === (d[i + 1] >> 9 & 63); if (p.spec.id !== id && same) { if (d[i + 1] & 8 && (p.odd = (p.odd || 0) + 1) > 2) { p.odd = 0; this.returns(p, id, d[i + 1] >> 9 & 63, d[1] - 1); } } else p.odd = 0; if (SPECS[id].kind === p.kind || !same) { Net.news(p, d[1], d, i, W, L, id); if (!land && p.store) { const c = d[i + 14] | 0, I = p.mate && p.mate.mine; if (!I || W.t - p.mate.firedT > 1.5) p.store.agm = c & 31; p.store.bomb = c >> 5 & 31; p.store.rkt = (c >> 10 & 63) * 7; if (!p.load.own) p.load = { heat: 2, agm: 0, rkt: 0, bomb: 0, own: true }; for (const k of ['agm', 'rkt', 'bomb']) p.load[k] = Math.max(p.load[k], p.store[k]); if (p.hl && !I) { p.hl.gy = ((c >> 16 & 255) / 255 - 0.5) * 6; p.hl.gp = ((c >> 24 & 255) / 255 - 0.5) * 3; } } } } i += n; } return true; }
       case 'p': {
         const by = theirs(d[1]), p = P(d[2]), how = HOWS[d[3]]; if (!by || !p || p.remote || !p.K.ground || !p.alive || !how) return true; const A = Armour.of(p.spec.id), M = A.mods.length, nums = (a, n) => Array.isArray(a) && a.length <= n && a.every(Number.isFinite) ? a : [], h = nums(d[6], 60), harm = [], three = a => { const q = nums(a, 3); return q.length === 3 ? q.map(v => v / 100) : null; }; for (let i = 0; i + 1 < h.length; i += 2) if (Number.isInteger(h[i]) && h[i] >= 0 && h[i] < M) harm.push([h[i], clamp(h[i + 1] / 10, 0, 600)]);
         const path = nums(d[14], 6), bits = nums(d[15], 45), at = three(d[10]) || [0, 0, 0], G = d[4] > 1 ? ROUNDS[SHELLS[d[4] - 2]] || null : d[4] === 1 ? { k: 'jet', cal: 130, n: '' } : null, R = { k: G ? G.k : 'small', out: OUTS[d[5]] || 'outside', name: String(d[7] || '').replace(/[<>&"]/g, '').slice(0, 30), eff: +d[8] || 0, ang: +d[9] || 0, harm, at, dir: three(d[11]) || [0, -1, 0], off: three(d[12]), n: three(d[13]), path: [], bits: [], yaw: d[16] / 100 || 0, pit: d[17] / 100 || 0 }; for (let i = 0; i + 2 < path.length; i += 3) R.path.push(path.slice(i, i + 3).map(v => v / 100)); for (let i = 3; i + 2 < bits.length; i += 3) R.bits.push([bits.slice(0, 3).map(v => v / 100), bits.slice(i, i + 3).map(v => v / 100)]); W.pierce(p, R, by, how, _n1.set(...at).applyQuaternion(p.q).add(p.pos), G, true); return true; }
@@ -12265,7 +12425,7 @@ class NetFront extends Front {
       case 'c': { const by = P(d[2]); if (!by || Net.host || f !== Net.room.hostId()) return true; if (d[1] === -1) { this.orders[by.team] = null; W.emit('order', { k: 'done', by, z: d[3] | 0, p: null }); } else if (CMDS[d[1]]) super.command(CMDS[d[1]], by); return true; }
       case 'q': { const by = theirs(d[1]), q = P(d[2]); if (by && num(3, 6) && !(q && q.team === by.team)) W.spot(by, q && q.alive ? q : null, _n1.set(d[3], d[4], d[5])).why = WHY[d[6]] ? d[6] : 0; return true; }
       case 'v': { const p = theirs(d[2]), t = SAYS[d[1]], by = P(d[3]); if (p && t === 'empty') W.emit(t, { p }); else if (p && t && by) W.emit(t, { p, m: { by, q: p.gt || null, team: by.team } }); return true; }
-      case 'b': { const p = theirs(d[1]), id = RIDES[d[2]]; if (p && id && !SPECS[id].drone && !!SPECS[id].camp === !!p.spec.camp) this.returns(p, id); return true; }
+      case 'b': { const p = theirs(d[1]), id = RIDES[d[2]]; if (p && id && num(3, 5) && d[3] !== p.sortie && !p.remote.stale(d[4]) && !SPECS[id].drone && !!SPECS[id].camp === !!p.spec.camp) { Net.missed(p, W); this.returns(p, id, d[3] & 63, d[4]); } return true; }
       case 'z': if (this.mis) { if (f === Net.room.hostId() && !Net.host && num(1, 10)) { this.told = { t: 0, n: [d[1] / 10, d[2] / 10] }; this.full[0] = Math.max(this.full[0], d[1] / 10); this.mis.hear(d, 3, !this.heard); this.heard = true; } return true; } if (f === Net.room.hostId() && !Net.host && num(1, 3 + this.zones.length * 2)) { const T = this.told = { t: 0, n: [d[1] / 10, d[2] / 10], v: this.zones.map((z, i) => clamp(d[4 + i * 2] / 100, -1, 1)) }; if (!this.heard) { this.heard = true; this.tickets = T.n.slice(); this.zones.forEach((z, i) => { z.v = T.v[i]; }); } this.zones.forEach((z, i) => { const to = clamp(d[3 + i * 2] | 0, -1, 1); if (to !== z.own) { const was = z.own; z.own = to; W.emit('zone', { z, to, was, by: to < 0 ? 1 - was : to }); } }); } return true;
       // somebody came late: what is broken by now
       case 'j?': if (Net.host) { const L = []; for (const o of F) if (o.ruin) L.push(1, o.i, 0, 0); else if (o.gone) L.push(0, o.i, 0, 0); else if (o.fall) L.push(2, o.i, Math.round(o.dir * 100), 100); for (let i = 0; i < L.length; i += 800) Net.room.emit(['a', ...L.slice(i, i + 800)]); this.tellZones(); } return true;
@@ -12398,7 +12558,7 @@ const UI = {
       <h3>Got a code?</h3><form class="codes"><input id="code" type="text" maxlength="8" placeholder="ABCD" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="join">Join</button></form></div>`, `<button class="go" data-do="makeRoom"><b>Make a room</b><span>Then send your friends the code</span></button>`); },
     room() { return this.base('net', `<h2>Room ${esc(Net.code)}</h2><div class="scroll"><p class="note code">Send your friends this code, or <button data-do="copyLink" class="link">copy a link</button> that brings them straight here.</p>
       <div id="sides"></div>${Net.ground ? this.short(this.mine()) : ''}<label class="field"><span>Your name</span><input type="text" data-opt="name" maxlength="16" value="${esc(settings.name || '')}" placeholder="${esc(Net.name())}" autocomplete="off" spellcheck="false"></label>
-      <div id="ropt"></div><div id="rnet" class="field"><span>Connection</span></div><p><button class="link" data-do="quitRoom">Leave the room</button></p></div>`, ''); },
+      <div id="ropt"></div><div id="rnet" class="field"><span>Connection</span></div><p id="rway" class="note"></p><p><button class="link" data-do="quitRoom">Leave the room</button></p></div>`, ''); },
     help() {
       const back = Game.state === 'paused' || Net.live ? 'pause' : 'title', T = Input.touch, row = (a, ...v) => `<tr><th>${a}</th>${v.map(q => `<td>${q}</td>`).join('')}</tr>`, me = Game.state !== 'menu' && Game.me, k = this.helpOf || (me && Game.real ? 'real' : me ? me.kind : this.last === 'front' ? SPECS[this.set.car].kind || 'tank' : 'jet'), head = '<tr><td></td><th>Keyboard, mouse</th><th>Controller</th></tr>';
       const H = {
@@ -12432,7 +12592,7 @@ const UI = {
       <div class="scroll">${rg('sens', 'Mouse speed', 0.2, 3, 0.05)}${ck('invertY', 'Pull back to climb', 'Turns up and down the other way round')}${ck('stickUp', 'Realistic mode: push to climb', 'Otherwise you pull the stick back to climb, as in a real jet')}${ck('assist', 'Help me aim', 'Shells bend a little towards the circle')}${ck('autoPull', 'Pull up for me', 'The jet saves itself just before it hits the ground')}
       ${one('quality', 'Picture', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']])}<p class="note" id="looks">${this.looks()}</p>${one('engine', 'Drawn with', [['auto', 'WebGPU'], ['webgl', 'WebGL']])}<p class="note" id="engine">${this.engine()}</p>${ck('reduceFlash', 'Less shaking and flashing')}${one('units', 'Units', [['us', 'Knots, feet'], ['si', 'Kilometres, metres']])}
       ${rg('volume', 'Sound', 0, 1, 0.05)}${rg('voice', 'Radio voices', 0, 1, 0.05)}</div></div>`; },
-    pause() { return h`<div class="glass sheet menu"><h2 class="lone">${Net.live ? 'Still on' : 'Paused'}</h2><nav><button class="big" data-do="resume"><b>${Game.me && Game.me.K.ground ? 'Keep driving' : 'Keep flying'}</b></button><button class="big" data-go="help"><b>How to play</b></button><button class="big" data-go="settings"><b>Settings</b></button><button class="big" data-do="quit"><b>${Net.live ? 'Leave the room' : 'Leave the fight'}</b></button></nav>${Net.live ? '<p class="note">The others go on. The computer takes over for you until you are back.</p>' : ''}</div>`; },
+    pause() { return h`<div class="glass sheet menu"><h2 class="lone">${Net.live ? 'Still on' : 'Paused'}</h2><nav><button class="big" data-do="resume"><b>${Game.me && Game.me.K.ground ? 'Keep driving' : 'Keep flying'}</b></button><button class="big" data-go="help"><b>How to play</b></button><button class="big" data-go="settings"><b>Settings</b></button><button class="big" data-do="quit"><b>${Net.live ? 'Leave the room' : 'Leave the fight'}</b></button></nav>${Net.live ? '<p class="note">The others go on. The computer takes over for you until you are back.</p>' : ''}${Net.live && Net.pals.length ? `<p class="note">${Net.words().map(esc).join('<br>')}</p>` : ''}</div>`; },
     over() { const B = Game.battle, w = B.over.winner, duel = B.mode === 'duel', T = B.table(), me = T.find(q => q.me), best = T[0], line = duel ? (w === 0 ? (B.ace.id === 'cerberus' ? 'All three heads are down. There is nobody left to beat.' : ACES[B.o.ace + 1] ? `${ACES[B.o.ace + 1].n} is waiting for you now.` : '') : `${B.ace.n} had ${Math.max(1, Math.round(100 * Math.max(0, B.w.units[1].hp) / B.w.units[1].hpMax))}% left.`) : `${B.mis ? B.mis.words(w === 0).d.slice(0, -1) : B.mode === 'front' ? `${Math.ceil(B.tickets[0])} tickets to ${Math.ceil(B.tickets[1])}` : `${B.score[0]} to ${B.score[1]}`}. ${best.me ? 'Nobody did more than you.' : esc(best.name) + (best.team ? ' was the best of the Hounds.' : ' was the best of the Cats.')}`; const mine = duel || B.me.team === 0 ? w === 0 : w === 1; return h`<div class="glass sheet wide">
       <h2 class="lone ${w === 2 ? '' : mine ? 'won' : 'lost'}">${duel ? (w === 0 ? B.ace.n + ' is down' : 'Shot down') : B.mis ? B.mis.words(w === 0).t : w === 0 ? 'The Cats win' : w === 1 ? 'The Hounds win' : 'A draw'}</h2><p class="lede">${line}</p>
       <div class="scroll"><p class="mine"><b>${me.kills}</b> kill${me.kills === 1 ? '' : 's'}<b>${me.assists}</b> assist${me.assists === 1 ? '' : 's'}<b>${me.deaths}</b> lost${B.mode === 'front' ? `<b>${me.caps}</b> ${this.goalWord(B)}${me.caps === 1 ? '' : 's'}` : ''}<b>${B.me.shots ? Math.round(100 * B.me.hits / B.me.shots) : 0}%</b> of shells hit</p>${duel ? '' : `<div class="both">${this.scores(T)}</div>`}</div>
@@ -12455,6 +12615,7 @@ const UI = {
     const what = st('Battle', 'what', [['sky', 'Dogfight'], ['ground', 'Ground war']]); if (war) put('ropt', Net.host && !on ? what + this.mode(o.real, 'net', true) + this.tasks(o.task, 'net') + this.maps(o.map, 'net', SITES) + `<p class="note">One of you drives, the other flies: what the tank marks shows up on the pilot\'s screen. Or both in one helicopter: one flies it, one is the gunner.</p>` + st('Empty seats', 'fill', [[true, 'Computers'], [false, 'Stay empty']]) + (o.fill ? st(coop ? 'Your side' : 'A side', 'n', [2, 3, 4, 5, 6, 8, 10].map(n => [n, n + ' vehicles'])) : '') + (o.fill || coop ? st(coop ? 'Hounds' : 'They are', 'level', Q.level()) : '') + st('Length', 'length', this.lengths(o.task)) + st('Time', 'time', Q.time()) + st('Clouds', 'sky', Q.sky()) + st('Room', 'listed', [[true, 'On the home screen'], [false, 'Code only']]) : `<p class="note sum">${o.real ? `<b>Realistic.</b> ${this.REAL(true)}</p><p class="note sum">` : ''}${coop ? TASKS[o.task].n : 'Ground war'}, ${SITES[o.map].n}, ${TIMES[o.time].n.toLowerCase()}. ${coop ? `${TASKS[o.task].d} Hounds: ${LEVELS[o.level].n.toLowerCase()}.` : `${o.fill ? `${+o.n} a side, computers (${LEVELS[o.level].n.toLowerCase()}) in the empty seats.` : 'People only.'} ${FRONTS[o.length].min} minutes at most.`}</p>`);
     else put('ropt', Net.host && !on ? what + this.mode(o.real, 'net') + this.maps(o.map, 'net') + st('Empty seats', 'fill', [[true, 'Computer pilots'], [false, 'Stay empty']]) + (o.fill ? st('A side', 'n', [1, 2, 3, 4, 6, 8, 10].map(n => [n, n + (n > 1 ? ' jets' : ' jet')])) + st('They are', 'level', Q.level()) + st('Their jets', 'fleet', Q.fleet()) : '') + st('First to', 'length', Q.length()) + st('Time', 'time', Q.time()) + st('Clouds', 'sky', Q.sky()) + st('Room', 'listed', [[true, 'On the home screen'], [false, 'Code only']]) : `<p class="note sum">${o.real ? `<b>Realistic.</b> ${this.REAL()}</p><p class="note sum">` : ''}${MAPS[o.map].n}, ${TIMES[o.time].n.toLowerCase()}. ${o.fill ? `${+o.n} a side, empty seats flown by ${LEVELS[o.level].n.toLowerCase()}s.` : 'People only.'} First to ${(LENGTHS[o.length] || LENGTHS.normal).goal} kills.</p>`);
     const boss = L.find(p => p.host), up = r.net.upCount() > 0, cta = (d, b, t) => `<button class="go" data-do="${d}"><b>${b}</b><span>${t}</span></button>`, wait = t => `<p class="go wait">${t}</p>`, here = L.length === 1 ? 'Only you so far' : L.length + ' people here'; put('rgo', !up ? wait('Connecting') : on ? cta('netJoin', 'Join the fight', 'It has started already') : Net.host ? cta('netStart', war ? 'Roll out' : 'Take off', here) : wait(`Waiting for ${boss ? esc(boss.name) : 'the host'} to start`));
+    put('rway', Net.words().map(esc).join('<br>'));
     const n = document.getElementById('rnet'); if (n && !n.sel) { n.sel = NetRoom.picker(r, { className: 'route' }); n.append(n.sel); } else if (n && why === 'links' && n.sel.refresh) n.sel.refresh();
   },
   // after a fight online
@@ -12464,7 +12625,7 @@ const UI = {
   // the buttons on a phone, for what you sit in: class, what it does, its name, and whether you hold it (or hold it and aim)
   PADS: { strike: [['gun', 'gun', 'Gun', 1], ['msl', 'missile', 'Fire', 3], ['flr', 'flare', 'Flares'], ['next', 'next', 'Target'], ['look', 'look', 'Follow', 1], ['zoom', 'arm', 'Weapon'], ['boost', 'boost', 'Burner', 1], ['brake', 'brake', 'Brake', 1]], jet: [['gun', 'gun', 'Gun', 1], ['msl', 'missile', 'Missile'], ['flr', 'flare', 'Flares'], ['next', 'next', 'Target'], ['look', 'look', 'Follow', 1], ['boost', 'boost', 'Burner', 1], ['brake', 'brake', 'Brake', 1]], tank: [['gun', 'gun', 'Fire', 2], ['msl', 'alt', 'Sight'], ['flr', 'mark', 'Mark'], ['next', 'swap', 'Shell'], ['look', 'flare', 'Smoke'], ['zoom', 'zoom', 'Zoom']], aa: [['gun', 'gun', 'Fire', 2], ['msl', 'missile', 'Missile'], ['flr', 'alt', 'Sight'], ['next', 'next', 'Target'], ['look', 'flare', 'Smoke'], ['mark', 'mark', 'Mark']], heli: [['gun', 'gun', 'Gun', 2], ['msl', 'missile', 'Fire', 3], ['flr', 'flare', 'Flares'], ['next', 'next', 'Target'], ['look', 'arm', 'Weapon'], ['zoom', 'alt', 'Sight'], ['mark', 'mark', 'Mark'], ['boost', 'rise', 'Up', 1], ['brake', 'sink', 'Down', 1]], front: [['gun', 'gun', 'Gun', 2], ['msl', 'missile', 'Fire', 3], ['next', 'next', 'Target'], ['zoom', 'alt', 'Sight'], ['mark', 'mark', 'Mark']] },
   pads(p) { document.body.classList.toggle('byhand', Game.real && !p.K.ground); const e = document.getElementById('pads'), land = p.K.ground, heli = p.kind === 'heli', L = document.getElementById('touch').classList; L.toggle('land', !!land || heli); L.toggle('heli', heli); L.toggle('ring', !!(Game.battle && Game.battle.orders)); const front = Game.gunner && Game.me === p; e.innerHTML = this.PADS[front ? 'front' : heli ? 'heli' : land ? (p.spec.stream ? 'aa' : 'tank') : p.store ? 'strike' : 'jet'].filter(b => !(p.mate && !front && b[1] === 'gun')).map(b => Game.real && p.K.ground && b[1] === 'zoom' ? [b[0], 'lase', 'Range'] : Game.real && heli && !front && b[1] === 'mark' ? [b[0], 'hold', 'Hold'] : b).map(([c, k, n, hold]) => `<button data-k="${k}"${hold ? ' data-hold' : ''}${hold === 2 ? ' data-drag' : ''}${hold === 3 ? ' data-tap' : ''} class="t-${c}">${n}</button>`).join(''); },
-  dead(e) { const d = document.getElementById('dead'); if (!e) { d.className = ''; return; } const B = Game.battle, by = e.by; d.innerHTML = `<b>${e.how === 'ground' ? (by ? esc(by.name) + ' flew you into the ground' : B.me.K.ground ? 'You lost it' : 'You hit the ground') : e.how === 'fire' ? 'Burnt out' : e.p && e.p.K && e.p.K.ground ? 'Knocked out by ' + (by ? esc(by.name) : 'someone') : e.how === 'bump' ? 'You and ' + (by ? esc(by.name) : 'someone') + ' collided' : 'Shot down by ' + (by ? esc(by.name) : 'someone')}</b>${B.mode === 'team' ? '<span>Back in the air in <i></i></span>' : B.mode === 'front' ? '<span>Back in <i></i></span>' : ''}`; d.className = 'show'; clearInterval(this.dt); if (B.mode !== 'duel') { const f = () => { const i = d.querySelector('i'), w = B.wait(); if (i) i.textContent = Math.max(1, Math.ceil(w)); if (!w) clearInterval(this.dt); }; f(); this.dt = setInterval(f, 200); } },
+  dead(e) { const d = document.getElementById('dead'); if (!e) { d.className = ''; return; } const B = Game.battle, by = e.by; d.innerHTML = `<b>${e.blind ? 'Your helicopter is lost' : e.how === 'ground' ? (by ? esc(by.name) + ' flew you into the ground' : B.me.K.ground ? 'You lost it' : 'You hit the ground') : e.how === 'fire' ? 'Burnt out' : e.p && e.p.K && e.p.K.ground ? 'Knocked out by ' + (by ? esc(by.name) : 'someone') : e.how === 'bump' ? 'You and ' + (by ? esc(by.name) : 'someone') + ' collided' : 'Shot down by ' + (by ? esc(by.name) : 'someone')}</b>${B.mode === 'team' ? '<span>Back in the air in <i></i></span>' : B.mode === 'front' ? '<span>Back in <i></i></span>' : ''}`; d.className = 'show'; clearInterval(this.dt); if (B.mode !== 'duel') { const f = () => { const i = d.querySelector('i'), w = B.wait(); if (i) i.textContent = Math.max(1, Math.ceil(w)); if (!w) clearInterval(this.dt); }; f(); this.dt = setInterval(f, 200); } },
   // ---- what the buttons do ----
   flyTeam() { Input.lock(); this.save(); Game.begin({ mode: 'team', ...this.set }); }, flyDuel() { Input.lock(); this.save(); const A = ACES[this.set.ace]; Game.begin({ mode: 'duel', ...this.set, map: A.map, time: A.time, sky: A.sky }); },
   flyFront() { Input.lock(); this.save(); const s = this.set; Game.begin({ mode: 'front', map: s.map, time: s.time, sky: s.sky, car: s.car, kit: this.kit(s.car), jet: s.jet, paint: s.paint, n: s.crew, level: s.level, length: s.war, task: s.task, real: s.real, seat: s.seat }); },
@@ -12503,10 +12664,12 @@ const Game = {
     Input.onUnlock = () => { if (this.state === 'fight' && !this.battle.over) this.pause(true); }; if (!this.manual) requestAnimationFrame(t => this.loop(t)); document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight') this.pause(true); });
   },
   pickQuality() { const q = settings.quality; this.auto = q === 'auto'; if (QUALITY[q]) return q; if (/[?&]q=(\w+)/.test(location.search) && QUALITY[RegExp.$1]) return RegExp.$1; const m = navigator.deviceMemory || 8, c = navigator.hardwareConcurrency || 8; let gl = ''; try { const g = Gfx.gpu ? document.createElement('canvas').getContext('webgl2') : renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); gl = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; if (Gfx.gpu) g.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) {} if (/swiftshader|llvmpipe|software/i.test(gl)) return 'low'; if (COARSE) return m >= 6 && c >= 8 ? 'medium' : 'low'; if (/RTX|RX [5-9]\d{3}|Arc|M[1-9] (Pro|Max|Ultra)/i.test(gl)) return 'high'; if (/Intel|UHD|Iris|Mali|Adreno/i.test(gl)) return 'medium'; return 'high'; },
-  setQuality(q) { setSetting('quality', q); Gfx.scale = 1; this.auto = q === 'auto'; const n = this.pickQuality(); if (n === Gfx.name) { Gfx.resize(); return; } const fine = QUALITY[n].fine !== Gfx.q.fine; Gfx.setQuality(n); if (fine && LAND.map) loadLand(LAND.map, Gfx.sun, QUALITY[n].fine, undefined, LAND.field); },
+  setQuality(q) { setSetting('quality', q); Gfx.scale = 1; this.auto = q === 'auto'; const n = this.pickQuality(); if (n === Gfx.name) { Gfx.resize(); return; } Gfx.setQuality(n); this.land(); },
+  // (online the ground is as fine for everybody, whatever their settings: it has to be the same hill you fly over)
+  land() { const fine = Gfx.q.fine || Net.live; if (LAND.map && LAND.fine !== fine) loadLand(LAND.map, Gfx.sun, fine, undefined, LAND.field); },
 
   // ---- getting a place ready: land, light, clouds ----
-  async place(o, tell = () => {}) { const sun = sunFor(o.time); const kind = MAPS[o.map].kind; await loadLand(o.map, sun, Gfx.q.fine, o.field ? k => tell(k * 0.6) : tell, o.field ? o.task === 'base' ? 'camp' : 'war' : false); Gfx.setLight(o.time, { haze: kind === 2 ? 1.15 : kind === 1 ? 0.85 : 1, bounce: kind === 2 ? [0.30, 0.18, 0.11] : kind === 1 ? [0.20, 0.21, 0.23] : [0.08, 0.10, 0.07], expo: { noon: 1.28, morning: 1.18, dawn: 1.1, dusk: 1.08 }[o.time] || 1.15 }); Clouds.lay(o.sky, o.cloudSeed || 1); this.here = o; Land3D.uni.uSnow.value = kind === 1 ? (o.field ? 40 : 1050) : 9999; if (o.field) { FIELD.renew(); await Field3D.build(o.map, k => tell(0.6 + k * 0.4)); Dirt.kind = kind; Ruts.begin(kind); Burns.begin(kind); } else Field3D.off(); },
+  async place(o, tell = () => {}) { const sun = sunFor(o.time); const kind = MAPS[o.map].kind; await loadLand(o.map, sun, Gfx.q.fine || o.mode === 'net', o.field ? k => tell(k * 0.6) : tell, o.field ? o.task === 'base' ? 'camp' : 'war' : false); Gfx.setLight(o.time, { haze: kind === 2 ? 1.15 : kind === 1 ? 0.85 : 1, bounce: kind === 2 ? [0.30, 0.18, 0.11] : kind === 1 ? [0.20, 0.21, 0.23] : [0.08, 0.10, 0.07], expo: { noon: 1.28, morning: 1.18, dawn: 1.1, dusk: 1.08 }[o.time] || 1.15 }); Clouds.lay(o.sky, o.cloudSeed || 1); this.here = o; Land3D.uni.uSnow.value = kind === 1 ? (o.field ? 40 : 1050) : 9999; if (o.field) { FIELD.renew(); await Field3D.build(o.map, k => tell(0.6 + k * 0.4)); Dirt.kind = kind; Ruts.begin(kind); Burns.begin(kind); } else Field3D.off(); },
   // what you look through and steer with: a jet's or a tank's
   get C() { const m = this.me; return !m ? Cam : m.K.ground ? Gunner : m.kind === 'heli' ? this.gunner ? Mate : this.real ? Cyclic : Hover : this.real ? Stick : Cam; },
   // do I sit in the front seat of a helicopter that somebody else flies (mate.js)? hand: what I have picked for a ground missile, wherever I sit. self: whom my shots are counted for
@@ -12682,7 +12845,7 @@ const Game = {
   // (paused: nothing moves, so eight pictures a second are plenty, and the computer has a rest)
   loop(now) { requestAnimationFrame(t => this.loop(t)); const dt = clamp((now - (this.was || now)) / 1000, 0, 0.1); this.was = now; if (!dt) return; this.pace(dt); let t = dt; if (this.state === 'paused') { t = this.idle = (this.idle || 0) + dt; if (t < 0.12) return; } this.idle = 0; try { this.tick(t); } catch (e) { if (!this.broke) { this.broke = true; console.error(e); } } },
   // too slow for a while: draw fewer pixels; still too slow: a simpler picture. Never the other way during a fight
-  pace(dt) { if (document.hidden || this.state === 'loading' || this.state === 'boot') return; this.ft = lerp(this.ft || 0.016, dt, 0.05); this.slowT = this.ft > 1 / 50 ? (this.slowT || 0) + dt : 0; if (this.slowT > 1.6 && (this.auto || settings.quality === 'auto')) { this.slowT = -1; this.ft = 0.016; if (Gfx.scale > 0.62) { Gfx.scale *= 0.85; Gfx.resize(); } else { const next = { ultra: 'high', high: 'medium', medium: 'low' }[Gfx.name]; if (next) { Gfx.scale = 1; Gfx.setQuality(next); if (!QUALITY[next].fine && LAND.map) loadLand(LAND.map, Gfx.sun, false, undefined, LAND.field); } } } }
+  pace(dt) { if (document.hidden || this.state === 'loading' || this.state === 'boot') return; this.ft = lerp(this.ft || 0.016, dt, 0.05); this.slowT = this.ft > 1 / 50 ? (this.slowT || 0) + dt : 0; if (this.slowT > 1.6 && (this.auto || settings.quality === 'auto')) { this.slowT = -1; this.ft = 0.016; if (Gfx.scale > 0.62) { Gfx.scale *= 0.85; Gfx.resize(); } else { const next = { ultra: 'high', high: 'medium', medium: 'low' }[Gfx.name]; if (next) { Gfx.scale = 1; Gfx.setQuality(next); this.land(); } } } }
 };
 window.game = Game;
 </script>

@@ -11,8 +11,11 @@
      - PeerJS: a direct WebRTC link between browsers, set up through the PeerJS cloud server
      - WebTorrent trackers and Nostr relays (see below, when those link types are present in this file)
 
+   Real-time games can also ask for side links (fast: true): players who have met in a room then link their browsers
+   directly as well, and messages go both ways at once (see SideLink below).
+
    Two levels:
-     NetRoom.open({ app, game, code, onMsg, onLinks })   -> raw room: send(kind, data) to everyone
+     NetRoom.open({ app, game, code, onMsg, onLinks, fast })   -> raw room: send(kind, data) to everyone
      NetRoom.session(def, code, name, onChange, opts)     -> shared game state with an automatic host:
         the earliest player still here applies moves (def.reduce) and broadcasts the state; if they
         leave, the next player carries on. Same interface for one device: NetRoom.local(def, names, onChange)
@@ -88,6 +91,8 @@
     return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
 
+  const SLOW = 12000;   // bytes still waiting to leave: with more than this, messages sent with { fast: true } are left out (they would only arrive too late)
+
   /* --- a tiny MQTT 3.1.1 client over WebSocket (QoS 0 is all a relay needs) --- */
   const enc = new TextEncoder(), dec = new TextDecoder();
   function mqttStr(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
@@ -155,8 +160,8 @@
       }
     }
     get ready() { return this.up; }
-    send(text) {
-      if (!this.up || !this.ws) return;
+    send(text, quick) {
+      if (!this.up || !this.ws || quick && this.ws.bufferedAmount > SLOW) return;
       try { this.ws.send(mqttPacket(0x30, [...mqttStr(this.topic), ...enc.encode(text)])); } catch (e) {}
     }
     close() {
@@ -270,7 +275,7 @@
       try { ws.send(JSON.stringify(['EVENT', ev])); } catch (e) {}
     }
     get ready() { return this.up; }
-    send(text) { if (this.up) this.publish(text); }
+    send(text, quick) { if (this.up && !(quick && this.ws && this.ws.bufferedAmount > SLOW)) this.publish(text); }
     close() {
       this.closed = true; clearTimeout(this.rt);
       const ws = this.ws; this.ws = null; this.up = false;
@@ -368,7 +373,7 @@
       pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') gone(); };
     }
     setUp() { const u = [...this.peers.values()].some(p => p.open); if (u !== this.up) { this.up = u; this.onChange(); } }
-    send(text) { for (const p of this.peers.values()) if (p.open && p.dc.readyState === 'open') try { p.dc.send(text); } catch (e) {} }
+    send(text, quick) { for (const p of this.peers.values()) if (p.open && p.dc.readyState === 'open' && !(quick && p.dc.bufferedAmount > SLOW)) try { p.dc.send(text); } catch (e) {} }
     close() {
       this.closed = true; clearTimeout(this.rt); clearInterval(this.iv);
       const ws = this.ws; this.ws = null; this.ready = this.up = false;
@@ -458,7 +463,7 @@
       const gone = () => { this.conns = this.conns.filter(x => x !== c); this.setUp(); };
       c.on('close', gone); c.on('error', gone);
     }
-    send(text) { this.conns.forEach(c => { if (c.open) try { c.send(text); } catch (e) {} }); }
+    send(text, quick) { this.conns.forEach(c => { if (c.open && !(quick && c.dataChannel && c.dataChannel.bufferedAmount > SLOW)) try { c.send(text); } catch (e) {} }); }
     close() { this.closed = true; clearTimeout(this.rt); this.reset(); }
   }
 
@@ -573,8 +578,9 @@
         if (res.status !== 401 || i) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'HTTP ' + res.status); }
       }
     }
-    send(text) {
+    send(text, quick) {
       if (!this.up || text.length > 16000) return;
+      if (quick && this.out.length > 5) return;
       this.out.push(text); this.flush();
     }
     flush() {
@@ -604,8 +610,65 @@
     }
   }
 
+  /* --- side links (open({ fast: true }), session(..., { fast: true })) ---
+     Two players who have met in a room, on whatever route, also link their browsers directly (WebRTC). They set it up
+     through the room itself, so it needs no other server. It's a lot quicker than a relay and has nobody's limits.
+     While it is down, or where two networks don't allow it, everything goes through the route as before.
+     Two channels: 'r' keeps the order and is sure to arrive, 'u' is for what is old news a moment later (positions).
+     first: the one of the two who makes the offers. say(d) tells the other one something through the route.          */
+  class SideLink {
+    constructor(id, first, say, onMsg, onChange) { Object.assign(this, { id, first, say, onMsg, onChange, open: false, closed: false, tries: 0, heard: 0, laps: [] }); if (first) this.offer(); }
+    make() {
+      const pc = this.pc = new RTCPeerConnection({ iceServers: CFG.ice });
+      pc.onconnectionstatechange = () => { if (this.pc === pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) this.down(); };
+      return pc;
+    }
+    async offer() {
+      if (this.closed) return;
+      this.drop(); this.tries++; this.t0 = Date.now();
+      this.later(Math.min(90000, 9000 + 3000 * 2 ** Math.min(this.tries, 5)));      // not open by then? once more
+      try {
+        const n = this.n = randId(6), pc = this.make();
+        this.wire(pc.createDataChannel('r')); this.wire(pc.createDataChannel('u', { ordered: false, maxRetransmits: 0 }));
+        await pc.setLocalDescription(await pc.createOffer()); await gather(pc);
+        if (this.pc === pc) this.say({ t: 'o', n, s: pc.localDescription.sdp });
+      } catch (e) {}
+    }
+    async hear(d) {
+      if (this.closed || !d) return;
+      try {
+        if (d.t === 'o' && !this.first && typeof d.s === 'string') {
+          this.drop(); const pc = this.make(); pc.ondatachannel = (e) => { if (this.pc === pc) this.wire(e.channel); };
+          await pc.setRemoteDescription({ type: 'offer', sdp: d.s }); await pc.setLocalDescription(await pc.createAnswer()); await gather(pc);
+          if (this.pc === pc) this.say({ t: 'a', n: d.n, s: pc.localDescription.sdp });
+        } else if (d.t === 'a' && this.first && d.n === this.n && typeof d.s === 'string' && this.pc && this.pc.signalingState === 'have-local-offer') await this.pc.setRemoteDescription({ type: 'answer', sdp: d.s });
+        else if (d.t === 'q' && this.first && Date.now() - this.t0 > 5000) { if (this.open) this.down(); else this.offer(); }      // the other one has lost it, or has just come back
+      } catch (e) {}
+    }
+    wire(dc) {
+      const k = dc.label === 'u' ? 'u' : 'r'; this[k] = dc;
+      const up = () => { if (this.open || !this.r || !this.u || this.r.readyState !== 'open' || this.u.readyState !== 'open') return; this.open = true; this.tries = 0; this.heard = Date.now(); this.laps = []; clearTimeout(this.rt); this.beat(); this.onChange(); };
+      dc.onopen = up; dc.onclose = () => { if (this[k] === dc) this.down(); };
+      dc.onmessage = (e) => { if (this[k] !== dc || typeof e.data !== 'string') return; this.heard = Date.now(); this.onMsg(e.data, this); };
+      if (dc.readyState === 'open') up();
+    }
+    // once a second: how far is it, and is anybody still there
+    beat() { if (!this.open) return; if (Date.now() - this.heard > 3500) { this.down(); return; } this.send(JSON.stringify({ k: '_t', d: Date.now() }), true); }
+    lap(rtt, off) { if (!(rtt >= 0 && rtt < 20000)) return; this.laps.push([rtt, off]); if (this.laps.length > 8) this.laps.shift(); }
+    // quick: on the channel that never sends twice, and not at all while the line is full. False: it couldn't be sent
+    send(text, quick) {
+      const c = quick ? this.u : this.r; if (!this.open || !c || c.readyState !== 'open') return false;
+      if (quick && c.bufferedAmount > SLOW * 2) return true;
+      try { c.send(text); return true; } catch (e) { return false; }
+    }
+    later(ms) { clearTimeout(this.rt); if (!this.closed && this.first) this.rt = setTimeout(() => this.offer(), ms); }
+    down() { const was = this.open; this.drop(); if (this.closed) return; if (this.first) this.later(was ? 600 : 4000 * 2 ** Math.min(this.tries, 4)); else if (was) this.say({ t: 'q' }); if (was) this.onChange(); }
+    drop() { this.open = false; const pc = this.pc; this.pc = this.r = this.u = null; if (pc) try { pc.close(); } catch (e) {} }
+    close() { this.closed = true; clearTimeout(this.rt); this.drop(); }
+  }
+
   // the link types, by route type: each has name, ready (reached its server), up (can deliver now), failed (its
-  // last try didn't connect), send(text), close(); ctx = { topic, hub, onMsg(text), onChange() }
+  // last try didn't connect), send(text, quick), close(); ctx = { topic, hub, onMsg(text), onChange() }
   const LINKS = {
     mqtt: (r, c) => new MqttLink(r.name, r.url, c.topic, c.onMsg, c.onChange),
     peer: (r, c) => new PeerLink(c.hub, c.onMsg, c.onChange, r.name),
@@ -615,8 +678,8 @@
   };
   // opts: { app: 'mygame' (namespace, keep it unique per project), game: 'mode', code: 'ABCD', onMsg(m), onLinks() }
   // onMsg gets { f: senderId, k: kind, d: data } for every message from someone else. onLinks() runs when the
-  // route changes or connects/drops.
-  function open({ app = 'randomgame', game = 'main', code, onMsg, onLinks }) {
+  // route changes or connects/drops. fast: true: side links as well.
+  function open({ app = 'randomgame', game = 'main', code, onMsg, onLinks, fast = false }) {
     const me = myId(app);
     const topic = `${app}/v1/${game}/${String(code).toLowerCase()}`;
     const hub = `nr1-${app}-${game}-${code}`.toLowerCase().replace(/[^a-z0-9-]/g, '');
@@ -624,9 +687,11 @@
     const seen = new Map(), live = new Map(), bad = new Set();   // live: route name -> open link; bad: routes that didn't connect here
     let seq = 0, closed = false, active = null, probing = false, probeT0 = 0, grace = null, lostAt = 0, searchAt = 0, searchEnd = 0, moving = null;
     let forced = preferred();
+    const known = new Map(), sides = new Map();   // player id -> when last heard from; -> the side link to them
     const changed = () => { if (onLinks) try { onLinks(); } catch (e) { console.error(e); } };
     const idx = (name) => all.findIndex(r => r.name === name);
-    const pack = (k, d) => JSON.stringify({ i: me + '.' + Date.now().toString(36) + '.' + (++seq), f: me, k, d });
+    let lastId = '';
+    const pack = (k, d) => JSON.stringify({ i: lastId = me + '.' + Date.now().toString(36) + '.' + (++seq), f: me, k, d });
     const alone = () => !active || Date.now() - (active.heard || 0) > CFG.hostTimeout;
     const about = () => ({ a: alone(), x: [...bad] });   // sent with probes and answers
 
@@ -697,9 +762,26 @@
         } else return;
       }
       if (m.k === '_h' || seen.has(m.i)) return;
+      got(m);
+    }
+    function got(m) {
       seen.set(m.i, 1); if (seen.size > 4000) seen.delete(seen.keys().next().value);
+      if (typeof m.f !== 'string') return;
+      if (m.k === 'bye') { known.delete(m.f); const l = sides.get(m.f); if (l) { sides.delete(m.f); l.close(); } } else known.set(m.f, Date.now());
+      if (fast && !sides.has(m.f) && m.k !== 'bye' && typeof RTCPeerConnection !== 'undefined') sides.set(m.f, new SideLink(m.f, me < m.f, (d) => viaRoute(pack('_d', Object.assign({ to: m.f }, d))), takeSide, changed));
+      if (m.k === '_d') { const l = sides.get(m.f); if (l && m.d && m.d.to === me) l.hear(m.d); return; }
       if (onMsg) onMsg(m);
     }
+    // from a side link: only what its own player says
+    function takeSide(text, l) {
+      let m; try { m = JSON.parse(text); } catch (e) { return; }
+      if (closed || !m) return;
+      if (m.k === '_t') { l.send(JSON.stringify({ k: '_T', d: [m.d, Date.now()] }), true); return; }
+      if (m.k === '_T') { if (Array.isArray(m.d)) { const r = Date.now() - m.d[0]; l.lap(r, m.d[1] + r / 2 - Date.now()); } return; }
+      if (typeof m.i !== 'string' || m.f !== l.id || m.k === '_d' || seen.has(m.i)) return;
+      got(m);
+    }
+    function viaRoute(s, quick) { if (active && !probing) active.send(s, quick); else for (const l of live.values()) if (l.ready) l.send(s, quick); }
     function search() {
       searchAt = Date.now(); searchEnd = Date.now() + 5000;
       for (const r of all) if (!live.has(r.name)) { const l = mk(r); if (l) l.search = true; }
@@ -713,6 +795,8 @@
     }
     const watch = setInterval(() => {
       if (closed) return;
+      for (const l of sides.values()) l.beat();
+      for (const [id, t] of known) if (Date.now() - t > CFG.hostTimeout) { known.delete(id); const l = sides.get(id); if (l) { sides.delete(id); l.close(); } }
       if (searchEnd && Date.now() > searchEnd) endSearch();
       if (forced || probing || moving) return;
       if (!active) { probeAll(); return; }
@@ -732,12 +816,16 @@
       get links() { return [...live.values()]; },
       routes() { return all.map(r => { const l = live.get(r.name); return { name: r.name, type: r.type, ready: !!(l && l.ready), up: !!(l && l.up), active: !!active && active.name === r.name }; }); },
       forced: () => forced,
-      send(k, d) {
-        const s = pack(k, d); seen.set(JSON.parse(s).i, 1);
-        if (active && !probing) active.send(s);
-        else for (const l of live.values()) if (l.ready) l.send(s);
+      // o.fast: old news a moment later (a position). It may get lost, and it isn't sent at all while the line is full
+      send(k, d, o) {
+        const s = pack(k, d), quick = !!(o && o.fast); seen.set(lastId, 1);
+        let all = known.size > 0; for (const id of known.keys()) { const l = sides.get(id); if (!l || !l.send(s, quick)) all = false; }
+        if (!(quick && all)) viaRoute(s, quick);       // (what matters goes both ways: whichever comes first counts)
       },
-      upCount() { return active && active.up ? 1 : 0; },
+      upCount() { return active && active.up || [...sides.values()].some(l => l.open) ? 1 : 0; },
+      // the side link to somebody: { open, rtt (ms there and back, or null), off (their clock minus mine) }, or null
+      heard: (id) => Math.max(known.get(id) || 0, (sides.get(id) || {}).heard || 0),      // when somebody was last heard from
+      side(id) { const l = sides.get(id); if (!l) return null; const b = l.laps.length ? l.laps.reduce((a, q) => q[0] < a[0] ? q : a) : null; return { open: l.open, rtt: b ? l.laps.map(q => q[0]).sort((x, y) => x - y)[l.laps.length >> 1] : null, off: b ? b[1] : null }; },
       // switch this room to a route by hand ('auto' to go back to automatic); everyone on Auto follows
       use(name) {
         if (!name || name === 'auto') { if (!forced) return; forced = null; probeAll(); return; }
@@ -746,7 +834,8 @@
         forced = name;
         const l = mk(r); if (l) setTimeout(() => { if (!closed && forced === name) choose(l); }, active ? 150 : 0);
       },
-      close() { closed = true; clearInterval(watch); clearTimeout(grace); for (const l of [...live.values()]) drop(l); }
+      breakSide() { for (const l of sides.values()) l.down(); },     // (for the test)
+      close() { closed = true; clearInterval(watch); clearTimeout(grace); for (const l of [...live.values()]) drop(l); for (const l of sides.values()) l.close(); sides.clear(); }
     };
   }
 
@@ -838,7 +927,7 @@
     let state = null, v = 0, lastAid = 0, closed = false;
     let pending = [];
     let clockOff = 0, clockFrom = null, clockSamples = [];   // estimated (host clock - my clock), see now()
-    const net = open({ app: opts.app || def.app || 'randomgame', game: def.id, code, onMsg, onLinks: () => onChange('links') });
+    const net = open({ app: opts.app || def.app || 'randomgame', game: def.id, code, onMsg, onLinks: () => onChange('links'), fast: !!opts.fast });
     const me = net.id;
     peers.set(me, { n: myName, j: joined, last: Infinity });
     let listing = null;
@@ -853,7 +942,11 @@
       .sort((a, b) => a[1].j - b[1].j || (a[0] < b[0] ? -1 : 1));
     const hostId = () => alive()[0][0];
     const isHost = () => hostId() === me;
-    const hello = () => net.send('hi', { n: peers.get(me).n, j: joined, v });
+    // every hello says when it left, and how long ago the last one from everybody else came (so they can tell how far it is, and how our clocks compare)
+    const hello = () => { const e = {}; for (const [id, p] of peers) if (id !== me && p.ht) e[id] = [p.ht, Date.now() - p.hr]; net.send('hi', { n: peers.get(me).n, j: joined, v, t: Date.now(), e }); };
+    const best = (p) => p && p.laps && p.laps.length ? p.laps.reduce((a, q) => q[0] < a[0] ? q : a) : null;
+    // milliseconds to somebody and back, their clock minus mine, and for how long there has been nothing from them: over the side link if there is one, else from the hellos
+    function way(id) { const s = net.side(id), b = best(peers.get(id)), quiet = Date.now() - net.heard(id); return s && s.open && s.rtt !== null ? { direct: true, rtt: s.rtt, off: s.off, quiet } : { direct: !!(s && s.open), rtt: b ? b[0] : null, off: b ? b[1] : null, quiet }; }
     const pushState = () => { if (state) net.send('st', { v, s: state, t: Date.now() }); };
     const seed = () => (Math.random() * 2 ** 31) | 0;
 
@@ -862,8 +955,9 @@
       const p = peers.get(m.f);
       if (m.k === 'bye') { peers.delete(m.f); onChange('peers'); return; }
       if (m.k === 'hi') {
-        const fresh = !p || Date.now() - p.last > CFG.hostTimeout;
-        peers.set(m.f, { n: String(m.d.n || 'Player').slice(0, 16), j: +m.d.j || Date.now(), last: Date.now() });
+        const fresh = !p || Date.now() - p.last > CFG.hostTimeout, now = Date.now(), laps = (p && p.laps) || [], echo = m.d.e && m.d.e[me];
+        if (Array.isArray(echo) && typeof m.d.t === 'number') { const rtt = now - echo[0] - echo[1]; if (rtt >= 0 && rtt < 20000) { laps.push([rtt, m.d.t + rtt / 2 - now]); if (laps.length > 6) laps.shift(); } }
+        peers.set(m.f, { n: String(m.d.n || 'Player').slice(0, 16), j: +m.d.j || now, last: now, ht: typeof m.d.t === 'number' ? m.d.t : 0, hr: now, laps });
         if (fresh) { hello(); if (isHost()) pushState(); onChange('peers'); }
         else if (p.n !== m.d.n) onChange('peers');
         return;
@@ -882,7 +976,7 @@
           const done = (state.acks && state.acks[me]) || 0;
           pending = pending.filter(a => a.aid > done);
           onChange('state');
-        } else if (d.v < v && isHost()) pushState();
+        } else if (d.v < v && (isHost() || m.f === hostId())) pushState();      // (the host was away for a while and the game went on without them: here is how it stands)
       } else if (m.k === 'act' && isHost()) apply(m.f, m.d);
       else if (m.k === 'x' && opts.onEvent) opts.onEvent(m.d, m.f);
     }
@@ -948,9 +1042,11 @@
       get pending() { return pending.length; },
       isHost, hostId, act,
       // the host's clock, estimated (use it for deadlines kept in the state, which the host sets with Date.now())
-      now: () => (isHost() || clockFrom !== hostId()) ? Date.now() : Date.now() + clockOff,
-      // fire-and-forget messages that aren't part of the state (cursor positions, emotes); arrive in opts.onEvent(data, fromId)
-      emit(d) { net.send('x', d); },
+      now: () => { if (isHost()) return Date.now(); const h = hostId(), w = way(h); return Date.now() + (w.off !== null ? w.off : clockFrom === h ? clockOff : 0); },
+      // fire-and-forget messages that aren't part of the state (cursor positions, emotes); arrive in opts.onEvent(data, fromId).
+      // o = { fast: true } for what is old news a moment later: it never waits in a queue, and may get lost
+      emit(d, o) { net.send('x', d, o); },
+      way,                                                       // way(id): { direct (a side link is open), rtt (ms there and back, or null), off, quiet }
       people: () => alive().map(([id, p]) => ({ id, name: p.n, host: id === alive()[0][0], me: id === me })),
       present: (id) => alive().some(([x]) => x === id),
       rename(n) { peers.get(me).n = n; hello(); onChange('peers'); },
@@ -975,6 +1071,7 @@
         if (next) { state = next; onChange('state'); }
       },
       emit() {},
+      way: () => ({ direct: true, rtt: 0, off: 0, quiet: 0 }),
       people: () => players.map(p => ({ id: p.id, name: p.name })),
       present: () => true,
       now: () => Date.now(),

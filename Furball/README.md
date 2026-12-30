@@ -74,7 +74,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 | `battle.js`, `front.js` | The rules: dogfights, aces and score; the ground battle with its zones and tickets, who sits in what, and what you come back in. |
 | `camp.js`, `mission.js` | The co-op missions: what a truck and the base's buildings can take (they are vehicles to the rest of the game, models in `models/*.tank`); convoys, guards, reserves, and when it is won or lost. Everybody plays for the Cats. |
 | `ui.js`, `main.js` | The menus (one base screen, `UI.base`); the game loop. |
-| `net.js`, `netfront.js`, `cloud.js` | Playing with friends through `libs/netroom`: dogfights, and ground battles with a friend overhead (their top comments say which machine decides what); progress saved to your account. |
+| `net.js`, `netfront.js`, `cloud.js` | Playing with friends through `libs/netroom` (with side links: the browsers talk directly where they can): dogfights, and ground battles with a friend overhead (their top comments say which machine decides what, and how late, doubled and lost messages are dealt with: `Net.line`, `Net.news`, `Mover`); progress saved to your account. |
 
 ## Tools
 
