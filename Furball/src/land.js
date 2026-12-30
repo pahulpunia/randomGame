@@ -14,7 +14,7 @@ async function pixelsOf(url) {
 }
 /* The numbers of a map, unpacked with nothing in between that could change them. (They used to come out of a picture. Browsers that hide who you are scramble a few bits
    of what a page reads back from pictures, and one wrong bit lifts all the land behind it: two players then flew over different ground.) */
-async function mapFile(id) { const r = await fetch(asset(`land/${id}.bin`)); if (!r.ok) throw new Error(`land/${id}.bin ${r.status}`); return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
+async function mapFile(id) { return new Uint8Array(await unpacked(asset(`land/${id}.bin`))); }
 // heights are stored as the difference from what the neighbours to the left and above predict (high bytes, then low bytes), the rivers as the difference from the left
 function unpackRivers(b, N) { const n = N * N, r = new Uint8Array(n); for (let i = 0, v = 0; i < n; i++) r[i] = v = v + b[2 * n + i] & 255; return r; }
 function unpackHeights(px, N) {
