@@ -20,8 +20,8 @@ Each game's README explains its files. Never edit a built `index.html` by hand.
 - Changing `libs/` affects every game: keep it backward compatible and say so in your commit.
 - Starting something big? `node libs/tools/claim.mjs "Folder" "what"` tells the other chats (a heads-up, shown by status.mjs; `--done "Folder"` when finished). Every push runs all the tests on GitHub (`.github/workflows/tests.yml`).
 - Push straight to `main` with `libs/tools/push.sh` (handles "remote has new commits" and shallow clones; `CLAUDE_MODEL` / `CLAUDE_SESSION` set the commit trailers).
-- Games are single pages served from GitHub Pages, desktop first (the owner plays on a PC), and must work on phones.
-- Only original characters, names and art; no copies of other games' branding or puzzles.
+- Games are single pages served from GitHub Pages, desktop first (the owner plays on a PC), and must work on phones (this rule is lenient. If a game takes too much usage to add mobile controls and is most likely incapable of being played on a phone, it can be delayed or ignored).
+- Only original characters, names and art; no copies of other games' branding. Taking inspiration is ok (i.e. making another version of Connections from NY Times)
 - A `CLAUDE.md` inside a game folder is a one-time note for that game's chat: read it, then delete it.
 
 ## Testing (use these, don't write a new harness)
