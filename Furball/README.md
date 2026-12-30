@@ -62,7 +62,8 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 | `field.js`, `props.js`, `field3d.js` | The battlefield on each map: hills made gentler, roads, villages, trees, walls and rocks that break or give cover, the zones (`SITES`); how all that is drawn. Its pictures are in `ground/` and only fetched for a ground battle (`later()`), like the tank models and their sounds. |
 | `woods.js`, `woods3d.js` | The trees of the whole map. `woods.js` works out how thick the woods are at every place (`bake`) and which tree stands in which square of 8 m (`tree`), the same on every machine. `woods3d.js` draws them: the graphics card plants them by itself from the same two tables (`FROM_MAP`), close by as models, further off as pictures taken from 64 sides, past `QUALITY.*.woods.r` as crowns painted on the ground (`land3d.js`). The battlefield's own trees (`FROM_LIST`) go the same way. |
 | `sky.js`, `land.js`, `gfx.js`, `land3d.js`, `clouds.js` | Light and air for five times of day, the three maps, the picture pipeline, ground and water, clouds you can hide in (`Clouds.between` is what blocks missile locks and eyes). |
-| `planes.js`, `jet-lines.js`, `models/` | Jets, their paint and squadron marks. The models are made by `tools/make-jets.mjs`. |
+| `planes.js`, `jet-lines.js`, `models/` | Jets and their paint. The models are made by `tools/make-jets.mjs` and packed with gzip (`unpacked` in `core.js`). |
+| `marks.js` | Everything painted on jets, helicopters and tanks: one sheet with an emblem for every type, tail pictures, kills, warnings, names on barrels, and the shader lines that put it on a surface. Where the marks sit: `marks()` in `planes.js` and `tank3d.js`; for tanks the places come with the model (`J.marks` in `make-tanks.mjs`). |
 | `fx.js`, `sparks.js`, `haze.js` | Tracers, smoke, vapor, explosions, the afterburner; sparks by the ten thousand, worked out by the graphics card (WebGPU only); air that shimmers behind engines and round blasts. |
 | `heli3d.js`, `heli-lines.js` | Helicopters: a jet's paint and wounds (`planes.js`) plus rotors, the gun that turns, dust under the rotor. |
 | `tank3d.js`, `tankfx.js` | Tanks with moving wheels, tracks, turret and dents where they were hit; dust, muzzle blast, fires, smoke, track marks, burnt-out hulls. |
@@ -80,7 +81,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 
 ## Tools
 
-`tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`), `make-helis.mjs [names]` the helicopters, `make-tanks.mjs [names]` the tanks from the same
+`tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`, antennas, scoops and other small parts in `fittings.mjs`), `make-helis.mjs [names]` the helicopters, `make-tanks.mjs [names]` the tanks from the same
 numbers their armour uses, `make-land.mjs` the maps, `make-ground.py` and `make-trees.mjs` what lies and grows on a
 battlefield, `make-boom.mjs` the explosion and dust pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json` (`--new` records what has no recording yet),
 `make-sounds.py` the sounds from free recordings (it says where to get them).

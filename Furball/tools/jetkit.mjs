@@ -1,6 +1,7 @@
 // A small modelling kit for aircraft, used by make-jets.mjs. Shapes are given as numbers (cross sections of a body, planforms of a wing) and
 // come out as smooth meshes with creases where surfaces really meet. Only the right half is made; the game mirrors it.
 // Coordinates while modelling: s = metres back from the nose tip, x = right, y = up.
+import zlib from 'node:zlib';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export { clamp, lerp, ss };
 // materials (the shader has a colour for each)
@@ -16,7 +17,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) =>
 export { sub, cross, norm, dot };
 
 export class Jet {
-  constructor(name, L, cg, detail = 1) { this.name = name; this.L = L; this.cg = cg; this.k = detail; this.parts = {}; this.lines = { top: [], bot: [], side: [] }; this.info = { L, cg, points: {} }; this.zn = null; this.spans = {}; }
+  constructor(name, L, cg, detail = 1) { this.name = name; this.L = L; this.cg = cg; this.k = detail; this.parts = {}; this.lines = { top: [], bot: [], side: [] }; this.info = { L, cg, points: {} }; this.zn = null; this.spans = {}; this.made = []; this.extra = false; }
   /* Which part of the aircraft the shapes made in f belong to, so that it can be shot off: 1 wing, 3 tail, 5 fin (9: a fin in the middle), 7 canard;
      everything else is the body, 0. The left half gets the next number. a, b: where the part starts and where its tip is [x, y]. */
   zone(id, a, b, f) { const was = this.zn; if (a) this.spans[id] = { a, b }; const q = this.spans[id]; this.zn = q ? { id, ...q } : null; f(); this.zn = was; }
@@ -24,7 +25,7 @@ export class Jet {
   part(n, pivot, axis) { const p = this.parts[n] || (this.parts[n] = { T: [], pivot: [0, 0, 0], axis: [1, 0, 0] }); if (pivot) p.pivot = [pivot[0], pivot[1], pivot[2] - this.cg]; if (axis) p.axis = norm(axis); return p; }
   n(v, min = 3) { return Math.max(min, Math.round(v * this.k)); }                                  // how many steps, at this level of detail
   // triangles, given as [x, y, s] points; crease: sharper angles than this (degrees) stay sharp
-  tri(p, a, b, c, m, crease = 38) { if (len(cross(sub(b, a), sub(c, a))) < 1e-9) return; const u = [a, b, c].map(q => this.along(q)); this.part(p).T.push({ p: [a, b, c].map(q => [q[0], q[1], q[2] - this.cg]), m, cr: Math.cos(crease * Math.PI / 180), z: u[0][0], u: u.map(q => q[1]) }); }
+  tri(p, a, b, c, m, crease = 38) { if (len(cross(sub(b, a), sub(c, a))) < 1e-9) return; const u = [a, b, c].map(q => this.along(q)); this.part(p).T.push({ p: [a, b, c].map(q => [q[0], q[1], q[2] - this.cg]), m, cr: Math.cos(crease * Math.PI / 180), z: u[0][0], u: u.map(q => q[1]), e: this.extra }); }
   quad(p, a, b, c, d, m, cr) { this.tri(p, a, b, c, m, cr); this.tri(p, a, c, d, m, cr); }
   // a grid of points [row][column] skinned with quads; flip turns it inside out; skip(row, column) leaves a hole; m may be a function
   skin(p, G, m, { flip = false, skip = null, crease = 38 } = {}) { for (let i = 0; i < G.length - 1; i++) for (let j = 0; j < G[i].length - 1; j++) { if (skip && skip(i, j)) continue; const a = G[i][j], b = G[i][j + 1], c = G[i + 1][j + 1], d = G[i + 1][j], k = typeof m === 'function' ? m(i, j, a) : m; if (flip) this.quad(p, a, b, c, d, k, crease); else this.quad(p, a, d, c, b, k, crease); } }
@@ -67,7 +68,7 @@ export class Jet {
     const V = q => line === 'side' ? [q[2] - this.cg, q[1]] : [q[2] - this.cg, q[0]], put = (a, b, w = 1) => { if (line === 'none') return; for (const l of line === 'side' ? ['side'] : ['top', 'bot']) this.lines[l].push([...V(a), ...V(b), w]); }, P = (u, c) => { const q = at(u); return [q.x, q.y, lerp(q.le, q.te, c)]; };
     for (const c of [0.13, 0.36, 0.58]) for (let i = 0; i < us.length - 1; i++) put(P(us[i] + 0.0001, c), P(us[i + 1] - 0.0001, c), 0.8); const ribs = Math.max(2, Math.round(T / 0.95)); for (let i = 1; i < ribs; i++) { const u = i / ribs; put(P(u, 0.13), P(u, flaps.find(f => u > f.from && u < f.to)?.h || 0.98), i % 2 ? 0.6 : 1); }
     for (const f of flaps) { put(P(f.from, f.h), P(f.to, f.h), 1.6); put(P(f.from, f.h), P(f.from, 1), 1.6); put(P(f.to, f.h), P(f.to, 1), 1.6); }
-    return { at, P, T };
+    if (!this.extra) this.made.push({ p, zone: this.zn ? this.zn.id : 0, flaps, at, P, T }); return { at, P, T };
   }
 
   /* A round jet pipe: petals outside, dark cone inside, the hot end of the engine deep in it. One that swings (part p is not the body) turns in a ball
@@ -88,10 +89,11 @@ export class Jet {
   }
   // an air intake: an outer skin, a thin lip and a dark duct. rows as for body; mouth slant dx leans the opening back towards the outside
   intake(p, rows, { x = 0, around = 26, slant = 0, depth = 2.2, lip = 0.03, m = M.paint, lean = 0 } = {}) {
+    if (!this.info.mouth) this.info.mouth = [+(x + rows[0][1]).toFixed(2), rows[0][4], rows[0][0]];      // (where the first one opens: a warning is painted beside it)
     const f = curve(rows), s0 = rows[0][0], s1 = rows[rows.length - 1][0], N = this.n(around, 8), n = this.n((s1 - s0) / 0.45, 3), ring = (s, k = 0, ds = 0) => { const [w, t, b, c, nt, nb] = f(s), R = []; for (let j = 0; j <= N * 2; j++) { const a = Math.PI * j / N, up = Math.cos(a) >= 0, e = 2 / (up ? nt : nb), S = Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), e), C = Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), e), px = x + (w - k) * S, py = c + (up ? t - k : b - k) * C, back = ss(s0 + 1.6, s0, s); R.push([px, py, s + ds + back * (slant * (px - x) + lean * (py - c))]); } return R; };
     const G = []; for (let i = 0; i <= n; i++) G.push(ring(lerp(s0, s1, i / n))); this.skin(p, G, m); this.skin(p, [ring(s0, lip), ring(s0, lip * 0.35, -lip * 0.45), ring(s0)], M.metal, { crease: 80 }); const D = []; for (let i = 0; i <= 5; i++) D.push(ring(lerp(s0, Math.min(s1, s0 + depth), i / 5), lip + 0.03 * i / 5)); this.skin(p, D, M.duct, { flip: true }); this.cap(p, D[5], M.black, true); return { f, ring };
   }
-  tube(p, a, b, r0, r1, m, n = 10, caps = true) { const N = this.n(n, 5), d = norm(sub(b, a)), u = norm(cross(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cross(d, u), ring = (c, r) => { const R = []; for (let i = 0; i <= N; i++) { const t = -i / N * Math.PI * 2; R.push([c[0] + (u[0] * Math.cos(t) + w[0] * Math.sin(t)) * r, c[1] + (u[1] * Math.cos(t) + w[1] * Math.sin(t)) * r, c[2] + (u[2] * Math.cos(t) + w[2] * Math.sin(t)) * r]); } return R; }; const A = ring(a, r0), B = ring(b, r1); this.skin(p, [A, B], m, { flip: true }); if (caps) { this.cap(p, A, m, true, a); this.cap(p, B, m, false, b); } }
+  tube(p, a, b, r0, r1, m, n = 10, caps = true) { const N = this.n(n, 5), d = norm(sub(b, a)), u = norm(cross(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cross(d, u), ring = (c, r) => { const R = []; for (let i = 0; i <= N; i++) { const t = -i / N * Math.PI * 2; R.push([c[0] + (u[0] * Math.cos(t) + w[0] * Math.sin(t)) * r, c[1] + (u[1] * Math.cos(t) + w[1] * Math.sin(t)) * r, c[2] + (u[2] * Math.cos(t) + w[2] * Math.sin(t)) * r]); } return R; }; const A = ring(a, r0), B = ring(b, r1); this.skin(p, [A, B], m); if (caps) { this.cap(p, A, m, true, a); this.cap(p, B, m, false, b); } }
   ball(p, c, r, m, { sx = 1, sy = 1, sz = 1, n = 12, from = 0, to = 1 } = {}) { const N = this.n(n, 5), G = []; for (let i = 0; i <= N; i++) { const a = Math.PI * lerp(from, to, i / N), R = []; for (let j = 0; j <= N; j++) { const b = Math.PI * 2 * j / N; R.push([c[0] + Math.sin(a) * Math.sin(b) * r * sx, c[1] + Math.cos(a) * r * sy, c[2] + Math.sin(a) * Math.cos(b) * r * sz]); } G.push(R); } this.skin(p, G, typeof m === 'function' ? (i, j, a) => m(a) : m, { flip: false, crease: 60 }); }
   box(p, c, w, h, d, m, r = 0) { const [x, y, z] = c, X = w / 2, Y = h / 2, Z = d / 2, v = (a, b, e) => [x + a * X, y + b * Y, z + e * Z], q = (a, b, e, f) => this.quad(p, v(...a), v(...b), v(...e), v(...f), m, 20); q([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]); q([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]); q([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]); q([-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]); q([-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]); q([-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]); }
 
@@ -124,7 +126,7 @@ export function finish(jet, { rays = 72, reach = 3.2 } = {}) {
   for (const [name, part] of Object.entries(jet.parts)) {
     const at = new Map(); for (const t of part.T) for (let i = 0; i < 3; i++) { const k = key(t.p[i]); (at.get(k) || at.set(k, []).get(k)).push(t); }
     const V = [], I = [], seen = new Map(); for (const t of part.T) for (let i = 0; i < 3; i++) { const p = t.p[i], k = key(p); let n = [0, 0, 0]; for (const o of at.get(k)) { if (dot(o.n, t.n) < Math.max(t.cr, o.cr) - 1e-6) continue; const j = o.p.findIndex(q => key(q) === k), e = norm(sub(o.p[(j + 1) % 3], o.p[j])), f = norm(sub(o.p[(j + 2) % 3], o.p[j])), w = Math.acos(clamp(dot(e, f), -1, 1)) * Math.sqrt(o.a); n = [n[0] + o.n[0] * w, n[1] + o.n[1] * w, n[2] + o.n[2] * w]; }
-      if (Math.abs(p[0]) < 1e-4 && Math.abs(t.n[0]) < 0.9) n[0] = 0; n = norm(n); const q = k + '|' + n.map(v => Math.round(v * 60)).join() + '|' + t.m + '|' + t.z; let id = seen.get(q); if (id === undefined) { id = V.length; seen.set(q, id); V.push({ p, n, m: t.m, ao: 1, z: t.z, u: t.u[i] }); } I.push(id); }
+      if (Math.abs(p[0]) < 1e-4 && Math.abs(t.n[0]) < 0.9) n[0] = 0; n = norm(n); const q = k + '|' + n.map(v => Math.round(v * 60)).join() + '|' + t.m + '|' + t.z + (t.e ? 'e' : ''); let id = seen.get(q); if (id === undefined) { id = V.length; seen.set(q, id); V.push({ p, n, m: t.m, ao: 1, z: t.z, u: t.u[i], e: t.e }); } I.push(id); }
     parts[name] = { V, I, pivot: part.pivot, axis: part.axis };
   }
   if (rays) bake(all, parts, rays, reach); return parts;
@@ -141,5 +143,5 @@ function bake(tris, parts, rays, reach) {
 export function pack(levels, info) {
   const head = { info, lod: [] }, bufs = []; let at = 0; const put = b => { const o = at; bufs.push(b); at += b.length; const pad = (4 - at % 4) % 4; if (pad) { bufs.push(Buffer.alloc(pad)); at += pad; } return o; };
   for (const parts of levels) { const L = {}; for (const [n, p] of Object.entries(parts)) { const nv = p.V.length; if (nv > 65535) throw new Error('too many points in ' + n); let big = 0; for (const v of p.V) for (const c of v.p) big = Math.max(big, Math.abs(c)); const k = big / 32767, P = new Int16Array(nv * 3), N = new Int8Array(nv * 3), A = new Uint8Array(nv * 4); p.V.forEach((v, i) => { for (let c = 0; c < 3; c++) { P[i * 3 + c] = Math.round(v.p[c] / k); N[i * 3 + c] = Math.round(v.n[c] * 127); } A[i * 4] = v.m; A[i * 4 + 1] = Math.round(clamp(v.ao, 0, 1) * 255); A[i * 4 + 2] = v.z; A[i * 4 + 3] = Math.round(v.u * 255); }); const B = t => Buffer.from(t.buffer); L[n] = { nv, ni: p.I.length, k, pivot: p.pivot.map(v => +v.toFixed(4)), axis: p.axis.map(v => +v.toFixed(4)), p: put(B(P)), n: put(B(N)), a: put(B(A)), i: put(B(new Uint16Array(p.I))) }; } head.lod.push(L); }
-  let js = Buffer.from(JSON.stringify(head)); while (js.length % 4) js = Buffer.concat([js, Buffer.from(' ')]); const h = Buffer.alloc(8); h.write('JET1', 0); h.writeUInt32LE(js.length, 4); return Buffer.concat([h, js, ...bufs]);
+  let js = Buffer.from(JSON.stringify(head)); while (js.length % 4) js = Buffer.concat([js, Buffer.from(' ')]); const h = Buffer.alloc(8); h.write('JET1', 0); h.writeUInt32LE(js.length, 4); return zlib.gzipSync(Buffer.concat([h, js, ...bufs]), { level: 9 });
 }
