@@ -28,6 +28,8 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 - Weapons are chosen before takeoff. A jet takes one kind for the ground (bombs, rockets or guided missiles) or only heat-seekers. Helicopters take the most: tanks are their job. What you see under the wings is what there is (`Game.stores`), the same on both sides.
 - Bombs are the biggest bang: one ends everything within some 15 m, a tap drops one, holding the button a whole row.
 - A jet gets new weapons and repairs behind its own line (`w.bases`, `World.home`) in three seconds, and somebody who brings it back from the front takes more along next time (`moreOf`, twice at the most). A jet that is lost is replaced after 40 seconds (`NEXT_JET`): coming home pays.
+- You tell the computers on your side where to go: hold Z for a ring of orders (or press its number). They do it until it is done, then decide for themselves again.
+- A burst of rockets or bombs must not shake the camera to pieces: explosions don't add up (`Game.thump`).
 - Ground battles over three zones (both sides have tanks, helicopters and jets, computers fill the empty seats), and missions
   against an enemy base or convoy with friends.
 - No dropdowns in the menus: the browser opens those in a window of their own, which didn't show on the owner's PC.
@@ -47,7 +49,8 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 | `flight.js` | `KINDS.jet`: `fly()` (forces, energy), `steer()` (the computer pilots' autopilot) and `steerHand()` (yours). |
 | `tank.js`, `armour.js` | `KINDS.tank`: springs, tracks, turret and gun, the crew at work; what a shell does on its way through plates, people and ammunition. |
 | `heli.js`, `helipilot.js` | `KINDS.heli`: the rotor and the air (`liftHeli`: power, wind through the rotor, ground effect), a flight computer (`orders`) that turns the keys into a lean and a pull, keeps the height above the ground and climbs over hills, trees and houses in the way; the gun and the sight under the nose; what hits do (no tail: it spins). The computers' helicopter pilots: hide, come up, shoot, drop down again. |
-| `ai.js`, `drivers.js`, `strike.js` | Computer pilots, tank crews, and what pilots do to the ground: answer a mark, line up, drop, get out (`fallAt` says where a bomb or rocket would land, also for the ring on your screen). They use the same machines and controls as you; `LEVELS` and the skill number only change how well they see, aim and think ahead. |
+| `ai.js`, `drivers.js`, `strike.js` | Computer pilots, tank crews, and what pilots do to the ground: answer a mark, line up, drop, get out (`fallAt` says where a bomb or rocket would land, also for the ring on your screen). They use the same machines and controls as you; `LEVELS` and the skill number only change how well they see, aim and think ahead. `Front.send` plans for a whole side: which zone, who drives in, who covers from a place that sees it (`FIELD.posts`, found by `scout()`), anti-air tanks behind the others. |
+| `orders.js` | The ring of orders (hold Z). `Front.command` and `obey` do what was said, `Mission.plan` in a mission. Online the host's computers get it as a message. |
 | `field.js`, `props.js`, `field3d.js` | The battlefield on each map: hills made gentler, roads, villages, woods, walls and rocks that break or give cover, the zones (`SITES`); how all that is drawn. Its pictures are in `ground/` and only fetched for a ground battle (`later()`), like the tank models and their sounds. |
 | `sky.js`, `land.js`, `gfx.js`, `land3d.js`, `clouds.js` | Light and air for five times of day, the three maps, the picture pipeline, ground and water, clouds you can hide in (`Clouds.between` is what blocks missile locks and eyes). |
 | `planes.js`, `jet-lines.js`, `models/` | Jets, their paint and squadron marks. The models are made by `tools/make-jets.mjs`. |
@@ -59,7 +62,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 | `input.js`, `pilot.js`, `gunner.js`, `hover.js` | Mouse and keys, controller, phone; the camera and hands of a jet pilot (`Cam`), of a tank gunner (`Gunner`: the gun sight, where the shell will land, marking targets) and of a helicopter pilot (`Hover`). |
 | `hud.js`, `tankhud.js`, `helihud.js`, `hints.js` | The display in a jet, a tank and a helicopter, the picture of what a shell did inside (`HitView`); short hints the first few times. |
 | `sounds.js`, `audio.js` | The list of sounds (written by `tools/make-sounds.py`) and what plays when: engine by throttle, flybys timed to the closest moment, guns, warnings. |
-| `lines.js`, `radio.js` | Radio voices and their captions: who says what, and when. |
+| `lines.js`, `radio.js`, `talk.js` | Radio voices and their captions: who says what, and when. One talks at a time. `talk.js` has the gunner in your helicopter, the Major (he leads the Hounds and talks to the Cats) and small talk. The first recordings are in the page itself (`voice/`), all others are fetched when somebody says them (`voice/more/`, `ground/voice/`). |
 | `battle.js`, `front.js` | The rules: dogfights, aces and score; the ground battle with its zones and tickets, who sits in what, and what you come back in. |
 | `camp.js`, `mission.js` | The co-op missions: what a truck and the base's buildings can take (they are vehicles to the rest of the game, models in `models/*.tank`); convoys, guards, reserves, and when it is won or lost. Everybody plays for the Cats. |
 | `ui.js`, `main.js` | The menus (one base screen, `UI.base`); the game loop. |
@@ -69,7 +72,7 @@ A helicopter goes where the keys say, as seen from where you look; its gun and r
 
 `tools/make-jets.mjs [names]` builds the jets (shapes in `jetkit.mjs`), `make-helis.mjs [names]` the helicopters, `make-tanks.mjs [names]` the tanks from the same
 numbers their armour uses, `make-land.mjs` the maps, `make-ground.py` and `make-trees.mjs` what lies and grows on a
-battlefield, `make-boom.mjs` the explosion and dust pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json` (`--only key,key` for new lines),
+battlefield, `make-boom.mjs` the explosion and dust pictures, `make-pics.mjs` the map pictures in the menu, `make-voices.py` the radio voices from `lines.json` (`--new` records what has no recording yet),
 `make-sounds.py` the sounds from free recordings (it says where to get them).
 `headless.mjs` loads the fight into Node for tests and tuning.
 

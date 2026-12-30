@@ -1,9 +1,10 @@
 /* What the player's hands are doing, whatever they hold: mouse and keyboard, a controller, or a phone. Input.read() gives the same answer
    for all of them; pilot.js turns it into flying. The mouse (or a stick) moves an aim point and the jet flies itself there. */
 'use strict';
-const KEYS = { boost: ['KeyW', 'ShiftLeft', 'ShiftRight'], brake: ['KeyS'], rollL: ['KeyA'], rollR: ['KeyD'], yawL: ['KeyQ'], yawR: ['KeyE'], hard: ['KeyG'], look: ['KeyR'], free: ['KeyC'], drop: ['Space', 'KeyX'], score: ['Tab'], up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
-const TAPS = { KeyF: 'flare', KeyT: 'next', KeyV: 'view', KeyG: 'mark', KeyX: 'missile', Space: 'missile', Digit1: 'order1', Digit2: 'order2', Digit3: 'order3', Digit4: 'order4' };
+const KEYS = { boost: ['KeyW', 'ShiftLeft', 'ShiftRight'], brake: ['KeyS'], rollL: ['KeyA'], rollR: ['KeyD'], yawL: ['KeyQ'], yawR: ['KeyE'], hard: ['KeyG'], look: ['KeyR'], free: ['KeyC'], drop: ['Space', 'KeyX'], score: ['Tab'], orders: ['KeyZ'], up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
+const TAPS = { KeyF: 'flare', KeyT: 'next', KeyV: 'view', KeyG: 'mark', KeyX: 'missile', Space: 'missile', Digit1: 'order1', Digit2: 'order2', Digit3: 'order3', Digit4: 'order4', Digit5: 'order5', Digit6: 'order6', Digit7: 'order7' };
 const Input = {
+  ring: false,      // (is there somebody to give orders to in a battle on the ground? Then the D-pad's left opens the ring)
   on: false, keys: new Set(), taps: new Set(), dx: 0, dy: 0, cx: 0, cy: 0, loose: false, lmb: false, rmb: false, mmb: false, wheel: 0, touch: false, pad: null, kind: 'mouse', had: false, cold: false, ask: false, tries: 0, stick: { x: 0, y: 0, id: null }, held: {}, padWas: [], tx: 0, ty: 0,
   init(el) {
     this.el = el; const kill = e => { e.preventDefault(); };
@@ -44,8 +45,8 @@ const Input = {
   gamepad() {
     let g = null; try { for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && q.mapping === 'standard') { g = q; break; } } catch (e) {} if (!g) { this.pad = null; return null; }
     const dead = v => { const a = Math.abs(v); return a < 0.13 ? 0 : Math.sign(v) * Math.pow((a - 0.13) / 0.87, 1.5); }, b = i => g.buttons[i] ? g.buttons[i].value : 0, was = this.padWas, tap = (i, n) => { const on = b(i) > 0.5; if (on && !was[i]) this.taps.add(n); was[i] = on; };
-    const P = { x: dead(g.axes[0]), y: dead(g.axes[1]), lx: dead(g.axes[2]), ly: dead(g.axes[3]), boost: b(7), brake: b(6), gun: b(0) > 0.5, drop: b(1) > 0.5, hard: b(10) > 0.5, rollL: b(4) > 0.5, rollR: b(5) > 0.5, look: b(3) > 0.5 && (this.yT = (this.yT || 0) + 1) > 16 }; if (b(3) <= 0.5) { if (this.yT && this.yT <= 16) this.taps.add('next'); this.yT = 0; }
-    tap(1, 'missile'); tap(10, 'mark'); tap(2, 'flare'); tap(11, 'view'); tap(12, 'order1'); tap(15, 'order2'); tap(13, 'order3'); tap(14, 'order4'); tap(9, 'pause'); if (P.x || P.y || P.boost > 0.3 || P.brake > 0.3 || P.gun) this.kind = 'pad'; this.pad = g; return P;
+    const P = { x: dead(g.axes[0]), y: dead(g.axes[1]), lx: dead(g.axes[2]), ly: dead(g.axes[3]), boost: b(7), brake: b(6), gun: b(0) > 0.5, drop: b(1) > 0.5, hard: b(10) > 0.5, rollL: b(4) > 0.5, rollR: b(5) > 0.5, orders: b(14) > 0.5 && !!this.ring, look: b(3) > 0.5 && (this.yT = (this.yT || 0) + 1) > 16 }; if (b(3) <= 0.5) { if (this.yT && this.yT <= 16) this.taps.add('next'); this.yT = 0; }
+    tap(1, 'missile'); tap(10, 'mark'); tap(2, 'flare'); tap(11, 'view'); tap(12, 'order1'); tap(15, 'order2'); tap(13, 'order3'); if (!this.ring) tap(14, 'order4'); tap(9, 'pause'); if (P.x || P.y || P.boost > 0.3 || P.brake > 0.3 || P.gun) this.kind = 'pad'; this.pad = g; return P;
   },
   rumble(a, b, ms) { const g = this.pad, v = g && g.vibrationActuator; if (v && this.kind === 'pad') try { v.playEffect('dual-rumble', { duration: ms, strongMagnitude: a, weakMagnitude: b }); } catch (e) {} },
 
@@ -57,6 +58,6 @@ const Input = {
     // the same stick for driving: forwards is forwards, whatever climbing is set to
     o.mx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0) + this.stick.x + (P ? P.x : 0); o.my = (this.key('up') ? 1 : 0) - (this.key('down') ? 1 : 0) - this.stick.y - (P ? P.y : 0);
     o.boost = this.key('boost') || !!h.boost || P && P.boost > 0.3; o.brake = this.key('brake') || !!h.brake || P && P.brake > 0.3; o.roll = (this.key('rollR') || P && P.rollR ? 1 : 0) - (this.key('rollL') || P && P.rollL ? 1 : 0); o.yaw = (this.key('yawR') ? 1 : 0) - (this.key('yawL') ? 1 : 0); o.slide = (this.key('rollR') ? 1 : 0) - (this.key('rollL') ? 1 : 0); o.rise = (h.rise || P && P.rollR ? 1 : 0) - (h.sink || P && P.rollL ? 1 : 0);      // (a helicopter: sideways, and up or down)
-    o.gun = this.lmb || !!h.gun || P && P.gun; o.hard = this.key('hard') || !!h.hard || P && P.hard; o.look = this.key('look') || !!h.look || P && P.look; o.free = this.key('free'); o.loose = this.key('drop') || !!h.missile || P && P.drop; o.drop = o.loose || this.rmb; o.score = this.key('score'); o.taps = this.taps; this.taps = new Set(); return o;
+    o.gun = this.lmb || !!h.gun || P && P.gun; o.hard = this.key('hard') || !!h.hard || P && P.hard; o.look = this.key('look') || !!h.look || P && P.look; o.free = this.key('free'); o.loose = this.key('drop') || !!h.missile || P && P.drop; o.drop = o.loose || this.rmb; o.score = this.key('score'); o.orders = this.key('orders') || P && P.orders; o.taps = this.taps; this.taps = new Set(); return o;
   }
 };

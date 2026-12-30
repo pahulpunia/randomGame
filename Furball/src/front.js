@@ -10,6 +10,8 @@ const JOBS = { tank: 'Battle tank', light: 'Light tank', aa: 'Anti-air', heli: '
 // who sits where, seat by seat
 const CREWS = ['tank', 'light', 'heli', 'tank', 'jet', 'aa', 'tank', 'light', 'tank', 'jet'];
 const FRONTS = { short: { n: 'Quick', tickets: 160, min: 7 }, normal: { n: 'Normal', tickets: 300, min: 12 }, long: { n: 'Long', tickets: 550, min: 20 } };
+const CMDS = ['free', 'follow', 'hold', 'z0', 'z1', 'z2', 'z3'];
+const DRAIN = 500;      // holding one zone more than they do costs them all their tickets in so many seconds
 const COST = { tank: 12, light: 9, aa: 9, heli: 9, jet: 10 };
 // a jet that is lost isn't replaced at once: after so many seconds you can take the next one. (Until then there are tanks and helicopters)
 const NEXT_JET = 40;
@@ -18,7 +20,7 @@ const onLand = o => !!o && (o.mode === 'front' || o.mode === 'net' && o.what ===
 const jobOf = id => { const s = SPECS[id]; return s.camp ? 'camp' : s.kind === 'jet' ? 'jet' : s.kind === 'heli' ? 'heli' : s.stream ? 'aa' : s.mass < 30 ? 'light' : 'tank'; };
 
 class Front {
-  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.picking = false; this.hangar = 0; this.mis = isMission(o) ? new Mission(this) : null; }
+  constructor(o) { this.o = o; this.mode = 'front'; this.L = LEVELS[o.level] || LEVELS.normal; this.T = FRONTS[o.length] || FRONTS.normal; this.tickets0 = this.T.tickets; this.tickets = [this.tickets0, this.tickets0]; this.full = this.tickets.slice(); this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.zones = []; this.tellT = 0; this.sayT = 0; this.pair = 0; this.score = [0, 0]; this.orders = [null, null]; this.picking = false; this.hangar = 0; this.mis = isMission(o) ? new Mission(this) : null; }
   // the battlefield and its zones, with nobody there yet
   land() {
     const o = this.o, L = this.L, F = FIELD, w = this.w = new World({ ground: groundAt, cloudy: typeof Clouds === 'object' ? (a, b) => Clouds.between(a, b) : null, seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: F.cx, cz: F.cz, radius: 6500, ceil: 5200, field: F, slick: GRIP[o.map] }); w.deep = (x, z) => Math.max(0, -F.at(x, z)); w.R0 = 1105; w.bases = [1, -1].map(s => ({ x: F.cx, z: F.cz + s * 1700, s }));      // (behind this line jets get new weapons)
@@ -35,10 +37,10 @@ class Front {
   // somebody to work it: the computer's driver or pilot for what it is
   crew(p) { if (p.human) return; p.pilot = null; if (p.spec.camp) { if (p.spec.wheeled) new Trucker(p, this.w, this.mis); } else if (p.K.ground) new Driver(p, this.w, p.skill, { seed: p.id }); else if (p.kind === 'heli') new HeliPilot(p, this.w, p.skill, { seed: p.id }); else { new Pilot(p, this.w, p.skill, { seed: p.id }); p.pilot.home = this; p.pilot.fighter = p.kit === 'air'; } }
   /* What a computer takes along: a jet to fight the other side's aircraft when nobody else does, otherwise something for the ground; helicopters mostly
-     both kinds of weapon. */
+     both kinds of weapon, or nothing but guided missiles. (Jets seldom take those: tanks are the helicopters' job) */
   outfit(p) {
     const S = p.spec.sets, r = this.r; if (!S || p.human) return; const w = this.w, air = t => w.units.filter(q => q !== p && q.team === t && q.K.air && (t !== p.team || q.kind === 'jet' && q.kit === 'air')).length, L = Object.keys(S).filter(k => k !== 'air');
-    p.kit = p.kind === 'heli' ? (r() < 0.5 ? 'mix' : r() < 0.7 ? 'hunt' : 'rkt') : air(1 - p.team) && r() < (air(p.team) ? 0.1 : 0.42) ? 'air' : pick(L, r);
+    const M = L.filter(k => k !== 'agm'); p.kit = p.kind === 'heli' ? (r() < 0.45 ? 'mix' : r() < 0.9 ? 'hunt' : 'rkt') : air(1 - p.team) && r() < (air(p.team) ? 0.1 : 0.42) ? 'air' : r() < 0.25 || !M.length ? 'agm' : pick(M, r);
   }
   // the best of your side's places to start from: far from the enemy, nobody standing there
   place(p, i, first) {
@@ -52,13 +54,45 @@ class Front {
   // come back in vehicle id
   back(p, id) { const w = this.w; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } if (p === this.me && this.kit) p.kit = this.kit; this.outfit(p); if (!p.human && (other || p.kind === 'jet')) this.crew(p); this.place(p, 0, false); w.emit('back', { p, other }); if (p === this.me) this.picking = false; }
 
+  /* ---- orders ---- What somebody told the computers on their side to do: 'z0'... go to a zone (in a mission: for a truck or a building), 'follow' come with
+     me, 'hold' keep what we have, 'free' decide for yourselves. A zone order is done when the zone is theirs and quiet. */
+  command(k, by = this.me) {
+    const n = /^z\d$/.test(k) ? +k[1] : -1; if (!CMDS.includes(k) || n >= this.zones.length) return; const L = this.w.units.filter(p => p.team === by.team && !p.human && p.alive && !p.gone && !p.spec.camp), d = p => p.pos.distanceTo(by.pos) + (p.K.air ? 4000 : 0); this.orders[by.team] = k === 'free' ? null : { k, z: n, by, quiet: 0 }; this.tellT = 0;
+    this.w.emit('order', { k, by, z: n, p: L.sort((a, b) => d(a) - d(b))[0] || null });
+  }
+  obey(team, dt) { const O = this.orders[team]; if (!O) return; if (!this.w.units.includes(O.by)) { this.orders[team] = null; return; } if (O.z < 0) return; if (this.mis) { if (this.mis.base && !(this.mis.forts[O.z] && this.mis.forts[O.z].alive)) this.orders[team] = null; return; } const z = this.zones[O.z]; if (z.own === team && !z.hot && !this.w.units.some(q => q.alive && !q.gone && q.team !== team && q.K.ground && q.seenBy && Math.hypot(q.pos.x - z.x, q.pos.z - z.z) < 260)) O.quiet += dt; else O.quiet = 0; if (O.quiet > 12) { this.orders[team] = null; this.w.emit('order', { k: 'done', by: O.by, z: O.z, p: null }); } }
+  // a place behind and beside the one it follows, the i-th of them. Far away it takes the way everybody takes to get there
+  behind(p, O, i) { const l = O.by, a = Math.atan2(l.f.x, -l.f.z), side = (i & 1 ? 1 : -1) * (24 + (i >> 1) * 20), back = 26 + (i >> 1) * 20, x = l.pos.x - Math.sin(a) * back + Math.cos(a) * side, z = l.pos.z + Math.cos(a) * back + Math.sin(a) * side; p.pilot.goal = { x, z, r: 15, name: `L${Math.round(l.pos.x / 60)},${Math.round(l.pos.z / 60)}`, via: { x: l.pos.x, z: l.pos.z }, fx: l.f.x, fz: l.f.z }; }
+  // what the pilots on a side look after: the place they were sent to, or whoever they follow
+  care(team) {
+    const O = this.orders[team], at = !O ? null : O.z >= 0 ? this.zones[O.z] : O.k === 'follow' ? O.by.pos : null; for (const p of this.w.units) { const D = p.pilot; if (!D || p.team !== team || !p.K.air) continue; D.care = at; if (p.kind === 'jet') { const f = O && O.k === 'follow' && O.by.kind === 'jet'; if (f) { D.lead = O.by; D.order = 'form'; D.slot = p.id % 4; } else if (D.lead && D.order === 'form') { D.lead = null; D.order = 'free'; } } }
+  }
+
   // ---- who goes where ----
   plan() {
-    if (this.mis) { this.mis.plan(); return; } const w = this.w; for (const team of [0, 1]) {
-      const L = w.units.filter(p => p.team === team && p.alive && !p.gone && p.K.ground && p.pilot), at = this.zones.map(() => 0); for (const p of w.units) if (p.team === team && p.alive && p.human && p.K.ground) { this.zones.forEach((z, i) => { if (Math.hypot(z.x - p.pos.x, z.z - p.pos.z) < 160) at[i] += 0.7; }); }
-      for (const p of L) { const D = p.pilot; if (D.aa) { const z = this.zones.map((z, i) => [Math.hypot(z.x - p.pos.x, z.z - p.pos.z) + (z.own === team ? -400 : 0), z]).sort((a, b) => a[0] - b[0])[0][1], s = team ? -1 : 1; D.goal = { x: z.x, z: z.z + s * 90, r: 45, name: z.k + team, fx: 0, fz: -s }; continue; }
-        let best = 0, top = -1e9; this.zones.forEach((z, i) => { const d = Math.hypot(z.x - p.pos.x, z.z - p.pos.z), mine = z.own === team, s = (mine ? z.in[1 - team] ? 2.2 : 0.2 : 1.9) - d / 520 - at[i] * 0.75 + (D.zone === i ? 0.7 : 0) + (p.job === 'light' && !mine ? 0.4 : 0); if (s > top) { top = s; best = i; } }); at[best]++; D.zone = best; const z = this.zones[best], a = p.id * 2.4, k = 0.30 + (p.id % 3) * 0.16; D.goal = { x: z.x + Math.cos(a) * z.r * k, z: z.z + Math.sin(a) * z.r * k, r: z.r * 0.75, name: z.k, fx: (team ? 1 : -1) * 0.2, fz: team ? 1 : -1 }; }
-    }
+    this.care(0); this.care(1); if (this.mis) { this.mis.plan(); return; } for (const team of [0, 1]) this.send(team);
+  }
+  /* Where everybody on a side drives. First which zone: one that isn't ours wants company, a quiet one of ours wants nobody, one of ours with the enemy near it
+     wants help; how far it is and how many go there already counts too. Then what to do there: some drive in and take it, coming from different sides, the
+     others stand where they can see it and shoot (FIELD.posts). Anti-aircraft tanks stay behind the ones they look after. */
+  send(team) {
+    const w = this.w, O = this.orders[team], lead = O && O.k === 'follow' && O.by.alive && O.by.K.ground ? O.by : null, side = team ? -1 : 1, Z = this.zones, mine = w.units.filter(p => p.team === team && p.alive && !p.gone && p.K.ground), L = mine.filter(p => p.pilot && !p.pilot.aa), known = w.units.filter(q => q.team !== team && q.alive && !q.gone && q.K.ground && q.seenT !== undefined && w.t - q.seenT < 14);
+    if (lead) { mine.filter(p => p.pilot).forEach((p, i) => this.behind(p, O, i)); return; } const foes = Z.map(z => known.filter(q => Math.hypot(q.pos.x - z.x, q.pos.z - z.z) < 330).length), at = Z.map(z => mine.filter(p => !p.pilot && Math.hypot(z.x - p.pos.x, z.z - p.pos.z) < 160).length * 0.7);
+    const want = Z.map((z, i) => (z.own === team ? z.in[1 - team] || foes[i] ? 1.7 + Math.min(3, foes[i]) * 0.25 : -0.9 : 1.6 + (z.own === 1 - team ? 0.2 : 0)) + (O ? O.z === i ? 8 : O.k === 'hold' && z.own === team ? 3 : 0 : 0)), crew = Z.map(() => []);
+    for (const p of L.sort((a, b) => a.id - b.id)) { const D = p.pilot; let best = 0, top = -1e9; Z.forEach((z, i) => { const s = want[i] - Math.hypot(z.x - p.pos.x, z.z - p.pos.z) / 620 - at[i] * 0.6 + (D.zone === i ? 0.45 : 0); if (s > top) { top = s; best = i; } }); at[best]++; if (D.zone !== best) { D.zone = best; D.role = null; D.post = null; D.near = false; } crew[best].push(p); }
+    Z.forEach((z, i) => {
+      const C = crew[i], quiet = z.own === team && !z.in[1 - team], posts = FIELD.posts && FIELD.posts[i][team] || [], far = p => Math.hypot(p.pos.x - z.x, p.pos.z - z.z);
+      // one drives in for every one that covers it; light ones first, but whoever is in there already stays. Nobody has to sit in a zone that is ours
+      const need = quiet ? 0 : Math.max(1, Math.ceil(C.length * (foes[i] ? 0.5 : 0.7))), rank = p => (far(p) < z.r * 1.3 ? -9 : 0) + (p.pilot.role === 'take' ? -1.5 : 0) + (p.job === 'light' ? -1 : 0) + far(p) / 400; let taken = 0; for (const p of [...C].sort((a, b) => rank(a) - rank(b))) {
+        const D = p.pilot, role = taken < need || !posts.length ? 'take' : 'cover'; taken++; if (D.role !== role) { D.role = role; D.near = false; D.post = null; }
+        if (role === 'cover') { if (!D.post) { let top = -1e9; for (const q of posts) { if (mine.some(m => m !== p && (m.pilot && m.pilot.post === q || Math.hypot(m.pos.x - q.x, m.pos.z - q.z) < 26))) continue; const s = q.s - Math.hypot(q.x - p.pos.x, q.z - p.pos.z) / 260 + D.r() * 0.5; if (s > top) { top = s; D.post = q; } } } const q = D.post; if (q) { D.goal = { x: q.x, z: q.z, r: 9, name: `P${i}${team}${posts.indexOf(q)}`, fx: q.fx, fz: q.fz, post: q }; continue; } }
+        // from the side: first to a place beside the straight way, then in
+        const lane = (p.id % 3 - 1), a = p.id * 2.4, k = 0.30 + (p.id % 3) * 0.17, d = far(p); if (d < 150) D.near = true; const wx = clamp(z.x + lane * 175, FIELD.cx - 900, FIELD.cx + 900), wz = z.z + side * 165; if (lane && !D.near && Math.hypot(wx - p.pos.x, wz - p.pos.z) < 60) D.near = true;
+        D.goal = lane && !D.near && (p.pos.z - z.z) * side > 120 ? { x: wx, z: wz, r: 40, name: `W${i}${team}${lane}!`, fx: -lane * 0.7, fz: -side, pass: true } : { x: z.x + Math.cos(a) * z.r * k, z: z.z + Math.sin(a) * z.r * k, r: z.r * 0.75, name: z.k + (lane ? '!' : ''), fx: side * -0.2, fz: -side };
+      }
+    });
+    // the ones with guns against aircraft: behind their own, where most of them are
+    for (const p of mine) { const D = p.pilot; if (!D || !D.aa) continue; let best = Z[1], top = -1e9; Z.forEach((z, i) => { const s = crew[i].length * 0.6 + (O && O.z === i ? 5 : 0) - Math.hypot(z.x - p.pos.x, z.z - p.pos.z) / 500 + (D.guard === i ? 0.7 : 0); if (s > top) { top = s; best = z; D.guard = i; } }); D.goal = { x: best.x + (p.id % 2 ? 60 : -60), z: best.z + side * (best.own === team ? 150 : 270), r: 40, name: `G${D.guard}${team}${p.id % 2}${best.own === team ? 'n' : 'f'}`, fx: 0, fz: -side }; }
   }
   // can somebody on side `team` see q? A few pairs are looked at in every step
   watch() {
@@ -66,7 +100,7 @@ class Front {
     for (const q of U) q.seenBy = q.spec.camp || q.seenT !== undefined && w.t - q.seenT < 3.2 || !!w.marked(q, 1 - q.team);
   }
   step(dt) {
-    this.t += dt; if (this.over) { this.overT += dt; return; } this.left -= dt; this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = 3.5; this.plan(); } if (this.mis) this.mis.step(dt); else this.hold(dt); this.waiting(dt); this.edge();
+    this.t += dt; FIELD.quota = 1; if (this.over) { this.overT += dt; return; } this.left -= dt; this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = this.orders.some(o => o && o.k === 'follow') ? 0.8 : 3.5; this.plan(); } this.obey(0, dt); this.obey(1, dt); if (this.mis) this.mis.step(dt); else this.hold(dt); this.waiting(dt); this.edge();
     if (this.mis) { const v = this.mis.verdict(); if (v !== null) this.end(v); return; } if (this.tickets[0] <= 0 || this.tickets[1] <= 0 || this.left <= 0) { const [a, b] = this.tickets; this.end(Math.abs(a - b) < 0.01 ? 2 : a > b ? 0 : 1); }
   }
   // how many of each side are in every zone
@@ -74,7 +108,7 @@ class Front {
   // the zones, and what they cost
   hold(dt) {
     const w = this.w; this.count(); for (const z of this.zones) { const n = z.in, was = z.own; if (!z.hot && n[0] + n[1]) { const t = n[0] ? 0 : 1, s = t ? -1 : 1, v = (0.05 + 0.028 * (Math.min(4, n[t]) - 1)) * dt; z.v = clamp(z.v + s * v, -1, 1); if (z.own >= 0 && Math.sign(z.v) !== (z.own ? -1 : 1)) { z.own = -1; w.emit('zone', { z, to: -1, was, by: t }); } if (Math.abs(z.v) >= 1 && z.own !== t) { z.own = t; w.emit('zone', { z, to: t, was, by: t }); for (const p of w.units) if (p.alive && p.team === t && p.K.ground && Math.hypot(p.pos.x - z.x, p.pos.z - z.z) < z.r) p.caps = (p.caps || 0) + 1; } } else if (!z.hot) { const to = z.own < 0 ? 0 : z.own ? -1 : 1; z.v += clamp(to - z.v, -0.03 * dt, 0.03 * dt); } }
-    const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) this.tickets[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt;
+    const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) this.tickets[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / DRAIN * dt;
   }
   // the ones waiting to come back
   waiting(dt) { this.hangar = Math.max(0, this.hangar - dt); for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t > 0 || q.p === this.me && !q.go) continue; this.queue.splice(i, 1); this.back(q.p, q.go || this.next(q.p)); } }

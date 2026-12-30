@@ -3,6 +3,8 @@
 'use strict';
 // far jets are drawn larger than they are: a screen shows much less than an eye would see
 const bigger = d => d < 90 ? 1 : 1 + 0.95 * (1 - Math.exp((90 - d) / 620));
+// what an order is about, in words
+const B_ = (G, i) => { const B = G.battle; return i < 0 || i === undefined ? '' : B.mis ? B.mis.base ? B.mis.forts[i] ? 'the ' + B.mis.forts[i].spec.n.toLowerCase() : 'it' : 'the trucks' : B.zones[i] ? B.zones[i].k : ''; };
 const Game = {
   state: 'boot', world: null, battle: null, me: null, views: new Map(), acc: 0, time: 0, slow: 1, showHud: false, outside: false, warn: 0, spectating: false, scene3d: null, fps: 60, manual: /[?&]manual\b/.test(location.search), I: null,
   async boot() {
@@ -73,7 +75,7 @@ const Game = {
         case 'pierced': this.pierced(e, me); break;
         case 'husk': { const v = this.views.get(e.p); if (v) { this.views.delete(e.p); e.p.view = null; Husks.add(e.o, v); } break; } case 'cleared': Husks.drop(e.o); break;
         case 'back': if (e.other && e.p.view || !e.p.view) { this.dropView(e.p); if (e.p.K.ground) this.tankView(e.p); else { this.addView(e.p); } } if (e.p === me && me.kind === 'jet') Cockpit.mesh(me.spec.id); break;
-        case 'zone': this.zone(e, me); break; case 'convoy': { const M = B.mis, from = `from the ${e.dir > 0 ? 'west' : 'east'}`; if (e.on) Hud.pop(`Convoy ${e.n + 1} of ${M.runs.length}`, `${M.runs[e.n]} trucks ${from}`, HC.warn); else Hud.note(`The next convoy comes ${from}`, HC.ink, 5); Sound.ui('tick'); break; } case 'passed': Hud.note(`${e.p.name} got through`, HC.foe, 3.5); break; case 'spot': if (e.m.team === me.team) { if (e.m.by !== me && e.m.q && me.alive && me.store && me.K.air && !me.gLocked && (e.m.by.human || !me.gt)) { me.gt = e.m.q; me.gLock = 0; } if (e.m.by !== me) Hud.note(`${e.m.by.name} marks ${e.m.q ? 'a ' + e.m.q.spec.n : 'a place'}${e.m.why ? ': ' + WHY[e.m.why] : ''}`, HC.warn, e.m.why ? 4 : 2.6); Sound.ui('tick'); } break;
+        case 'zone': this.zone(e, me); break; case 'convoy': { const M = B.mis, from = `from the ${e.dir > 0 ? 'west' : 'east'}`; if (e.on) Hud.pop(`Convoy ${e.n + 1} of ${M.runs.length}`, `${M.runs[e.n]} trucks ${from}`, HC.warn); else Hud.note(`The next convoy comes ${from}`, HC.ink, 5); Sound.ui('tick'); break; } case 'passed': Hud.note(`${e.p.name} got through`, HC.foe, 3.5); break; case 'order': this.ordered(e, me); break; case 'spot': if (e.m.team === me.team) { if (e.m.by !== me && e.m.q && me.alive && me.store && me.K.air && !me.gLocked && (e.m.by.human || !me.gt)) { me.gt = e.m.q; me.gLock = 0; } if (e.m.by !== me) Hud.note(`${e.m.by.name} marks ${e.m.q ? 'a ' + e.m.q.spec.n : 'a place'}${e.m.why ? ': ' + WHY[e.m.why] : ''}`, HC.warn, e.m.why ? 4 : 2.6); Sound.ui('tick'); } break;
         case 'mended': if (e.p === me) Hud.note('Mended: ' + e.n.toLowerCase(), HC.good, 2.2); break; case 'doused': if (e.p === me) Hud.note('The fire is out', HC.good, 2.2); break; case 'knock': if (e.p === me) Cam.shake = Math.min(1, Cam.shake + e.v * 0.06); break;
         case 'home': if (e.p.view) e.p.view.clean(); if (e.p === me) { Hud.note(`Repaired and loaded${e.more ? `: ${UI.amount(me.load)} this time` : ''}`, HC.good, 5); Sound.ui('good'); } break;
         case 'mslEnd': if (e.m.trail) e.m.trail.on = false; break;
@@ -110,7 +112,7 @@ const Game = {
 
   tick(dt) {
     this.time += dt; const w = this.world; if (this.state === 'fight' || this.state === 'paused' && false) {
-      const I = this.I = this.auto_ ? this.auto_() : Input.read(), me = this.me, B = this.battle; for (const t of I.taps) this.tap(t); Hints.step(this, I, dt); const ok = me.alive && !this.spectating; if (ok) { if (this.robot && me.pilot) { Cam.aim.copy(me.kind === 'jet' ? this.robot.aim : me.ctl.aim); Cam.lookK = 0; } else this.C.hands(I, me, dt, me.tgt && me.tgt.alive); } if (this.endAt) { this.endAt -= dt; if (this.endAt <= 0) { this.endAt = 0; this.done(); return; } }
+      const I = this.I = this.auto_ ? this.auto_() : Input.read(), me = this.me, B = this.battle; Input.ring = !!B.orders; Orders.step(this, I); for (const t of I.taps) this.tap(t); Hints.step(this, I, dt); const ok = me.alive && !this.spectating; if (ok) { if (this.robot && me.pilot) { Cam.aim.copy(me.kind === 'jet' ? this.robot.aim : me.ctl.aim); Cam.lookK = 0; } else this.C.hands(I, me, dt, me.tgt && me.tgt.alive); } if (this.endAt) { this.endAt -= dt; if (this.endAt <= 0) { this.endAt = 0; this.done(); return; } }
       this.acc = Math.min(this.acc + dt * this.slow, STEP * 6); while (this.acc >= STEP) { this.acc -= STEP; if (me.alive && !me.pilot) { this.C.fly(me, I, STEP, w); me.ctl.flr = me.ctl.smoke = !!this.wantFlare; me.ctl.msl = !!this.wantMsl; if (me.store) me.ctl.drop = !!(me.kind === 'heli' ? I.loose : I.drop) && me.arm !== 'heat'; } B.step(STEP); w.step(STEP); this.wantFlare = false; this.wantMsl = false; this.events(); if (this.state !== 'fight') return; } if (Net.live) Net.frame(dt);
       if (ok && (!me.tgt || !me.tgt.alive) && this.airy(me)) { me.tgt = nextTarget(me, w, Cam.f); me.lockT = 0; } if (ok && me.store && me.K.air && me.arm !== 'heat' && this.eyeN % 8 === 0) this.eyeGround(me, w, dt); if (B.picking && this.spectating && Cam.dead > 2.6 && UI.page === null && !B.over) this.pick(); const R = Math.hypot(me.pos.x - w.cx, me.pos.z - w.cz); this.outside = me.K.ground ? Math.max(Math.abs(me.pos.x - w.cx), Math.abs(me.pos.z - w.cz)) > w.R0 - 40 : R > w.R * 0.94; if (R > w.R * 1.12 && me.alive) { Cam.aim.lerp(_p1.set(w.cx - me.pos.x, 0, w.cz - me.pos.z).normalize(), 1 - Math.exp(-2.5 * dt)).normalize(); }
       // clouds between you and them hide them from your eyes and your HUD
@@ -121,6 +123,8 @@ const Game = {
   // out: choose what to come back in, while the battle goes on
   pick() { Input.on = false; Input.drop(); Input.unlock(); UI.show('pick'); UI.hangar(); },
   picked(id, kit) { if (kit) UI.wear(id, kit); this.battle.choose(id, UI.kit(id)); UI.show(null); Input.on = true; Input.drop(); if (!Input.touch) Input.lock(); },
+  // somebody on this side told the computers what to do, or it is done
+  ordered(e, me) { if (!e.by || e.by.team !== me.team) return; const z = B_(this, e.z); if (e.k === 'done') { Hud.note(`${z} is ours. Everybody decides for themselves again`, HC.good, 4); return; } const who = e.by === me ? 'You' : e.by.name, what = { free: 'do as you think best', follow: e.by === me ? 'with me' : `with ${e.by.name}`, hold: 'hold what we have' }[e.k] || (this.battle.mis ? `go for ${z}` : `everybody to ${z}`); Hud.note(`${who}: ${what}`, HC.friend, 3); },
   tellMark() { const m = Gunner.spot(this.me, this.world, this.C); if (m) Hud.note(m.q ? `Marked: ${m.q.spec.n}` : 'Marked this place', HC.good, 1.8); },
   // keys in a tank: 1 and 2 choose the shell, F smoke, right button the sight, Space or T or the middle button points at a target
   tapTank(t) {

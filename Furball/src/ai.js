@@ -46,7 +46,7 @@ class Pilot {
     // who to go for
     if (!p.tgt || !p.tgt.alive || (this.stale += 0.12) > 1.3) { this.stale = 0; this.choose(); }
     // the plan
-    const t = p.tgt; this.busy -= 0.12;
+    const t = p.tgt && p.tgt.kind === 'heli' ? null : p.tgt; this.busy -= 0.12;      // (a helicopter is a thing to dive at, not to dogfight: strike.js)
     if (this.inbound && soon < lerp(3.2, 2.7, s)) this.plan = 'evade';
     else if (this.threat && this.threatD < 1150 && this.threatOn < 0.32 && this.threatBack > 1) this.plan = 'break';
     else if (this.threat && worst > (this.hab.wary ? lerp(0.62, 0.5, s) : 0.6) && this.threatBack > 1.25 && !(t && offNose(p, t) < 0.25 && p.pos.distanceTo(t.pos) < 1100 && this.nerve > 0.55)) this.plan = 'turn';
@@ -61,6 +61,7 @@ class Pilot {
     }
   }
   choose() {
+    if (this.plan === 'strike' && this.p.arm === 'heat' && this.p.gt && this.p.gt.alive && this.p.gt.kind === 'heli' && this.p.gt.pos.distanceTo(this.p.pos) < 3200) { if (this.p.tgt !== this.p.gt) { this.p.tgt = this.p.gt; this.p.lockT = 0; } return; }      // (it keeps its eye on the helicopter it dives at)
     const p = this.p, w = this.w; let best = null, top = -1e9;
     for (const q of w.air) {
       if (!q.alive || q.team === p.team || q.safeT > 1 || q.kind === 'heli') continue; const d = q.pos.distanceTo(p.pos); let sc = -d / 900 - offNose(p, q) * 0.8, on = 0, onHuman = 0;

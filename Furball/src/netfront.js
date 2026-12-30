@@ -67,12 +67,15 @@ class NetFront extends Front {
     }); if (this.mis && Net.host) this.mis.more(s.crew.filter(c => c.id).length); if (s.phase === 'over' && !this.over) this.end(s.w);
   }
   step(dt) {
-    this.t += dt; if (this.over) { this.overT += dt; return; } this.left = Math.max(0, (this.mis ? this.mis.time : this.T.min * 60) - Math.max(0, Net.ms()) / 1000); this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = 3.5; this.plan(); }
+    this.t += dt; FIELD.quota = 1; if (this.over) { this.overT += dt; return; } this.left = Math.max(0, (this.mis ? this.mis.time : this.T.min * 60) - Math.max(0, Net.ms()) / 1000); this.watch(); if ((this.tellT -= dt) <= 0) { this.tellT = this.orders.some(o => o && o.k === 'follow') ? 0.8 : 3.5; this.plan(); } if (Net.host) { this.obey(0, dt); this.obey(1, dt); }
     if (this.mis && Net.host) { this.mis.step(dt); const v = this.called ? null : this.mis.verdict(); if (v !== null) { this.called = true; this.tellZones(); Net.room.act({ end: v }); } } else if (Net.host) { this.hold(dt); if (!this.called && (this.tickets[0] <= 0 || this.tickets[1] <= 0 || this.left <= 0)) { this.called = true; const [a, b] = this.tickets; Net.room.act({ end: Math.abs(a - b) < 0.01 ? 2 : a > b ? 0 : 1 }); } } else this.follow(dt);
     if (this.queue.some(q => q.p.remote)) this.queue = this.queue.filter(q => !q.p.remote); this.waiting(dt); this.edge();
   }
   // the zones as the host told them, carried on in between
-  follow(dt) { const T = this.told; if (this.mis) { if (T) for (const t of [0, 1]) this.tickets[t] = T.n[t]; if (!this.mis.on) this.mis.wt = Math.max(0, this.mis.wt - dt); this.mis.sign(); return; } this.count(); if (!T) return; T.t += dt; const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) T.n[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / 330 * dt; for (const t of [0, 1]) this.tickets[t] = Math.max(0, damp(this.tickets[t], T.n[t], 5, dt)); this.zones.forEach((z, i) => { z.v = damp(z.v, T.v[i], 5, dt); }); }
+  follow(dt) { const T = this.told; if (this.mis) { if (T) for (const t of [0, 1]) this.tickets[t] = T.n[t]; if (!this.mis.on) this.mis.wt = Math.max(0, this.mis.wt - dt); this.mis.sign(); return; } this.count(); if (!T) return; T.t += dt; const own = [0, 1].map(t => this.zones.filter(z => z.own === t).length), d = own[0] - own[1]; if (d) T.n[d > 0 ? 1 : 0] -= Math.abs(d) * this.tickets0 / DRAIN * dt; for (const t of [0, 1]) this.tickets[t] = Math.max(0, damp(this.tickets[t], T.n[t], 5, dt)); this.zones.forEach((z, i) => { z.v = damp(z.v, T.v[i], 5, dt); }); }
+  // orders: the host's machine drives the computers, so it hears them from everybody, and tells everybody
+  command(k, by = this.me) { if (!Net.host) { Net.room.emit(['w', CMDS.indexOf(k)]); return; } super.command(k, by); Net.room.emit(['c', CMDS.indexOf(k), by.slot, -1]); }
+  orderFrom(pid, k) { const p = this.slots.find(q => q.pid === pid); if (p && CMDS[k]) this.command(CMDS[k], p); }
   back(p, id) { super.back(p, id); Net.room.emit(['b', p.slot, RIDES.indexOf(id)]); const c = this.S.crew[p.slot]; if (c && c.j !== id) Net.room.act({ car: [p.slot, id] }); }
   // somebody else's is back, maybe in something different
   returns(p, id) { const w = this.w; if (p.wreck) { if (p.K.ground) w.leave(p); else w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } const other = p.spec.id !== id; if (other) { p.become(id); p.job = jobOf(id); } else p.reset(); p.remote = this.mover(p); p.gone = true; p.heard = false; p.safeT = 5; w.emit('back', { p, other }); }
@@ -104,6 +107,7 @@ class NetFront extends Front {
       case 'fire': if (!p.remote) r.emit(['g', p.slot, p.tk.round, ...e.pos.toArray().map(v => Math.round(v * 100) / 100), ...e.dir.toArray().map(v => Math.round(v * 1e5))]); return;
       case 'smoke': if (!p.remote) r.emit(['y', p.slot, ...e.L.flatMap(s => [R1(s.x), R1(s.z)])]); return;
       case 'crush': case 'ruin': case 'fell': if (e.by && !e.by.remote && e.o.i !== undefined) this.things.push(THINGS.indexOf(e.t), e.o.i, e.t === 'fell' ? Math.round(e.o.dir * 100) : 0, e.t === 'fell' ? Math.round((e.v || 0.5) * 100) : 0); return;
+      case 'order': if (e.k === 'done' && Net.host) r.emit(['c', -1, e.by.slot, e.z]); return;
       case 'spot': { const m = e.m; if (!m.by.remote) r.emit(['q', m.by.slot, m.q ? m.q.slot : -1, R1(m.pos.x), R1(m.pos.y), R1(m.pos.z), m.why || 0]); return; }
       case 'answer': case 'away': if (!p.remote && e.m.by.remote && e.m.by.human) r.emit(['v', SAYS.indexOf(e.t), p.slot, e.m.by.slot]); return; case 'empty': if (!p.remote) r.emit(['v', SAYS.indexOf(e.t), p.slot, -1]); return;
       case 'zone': if (Net.host && e.to >= 0) { const L = this.slots.filter(q => q.alive && !q.gone && q.team === e.to && q.K.ground && Math.hypot(q.pos.x - e.z.x, q.pos.z - e.z.z) < e.z.r).map(q => q.slot); if (L.length) r.act({ caps: L }); this.tellZones(); } return;
@@ -120,6 +124,7 @@ class NetFront extends Front {
       case 'g': { const p = theirs(d[1]); if (p && p.alive && p.K.ground && p.spec.rounds && p.spec.rounds[d[2]] && num(3, 9)) p.K.fire(p, W, { r: d[2], p: [d[3], d[4], d[5]], d: [d[6] / 1e5, d[7] / 1e5, d[8] / 1e5] }); return true; }
       case 'y': { const p = theirs(d[1]); if (p && num(2, 12)) W.smoke(p, d.slice(2, 12)); return true; }
       case 'a': for (let i = 1; i + 3 < d.length; i += 4) { const o = F[d[i + 1]]; if (!o || !num(i, i + 4)) continue; if (d[i] === 0) { if (o.t === 'wall' || o.t === 'bale') W.crush(o); } else if (d[i] === 1) { if (o.t === 'house') W.batter(o, 1e9); } else if (o.t === 'tree') W.fell(o, -Math.sin(d[i + 2] / 100), Math.cos(d[i + 2] / 100), clamp(d[i + 3] / 100, 0.1, 2)); } return true;
+      case 'c': { const by = P(d[2]); if (!by || Net.host || f !== Net.room.hostId()) return true; if (d[1] === -1) { this.orders[by.team] = null; W.emit('order', { k: 'done', by, z: d[3] | 0, p: null }); } else if (CMDS[d[1]]) super.command(CMDS[d[1]], by); return true; }
       case 'q': { const by = theirs(d[1]), q = P(d[2]); if (by && num(3, 6) && !(q && q.team === by.team)) W.spot(by, q && q.alive ? q : null, _n1.set(d[3], d[4], d[5])).why = WHY[d[6]] ? d[6] : 0; return true; }
       case 'v': { const p = theirs(d[2]), t = SAYS[d[1]], by = P(d[3]); if (p && t === 'empty') W.emit(t, { p }); else if (p && t && by) W.emit(t, { p, m: { by, q: p.gt || null, team: by.team } }); return true; }
       case 'b': { const p = theirs(d[1]), id = RIDES[d[2]]; if (p && id && !SPECS[id].drone && !!SPECS[id].camp === !!p.spec.camp) this.returns(p, id); return true; }
