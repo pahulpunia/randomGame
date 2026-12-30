@@ -1,8 +1,8 @@
-/* The ground: unpacks a map (made by tools/make-land.c, packed by tools/make-land.mjs), answers "how high is it here", and works out the
+/* The ground: unpacks a map (made by tools/make-land.c, packed by tools/pack-land.mjs), answers "how high is it here", and works out the
    normals, hollows and mountain shadows the picture needs. The map is a square of 40.96 km that repeats, with x = z = 0 in its middle.
    Water is everything below 0. In a ground battle one spot of it is the battlefield (field.js), which has its own, much finer ground. */
 'use strict';
-const LAND = { S: 40960, N: 1024, M: 0, H: null, C: null, riv: null, shade: null, map: null };
+const LAND = { S: 40960, N: 1024, M: 0, H: null, C: null, riv: null, shade: null, map: null, busy: Promise.resolve() };
 const MAPS = {
   isles: { n: 'Splinter Isles', d: 'Sharp green islands in warm shallow water. Hide behind a ridge, or skim the bays.', kind: 0, home: [-9200, -2600], day: 'noon' },
   peaks: { n: 'The Icebox', d: 'Snowbound peaks over long fjords. High ground, thin air, and valleys to drag them through.', kind: 1, home: [0, 0], day: 'dawn' },
@@ -12,12 +12,16 @@ async function pixelsOf(url) {
   const img = new Image(); img.src = url; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const x = c.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height).data;
 }
-// heights are stored as the difference from what the pixels to the left and above predict
+/* The numbers of a map, unpacked with nothing in between that could change them. (They used to come out of a picture. Browsers that hide who you are scramble a few bits
+   of what a page reads back from pictures, and one wrong bit lifts all the land behind it: two players then flew over different ground.) */
+async function mapFile(id) { const r = await fetch(asset(`land/${id}.bin`)); if (!r.ok) throw new Error(`land/${id}.bin ${r.status}`); return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
+// heights are stored as the difference from what the neighbours to the left and above predict (high bytes, then low bytes), the rivers as the difference from the left
+function unpackRivers(b, N) { const n = N * N, r = new Uint8Array(n); for (let i = 0, v = 0; i < n; i++) r[i] = v = v + b[2 * n + i] & 255; return r; }
 function unpackHeights(px, N) {
-  const q = new Int32Array(N * N), h = new Float32Array(N * N);
+  const n = N * N, q = new Int32Array(n), h = new Float32Array(n);
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
     const a = x ? q[i - 1] : y ? q[i - N] : 0, b = y ? q[i - N] : a, c = x && y ? q[i - N - 1] : b, p = c >= Math.max(a, b) ? Math.min(a, b) : c <= Math.min(a, b) ? Math.max(a, b) : a + b - c;
-    const z = px[i * 4] << 8 | px[i * 4 + 1]; q[i] = p + (z & 1 ? -(z + 1 >> 1) : z >> 1); h[i] = q[i] / 2 - 64;
+    const z = px[i] << 8 | px[n + i]; q[i] = p + (z & 1 ? -(z + 1 >> 1) : z >> 1); h[i] = q[i] / 2 - 64;
   } return h;
 }
 // twice the detail: a smooth curve through the heights, plus broken ground on the steep parts
@@ -64,11 +68,12 @@ function blurTile(h, N, r) {   // box blur twice, wrapping round
 }
 
 // field: get this map's battlefield ready too ('camp': with the Hounds' camp on it)
-async function loadLand(id, sun, fine = true, tell = () => {}, field = false) {
+// (one after the other: two at the same time would mix their maps)
+function loadLand(...a) { const p = LAND.busy.then(() => layLand(...a)); LAND.busy = p.catch(() => {}); return p; }
+async function layLand(id, sun, fine = true, tell = () => {}, field = false) {
   const L = LAND, N = L.N, D = MAPS[id];
   if (L.map !== id || L.fine !== fine || L.field !== field) {
-    const [px, rp] = await Promise.all([pixelsOf(asset(`land/${id}.webp`)), pixelsOf(asset(`land/${id}-r.webp`))]); await tell(0.25);
-    L.C = unpackHeights(px, N); L.riv = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) L.riv[i] = rp[i * 4]; FIELD.on = false; await tell(0.3);
+    const b = await mapFile(id); await tell(0.25); L.fine = null; L.C = unpackHeights(b, N); L.riv = unpackRivers(b, N); FIELD.on = false; await tell(0.3);
     // the map takes the battlefield's shape where that is, so that both agree from far away
     if (field) { if (FIELD.key !== id + (field === 'camp' ? '+camp' : '')) await FIELD.make(id, broadAt, k => tell(0.3 + k * 0.2), field === 'camp'); FIELD.on = false; const c = L.S / N, F = FIELD; for (let j = Math.floor((F.Z0 / L.S + 0.5) * N); j <= (F.Z0 + F.S) / c + N / 2; j++) for (let i = Math.floor((F.X0 / L.S + 0.5) * N); i <= (F.X0 + F.S) / c + N / 2; i++) { const x = (i + 0.5 - N / 2) * c, z = (j + 0.5 - N / 2) * c, k = F.share(x, z); if (!k) continue; let s = 0; for (let b = -2; b < 3; b++) for (let a = -2; a < 3; a++) s += F.at(x + a * c / 5, z + b * c / 5); const o = (j & N - 1) * N + (i & N - 1); L.C[o] = lerp(L.C[o], s / 25, k); } }
     await tell(0.5);

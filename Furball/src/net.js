@@ -44,7 +44,7 @@ const Net = window.Net = {
       this.ways(); this.tell(); if (this.playing && r.isHost()) { for (const c of s.crew) if (c.id && !r.present(c.id)) { r.act({ drop: c.id }); break; } }
     }
     if (why === 'state' && s) {
-      this.tidy(s); if (s.phase === 'play' && s.crew && s.r !== this.round && s.crew.some(c => c.id === r.me)) { this.round = s.r; Game.begin({ ...s.o, mode: 'net', seed: s.seed, cloudSeed: s.cs, jet: s.o.what === 'ground' ? this.pick.j : s.crew.find(c => c.id === r.me).j }); return; }
+      this.tidy(s); if (s.phase === 'play' && s.crew && s.r !== this.round && s.crew.some(c => c.id === r.me)) { this.round = s.r; this.soilT = 2; this.odd = {}; Game.begin({ ...s.o, mode: 'net', seed: s.seed, cloudSeed: s.cs, jet: s.o.what === 'ground' ? this.pick.j : s.crew.find(c => c.id === r.me).j }); return; }
       if (s.phase === 'lobby' && this.round) { this.round = 0; this.live = false; Game.leave('room'); return; } if (this.live && s.crew && Game.battle && Game.battle.sync) Game.battle.sync(s);
     }
     if (this.live && s && s.crew && Game.battle && Game.battle.sync && r.isHost() !== this.host1) { this.host1 = r.isHost(); if (this.host1) r.act({ t0: Math.round(Date.now() - this.ms()) }); Game.battle.sync(r.state); } // the new host's clock counts from now on
@@ -74,8 +74,14 @@ const Net = window.Net = {
     const r = this.room; this.pals = this.people().filter(p => !p.me).map(p => { const w = r.way(p.id), L = this.lines[p.id]; if (L && w.rtt !== null) L.half = clamp(w.rtt / 2000, 0, 0.5); return { id: p.id, name: p.name, ms: w.rtt, direct: w.direct, quiet: w.quiet / 1000 }; });
     this.hz = this.pals.length && this.pals.every(p => p.direct) ? 25 : this.RATE[this.type()] || 8;
   },
+  // eight heights, to compare: everybody has to fly over the same ground (land.js), or one is up in the air where the other one is in the grass
+  soilT: 2, soil() { const x = FIELD.on ? FIELD.cx : 0, z = FIELD.on ? FIELD.cz : 0, d = FIELD.on ? 640 : 7000, L = []; for (let i = 0; i < 9; i++) if (i !== 4) L.push(Math.round(groundAt(x + (i % 3 - 1) * d + 5, z + (Math.floor(i / 3) - 1) * d + 5) * 10)); return L; },
+  sameSoil(f, d) {
+    const a = this.soil(), w = this.people().find(p => p.id === f); let most = 0; for (let i = 0; i < 8; i++) most = Math.max(most, Number.isFinite(d[i + 1]) ? Math.abs(d[i + 1] - a[i]) / 10 : 0); if (most < 1.5) { delete this.odd[f]; return; }
+    if (!this.odd[f]) { console.warn(`${w ? w.name : f} has another ground: ${most.toFixed(1)} m apart`, a.join(), d.slice(1, 9).join()); Hud.note(`${w ? w.name : 'Somebody'} flies over a different ground than you. Reload the page, both of you`, HC.hot, 9); } this.odd[f] = most;
+  }, odd: {},
   // how we are linked, in words, for the room and the pause page
-  words() { const via = this.room && this.room.net.route; return this.pals.map(p => p.quiet > 8 ? `No connection to ${p.name} right now` : p.direct ? `${p.name}: linked directly${p.ms === null ? '' : `, ${Math.round(p.ms)} ms`}` : `${p.name}: ${via ? 'through ' + via : 'connecting'}${p.ms === null ? '' : `, ${Math.round(p.ms)} ms`}`); },
+  words() { const via = this.room && this.room.net.route; return this.pals.map(p => p.quiet > 8 ? `No connection to ${p.name} right now` : p.direct ? `${p.name}: linked directly${p.ms === null ? '' : `, ${Math.round(p.ms)} ms`}${this.odd[p.id] ? ', but over a different ground: reload the page' : ''}` : `${p.name}: ${via ? 'through ' + via : 'connecting'}${p.ms === null ? '' : `, ${Math.round(p.ms)} ms`}`); },
   // whoever is lost is told again and again until he is back (more slowly after a while). True: not this time
   hush(p) { if (p.alive) { p.told = 0; return false; } const n = p.told = (p.told || 0) + 1; return n > 4 && n % (n < 60 ? 4 : 12) > 0; },
   /* One vehicle's numbers (at i in d, stamped t) from the machine it sits at; id: what it is, in a ground battle. On another sortie than we thought: it has been
@@ -103,7 +109,7 @@ const Net = window.Net = {
 
   // ---- while flying ----
   frame(dt) {
-    const B = Game.battle, W = Game.world, r = this.room; if (!this.live || !r || !W || !B.slots) return; if ((this.waysT -= dt) <= 0) { this.waysT = 0.5; this.ways(); } const hz = this.hz; this.sendT -= dt; this.aiT -= dt; this.claimT -= dt;
+    const B = Game.battle, W = Game.world, r = this.room; if (!this.live || !r || !W || !B.slots) return; if ((this.waysT -= dt) <= 0) { this.waysT = 0.5; this.ways(); } if ((this.soilT -= dt) <= 0) { this.soilT = 12; r.emit(['g', ...this.soil()]); } const hz = this.hz; this.sendT -= dt; this.aiT -= dt; this.claimT -= dt;
     if (this.claimT <= 0 && this.claims.size) { this.claimT = 0.1; const L = ['h']; for (const [k, q] of this.claims) L.push(...k.split(':').map(Number), Math.round(q.d * 10), ...this.where(q.s), Math.max(0, HOWS.indexOf(q.how))); this.claims.clear(); r.emit(L); }
     if (this.claimT <= 0.05 && this.marks.length) { r.emit(['d', ...this.marks.splice(0, 60)]); }
     if (B.frame) { B.frame(dt, r, hz); return; } const own = this.sendT <= 0, ai = this.aiT <= 0 && r.isHost(); if (!own && !ai) return; const L = ['s', this.stamp()]; for (const p of W.units) { if (p.remote || (p === Game.me ? !own : !ai) || p.slot === undefined || this.hush(p)) continue; this.pack(p, L); }
@@ -132,7 +138,7 @@ const Net = window.Net = {
     if (!Array.isArray(d)) return; const r = this.room, k = d[0]; if (!r) return;
     if (k === 'me') { this.picks[f] = { t: d[1] === 0 || d[1] === 1 ? d[1] : null, j: this.jet(d[2]), p: ownKey(PAINTS, d[3], 'alley'), auto: !!d[4], c: ownKey(JOBS, d[5], 'tank'), s: d[6] ? 'front' : null }; if (UI.page === 'room') UI.room('peers'); return; }
     if (k === 'o') { if (f === r.hostId() && !r.isHost()) { this.o = this.opts(d[1]); if (UI.page === 'room') UI.room('peers'); } return; }
-    const B = Game.battle, W = Game.world, S = this.S; if (!this.live || !B || !B.slots || !W || !S.crew) return; const owns = i => { const c = S.crew[i]; return !!c && (c.id ? c.id === f : f === r.hostId()); }, P = i => B.slots[i], num = (a, b) => { for (let i = a; i < b; i++) if (!Number.isFinite(d[i])) return false; return true; };
+    const B = Game.battle, W = Game.world, S = this.S; if (!this.live || !B || !B.slots || !W || !S.crew) return; if (k === 'g') { this.sameSoil(f, d); return; } const owns = i => { const c = S.crew[i]; return !!c && (c.id ? c.id === f : f === r.hostId()); }, P = i => B.slots[i], num = (a, b) => { for (let i = a; i < b; i++) if (!Number.isFinite(d[i])) return false; return true; };
     if (B.hear && B.hear(k, d, f, owns, num)) return;
     switch (k) {
       case 's': { if (!Number.isFinite(d[1])) break; const L = this.line(f, d[1]); for (let i = 2; i + this.N <= d.length; i += this.N) { const p = P(d[i]); if (p && p.remote && owns(d[i]) && num(i, i + this.N)) this.news(p, d[1], d, i, W, L); } break; }
@@ -158,7 +164,7 @@ const HOWS = ['gun', 'shell', 'missile', 'agm', 'rkt', 'bomb', 'fire', 'ground',
 
 /* What the host's machine keeps for everybody: seats, score, the end. */
 const NET_GAME = {
-  id: 'furball9', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
+  id: 'furball10', app: 'randomgame', title: 'Furball', min: 1, max: 12,   // id: a new number whenever machines have to speak a different language
   init(players, rand, prev) {
     const o = { ...Net.o }, side = [[], []], mix = L => L.map(v => [rand(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), F = FLEET[o.fleet] || FLEET.modern, names = [mix(CATS), mix(DOGS)];
     for (const p of players) { const k = Net.picks[p.id] || {}, w = prev && prev.crew ? prev.crew.find(c => c.id === p.id) : null, t = Net.coop ? 0 : k.t === 0 || k.t === 1 ? k.t : w ? w.t : side[0].length <= side[1].length ? 0 : 1; side[t].push({ id: p.id, n: plainName(p.name), t, j: o.what === 'ground' ? Net.car(k.c, t, k.j) : k.j || (w ? w.j : 'ocelot'), p: k.p || 'alley', front: o.what === 'ground' && k.c === 'heli' && k.s === 'front' }); }
