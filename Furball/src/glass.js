@@ -8,7 +8,7 @@ const Glass = {
   draw(H, G, dt, flash) {
     const p = G.me, c = H.x, s = H.s, b = G.world.baseOf(p); H.hurts.length = 0;
     // over a battlefield: which way the line is behind which there are new weapons and repairs, when it has too little of either
-    { const S = p.store, K = S ? LOADS.filter(k => k !== 'heat' && p.load[k]) : [], need = b && (K.length && !K.some(k => S[k] > 0) || p.hp < p.hpMax * 0.6 || p.dmg.weak); this.home = !b ? '' : p.homeT > 0 ? 'LOADING' : need ? `HOME ${b.s > 0 ? '180' : '000'} ${this.range(Math.max(0, (b.z - p.pos.z) * b.s))}` : ''; } H.hitT = 0; this.H = H; this.flash = flash; this.px = H.h / (2 * Math.tan(camera.fov * DEG / 2)) * DEG; this.inbound(G, p);
+    { const S = p.store, K = S ? LOADS.filter(k => k !== 'heat' && p.load[k]) : [], need = b && (K.length && !K.some(k => S[k] > 0) || p.hp < p.hpMax * 0.6 || p.dmg.weak); this.home = !b ? '' : p.homeT > 0 ? 'LOADING' : need ? `HOME ${b.s > 0 ? '180' : '000'} ${this.range(Math.max(0, (b.z - p.pos.z) * b.s))}` : ''; } H.hitT = 0; this.H = H; this.flash = flash; this.px = H.h / (2 * Math.tan(camera.fov * DEG / 2)) * DEG; this.inbound(G, p); if (this.away(flash)) return;
     const tiny = this.px < 9;             // (a small phone: letters on the glass would be too small to read)
     if (this.window(p)) { c.save(); c.clip(); this.far(G, p); if (!tiny && this.into(p)) this.near(G, p); c.restore(); }
     else if (p.spec.gen === 'Near future') { c.save(); this.far(G, p, true); if (!tiny) this.helmet(G, p); c.restore(); }
@@ -98,6 +98,8 @@ const Glass = {
   // how far, as finely as a gun needs it
   range: d => settings.units === 'us' && d < 1600 ? (Math.round(d * 3.2808 / 100) * 100).toLocaleString('en-US') + ' ft' : Units.dist(d),
 
+  // eyes on the map (Cockpit.lean): nothing in front of it, except that a missile is on its way
+  away(flash) { if (!(Cockpit.k > 0.4)) return false; const H = this.H; if (this.msl && flash) H.big('MISSILE', H.w / 2, H.h * 0.5, 34 * H.s, HC.hot); return true; },
   // ---- your hand ---- the stick as seen from above (back is down), the pedals under it, the lever beside it (k: how far up. A jet's goes past a stop: past)
   hand(dt, T, k, past, words, loud) {
     const H = this.H, c = H.x, s = H.s, z = 84 * s, X = 58 * s, Y = H.h - 40 * s - z, busy = Math.abs(T.x) + Math.abs(T.y) > 0.02 || loud; this.lit = damp(this.lit || 0, busy ? 0.95 : 0.5, 6, dt); c.globalAlpha = this.lit; c.fillStyle = 'rgba(4,18,10,.42)'; c.fillRect(X, Y, z, z); c.fillRect(X - 24 * s, Y, 10 * s, z); c.fillRect(X, Y + z + 7 * s, z, 6 * s);
@@ -115,7 +117,7 @@ const Glass = {
    Units: 1 is a pixel on a screen 820 high */
 const Monocle = {
   draw(H, G, dt, flash) {
-    const p = G.me, c = H.x, s = H.s, cx = H.w / 2, cy = H.h / 2, L = Glass, T = Cyclic, hl = p.hl, front = G.gunner, his = p.mate && !front, M = G.hand, w = 1.7, us = settings.units === 'us', sight = T.sight; L.H = H; L.flash = flash; L.px = H.h / (2 * Math.tan(camera.fov * DEG / 2)) * DEG; H.hurts.length = 0; H.hitT = 0; L.inbound(G, p); if (sight) HeliHud.sight(H, s);
+    const p = G.me, c = H.x, s = H.s, cx = H.w / 2, cy = H.h / 2, L = Glass, T = Cyclic, hl = p.hl, front = G.gunner, his = p.mate && !front, M = G.hand, w = 1.7, us = settings.units === 'us', sight = T.sight; L.H = H; L.flash = flash; L.px = H.h / (2 * Math.tan(camera.fov * DEG / 2)) * DEG; H.hurts.length = 0; H.hitT = 0; L.inbound(G, p); if (!sight && L.away(flash)) return; if (sight) HeliHud.sight(H, s);
     const S = (a, x, y, z = 14, al = 'left', col) => L.say(a, x, y, z, al, col), wide = Math.min(1, H.w / (780 * s)), X = (Input.touch ? 240 : 290) * wide;
     c.save(); this.out(G, p, s); c.translate(cx, cy); c.scale(s, s);
     L.line(w, c => { for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(x * 8, y * 8); c.lineTo(x * 20, y * 20); } });
@@ -123,12 +125,12 @@ const Monocle = {
       // heading: where the nose points, and a mark for where the eyes do
       const hd = (Math.atan2(p.f.x, -p.f.z) / DEG + 360) % 360, y0 = -Math.min(238, H.h / s / 2 - 100), eyes = wrapPi(Math.atan2(Cam.look.x, -Cam.look.z) - hd * DEG) / DEG; for (let i = -4; i <= 4; i++) { const a = Math.round(hd / 10) * 10 + i * 10, x = (a - hd) * 5; if (Math.abs(x) > 172 * wide) continue; const d = ((a % 360) + 360) % 360, big = d % 30 === 0; L.line(w * 0.8, c => { c.moveTo(x, y0); c.lineTo(x, y0 + (big ? 9 : 5)); }); if (big) S(d % 90 ? String(d / 10).padStart(2, '0') : 'NESW'[d / 90], x, y0 - 11, 13, 'center'); } L.line(w, c => { c.moveTo(-6, y0 + 21); c.lineTo(0, y0 + 13); c.lineTo(6, y0 + 21); }); { const x = clamp(eyes * 5, -172 * wide, 172 * wide); if (Math.abs(eyes) > 2) L.line(w * 1.6, c => { c.moveTo(x, y0 - 22); c.lineTo(x, y0 - 28); }); }
       // power, speed; height and how fast it changes
-      if (!front) { const pw = Math.round(p.pow * 100), low = p.agl < 8 && p.V > 12; S(pw + '%', -X, -118, 15, 'left'); if (pw >= 99 && flash) S('MAX', -X, -98, 13, 'left'); S(String(Units.speed(p.V)), -X, 0, 20); if (!low || flash) S(String(Math.max(0, Math.round((us ? p.agl * 3.2808 : p.agl) / (p.agl < 30 ? 1 : 10)) * (p.agl < 30 ? 1 : 10))), X, 0, 20, 'right');
+      { const pw = Math.round(p.pow * 100), low = p.agl < 8 && p.V > 12; if (!front) S(pw + '%', -X, -118, 15, 'left'); if (!front && pw >= 99 && flash) S('MAX', -X, -98, 13, 'left'); S(String(Units.speed(p.V)), -X, 0, 20); S(Units.speedN(), -X, 19, 11); S(Units.altN(), X, 19, 11, 'right'); if (!low || flash) S(String(Math.max(0, Math.round((us ? p.agl * 3.2808 : p.agl) / (p.agl < 30 ? 1 : 10)) * (p.agl < 30 ? 1 : 10))), X, 0, 20, 'right');
       { const x = X - 78, k = 5.6, v = clamp(p.vel.y, -15, 15); L.line(w * 0.8, c => { for (const q of [-15, -10, -5, 0, 5, 10, 15]) { c.moveTo(x, -q * k); c.lineTo(x + (q % 10 ? 6 : q ? 9 : 13), -q * k); } }); L.line(w * 1.3, c => { c.moveTo(x - 3, -v * k); c.lineTo(x - 12, -v * k - 5); c.lineTo(x - 12, -v * k + 5); c.closePath(); }); }
       // which way it drifts, and where that will be in a moment
-      if (p.V < 26 && p.agl > 0.3) { const l = Math.hypot(p.f.x, p.f.z) || 1, fx = p.f.x / l, fz = p.f.z / l, at = (x, z) => { const a = (x * fx + z * fz) * 7, b = (-x * fz + z * fx) * 7, m = Math.max(1, Math.hypot(a, b) / 128); return [b / m, -a / m]; }, V = at(p.vel.x, p.vel.z), A = at(p.vel.x + p.acc.x * 1.1, p.vel.z + p.acc.z * 1.1); c.globalAlpha = ss(26, 20, p.V); L.line(w * 1.1, c => { c.moveTo(0, 0); c.lineTo(V[0], V[1]); }); L.line(w, c => c.arc(A[0], A[1], 5, 0, TAU)); c.globalAlpha = 1; }
-      if (T.hold) S('HOLD', 0, 232, 14, 'center'); }
-    } else if (!front) S('The computer flies', 0, 232, 13, 'center');
+      if (!front && p.V < 26 && p.agl > 0.3) { const l = Math.hypot(p.f.x, p.f.z) || 1, fx = p.f.x / l, fz = p.f.z / l, at = (x, z) => { const a = (x * fx + z * fz) * 7, b = (-x * fz + z * fx) * 7, m = Math.max(1, Math.hypot(a, b) / 128); return [b / m, -a / m]; }, V = at(p.vel.x, p.vel.z), A = at(p.vel.x + p.acc.x * 1.1, p.vel.z + p.acc.z * 1.1); c.globalAlpha = ss(26, 20, p.V); L.line(w * 1.1, c => { c.moveTo(0, 0); c.lineTo(V[0], V[1]); }); L.line(w, c => c.arc(A[0], A[1], 5, 0, TAU)); c.globalAlpha = 1; }
+      if (T.hold && !front) S('HOLD', 0, 232, 14, 'center'); }
+    } else if (!front) S('The computer flies', 0, 232, 13, 'center'); else { S(Units.speed(p.V) + ' ' + Units.speedN(), -X, 0, 14); S(Math.max(0, Units.alt(p.agl)) + ' ' + Units.altN(), X, 0, 14, 'right'); }
     // weapons. (Not over the screens when you look down at them)
     { _gl1.copy(Cam.look).applyQuaternion(_dq.copy(p.rq || p.q).conjugate()); c.globalAlpha = 1 - 0.85 * (sight ? 0 : ss(-0.36, -0.50, _gl1.y) * ss(0.75, 0.5, Math.abs(Math.atan2(_gl1.x, -_gl1.z)))); }
     const A = M.arm, n = A === 'heat' ? p.msl : p.store ? p.store[A] : 0; S({ heat: 'HEAT ', agm: 'GROUND ', rkt: 'ROCKETS ', bomb: 'BOMBS ' }[A] + n, X, 118, 14, 'right'); if (!his) S('GUN ' + Math.round(p.ammo), X, 138, 14, 'right'); if (!front) S('FLARES ' + p.flr, X, his ? 138 : 158, 14, 'right'); if ((A === 'heat' ? p.locked : A === 'agm' && M.gLocked) && H.blink % 0.5 < 0.36) S('LOCK', X, 94, 17, 'right'); S(Hover.open ? '' : Glass.range(Hover.range), 0, 205, 14, 'center'); const q = A === 'heat' ? p.tgt : M.gt; if (q && q.alive) { S(q.spec.n, -X, 118); S(Glass.range(q.pos.distanceTo(p.pos)), -X, 138); }

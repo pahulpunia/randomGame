@@ -64,7 +64,7 @@ const Stick = {
     // looking back, lean past the seat; leaning in, go closer to the glass; and under G the head sinks
     const r = _a.set(1, 0, 0).applyQuaternion(q), bk = ss(0.1, -0.7, look.dot(_p3)); this.duck = damp(this.duck || 0, Math.sign(r.dot(look)) * bk * 0.17, 6, dt); const n = this.amp; camera.position.copy(Cockpit.at).addScaledVector(r, this.duck).addScaledVector(_p3, Math.abs(this.duck) * 0.5 + 0.11 * this.zoom + wob(n) * 0.01).addScaledVector(_p4, clamp(p.gs * -0.005, -0.045, 0.02) + wob(n) * 0.012);
     if (n > 0.002) camera.quaternion.multiply(_dq.setFromEuler(_eu.set(wob(n) * 0.03, wob(n) * 0.03, wob(n) * 0.05)));
-    Cam.f.copy(look); Cam.aim.copy(p.f); Cam.up.set(0, 1, 0).applyQuaternion(camera.quaternion); Cam.lookK = this.eyes; Cam.lean = 0; Cam.free.x = this.hy; Cam.free.y = this.hp; Cam.fov = damp(Cam.fov, (innerWidth < innerHeight ? 68 : 57) - 31 * this.zoom, 9, dt); Gfx.lens(Cam.fov);
+    Cam.f.copy(look); Cam.aim.copy(p.f); Cam.up.set(0, 1, 0).applyQuaternion(camera.quaternion); Cam.lookK = this.eyes; Cam.lean = 0; Cam.free.x = this.hy; Cam.free.y = this.hp; Cam.fov = damp(Cam.fov, (innerWidth < innerHeight ? 68 : 57) - 31 * this.zoom, 9, dt); Gfx.lens(Cam.fov); Cockpit.lean(q, dt);
   },
   // how much everything shakes: hits and shots, the wing about to let go, the burner
   shaken(p, dt) { Cam.shake = Math.max(0, Cam.shake - dt * 2.2); this.amp = (Cam.shake * Cam.shake * 0.55 + p.buf * 0.07 + p.abk * 0.014 + p.brk * ss(90, 250, p.V) * 0.03 + ss(0.93, 1, p.M) * ss(1.1, 1.02, p.M) * 0.10 + (p.gunOn ? 0.05 : 0)) * (settings.shakes && !settings.reduceFlash ? 1 : 0.15); },

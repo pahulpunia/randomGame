@@ -47,7 +47,7 @@ const Cyclic = {
     const nose = Math.asin(clamp(_a.set(0, 0, -1).applyQuaternion(q).y, -1, 1)); headTo(_hq, this.hy, this.hp + this.REST - nose * 0.5 * Math.cos(this.hy)); this.hq.slerp(_hq, 1 - Math.exp(-(this.peek ? 45 : 16) * dt)).normalize();
     Cockpit.at.set(e[0], e[1], e[2]).applyQuaternion(q).add(pos); camera.quaternion.copy(q).multiply(this.hq); const look = Cam.look.set(0, 0, -1).applyQuaternion(camera.quaternion), r = _a.set(1, 0, 0).applyQuaternion(q), up = _b.set(0, 1, 0).applyQuaternion(q), bk = ss(0.1, -0.7, -look.dot(_u1.set(0, 0, 1).applyQuaternion(q)));
     this.duck = damp(this.duck || 0, Math.sign(r.dot(look)) * bk * 0.16, 6, dt); camera.position.copy(Cockpit.at).addScaledVector(r, this.duck + wob(n) * 0.008).addScaledVector(up, clamp((p.gs - 1) * -0.02, -0.03, 0.02) + wob(n) * 0.012); if (n > 0.004) camera.quaternion.multiply(_dq.setFromEuler(_he.set(wob(n) * 0.022, wob(n) * 0.022, wob(n) * 0.03)));
-    Cam.f.copy(look); Cam.aim.copy(look); Cam.up.set(0, 1, 0).applyQuaternion(camera.quaternion); Cam.lookK = 0; Cam.free.x = this.hy; Cam.free.y = this.hp; Hover.fov = Cam.fov = damp(Cam.fov, innerWidth < innerHeight ? 72 : 62, 9, dt); Gfx.lens(Cam.fov, 0.5); Gfx.near = 1; camera.updateMatrixWorld(); const W = Game.world; if (W) Hover.look(p, W);
+    Cam.f.copy(look); Cam.aim.copy(look); Cam.up.set(0, 1, 0).applyQuaternion(camera.quaternion); Cam.lookK = 0; Cam.free.x = this.hy; Cam.free.y = this.hp; Hover.fov = Cam.fov = damp(Cam.fov, innerWidth < innerHeight ? 72 : 62, 9, dt); Gfx.lens(Cam.fov, 0.5); Gfx.near = 1; Cockpit.lean(q, dt, 0.5); camera.updateMatrixWorld(); const W = Game.world; if (W) Hover.look(p, W);
   },
   leave(p) { this.was = false; Hover.leave(p); }
 };

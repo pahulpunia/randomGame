@@ -20,6 +20,7 @@ const Hints = {
     { id: 'r-lever', say: ['W and S move the throttle. Hold W past the stop for the afterburner', 'Burner pushes the throttle forwards, Brake pulls it back', 'The triggers move the throttle. Keep the right one down for the afterburner'], when: (G, s) => s.t > 14, ok: s => s.boost > 1.2 },
     { id: 'r-eyes', say: ['Lost him? Hold R to look at him. Hold the right button to look around', 'Lost him? Hold Follow to look at him', 'Lost him? Hold Y to look at him. The right stick looks around'], when: (G, s) => s.lost > 2, ok: s => s.look > 0.8 },
     { id: 'r-gun', say: ['The circle on the glass is where your shells go. Put it on him, then the left button', 'The circle on the glass is where your shells go. Put it on him, then hold Gun', 'The circle on the glass is where your shells go. Put it on him, then hold A'], when: G => { const p = G.me, t = p.tgt; return t && t.alive && !(t.hidden > 0.6) && t.pos.distanceTo(p.pos) < 900 && offNose(p, t) < 0.35; }, ok: (s, G) => G.me.hits > 4 },
+    { id: 'r-map', say: ['Hold M to look at the map up close. It stands still, the white arrow is you', 'Hold Map to look at it up close. It stands still, the white arrow is you', ''], when: (G, s) => s.t > 18 && G.real && !!G.world.field, ok: s => s.map > 0.7 },
     { id: 'missile' },
     { id: 'r-low', say: ['Too low: level the wings, then pull', 'Too low: level the wings, then pull', 'Too low: level the wings, then pull'], when: G => G.me.pulling, ok: () => false },
     { id: 'orders' }
@@ -33,7 +34,7 @@ const Hints = {
     { id: 'c-look', say: ['Hold the right button to look around. The gun shoots where you look', 'Drag on the right to look around. The gun shoots where you look', 'The right stick looks around. The gun shoots where you look'], when: (G, s) => s.t > 26, ok: s => s.turned > 0.8 },
     { id: 'c-pick', say: ['T picks the enemy nearest to the cross', 'Target picks the enemy nearest to the cross', 'Y picks the enemy nearest to the cross'], when: G => !G.me.gt && !G.me.tgt, ok: (s, G) => !!G.me.gt || !!G.me.tgt },
     { id: 'c-sight', say: ['V looks through the sight, the wheel zooms. The computer flies meanwhile', 'Sight looks closer. The computer flies meanwhile', 'Press the right stick in for the sight. The computer flies meanwhile'], when: (G, s) => s.t > 34, ok: () => Hover.step > 0 },
-    { id: 'h-arm' }, { id: 'h-agm' },
+    { id: 'r-map' }, { id: 'h-arm' }, { id: 'h-agm' },
     { id: 'c-ball', say: ['To hover: keep the little ball on the glass in the middle', 'To hover: keep the little ball on the glass in the middle', 'To hover: keep the little ball on the glass in the middle'], when: (G, s) => s.t > 40 && G.me.V < 14 && !Cyclic.hold, ok: () => false }
   ],
   // in the front seat of a helicopter (mate.js), and flying somebody who sits there
@@ -42,6 +43,7 @@ const Hints = {
     { id: 'f-sight', say: ['The right button looks through the sight, the wheel zooms', 'Sight looks closer', 'Press the right stick in for the sight'], when: (G, s) => s.t > 6, ok: () => Hover.step > 0 },
     { id: 'f-agm', say: ['Look at an enemy until it says LOCK, then press Space', 'Look at an enemy until it says LOCK, then tap Fire', 'Look at an enemy until it says LOCK, then press B'], when: G => !!G.hand.gt, ok: (s, G) => G.me.mate && G.me.mate.n > 0 },
     { id: 'f-dial', say: ['The small dial shows where the nose points. Missiles only see what is inside its arc', 'The small dial shows where the nose points. Missiles only see what is inside its arc', 'The small dial shows where the nose points. Missiles only see what is inside its arc'], when: (G, s) => s.t > 16 && !G.real && !!G.hand.gt && !G.me.K.sees(G.me, G.hand.gt), ok: () => false },
+    { id: 'r-map' },
     { id: 'f-own', say: ['Keep looking at something and the pilot takes you to it', 'Keep looking at something and the pilot takes you to it', 'Keep looking at something and the pilot takes you to it'], when: (G, s) => s.t > 28 && !!G.me.pilot, ok: s => s.t > 90 },
     { id: 'g-order' }
   ],
@@ -92,17 +94,17 @@ const Hints = {
     { id: 'g-order', say: ['Hold Z and push the mouse to tell your side where to go', 'Orders tells your side where to go', 'Hold the D-pad left to tell your side where to go'], when: (G, s) => s.t > 30 && !!G.battle.orders && !G.battle.orders[G.me.team], ok: (s, G) => !!(G.battle.orders && G.battle.orders[G.me.team]) },
     { id: 'h-low', say: ['Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you', 'Stay low and stop behind hills: up high every gun can see you'], when: (G, s) => s.t > 45 && G.me.agl > 45, ok: () => false }
   ],
-  begin() { this.el = this.el || document.getElementById('hint'); this.s = { t: 0, pull: 0, bank: 0, turn: 0, fast: 0, ped: 0, turned: 0, swung: 0, boost: 0, lost: 0, look: 0, hard: 0, order: 0, stick: 0 }; this.hide(); this.rest = 2; this.shown = {}; },
+  begin() { this.el = this.el || document.getElementById('hint'); this.s = { t: 0, pull: 0, bank: 0, turn: 0, fast: 0, ped: 0, turned: 0, swung: 0, boost: 0, lost: 0, look: 0, hard: 0, order: 0, stick: 0, map: 0 }; this.hide(); this.rest = 2; this.shown = {}; },
   hide() { this.now = null; this.t = 0; if (this.el) this.el.className = ''; },
   // the ones for what I sit in. (An entry with nothing to say stands for the one of that name in another list)
   mine(G, p) {
-    const by = (L, from) => L.map(h => h.say ? h : from.find(k => k.id === h.id)), H = p.kind === 'heli'; if (G.gunner) return by(this.front, this.land); if (p.K.ground) return G.real ? by(this.hatch, this.land) : this.land;
-    if (H) { const L = G.real ? by(this.lift, [...this.heli, ...this.strike]) : by(this.heli, this.strike); return p.mate ? [...this.flier, ...L.filter(h => !['h-gun', 'h-agm', 'c-look'].includes(h.id))] : L; }
+    const by = (L, from) => L.map(h => h.say ? h : from.find(k => k.id === h.id)), H = p.kind === 'heli'; if (G.gunner) return by(this.front, [...this.land, ...this.hand]); if (p.K.ground) return G.real ? by(this.hatch, this.land) : this.land;
+    if (H) { const L = G.real ? by(this.lift, [...this.heli, ...this.strike, ...this.hand]) : by(this.heli, this.strike); return p.mate ? [...this.flier, ...L.filter(h => !['h-gun', 'h-agm', 'c-look'].includes(h.id))] : L; }
     return G.real ? by(this.hand, this.list) : p.store ? [this.list[0], ...this.strike, ...this.list.slice(1)] : this.list;
   },
   step(G, I, dt) {
     const p = G.me, s = this.s; if (!p.alive || G.spectating || !G.battle || G.battle.over) { if (this.now) this.hide(); return; }
-    s.t += dt; s.swung += Math.abs(I.ax) + Math.abs(I.ay) + (Math.abs(I.sx) + Math.abs(I.sy)) * dt; if (I.boost) s.boost += dt; if (Math.abs(I.sx) + Math.abs(I.sy) > 0.3) s.stick += dt; if (I.look) s.look += dt; if (G.real && p.kind === 'heli') { if (p.V > 12) s.fast += dt; if (Math.abs(Cyclic.ped) > 0.4) s.ped += dt; if (Math.abs(Cyclic.hy) > 0.35) s.turned += dt; } if (G.real && p.kind === 'jet') { const b = p.u.y < 0.75; if (Math.abs(Stick.y) > 0.25) s.pull += dt; if (b) s.bank += dt; if (b && p.gs > 3) s.turn += dt; } if (I.hard) s.hard += dt; for (const t of I.taps) if (t.startsWith('order')) s.order++;
+    s.t += dt; s.swung += Math.abs(I.ax) + Math.abs(I.ay) + (Math.abs(I.sx) + Math.abs(I.sy)) * dt; if (I.boost) s.boost += dt; if (Math.abs(I.sx) + Math.abs(I.sy) > 0.3) s.stick += dt; if (I.look) s.look += dt; if (I.map) s.map += dt; if (G.real && p.kind === 'heli') { if (p.V > 12) s.fast += dt; if (Math.abs(Cyclic.ped) > 0.4) s.ped += dt; if (Math.abs(Cyclic.hy) > 0.35) s.turned += dt; } if (G.real && p.kind === 'jet') { const b = p.u.y < 0.75; if (Math.abs(Stick.y) > 0.25) s.pull += dt; if (b) s.bank += dt; if (b && p.gs > 3) s.turn += dt; } if (I.hard) s.hard += dt; for (const t of I.taps) if (t.startsWith('order')) s.order++;
     const t = p.tgt; if (t && t.alive) { const o = Hud.at(t.pos, {}); s.lost = o.on ? 0 : s.lost + dt; }
     if (this.now) { this.t += dt; const h = this.now; if (h.ok(s, G)) { this.done.add(h.id); store.set('taught', [...this.done]); this.hide(); this.rest = 1.6; } else if (this.t > 9 || G.warn > 0 || this.t > 2.5 && !h.when(G, s)) { this.hide(); this.rest = 5; } return; }
     if ((this.rest -= dt) > 0 || G.warn > 0) return; const kind = Input.kind === 'touch' ? 1 : Input.kind === 'pad' ? 2 : 0;

@@ -1,7 +1,7 @@
 /* What the player's hands are doing, whatever they hold: mouse and keyboard, a controller, or a phone. Input.read() gives the same answer
    for all of them; pilot.js turns it into flying. The mouse (or a stick) moves an aim point and the jet flies itself there. */
 'use strict';
-const KEYS = { boost: ['KeyW', 'ShiftLeft', 'ShiftRight'], brake: ['KeyS'], rollL: ['KeyA'], rollR: ['KeyD'], yawL: ['KeyQ'], yawR: ['KeyE'], hard: ['KeyG'], look: ['KeyR'], free: ['KeyC'], drop: ['Space', 'KeyX'], score: ['Tab'], orders: ['KeyZ'], up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
+const KEYS = { boost: ['KeyW', 'ShiftLeft', 'ShiftRight'], brake: ['KeyS'], rollL: ['KeyA'], rollR: ['KeyD'], yawL: ['KeyQ'], yawR: ['KeyE'], hard: ['KeyG'], look: ['KeyR'], free: ['KeyC'], map: ['KeyM'], drop: ['Space', 'KeyX'], score: ['Tab'], orders: ['KeyZ'], up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
 const TAPS = { KeyF: 'flare', KeyT: 'next', KeyV: 'view', KeyG: 'mark', KeyH: 'hold', KeyR: 'lase', KeyX: 'missile', Space: 'missile', Digit1: 'order1', Digit2: 'order2', Digit3: 'order3', Digit4: 'order4', Digit5: 'order5', Digit6: 'order6', Digit7: 'order7' };
 const Input = {
   ring: false,      // (is there somebody to give orders to in a battle on the ground? Then the D-pad's left opens the ring)
@@ -64,6 +64,6 @@ const Input = {
     
     // for somebody who flies by hand (stick.js, cyclic.js): the throttle pushed forwards or pulled back, the burner, the air brake, turning the head
     o.lever = clamp((this.keys.has('KeyW') || h.boost ? 1 : 0) - (this.keys.has('KeyS') || h.brake ? 1 : 0) + (P ? P.boost - P.brake : 0), -1, 1); o.burn = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'); o.airbrake = this.keys.has('KeyB'); o.peek = this.rmb;
-    o.gun = this.lmb || !!h.gun || P && P.gun; o.hard = this.key('hard') || !!h.hard || P && P.hard; o.look = this.key('look') || !!h.look || P && P.look; o.free = this.key('free'); o.loose = this.key('drop') || !!h.missile || P && P.drop; o.drop = o.loose || this.rmb; o.score = this.key('score'); o.orders = this.key('orders') || P && P.orders; o.taps = this.taps; this.taps = new Set(); return o;
+    o.gun = this.lmb || !!h.gun || P && P.gun; o.hard = this.key('hard') || !!h.hard || P && P.hard; o.look = this.key('look') || !!h.look || P && P.look; o.free = this.key('free'); o.map = this.key('map') || !!h.map; o.loose = this.key('drop') || !!h.missile || P && P.drop; o.drop = o.loose || this.rmb; o.score = this.key('score'); o.orders = this.key('orders') || P && P.orders; o.taps = this.taps; this.taps = new Set(); return o;
   }
 };
