@@ -41,8 +41,8 @@ class Battle {
     const y = Math.max((duel ? 2900 : 2700) + (first ? Math.ceil(i / 2) * 12 : this.r() * 1100), groundAt(x, z) + 1100), dir = v3(w.cx - x, 0, w.cz - z).normalize(); p.place(v3(x, y, z), dir, duel ? 235 : 245); p.reset(); p.V = 240; p.safeT = first ? 0 : 3.5; if (p.pilot) { p.pilot.fresh(); if (first) p.pilot.tick = 0.3 + this.r(); } p.gone = false; if (p === this.me && this.onMe) this.onMe(p, first);
   }
   step(dt) {
-    this.t += dt; if (this.over) { this.overT += dt; return; } if (this.mode === 'team') { this.left -= dt; for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t <= 0) { const p = q.p; if (p.wreck) { this.w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } this.queue.splice(i, 1); this.place(q.p, 0, false); this.w.emit('back', { p: q.p }); } } if (this.left <= 0) this.end(this.score[0] === this.score[1] ? 2 : this.score[0] > this.score[1] ? 0 : 1); }
-    else { const a = this.w.units.some(p => p.team === 1 && p.alive && !p.minion); if (!this.me.alive) this.end(1); else if (!a) this.end(0); }
+    this.t += dt; if (this.over) { this.overT += dt; return; } if (this.mode === 'team') { this.left -= dt; for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if (this.stay && q.p === this.me) { q.t = Math.max(q.t, 2.5); continue; } q.t -= dt; if (q.t <= 0) { const p = q.p; if (p.wreck) { this.w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone() }); p.wreck = null; } this.queue.splice(i, 1); this.place(q.p, 0, false); this.w.emit('back', { p: q.p }); } } if (this.left <= 0) this.end(this.score[0] === this.score[1] ? 2 : this.score[0] > this.score[1] ? 0 : 1); }
+    else { const a = this.w.units.some(p => p.team === 1 && p.alive && !p.minion); if (!this.me.alive) { if (!this.stay) this.end(1); } else if (!a) this.end(0); }
   }
   end(winner) { if (this.over) return; this.over = { winner }; this.overT = 0; this.w.emit('over', { winner }); }
   event(e) {

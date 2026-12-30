@@ -145,16 +145,17 @@ KINDS.jet = {
      'burn' (whole, on fire). */
   loss(p, how, w) {
     const D = p.dmg, r = w.rand(); if (how === 'ground' || how === 'bump') return 'burst'; if (D.cut[1] < 0.5 || D.cut[2] < 0.5) return 'wing'; const z = D.d[1] > D.d[2] ? 1 : 2, d = D.d[z];
-    if (how === 'missile' ? r < 0.42 : d > 0.4 ? r < 0.6 : r < 0.14) { w.tear(p, d > 0.05 ? z : r < 0.1 ? 1 : 2, d > 0.05 ? clamp(D.at[z], 0.1, 0.42) : 0.16 + r * 0.4, null, how, true); return 'wing'; } const k = w.rand(); return k < (how === 'missile' ? 0.55 : 0.36) ? 'burst' : k < 0.68 ? 'tail' : 'burn';
+    if (how === 'missile' ? r < 0.42 : d > 0.4 ? r < 0.6 : r < 0.14) { w.tear(p, d > 0.05 ? z : r < 0.1 ? 1 : 2, d > 0.05 ? clamp(D.at[z], 0.1, 0.42) : 0.16 + r * 0.4, null, how, true); return 'wing'; } const k = w.rand(); return k < (how === 'missile' ? 0.55 : 0.36) * (ridden(p, w) ? 0.3 : 1) ? 'burst' : k < 0.68 ? 'tail' : 'burn';
   },
   // without a wing it rolls towards the side that is missing; without a tail it goes over its nose
   wreck(p, loss, w) {
-    const r = w.rand, D = p.dmg, side = D.cut[1] < D.cut[2] ? -1 : D.cut[2] < D.cut[1] ? 1 : r() < 0.5 ? -1 : 1;
+    const own = ridden(p, w), r = own ? own : w.rand, D = p.dmg, side = D.cut[1] < D.cut[2] ? -1 : D.cut[2] < D.cut[1] ? 1 : r() < 0.5 ? -1 : 1;
+    if (own) return { t: 0, loss, own: true, drag: loss === 'tail' ? 0.15 : 0.07, spin: loss === 'wing' ? v3(-0.08, (r() - 0.5) * 0.3, side * (1.5 + r() * 1.2)) : loss === 'tail' ? v3((r() < 0.75 ? -1 : 1) * (0.9 + r() * 0.7), (r() - 0.5) * 0.5, (r() - 0.5) * 0.7) : v3(0, (r() - 0.5) * 0.25, (r() < 0.5 ? -1 : 1) * (0.25 + r() * 0.6)), burst: false, life: 26 };
     return { t: 0, loss, drag: loss === 'tail' ? 0.42 : 0.16, spin: loss === 'wing' ? v3((r() - 0.5) * 1.2, (r() - 0.5) * 1.4, side * (4.2 + r() * 3.4)) : loss === 'tail' ? v3((r() < 0.75 ? -1 : 1) * (2.6 + r() * 2.4), (r() - 0.5) * 2, (r() - 0.5) * 2.5) : v3((r() - 0.5) * 2.4, (r() - 0.5) * 2, (r() < 0.5 ? -1 : 1) * (2 + r() * 5)), burst: loss === 'burst', life: 7 + r() * 5 };
   },
   // a dead plane tumbles down burning until it hits something
   fall(p, dt, w) {
-    const k = p.wreck, V = p.vel.length(); k.t += dt; p.vel.multiplyScalar(Math.exp(-k.drag * dt)); p.vel.y -= G0 * dt * 1.4; p.pos.addScaledVector(p.vel, dt); p.w.lerp(k.spin, 1 - Math.exp(-1.2 * dt));
+    const k = p.wreck, V = p.vel.length(); k.t += dt; p.vel.multiplyScalar(Math.exp(-k.drag * dt)); p.vel.y -= G0 * dt * 1.4; p.pos.addScaledVector(p.vel, dt); if (k.own && k.loss !== 'tail' && V > 20) p.w.lerp(_b.crossVectors(p.f, _b.copy(p.vel).multiplyScalar(1 / V)).applyQuaternion(_qi.copy(p.q).conjugate()).multiplyScalar(1.1).add(k.spin), 1 - Math.exp(-1.2 * dt)); /* (its nose follows the way it falls) */ else p.w.lerp(k.spin, 1 - Math.exp(-1.2 * dt));
     _dq.setFromAxisAngle(_a.copy(p.w).normalize(), p.w.length() * dt); p.q.multiply(_dq).normalize(); axes(p); p.V = V; p.abk = 0; p.pow = 0;
     const g = w.ground(p.pos.x, p.pos.z); if (p.pos.y < g + 1) { p.pos.y = g + 1; p.gone = true; p.wreck = null; w.emit('crash', { p, pos: p.pos.clone() }); } else if (k.t > k.life) { p.gone = true; p.wreck = null; w.emit('burst', { p, pos: p.pos.clone(), vel: p.vel.clone(), q: p.q.clone() }); }
   }

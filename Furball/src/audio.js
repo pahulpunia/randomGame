@@ -106,7 +106,7 @@ const Sound = window.Sound = {
     const c = this.ctx; if (!this.on || !c) return; const t = c.currentTime, me = G.me, w = G.world, fight = G.state === 'fight' && !!me && !!w; const set = (p, v, k = 0.06) => p.setTargetAtTime(v, t, k);
     // behind the menu: a flight line some way off, and now and then a voice on the radio
     const home = G.state === 'menu' || G.state === 'boot'; if (this.playing) set(this.gS.gain, home ? 0.75 : 0, 0.6); if (home && this.playing && !document.hidden) { this.chatT = (this.chatT === undefined ? 5 : this.chatT) - dt; if (this.chatT <= 0) { this.chatT = 26 + Math.random() * 22; this.chat = this.play('chat', 0.16, { bus: this.mus, vary: 0 }); } } else if (this.chat) { try { this.chat.stop(); } catch (e) {} this.chat = null; this.chatT = 8; }
-    const live = fight && me.alive && !G.spectating, kind = me ? me.kind : 'jet'; if (fight) this.build(kind); if (!this.own) return; const O = this.own, land = O.kind === 'tank', cock = live && (kind === 'tank' ? Gunner.zoomed : kind === 'heli' ? Hover.zoomed : G.seat), pw = live ? me.pow : 0;
+    const live = fight && (me.alive || !!G.down) && !G.spectating, kind = me ? me.kind : 'jet'; if (fight) this.build(kind); if (!this.own) return; const O = this.own, land = O.kind === 'tank', cock = live && (kind === 'tank' ? Gunner.zoomed : kind === 'heli' ? Hover.zoomed : G.seat), pw = live ? me.pow : 0;
     if (O.kind === kind) this['my_' + kind](O, me, live, cock, pw, set, G);
     // the nearest others
     if (w) {

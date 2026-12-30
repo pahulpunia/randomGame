@@ -68,7 +68,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 14px 
 
 /* ---- over the fight ---- */
 #dead, #hint, #radio { position: fixed; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; color: #f5f8f7; text-shadow: 0 0 3px rgba(12,22,32,.9), 0 1px 10px rgba(12,22,32,.75); }
-#dead { bottom: 21vh; opacity: 0; transition: opacity .3s; } #dead.show { opacity: 1; } #dead b { display: block; font-size: 26px; line-height: 1.25; } #dead span { font-size: 16px; } #dead i { font-style: normal; font-weight: 700; }
+#dead { bottom: 21vh; opacity: 0; transition: opacity .3s; } #dead.show { opacity: 1; } #dead.down { bottom: 4vh; } #dead.down b { font-size: 19px; } #dead b { display: block; font-size: 26px; line-height: 1.25; } #dead span { font-size: 16px; } #dead i { font-style: normal; font-weight: 700; }
 #radio { bottom: 9vh; width: min(620px, 74vw); font-size: 16px; line-height: 1.4; } #radio p { opacity: 0; transition: opacity .2s; } #radio p.on { opacity: 1; } #radio b { margin-right: 9px; } #radio .t0 b { color: #74c4ff; } #radio .t1 b { color: #ff7565; } #radio .t2 b { color: #8cfb8c; }
 body.menu #radio { display: none; }
 body.byhand:not(.touch) #radio { left: 28px; top: 24px; bottom: auto; transform: none; text-align: left; width: min(440px, 30vw); font-size: 15px; } body.byhand #hint { top: 26vh; } body.byhand.touch #hint { font-size: 14px; }

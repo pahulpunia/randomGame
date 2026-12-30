@@ -75,14 +75,14 @@ const Glass = {
       _qi.copy(p.rq || p.q).conjugate(); const e = _gl2.copy(t.rpos || t.pos).sub(p.rpos || p.pos).normalize().applyQuaternion(_qi), a = Math.acos(clamp(-e.z, -1, 1)) / DEG, l = Math.hypot(e.x, e.y) || 1; if (a > 8 || -e.y / l * a * 20 > 230) { const x = e.x / l, y = -e.y / l; this.line(w * 1.2, c => { c.moveTo(x * 26, y * 26); c.lineTo(x * 66, y * 66); }); S(String(Math.round(a)), x * 82, y * 80, z, 'center'); }
     }
     // the warnings
-    if (p.pulling) { if (this.flash) this.line(4, c => { c.moveTo(-88, -78); c.lineTo(88, 150); c.moveTo(88, -78); c.lineTo(-88, 150); }); S('PULL UP', 0, 60, 24, 'center'); }
+    if (p.pulling) { if (this.flash) S('PULL UP', 0, 112, 22, 'center'); }
     else if (this.msl && this.flash) S('MISSILE', 0, 112, 24, 'center'); else if (slow && this.flash) S('SPEED', 0, 112, 22, 'center'); else if (p.ammo <= 0 && p.msl <= 0 && H.blink % 1 < 0.6) S('EMPTY', 0, 112, 17, 'center');
   },
   // the same in short, in front of the eyes: a helmet that shows it wherever you look
   helmet(G, p) {
     const H = this.H, c = H.x, k = this.px / 20, z = 15, S = (a, x, y, k = z, al) => this.say(a, x, y, k, al), t = p.tgt && p.tgt.alive ? p.tgt : null; c.translate(H.w / 2, H.h / 2); c.scale(k, k); this.line(1.8, c => { c.moveTo(-8, 0); c.lineTo(8, 0); c.moveTo(0, -8); c.lineTo(0, 8); });
     S(String(Units.speed(p.V)), -205, 0, 18, 'left'); S(p.gs.toFixed(1) + ' G', -205, 22); S(Units.alt(p.pos.y).toLocaleString('en-US'), 205, 0, 18, 'right'); if (p.agl < 1500) S('R ' + Units.alt(p.agl).toLocaleString('en-US'), 205, 22, z, 'right'); S('HEAT ' + p.msl, 205, 44, z, 'right'); if (p.locked && H.blink % 0.5 < 0.36) S('LOCK', 205, 64, 17, 'right'); if (t) S(Units.dist(t.pos.distanceTo(p.pos)), -205, 44);
-    if (p.pulling && this.flash) S('PULL UP', 0, 70, 24, 'center'); else if (this.msl && this.flash) S('MISSILE', 0, 70, 24, 'center');
+    if (p.pulling && this.flash) S('PULL UP', 0, 84, 20, 'center'); else if (this.msl && this.flash) S('MISSILE', 0, 70, 24, 'center');
     // where the nose is, from here
     _gl2.copy(p.f).applyQuaternion(_qi.copy(camera.quaternion).conjugate()); const l = Math.hypot(_gl2.x, _gl2.y) || 1, x = _gl2.x / l, y = -_gl2.y / l; this.line(2, c => { c.moveTo(x * 112, y * 112); c.lineTo(x * 134, y * 134); c.moveTo(x * 122 - y * 7, y * 122 + x * 7); c.lineTo(x * 134, y * 134); c.lineTo(x * 122 + y * 7, y * 122 - x * 7); });
   },

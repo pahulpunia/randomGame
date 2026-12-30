@@ -12,6 +12,9 @@ const pick = (list, r = Math.random) => list[Math.floor(r() * list.length)];
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const asset = p => (typeof window !== 'undefined' && window.ASSETS && window.ASSETS[p]) || p;
+/* Flying by hand, people stay in their seats on the way down (Game.down). Such a wreck turns more slowly, so that you see where you are going, and holds together
+   longer. The numbers for it come from its place in the room, so that pilot and gunner tumble the same way. Nothing for everybody else */
+const ridden = (p, w) => w.real && p.human && !p.K.ground ? rng((p.slot || 0) * 131 + (p.sortie || 0) * 17 + p.deaths * 7 + 5) : null;
 // a file that was packed with gzip (maps and models)
 async function unpacked(url) { const r = await fetch(url); if (!r.ok) throw new Error(url.slice(0, 80) + ' ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 
