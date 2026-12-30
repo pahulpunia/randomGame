@@ -139,7 +139,7 @@ window.ball = () => {
   } finally { Gfx.frame = F; scene.remove(m); }
 };`;
 const round = async (page, what) => { const k = await page.evaluate(() => ball()); ok(Math.abs(k - 1) < 0.05, `a ball is drawn round ${what}`, `${k} times as wide as tall`); };
-const open = async (view, init) => { const o = await newPage(browser, view, init ? { init } : {}); await o.page.goto(await pageUrl(NAME + '/index.html') + '?manual&q=low'); await o.page.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 300000 }); await o.page.evaluate(HELP); return o; };
+const open = async (view, init) => { const o = await newPage(browser, view, init ? { init } : {}); o.page.setDefaultTimeout(150000); /* (GitHub's machines can take half a minute for one picture) */ await o.page.goto(await pageUrl(NAME + '/index.html') + '?manual&q=low'); await o.page.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 300000 }); await o.page.evaluate(HELP); return o; };
 try {
   if (run('computer')) {
     console.log('\ncomputer'); const { page, errors } = await open('960x540'), ev = f => page.evaluate(f), shot = async n => fs.writeFileSync(`${SHOTS}/computer-${n}.png`, await page.screenshot());
