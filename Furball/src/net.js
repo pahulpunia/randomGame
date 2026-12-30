@@ -51,7 +51,7 @@ const Net = window.Net = {
     this.clkT = t; return t + this.clkOff;
   },
   // whatever arrives from another machine is checked before it's used
-  opts(o) { o = o || {}; return { what: o.what === 'ground' ? 'ground' : 'sky', task: ownKey(TASKS, o.task, 'war'), map: ownKey(MAPS, o.map, 'isles'), time: ownKey(TIMES, o.time, 'morning'), sky: ownKey(SKIES, o.sky, 'puffs'), n: clamp(Math.round(+o.n) || 4, 1, 10), level: ownKey(LEVELS, o.level, 'normal'), fleet: ownKey(FLEET, o.fleet, 'modern'), length: ownKey(LENGTHS, o.length, 'normal'), fill: !!o.fill, listed: !!o.listed, real: !!o.real && o.what !== 'ground' }; },
+  opts(o) { o = o || {}; return { what: o.what === 'ground' ? 'ground' : 'sky', task: ownKey(TASKS, o.task, 'war'), map: ownKey(MAPS, o.map, 'isles'), time: ownKey(TIMES, o.time, 'morning'), sky: ownKey(SKIES, o.sky, 'puffs'), n: clamp(Math.round(+o.n) || 4, 1, 10), level: ownKey(LEVELS, o.level, 'normal'), fleet: ownKey(FLEET, o.fleet, 'modern'), length: ownKey(LENGTHS, o.length, 'normal'), fill: !!o.fill, listed: !!o.listed, real: !!o.real }; },
   jet(j) { const k = ownKey(JETS, j, 'ocelot'); return JETS[k].drone ? 'ocelot' : k; },
   // a ground battle is on, or about to be
   get ground() { const s = this.S; return (s && s.phase !== 'lobby' && s.o ? s.o : this.o).what === 'ground'; },

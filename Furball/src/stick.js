@@ -71,9 +71,9 @@ const Stick = {
 
   /* ---- who you know about ---- your own radar sees what is in front of you, your eyes what is near and not in a cloud. That is all T can pick from */
   RADAR: [14000, 60 * DEG], SIGHT: 2600,
-  sees(p, q) { _p1.copy(q.pos).sub(p.pos); const d = _p1.length(), a = Math.acos(clamp(_p1.dot(p.f) / d, -1, 1)); return d < this.RADAR[0] && a < this.RADAR[1] || d < this.SIGHT && !(q.hidden > 0.6) && _p1.dot(p.u) > -0.62 * d; },
+  sees(p, q) { _p1.copy(q.pos).sub(p.pos); const d = _p1.length(), a = Math.acos(clamp(_p1.dot(p.f) / d, -1, 1)); return d < (p.kind === 'heli' ? 4500 : this.RADAR[0]) && a < this.RADAR[1] || d < this.SIGHT && !(q.hidden > 0.6) && _p1.dot(p.u) > -0.62 * d; },
   // the one you picked is gone from eyes and radar for too long: it has to be found again
-  track(p, dt) { const t = p.tgt; if (!t || !t.alive) { p.tgt = null; this.lost = 0; return; } this.lost = this.sees(p, t) ? 0 : (this.lost || 0) + dt; if (this.lost > 5) { p.tgt = null; p.lockT = 0; this.lost = 0; Hud.note('Lost sight of it', HC.dim, 2); } },
+  track(p, dt) { if (p.K.ground) { if (p.tgt && !p.tgt.alive) { p.tgt = null; p.lockT = 0; } return; } if (p.gt && (!p.gt.alive || p.gt.gone)) { p.gt = null; p.gLock = 0; p.gLocked = false; } const t = p.tgt; if (!t || !t.alive) { p.tgt = null; this.lost = 0; return; } this.lost = this.sees(p, t) ? 0 : (this.lost || 0) + dt; if (this.lost > 5) { p.tgt = null; p.lockT = 0; this.lost = 0; Hud.note('Lost sight of it', HC.dim, 2); } },
   // everybody who shows up on the screens: also those a friend is close to, he tells
   known(p, q, W) { if (q.team === p.team || q === p.tgt || this.sees(p, q)) return true; for (const f of W.air) if (f !== p && f.team === p.team && f.alive && !f.gone && f.pos.distanceToSquared(q.pos) < 9e6 && _p1.copy(q.pos).sub(f.pos).dot(f.f) > 0) return true; return false; }
 };

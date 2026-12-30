@@ -1,11 +1,15 @@
 /* You in a tank. The mouse moves where you look, the turret follows as fast as it can, and the gun is laid for the distance by itself (a laser
    measures it), so a shell lands where the little circle is; how far to aim ahead of something that moves is up to you. Two views: from behind the
-   tank, and through the sight (right button or wheel), which zooms. The rest of the game sees the same things here as in Cam (pilot.js). */
+   tank, and through the sight (right button or wheel), which zooms. The rest of the game sees the same things here as in Cam (pilot.js).
+   Realistic mode: you never leave the tank. You stand in the commander's hatch, or look through the sight, and nothing measures the distance for you: R does,
+   once, for what is under the cross, and the gun stays laid for that (laid) until you measure again. */
 'use strict';
 const _u1 = v3(), _u2 = v3(), _u3 = v3(), _u4 = v3(), _u5 = v3(), _u6 = v3();
 const Gunner = {
-  ZOOMS: [1, 3.5, 7, 12], step: 0, last: 1, point: v3(), range: 800, onto: null, shown: v3(), landing: v3(), land: 0, will: null, back: 9, fov: 50, kick: 0, spread: 0, free: { x: 0, y: 0 }, sway: 0,
-  reset(p) { Cam.reset(p); Cam.aim.copy(p.f).setY(p.f.y * 0.5).normalize(); Cam.f.copy(Cam.aim); this.step = 0; this.last = 1; this.free.x = this.free.y = 0; this.point.copy(p.pos).addScaledVector(p.f, 600); this.range = 600; this.will = null; this.kick = 0; this.onto = null; this.fov = 50; this.back = 9; this.age = 0; },
+  ZOOMS: [1, 3.5, 7, 12], step: 0, last: 1, point: v3(), range: 800, onto: null, shown: v3(), landing: v3(), land: 0, will: null, back: 9, fov: 50, kick: 0, spread: 0, free: { x: 0, y: 0 }, sway: 0, laid: 600, laseT: 9,
+  reset(p) { Cam.reset(p); Cam.aim.copy(p.f).setY(p.f.y * 0.5).normalize(); Cam.f.copy(Cam.aim); this.step = 0; this.last = 1; this.free.x = this.free.y = 0; this.point.copy(p.pos).addScaledVector(p.f, 600); this.range = 600; this.will = null; this.kick = 0; this.onto = null; this.fov = 50; this.back = 9; this.age = 0; this.laid = 600; this.laseT = 9; },
+  // how far is what I look at? The gun is laid for that from now on
+  lase(p) { if (this.open) { Hud.note('Nothing there to measure', HC.ink, 1.4); return; } this.laid = this.range; this.laseT = 0; Sound.ui('tick'); },
   get zoomed() { return this.step > 0; },
   zoom(d) { const n = clamp(this.step + d, 0, this.ZOOMS.length - 1); if (n === this.step) return; this.step = n; if (n) this.last = n; Sound.ui('tick'); },
   toggle() { this.step = this.step ? 0 : this.last; Sound.ui('tick'); },
@@ -20,7 +24,7 @@ const Gunner = {
   /* What the tank should do: every step of the fight. */
   fly(p, I, dt) {
     const c = p.ctl, T = p.spec, k = p.tk; c.go = clamp((I.boost ? 1 : 0) - (I.brake ? 1 : 0) + (I.my || 0) * 1.2, -1, 1); c.turn = clamp((I.roll || 0) + (I.mx || 0) * 1.1, -1, 1); c.brake = !c.go; if (Math.abs(c.go) < 0.12) c.go = 0;
-    gunLine(p, _u1, _u2); c.aim.copy(this.point).sub(_u1); const d = c.aim.length(); c.aim.multiplyScalar(1 / Math.max(1, d)); c.fire = c.gun = false; if (T.stream) { c.gun = !!I.gun; c.over = 0; } else { c.fire = !!I.gun; c.over = holdOver(ROUNDS[T.rounds[k.round]], Math.min(d, 2600)); } c.round = Math.min(c.round, k.ammo.length - 1);
+    const real = Game.real && !T.stream; gunLine(p, _u1, _u2); if (real) c.aim.copy(camera.position).addScaledVector(Cam.look, this.laid).sub(_u1); else c.aim.copy(this.point).sub(_u1); const d = c.aim.length(); c.aim.multiplyScalar(1 / Math.max(1, d)); c.fire = c.gun = false; if (T.stream) { c.gun = !!I.gun; c.over = 0; } else { c.fire = !!I.gun; c.over = holdOver(ROUNDS[T.rounds[k.round]], Math.min(d, 2600)); } c.round = Math.min(c.round, k.ammo.length - 1);
   },
   // what is under the cross: the ground, a house, a tank
   look(p, W) { const far = p.spec.stream ? 3000 : 2400, S = this.under(camera.position, Cam.look, this.zoomed ? 2 : this.back + 2.5, far, p, W); this.point.copy(camera.position).addScaledVector(Cam.look, S.t); this.onto = S.on; gunLine(p, _u5, _u6); this.range = this.point.distanceTo(_u5); this.open = S.t >= far; },
@@ -40,15 +44,17 @@ const Gunner = {
   judge(q, L, G, d, p) { if (q.team === p.team || !q.alive) return -1; if (G.k === 'he') return 1; let pen = G.pen * Math.pow(Math.exp(-G.drag * d), 1.35); for (const e of L) { const pl = e.S.planes[e.i], mm = pl[4]; if (!e.in || !mm) continue; const c = Math.abs(pl[0] * e.v[0] + pl[1] * e.v[1] + pl[2] * e.v[2]); if (e.S.k === 'track') { pen -= mm / Math.max(0.3, c); continue; } if (e.S.k === 'barrel') { pen -= 40; continue; } if (c < 0.42 && mm > G.cal * 0.28) return c < 0.28 ? 0 : 1; const eff = mm / Math.max(0.14, c); return pen > eff * 1.06 ? 2 : pen > eff * 0.94 ? 1 : 0; } return 0; },
   /* Where the camera is, every frame. pos, q: the tank as it is drawn. */
   place(p, pos, q, dt) {
-    const T = p.spec, A = Armour.of(T.id), W = Game.world; this.age = (this.age || 0) + dt; Cam.f.lerp(Cam.aim, 1 - Math.exp(-34 * dt)).normalize(); Cam.up.set(0, 1, 0); Cam.look.copy(Cam.f); if (Math.abs(this.free.x) > 0.001 || Math.abs(this.free.y) > 0.001) { const r = _u1.copy(Cam.look).cross(YUP).normalize(); Cam.look.applyQuaternion(_dq.setFromAxisAngle(r, this.free.y)).applyQuaternion(_dq.setFromAxisAngle(YUP, -this.free.x)); }
+    const T = p.spec, A = Armour.of(T.id), W = Game.world, hatch = Game.real && !this.step; this.laseT += dt; this.age = (this.age || 0) + dt; Cam.f.lerp(Cam.aim, 1 - Math.exp(-34 * dt)).normalize(); Cam.up.set(0, 1, 0); Cam.look.copy(Cam.f); if (Math.abs(this.free.x) > 0.001 || Math.abs(this.free.y) > 0.001) { const r = _u1.copy(Cam.look).cross(YUP).normalize(); Cam.look.applyQuaternion(_dq.setFromAxisAngle(r, this.free.y)).applyQuaternion(_dq.setFromAxisAngle(YUP, -this.free.x)); }
     const z = this.ZOOMS[this.step], fov = this.step ? 2 * Math.atan(Math.tan(24 * DEG) / z) / DEG : innerWidth < innerHeight ? 62 : 50; this.fov = this.step ? fov : damp(this.fov, fov, 14, dt); if (this.step) this.fov = fov; Cam.fov = this.fov; Cam.shake = Math.max(0, Cam.shake - dt * 2.2); const on = settings.shakes && !settings.reduceFlash ? 1 : 0.15, amp = Cam.shake * Cam.shake * 0.5 * on, n = () => (Math.random() + Math.random() - 1) * amp;
     if (p.view) p.view.hide = !!this.step; const top = (T.turret.at[2] - T.cg);
     if (this.step) { // the sight: up in the turret, beside the gun
       const h = [0, 0, 0]; Armour.outof(A, p.tk, TOWER, [T.gun.twin ? 0 : 0.35, top + 0.16, -0.45], false, h); camera.position.set(h[0], h[1], h[2]).applyQuaternion(q).add(pos); Land3D.mid = _mid.copy(camera.position).addScaledVector(Cam.look, clamp(this.range * 0.8, 40, 900));
+    } else if (hatch) { // head and shoulders out of the hatch: the turret takes you along
+      const h = [0, 0, 0], sway = Math.sin(this.age * 1.7) * 0.004 + n() * 0.05; Land3D.mid = null; Armour.outof(A, p.tk, TOWER, [T.stream ? 0 : 0.52, top + (T.stream ? 0.60 : 0.72), T.stream ? 0.62 : 0.22], false, h); camera.position.set(h[0], h[1] + sway, h[2]).applyQuaternion(q).add(pos); this.back = 1;
     } else {
       Land3D.mid = null; const flat = Math.hypot(Cam.look.x, Cam.look.z), far = T.size[0] * 1.02 + 2.4, lift = 1.7 + top * 0.25, f = _u2.copy(pos).addScaledVector(YUP, top + lift); let d = far; if (W && W.field) { _u3.copy(f).addScaledVector(Cam.look, -far - 0.8); const h = W.field.block(f, _u3); if (h && h.o.t !== 'tree') d = Math.max(1.5, h.t * (far + 0.8) - 0.8); } this.back = d < this.back ? damp(this.back, d, 22, dt) : damp(this.back, d, 4, dt); camera.position.copy(f).addScaledVector(Cam.look, -this.back); const g = groundAt(camera.position.x, camera.position.z) + 0.7; if (camera.position.y < g) camera.position.y = g; camera.position.x += n() * 0.35; camera.position.y += n() * 0.35;
     }
-    _m4.lookAt(_a.set(0, 0, 0), Cam.look, YUP); camera.quaternion.setFromRotationMatrix(_m4); const k = p.tk.kick || 0; if (amp > 0.002 || k > 0.01) camera.quaternion.multiply(_dq.setFromEuler(_eu.set((n() * 0.05 + k * k * 0.013 * on) / Math.sqrt(z), n() * 0.05 / Math.sqrt(z), n() * 0.05 / z))); Gfx.lens(this.fov, this.step ? 1.2 : 0.5); Gfx.near = this.step ? 6 : this.back; FU.uClear.value = this.step ? 5 : this.back + 3.5; camera.updateMatrixWorld();
+    _m4.lookAt(_a.set(0, 0, 0), Cam.look, YUP); camera.quaternion.setFromRotationMatrix(_m4); const k = p.tk.kick || 0; if (amp > 0.002 || k > 0.01) camera.quaternion.multiply(_dq.setFromEuler(_eu.set((n() * 0.05 + k * k * 0.013 * on) / Math.sqrt(z), n() * 0.05 / Math.sqrt(z), n() * 0.05 / z))); Gfx.lens(this.fov, this.step ? 1.2 : hatch ? 0.32 : 0.5); Gfx.near = this.step ? 6 : this.back; FU.uClear.value = this.step ? 5 : this.back + 3.5; camera.updateMatrixWorld();
     if (W) { this.look(p, W); this.mark(p, W); }
   },
   // point something out to everybody on your side: the enemy nearest the cross, or the place under it

@@ -67,9 +67,23 @@ function orders(p, dt, w, ground, out) {
   let to = look; if (V > 3) { const way = Math.atan2(v.x, -v.z), slip = lerp(Math.PI, 14 * DEG, ss(15, 45, V)); to = way + clamp(wrapPi(look - way), -slip, slip); } return clamp(wrapPi(to - Math.atan2(f.x, -f.z)) * 2.6, -1, 1) * T.turn * (1 - 0.4 * ss(20, 60, V));
 }
 
+/* By hand (realistic mode, cyclic.js). ctl.hand: x, y the stick (right, back: -1..1), lift the lever beside the seat (0..1), ped the pedals. The stick says how far
+   the rotor leans and it stays leaned that far, as every modern helicopter does it. The lever sets the blades: the faster it climbs, or the more wind goes down
+   through the rotor, the less they pull, so with the same lever it climbs only so fast, and moving off it rises by itself. Nothing keeps the height, nothing looks
+   out for hills. Fast, the tail fin turns the nose into the wind and the pedals only push it aside; slow, they turn it. Fills out like orders() does */
+const HOVER = 0.70, LEANS = [34 * DEG, 27 * DEG, 54 * DEG];      // (where the lever is in a hover; how far it leans at the most: forwards, back, to the side)
+function byHand(p, out) {
+  const T = p.spec, h = p.hl, H = p.ctl.hand, v = p.vel, f = p.f, l = Math.hypot(f.x, f.z) || 1, x = f.x / l, z = f.z / l, a = Math.tan(-H.y * (H.y < 0 ? LEANS[0] : LEANS[1])), b = Math.tan(H.x * LEANS[2]);
+  out.set(x * a - z * b, 1, z * a + x * b).normalize(); out.multiplyScalar(Math.max(0.12 * G0, leverPull(p, H.lift))); const on = v.x * x + v.z * z, slip = wrapPi(Math.atan2(v.x, -v.z) + H.ped * 16 * DEG - Math.atan2(f.x, -f.z));
+  return lerp(H.ped * T.turn, clamp(slip * 2.4, -1, 1) * T.turn, ss(8, 28, on));
+}
+// how hard the rotor would pull with the lever there (m/s2), and where the lever has to be for a pull
+const windThru = p => { const h = p.hl; return 0.35 * (p.vel.dot(p.u) * COSM + p.vel.dot(p.f) * SINM + h.vi * h.near - Math.sqrt(G0 * rotorOf(p.spec).vi2)); };
+const leverPull = (p, k) => G0 * k / HOVER - windThru(p), leverFor = (p, a) => clamp((a + windThru(p)) * HOVER / G0, 0, 1);
+
 function flyHeli(p, dt, w) {
-  const T = p.spec, L = rotorOf(T), c = p.ctl, h = p.hl, D = p.dmg, v = p.vel, noTail = D.cut[5] < 0.62; h.weak = (1 - 0.34 * Math.min(1, D.eng)) * (1 - 0.4 * Math.min(1, h.mast));
-  const ground = w.ground(p.pos.x, p.pos.z), V = Math.hypot(v.x, v.z); p.agl = p.pos.y - ground - T.legs; const down = p.agl < 0.15 && !(c.up > 0) && Math.abs(c.fwd) + Math.abs(c.side) < 0.1; let turn = orders(p, dt, w, ground, _w1); if (down) { _w1.set(0, G0 * (c.up < 0 ? 0.6 : 0.96), 0); turn = 0; }
+  const T = p.spec, L = rotorOf(T), c = p.ctl, h = p.hl, D = p.dmg, v = p.vel, noTail = D.cut[5] < 0.62, hand = h.raw = !!c.hand && !c.hand.hold && !p.pilot; h.weak = (1 - 0.34 * Math.min(1, D.eng)) * (1 - 0.4 * Math.min(1, h.mast));
+  const ground = w.ground(p.pos.x, p.pos.z), V = Math.hypot(v.x, v.z); p.agl = p.pos.y - ground - T.legs; let turn = hand ? byHand(p, _w1) : orders(p, dt, w, ground, _w1); const down = p.agl < 0.15 && (hand ? _w1.y < G0 * 1.01 : !(c.up > 0) && Math.abs(c.fwd) + Math.abs(c.side) < 0.1); if (hand && down) { _w1.set(0, Math.min(_w1.y, G0 * 0.96), 0); turn = 0; } else if (down) { _w1.set(0, G0 * (c.up < 0 ? 0.6 : 0.96), 0); turn = 0; }
   // a little wind while it hangs there
   if (!down && dt > 0) { const k = 0.16 * (1 - ss(6, 20, V)) * ss(1, 6, p.agl); _w1.x += k * (Math.sin(p.age * 0.83 + p.id) + 0.6 * Math.sin(p.age * 1.9 + p.id * 3)); _w1.z += k * (Math.sin(p.age * 0.71 + p.id * 2) + 0.6 * Math.sin(p.age * 2.3 + p.id)); }
   // ---- lean and turn ---- _w5: the way the rotor pulls
@@ -90,7 +104,7 @@ function liftHeli(p, dt, w, ask) {
   p.acc.copy(axis).multiplyScalar(h.thr); p.acc.y -= G0; const k = L.k * V, x = v.dot(p.r), y = v.dot(p.u), z = v.dot(p.f); p.acc.addScaledVector(p.r, -x * k * 4).addScaledVector(p.u, -y * k * 4).addScaledVector(p.f, -z * k); v.addScaledVector(p.acc, dt); p.pos.addScaledVector(v, dt);
   p.V = v.length(); p.M = p.V / SOUND; if (p.V > 2) p.vh.copy(v).multiplyScalar(1 / p.V); else p.vh.copy(p.f); p.lift.copy(p.u); p.gs = h.load; p.pow = damp(p.pow, clamp(used, 0.3, 1), 3, dt); p.alpha = 0;
   // ---- the ground ----
-  const g = w.ground(p.pos.x, p.pos.z); p.agl = p.pos.y - g - T.legs; if (p.agl < 0) { const hard = -v.y, flat = Math.hypot(v.x, v.z); if (hard > 7.5 || p.u.y < 0.78 || flat > 17) { w.kill(p, 'ground'); return; } p.pos.y = g + T.legs; if (v.y < 0) v.y = 0; const k = Math.exp(-(p.ctl.up > 0 ? 1 : 5) * dt); v.x *= k; v.z *= k; if (h.hold !== null && h.hold < 0.2 && !(p.ctl.up > 0)) h.hold = 0; }
+  const g = w.ground(p.pos.x, p.pos.z); p.agl = p.pos.y - g - T.legs; if (p.agl < 0) { const hard = -v.y, flat = Math.hypot(v.x, v.z); if (hard > 7.5 || p.u.y < 0.78 || flat > 17) { w.kill(p, 'ground'); return; } p.pos.y = g + T.legs; if (v.y < 0) v.y = 0; const off = h.raw ? ask > G0 : p.ctl.up > 0, k = Math.exp(-(off ? 1 : 5) * dt); v.x *= k; v.z *= k; if (h.hold !== null && h.hold < 0.2 && !off) h.hold = 0; }
 }
 // what stands in its way: it brushes the tops of trees, and houses don't give
 function bumpHeli(p, w) {
@@ -133,7 +147,7 @@ KINDS.heli = {
   aim(p) { const h = p.hl, q = Math.cos(h.gp); return _w6.copy(p.f).multiplyScalar(Math.cos(h.gy) * q).addScaledVector(p.r, -Math.sin(h.gy) * q).addScaledVector(p.u, Math.sin(h.gp)); },
   heat(p, from) { _h.copy(p.pos).sub(from).normalize(); const tail = 0.5 + 0.5 * _h.dot(p.f); return p.spec.heat * (0.45 + 0.4 * p.pow) * (0.55 + 0.45 * tail) * (0.7 + 0.3 * Math.max(0, _h.y)); },
   struck(q, b, bv, dt, w) {
-    _qi.copy(q.q).conjugate(); _a.copy(b.old).sub(q.pos).addScaledVector(q.vel, dt).applyQuaternion(_qi); _b.copy(b.pos).sub(q.pos).applyQuaternion(_qi); const G = b.round, pad = G ? 0.15 : b.own.human ? 0.9 : 0.4, T = q.spec;
+    _qi.copy(q.q).conjugate(); _a.copy(b.old).sub(q.pos).addScaledVector(q.vel, dt).applyQuaternion(_qi); _b.copy(b.pos).sub(q.pos).applyQuaternion(_qi); const G = b.round, pad = G ? 0.15 : b.own.human && !w.real ? 0.9 : 0.4, T = q.spec;
     if (!slab(_a, _b, 0.85 + pad, 1.45 + pad, T.len * 0.52 + pad)) { // the rotor: a thin disc that most shells pass
       if (w.rand() > 0.16) return false; const R = T.rotor, t = (R.y - _a.y) / (_b.y - _a.y || 1e-9); if (t < 0 || t > 1) return false; const x = _a.x + (_b.x - _a.x) * t, z = _a.z + (_b.z - _a.z) * t - R.z; if (x * x + z * z > R.r * R.r) return false; b.own.hits++; w.hurt(q, b.dmg * 0.5, b.own, G ? 'shell' : 'gun', b.pos, false, { x: 0, y: R.y - 0.3, z: R.z, zone: 0, u: 0.35, mast: 1 }); return true; }
     b.own.hits++; const s = spotOn(q, _a, _b); if (G) { w.hurt(q, G.he ? 90 : 78, b.own, 'shell', b.pos, false, s); if (G.he) w.explode(b.pos.clone(), G.he, b.own, 'shell', q); } else w.hurt(q, b.dmg * Math.pow(Math.min(1, bv / b.v0), 1.6), b.own, 'gun', b.pos, false, s); return true;

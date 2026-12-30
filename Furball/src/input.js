@@ -2,10 +2,10 @@
    for all of them; pilot.js turns it into flying. The mouse (or a stick) moves an aim point and the jet flies itself there. */
 'use strict';
 const KEYS = { boost: ['KeyW', 'ShiftLeft', 'ShiftRight'], brake: ['KeyS'], rollL: ['KeyA'], rollR: ['KeyD'], yawL: ['KeyQ'], yawR: ['KeyE'], hard: ['KeyG'], look: ['KeyR'], free: ['KeyC'], drop: ['Space', 'KeyX'], score: ['Tab'], orders: ['KeyZ'], up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
-const TAPS = { KeyF: 'flare', KeyT: 'next', KeyV: 'view', KeyG: 'mark', KeyX: 'missile', Space: 'missile', Digit1: 'order1', Digit2: 'order2', Digit3: 'order3', Digit4: 'order4', Digit5: 'order5', Digit6: 'order6', Digit7: 'order7' };
+const TAPS = { KeyF: 'flare', KeyT: 'next', KeyV: 'view', KeyG: 'mark', KeyH: 'hold', KeyR: 'lase', KeyX: 'missile', Space: 'missile', Digit1: 'order1', Digit2: 'order2', Digit3: 'order3', Digit4: 'order4', Digit5: 'order5', Digit6: 'order6', Digit7: 'order7' };
 const Input = {
   ring: false,      // (is there somebody to give orders to in a battle on the ground? Then the D-pad's left opens the ring)
-  on: false, keys: new Set(), taps: new Set(), dx: 0, dy: 0, cx: 0, cy: 0, loose: false, lmb: false, rmb: false, mmb: false, wheel: 0, touch: false, pad: null, kind: 'mouse', had: false, cold: false, ask: false, tries: 0, stick: { x: 0, y: 0, id: null }, held: {}, padWas: [], tx: 0, ty: 0,
+  on: false, keys: new Set(), taps: new Set(), dx: 0, dy: 0, cx: 0, cy: 0, loose: false, lmb: false, rmb: false, mmb: false, wheel: 0, touch: false, pad: null, kind: 'mouse', had: false, cold: false, ask: false, got: false, want: false, leaving: false, tries: 0, stick: { x: 0, y: 0, id: null }, held: {}, padWas: [], tx: 0, ty: 0,
   init(el) {
     this.el = el; const kill = e => { e.preventDefault(); };
     addEventListener('keydown', e => { if (!this.on || e.target.matches && e.target.matches('input, select, textarea')) return; if (e.ctrlKey || e.metaKey || e.altKey && e.code !== 'AltLeft') return; if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) kill(e); if (!e.repeat) { if (TAPS[e.code]) this.taps.add(TAPS[e.code]); this.kind = 'mouse'; } this.keys.add(e.code); });
@@ -17,14 +17,17 @@ const Input = {
       if (!this.on || document.pointerLockElement !== el) return; // some browsers send one huge jump now and then: leave it out
       if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return; this.dx += e.movementX; this.dy += e.movementY; this.kind = 'mouse'; });
     addEventListener('wheel', e => { if (this.on) this.wheel += Math.sign(e.deltaY); }, { passive: true });
-    document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; document.body.classList.toggle('locked', l); if (l) { this.had = true; this.ask = this.noLock = this.loose = false; this.tries = 0; } else { this.drop(); if (this.on && this.onUnlock && !this.leaving) this.onUnlock(); } this.leaving = false; });
+    // (it comes and goes a moment after it was asked for. So: only a mouse that was captured and that nobody let go of pauses the game, and one that arrives when a menu is open already is let go of)
+    document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el, had = this.got, left = this.leaving; this.got = l; document.body.classList.toggle('locked', l);
+      if (l) { this.had = true; this.ask = this.noLock = this.loose = false; this.tries = 0; if (!this.want) this.unlock(); return; }
+      this.leaving = false; this.drop(); if (left) { if (this.want) this.lock(); } else if (had && this.on && this.onUnlock) this.onUnlock(); });
     document.addEventListener('pointerlockerror', () => { // refused: nothing was clicked lately, or Esc was only just pressed (ask for a click), or this page never gets it (steer by the mouse's place instead)
       if (document.pointerLockElement === el) return; if (this.had || this.cold) { this.ask = true; if (this.on && ++this.tries < 4) setTimeout(() => { if (this.on) this.lock(); }, 450); } else this.noLock = true; });
     this.initTouch(); if (matchMedia('(hover: none) and (pointer: coarse)').matches) { this.touch = true; this.kind = 'touch'; document.body.classList.add('touch'); }
   },
   // (the ordinary pointer movement, not raw counts: those are wildly fast on a gaming mouse)
-  lock() { if (this.touch || this.noLock || document.pointerLockElement === this.el) return; const a = navigator.userActivation; this.cold = !!a && !a.isActive; try { const p = this.el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { this.noLock = true; } },
-  unlock() { this.leaving = true; if (document.pointerLockElement) document.exitPointerLock(); else this.leaving = false; },
+  lock() { this.want = true; if (this.touch || this.noLock || document.pointerLockElement === this.el) return; const a = navigator.userActivation; this.cold = !!a && !a.isActive; try { const p = this.el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { this.noLock = true; } },
+  unlock() { this.want = false; this.leaving = true; if (document.pointerLockElement) document.exitPointerLock(); else this.leaving = false; },
   drop() { this.loose = false; this.keys.clear(); this.lmb = this.rmb = false; this.held = {}; this.stick.x = this.stick.y = 0; this.stick.id = null; },
   key(n) { return KEYS[n].some(k => this.keys.has(k)); },
 
@@ -59,7 +62,7 @@ const Input = {
     o.mx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0) + this.stick.x + (P ? P.x : 0); o.my = (this.key('up') ? 1 : 0) - (this.key('down') ? 1 : 0) - this.stick.y - (P ? P.y : 0);
     o.boost = this.key('boost') || !!h.boost || P && P.boost > 0.3; o.brake = this.key('brake') || !!h.brake || P && P.brake > 0.3; o.roll = (this.key('rollR') || P && P.rollR ? 1 : 0) - (this.key('rollL') || P && P.rollL ? 1 : 0); o.yaw = (this.key('yawR') ? 1 : 0) - (this.key('yawL') ? 1 : 0); o.slide = (this.key('rollR') ? 1 : 0) - (this.key('rollL') ? 1 : 0); o.rise = (h.rise || P && P.rollR ? 1 : 0) - (h.sink || P && P.rollL ? 1 : 0);      // (a helicopter: sideways, and up or down)
     
-    // for somebody who flies by hand (stick.js, collective.js): the throttle pushed forwards or pulled back, the burner, the air brake, turning the head
+    // for somebody who flies by hand (stick.js, cyclic.js): the throttle pushed forwards or pulled back, the burner, the air brake, turning the head
     o.lever = clamp((this.keys.has('KeyW') || h.boost ? 1 : 0) - (this.keys.has('KeyS') || h.brake ? 1 : 0) + (P ? P.boost - P.brake : 0), -1, 1); o.burn = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'); o.airbrake = this.keys.has('KeyB'); o.peek = this.rmb;
     o.gun = this.lmb || !!h.gun || P && P.gun; o.hard = this.key('hard') || !!h.hard || P && P.hard; o.look = this.key('look') || !!h.look || P && P.look; o.free = this.key('free'); o.loose = this.key('drop') || !!h.missile || P && P.drop; o.drop = o.loose || this.rmb; o.score = this.key('score'); o.orders = this.key('orders') || P && P.orders; o.taps = this.taps; this.taps = new Set(); return o;
   }

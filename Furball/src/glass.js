@@ -6,15 +6,17 @@
 const Glass = {
   INK: '#8dffab', px: 15, O: {}, X: {}, Y: {}, o: {}, q: {}, told: 0, was: '',
   draw(H, G, dt, flash) {
-    const p = G.me, c = H.x, s = H.s; H.hurts.length = 0; H.hitT = 0; this.H = H; this.flash = flash; this.px = H.h / (2 * Math.tan(camera.fov * DEG / 2)) * DEG; this.inbound(G, p);
+    const p = G.me, c = H.x, s = H.s, b = G.world.baseOf(p); H.hurts.length = 0;
+    // over a battlefield: which way the line is behind which there are new weapons and repairs, when it has too little of either
+    { const S = p.store, K = S ? LOADS.filter(k => k !== 'heat' && p.load[k]) : [], need = b && (K.length && !K.some(k => S[k] > 0) || p.hp < p.hpMax * 0.6 || p.dmg.weak); this.home = !b ? '' : p.homeT > 0 ? 'LOADING' : need ? `HOME ${b.s > 0 ? '180' : '000'} ${this.range(Math.max(0, (b.z - p.pos.z) * b.s))}` : ''; } H.hitT = 0; this.H = H; this.flash = flash; this.px = H.h / (2 * Math.tan(camera.fov * DEG / 2)) * DEG; this.inbound(G, p);
     const tiny = this.px < 9;             // (a small phone: letters on the glass would be too small to read)
     if (this.window(p)) { c.save(); c.clip(); this.far(G, p); if (!tiny && this.into(p)) this.near(G, p); c.restore(); }
     else if (p.spec.gen === 'Near future') { c.save(); this.far(G, p, true); if (!tiny) this.helmet(G, p); c.restore(); }
-    this.friends(G, p); if (Input.touch) { if (tiny) H.data(G, p, s); H.radar(G, s, H.low ? [24 * s, 24 * s + H.low] : null); } else this.hand(p, dt);
+    this.friends(G, p); if (Input.touch) { if (tiny) H.data(G, p, s); H.radar(G, s, H.low ? [24 * s, 24 * s + H.low] : null); } else { const T = Stick, ab = p.ctl.ab; this.hand(dt, T, T.thr, ab, T.brake ? 'Air brake' : ab ? 'Afterburner' : `${Math.round(T.thr * 100)}%`, ab || T.brake); }
     if (G.outside) { H.big(Stick.auto ? 'Turning back' : 'Turn back', H.w / 2, H.h * 0.24, 30 * s, HC.warn); H.text(Stick.auto ? 'The autopilot has it until you are in the fight again' : 'You are leaving the fight', H.w / 2, H.h * 0.24 + 25 * s, 13 * s, HC.white, 'center'); }
   },
   // the score is only up there when it has just changed, near the end, or while Tab is held
-  score(G, dt) { const B = G.battle, L = B && B.scoreline && B.scoreline(), k = L && L.teams ? L.teams.map(t => t.n).join() : ''; if (k !== this.was) { this.was = k; this.told = 4.5; } this.told = Math.max(0, this.told - dt); return this.told > 0 || !!(G.I && G.I.score) || !!(L && L.last); },
+  score(G, dt) { const B = G.battle, L = B && !B.zones && B.scoreline && B.scoreline(), k = B && B.zones ? B.zones.map(z => z.own).join() + (B.orders && B.orders[G.me.team] ? 'o' : '') : L && L.teams ? L.teams.map(t => t.n).join() : ''; if (k !== this.was) { this.was = k; this.told = 4.5; } this.told = Math.max(0, this.told - dt); return this.told > 0 || !!(G.I && G.I.score) || !!(L && L.last) || !!(B && B.zones && B.left < 60); },
   // the nearest missile on its way to me: for the warnings (Game.warn), and the text on the glass
   inbound(G, p) { let d = 1e9; this.msl = null; for (const m of G.world.missiles) if (m.tgt === p && !m.lost) { const e = m.pos.distanceTo(p.pos); if (e < d) { d = e; this.msl = m; } } G.warn = this.msl ? d : 0; },
 
@@ -91,19 +93,60 @@ const Glass = {
     if ((A === 'rkt' || A === 'bomb') && S[A] > 0) { const t = fallAt(p, A, W, _gl3); if (t === null) return; this.H.at(_gl3, q); if (!q.front) return; const x = q.x, y = q.y; this.line(w * 1.1, c => { c.arc(x, y, k * 0.8, 0, TAU); }); this.line(w * 1.6, c => { c.moveTo(x - 0.5, y); c.lineTo(x + 0.5, y); }); if (A === 'bomb') { this.way(p, p.vh, o); if (o.front) this.line(w * 0.9, c => { c.moveTo(o.x, o.y); c.lineTo(x, y - k * 0.8); }); } }
   },
   // friends you are looking at, when they are close
-  friends(G, p) { const H = this.H, o = this.o; for (const f of G.world.air) { if (f === p || f.team !== p.team || !f.alive || f.gone) continue; const d = f.pos.distanceTo(p.pos), far = f.human ? 2600 : 900; if (d > far || f.hidden > 0.6) continue; H.at(f.rpos || f.pos, o); if (!o.on || !o.front || Math.hypot(o.x - H.w / 2, o.y - H.h / 2) > this.px * 13) continue; H.x.globalAlpha = 0.85 * ss(far, far * 0.7, d); H.text(f.name, o.x, o.y + (12 + 700 / Math.max(50, d)) * H.s, 12 * H.s, HC.friend, 'center', false); H.x.globalAlpha = 1; } },
+  friends(G, p) { const H = this.H, o = this.o; for (const f of G.world.units) { if (f === p || f.team !== p.team || !f.alive || f.gone || f.spec.camp) continue; const d = f.pos.distanceTo(p.pos), far = (f.human ? 2600 : 900) * (f.K.ground ? 0.8 : 1); if (d > far || f.hidden > 0.6) continue; H.at(f.rpos || f.pos, o); if (!o.on || !o.front || Math.hypot(o.x - H.w / 2, o.y - H.h / 2) > this.px * 13) continue; H.x.globalAlpha = 0.85 * ss(far, far * 0.7, d); H.text(f.name, o.x, o.y + (12 + 700 / Math.max(50, d)) * H.s, 12 * H.s, HC.friend, 'center', false); H.x.globalAlpha = 1; } },
 
   // how far, as finely as a gun needs it
   range: d => settings.units === 'us' && d < 1600 ? (Math.round(d * 3.2808 / 100) * 100).toLocaleString('en-US') + ' ft' : Units.dist(d),
 
-  // ---- your hand ---- the stick as seen from above (back is down), the pedals under it, the throttle beside it
-  hand(p, dt) {
-    const H = this.H, c = H.x, s = H.s, z = 84 * s, X = 58 * s, Y = H.h - 40 * s - z, T = Stick, busy = Math.abs(T.x) + Math.abs(T.y) > 0.02 || T.burn || T.brake; this.lit = damp(this.lit || 0, busy ? 0.95 : 0.5, 6, dt); c.globalAlpha = this.lit; c.fillStyle = 'rgba(4,18,10,.42)'; c.fillRect(X, Y, z, z); c.fillRect(X - 24 * s, Y, 10 * s, z); c.fillRect(X, Y + z + 7 * s, z, 6 * s);
+  // ---- your hand ---- the stick as seen from above (back is down), the pedals under it, the lever beside it (k: how far up. A jet's goes past a stop: past)
+  hand(dt, T, k, past, words, loud) {
+    const H = this.H, c = H.x, s = H.s, z = 84 * s, X = 58 * s, Y = H.h - 40 * s - z, busy = Math.abs(T.x) + Math.abs(T.y) > 0.02 || loud; this.lit = damp(this.lit || 0, busy ? 0.95 : 0.5, 6, dt); c.globalAlpha = this.lit; c.fillStyle = 'rgba(4,18,10,.42)'; c.fillRect(X, Y, z, z); c.fillRect(X - 24 * s, Y, 10 * s, z); c.fillRect(X, Y + z + 7 * s, z, 6 * s);
     const cx = X + z / 2, cy = Y + z / 2, x = cx + T.x * z / 2, y = cy + T.y * z / 2; c.lineWidth = 1; c.strokeStyle = 'rgba(160,255,180,.45)'; c.strokeRect(X, Y, z, z); c.strokeRect(X - 24 * s, Y, 10 * s, z); c.beginPath(); c.moveTo(cx, Y); c.lineTo(cx, Y + z); c.moveTo(X, cy); c.lineTo(X + z, cy); c.stroke();
     H.ink(HC.ink, 1.6 * s, c => { c.moveTo(cx, cy); c.lineTo(x, y); }); c.beginPath(); c.arc(x, y, 5 * s, 0, TAU); c.fillStyle = Math.abs(T.y) > 0.97 ? HC.warn : HC.ink; c.fill(); c.lineWidth = 2; c.strokeStyle = HC.dark; c.stroke();
     // the lever: green up to its stop, amber past it
-    const ab = p.ctl.ab, top = Y + z * 0.18, h = (Y + z - top) * T.thr; c.fillStyle = HC.ink; c.fillRect(X - 22.5 * s, Y + z - h, 7 * s, h); if (ab) { c.fillStyle = HC.warn; c.fillRect(X - 22.5 * s, Y + 1.5 * s, 7 * s, top - Y - 1.5 * s); } c.fillStyle = HC.white; c.fillRect(X - 27 * s, (ab ? Y + 3 * s : Y + z - h) - 1.5 * s, 16 * s, 3 * s); c.fillStyle = 'rgba(160,255,180,.7)'; c.fillRect(X - 26 * s, top - 0.5, 14 * s, 1); c.fillStyle = HC.ink; const w = T.ped * z / 2; c.fillRect(Math.min(cx, cx + w), Y + z + 8 * s, Math.abs(w), 4 * s); c.fillRect(cx - 1, Y + z + 5 * s, 2, 10 * s);
-    H.text(T.brake ? 'Air brake' : ab ? 'Afterburner' : `${Math.round(T.thr * 100)}%`, X - 26 * s, Y - 12 * s, 12 * s, ab || T.brake ? HC.warn : HC.ink, 'left'); c.globalAlpha = 1;
+    const jet = past !== undefined, ab = past, top = Y + (jet ? z * 0.18 : 1.5 * s), h = (Y + z - top) * k; c.fillStyle = HC.ink; c.fillRect(X - 22.5 * s, Y + z - h, 7 * s, h); if (ab) { c.fillStyle = HC.warn; c.fillRect(X - 22.5 * s, Y + 1.5 * s, 7 * s, top - Y - 1.5 * s); } c.fillStyle = HC.white; c.fillRect(X - 27 * s, (ab ? Y + 3 * s : Y + z - h) - 1.5 * s, 16 * s, 3 * s); if (jet) { c.fillStyle = 'rgba(160,255,180,.7)'; c.fillRect(X - 26 * s, top - 0.5, 14 * s, 1); } c.fillStyle = HC.ink; const w = T.ped * z / 2; c.fillRect(Math.min(cx, cx + w), Y + z + 8 * s, Math.abs(w), 4 * s); c.fillRect(cx - 1, Y + z + 5 * s, 2, 10 * s);
+    H.text(words, X - 26 * s, Y - 12 * s, 12 * s, loud ? HC.warn : HC.ink, 'left'); c.globalAlpha = 1;
+  }
+};
+
+/* Realistic mode in a helicopter: a small glass in front of one eye that goes wherever you look. The cross is where the eyes point, and with them the gun (the
+   little circle is where it has got to). Heading along the top, the engines' power and the speed on the left, the height above the ground and how fast that changes
+   on the right. Slow, the line from the cross says which way it drifts and the ball where that will be in a moment: hold the ball in the middle and it hovers.
+   Units: 1 is a pixel on a screen 820 high */
+const Monocle = {
+  draw(H, G, dt, flash) {
+    const p = G.me, c = H.x, s = H.s, cx = H.w / 2, cy = H.h / 2, L = Glass, T = Cyclic, hl = p.hl, w = 1.7, us = settings.units === 'us', sight = T.sight; L.H = H; L.flash = flash; L.px = H.h / (2 * Math.tan(camera.fov * DEG / 2)) * DEG; H.hurts.length = 0; H.hitT = 0; L.inbound(G, p); if (sight) HeliHud.sight(H, s);
+    const S = (a, x, y, z = 14, al = 'left', col) => L.say(a, x, y, z, al, col), wide = Math.min(1, H.w / (780 * s)), X = (Input.touch ? 240 : 290) * wide;
+    c.save(); this.out(G, p, s); c.translate(cx, cy); c.scale(s, s);
+    L.line(w, c => { for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(x * 8, y * 8); c.lineTo(x * 20, y * 20); } });
+    if (!sight) {
+      // heading: where the nose points, and a mark for where the eyes do
+      const hd = (Math.atan2(p.f.x, -p.f.z) / DEG + 360) % 360, y0 = -Math.min(238, H.h / s / 2 - 100), eyes = wrapPi(Math.atan2(Cam.look.x, -Cam.look.z) - hd * DEG) / DEG; for (let i = -4; i <= 4; i++) { const a = Math.round(hd / 10) * 10 + i * 10, x = (a - hd) * 5; if (Math.abs(x) > 172 * wide) continue; const d = ((a % 360) + 360) % 360, big = d % 30 === 0; L.line(w * 0.8, c => { c.moveTo(x, y0); c.lineTo(x, y0 + (big ? 9 : 5)); }); if (big) S(d % 90 ? String(d / 10).padStart(2, '0') : 'NESW'[d / 90], x, y0 - 11, 13, 'center'); } L.line(w, c => { c.moveTo(-6, y0 + 21); c.lineTo(0, y0 + 13); c.lineTo(6, y0 + 21); }); { const x = clamp(eyes * 5, -172 * wide, 172 * wide); if (Math.abs(eyes) > 2) L.line(w * 1.6, c => { c.moveTo(x, y0 - 22); c.lineTo(x, y0 - 28); }); }
+      // power, speed; height and how fast it changes
+      const pw = Math.round(p.pow * 100), low = p.agl < 8 && p.V > 12; S(pw + '%', -X, -118, 15, 'left'); if (pw >= 99 && flash) S('MAX', -X, -98, 13, 'left'); S(String(Units.speed(p.V)), -X, 0, 20); if (!low || flash) S(String(Math.max(0, Math.round((us ? p.agl * 3.2808 : p.agl) / (p.agl < 30 ? 1 : 10)) * (p.agl < 30 ? 1 : 10))), X, 0, 20, 'right');
+      { const x = X - 78, k = 5.6, v = clamp(p.vel.y, -15, 15); L.line(w * 0.8, c => { for (const q of [-15, -10, -5, 0, 5, 10, 15]) { c.moveTo(x, -q * k); c.lineTo(x + (q % 10 ? 6 : q ? 9 : 13), -q * k); } }); L.line(w * 1.3, c => { c.moveTo(x - 3, -v * k); c.lineTo(x - 12, -v * k - 5); c.lineTo(x - 12, -v * k + 5); c.closePath(); }); }
+      // which way it drifts, and where that will be in a moment
+      if (p.V < 26 && p.agl > 0.3) { const l = Math.hypot(p.f.x, p.f.z) || 1, fx = p.f.x / l, fz = p.f.z / l, at = (x, z) => { const a = (x * fx + z * fz) * 7, b = (-x * fz + z * fx) * 7, m = Math.max(1, Math.hypot(a, b) / 128); return [b / m, -a / m]; }, V = at(p.vel.x, p.vel.z), A = at(p.vel.x + p.acc.x * 1.1, p.vel.z + p.acc.z * 1.1); c.globalAlpha = ss(26, 20, p.V); L.line(w * 1.1, c => { c.moveTo(0, 0); c.lineTo(V[0], V[1]); }); L.line(w, c => c.arc(A[0], A[1], 5, 0, TAU)); c.globalAlpha = 1; }
+      if (T.hold) S('HOLD', 0, 232, 14, 'center');
+    } else S('The computer flies', 0, 232, 13, 'center');
+    // weapons
+    const A = p.arm, n = A === 'heat' ? p.msl : p.store ? p.store[A] : 0; S({ heat: 'HEAT ', agm: 'GROUND ', rkt: 'ROCKETS ', bomb: 'BOMBS ' }[A] + n, X, 118, 14, 'right'); S('GUN ' + Math.round(p.ammo), X, 138, 14, 'right'); S('FLARES ' + p.flr, X, 158, 14, 'right'); if ((A === 'heat' ? p.locked : A === 'agm' && p.gLocked) && H.blink % 0.5 < 0.36) S('LOCK', X, 94, 17, 'right'); S(Hover.open ? '' : Glass.range(Hover.range), 0, 205, 14, 'center'); const q = A === 'heat' ? p.tgt : p.gt; if (q && q.alive) { S(q.spec.n, -X, 118); S(Glass.range(q.pos.distanceTo(p.pos)), -X, 138); }
+    if (L.msl && flash) S('MISSILE', 0, 78, 24, 'center'); else if (hl.raw && hl.max < G0 * 0.9 && p.vel.y < -4 && p.V < 14 && flash) S('SINKING', 0, 78, 22, 'center'); c.restore();
+    // what a hit has done to it
+    let y = cy + H.h * 0.17; const tell = (t, col) => { H.text(t, cx, y, 14 * s, col, 'center'); y += 22 * s; }, D = p.dmg; if (D.cut[5] < 0.62) { if (flash) H.big('The tail is gone', cx, y, 30 * s, HC.hot); y += 28 * s; tell('Lever down, and set it on the ground', HC.warn); } if (hl.mast > 0.35) tell(hl.mast > 0.75 ? 'The rotor is coming apart' : 'The rotor is damaged', hl.mast > 0.75 ? HC.hot : HC.warn); if (D.eng > 0.45) tell('The engines are hit: less power', HC.warn);
+    L.friends(G, p); if (Input.touch) { H.radar(G, s, H.low ? [24 * s, 24 * s + H.low] : null); } else if (!sight) L.hand(dt, T, T.lift, undefined, T.hold ? 'Hold' : `${Math.round(T.lift * 100)}%`, false);
+    if (G.outside) { H.big('Turn back', cx, H.h * 0.24, 30 * s, HC.warn); H.text('You are leaving the battle', cx, H.h * 0.24 + 25 * s, 13 * s, HC.white, 'center'); }
+  },
+  // what is out there: the horizon, where it is going, the one you picked, where the gun points and where rockets would come down
+  out(G, p, s) {
+    const H = Glass.H, L = Glass, c = H.x, o = L.o, q = L.q, w = 1.7 * s, cx = H.w / 2, cy = H.h / 2, box = (t, k, lock, on) => { H.at(t.rpos || t.pos, o); if (!o.front) return; const d = t.pos.distanceTo(p.pos), r = Math.max(11 * s, (t.K.air ? 6 : 4.5) / d * L.px / DEG), x = o.x, y = o.y; L.box4(x, y, r, w); if (on && k > 0.02) { const f = ss(0, 1, k), X = lerp(cx, x, f), Y = lerp(cy, y, f), a = lock ? r * 1.7 : lerp(40 * s, r * 1.8, f); if (!lock || H.blink % 0.3 < 0.22) L.line(w * (lock ? 1.6 : 1), c => { c.moveTo(X, Y - a); c.lineTo(X + a, Y); c.lineTo(X, Y + a); c.lineTo(X - a, Y); c.closePath(); }); } };
+    if (!Cyclic.sight) { // the horizon, in pieces; fast, where it is really going
+      const h = Math.atan2(Cam.look.x, -Cam.look.z), P = a => { _gl1.set(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(2000).add(camera.position); H.at(_gl1, o); return o.front ? [o.x, o.y] : null; }; c.globalAlpha = 0.8; for (const i of [-3, -2, -1, 1, 2, 3]) { const a = P(h + (i - Math.sign(i) * 0.36) * 0.16), b = P(h + (i + Math.sign(i) * 0.36) * 0.16); if (a && b) L.line(w * 0.8, c => { c.moveTo(...a); c.lineTo(...b); }); } c.globalAlpha = 1;
+      if (p.V > 22) { L.way(p, p.vh, o); if (o.front) L.line(w, c => { const r = 6 * s; c.arc(o.x, o.y, r, 0, TAU); c.moveTo(o.x + r, o.y); c.lineTo(o.x + r * 2.4, o.y); c.moveTo(o.x - r, o.y); c.lineTo(o.x - r * 2.4, o.y); c.moveTo(o.x, o.y - r); c.lineTo(o.x, o.y - r * 2); }); }
+    }
+    if (p.hl.want) { const e = _gl2.copy(p.K.aim(p)).sub(p.hl.want).add(Cam.look).multiplyScalar(1500).add(camera.position); H.at(e, o); if (o.front) L.line(w * 1.1, c => c.arc(o.x, o.y, 7 * s, 0, TAU)); }
+    if (p.arm === 'heat') { if (p.tgt && p.tgt.alive) box(p.tgt, p.lockT, p.locked, p.msl > 0); } else if (p.gt && p.gt.alive && !p.gt.gone) box(p.gt, p.gLock, p.gLocked, p.arm === 'agm' && p.store.agm > 0);
+    if (p.arm === 'rkt' && p.store.rkt > 0) { const t = fallAt(p, 'rkt', G.world, _gl3); if (t !== null) { H.at(_gl3, q); if (q.front) { L.line(w * 1.1, c => c.arc(q.x, q.y, 14 * s, 0, TAU)); L.line(w * 1.6, c => { c.moveTo(q.x - 0.5, q.y); c.lineTo(q.x + 0.5, q.y); }); } } }
   }
 };
 const _gl1 = v3(), _gl2 = v3(), _gl3 = v3();

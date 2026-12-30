@@ -52,7 +52,7 @@ class NetFront extends Front {
   // who has this one from now on
   give(p, c) {
     const L = this.L, mine = c.id ? c.id === Net.me : Net.host; p.pid = c.id; p.human = !!c.id; if (!p.spec.camp) p.name = c.n; p.paint = c.p; p.no = c.id === Net.me ? 7 : 10 + p.slot * 3; p.hits_ = c.id ? 1 : L.dmg; p.assist = 0; p.skill = clamp((this.mis && !p.team ? L.mate : L.foe) + (rng(p.slot + 3)() - 0.5) * 0.2, 0.05, 1);
-    if (mine) { if (p.remote && p.alive && p.load) this.took(p); else if (c.id) p.kit = UI.kit(p.spec.id); else this.outfit(p); p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p) Game.take(p); } else if (!p.pilot) this.crew(p); } else { p.pilot = null; p.remote = this.mover(p); if (p.alive) p.gone = true; }
+    if (mine) { if (p.remote && p.alive && p.load) this.took(p); else if (c.id) p.kit = UI.kit(p.spec.id); else this.outfit(p); p.remote = false; if (c.id) { p.pilot = null; this.me = p; p.assist = settings.assist && !this.o.real ? 1.9 * DEG : 0; if (Game.battle === this && Game.world === this.w && Game.me !== p) Game.take(p); } else if (!p.pilot) this.crew(p); } else { p.pilot = null; p.remote = this.mover(p); if (p.alive) p.gone = true; }
   }
   // somebody else flew this one until now: which of its loadouts was it?
   took(p) { const S = p.spec.sets; p.kit = S ? Object.keys(S).find(k => LOADS.every(w => w === 'heat' || !!S[k][w] === !!p.load[w])) || Object.keys(S)[0] : null; if (S) p.load = S[p.kit]; }
