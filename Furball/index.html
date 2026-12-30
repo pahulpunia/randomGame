@@ -84,7 +84,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 14px 
 #dead { bottom: 21vh; opacity: 0; transition: opacity .3s; } #dead.show { opacity: 1; } #dead b { display: block; font-size: 26px; line-height: 1.25; } #dead span { font-size: 16px; } #dead i { font-style: normal; font-weight: 700; }
 #radio { bottom: 9vh; width: min(620px, 74vw); font-size: 16px; line-height: 1.4; } #radio p { opacity: 0; transition: opacity .2s; } #radio p.on { opacity: 1; } #radio b { margin-right: 9px; } #radio .t0 b { color: #74c4ff; } #radio .t1 b { color: #ff7565; } #radio .t2 b { color: #8cfb8c; }
 body.menu #radio { display: none; }
-body.byhand:not(.touch) #radio { left: 28px; top: 24px; bottom: auto; transform: none; text-align: left; width: min(440px, 34vw); font-size: 15px; } body.byhand #hint { top: 26vh; } body.byhand.touch #hint { font-size: 14px; }
+body.byhand:not(.touch) #radio { left: 28px; top: 24px; bottom: auto; transform: none; text-align: left; width: min(440px, 30vw); font-size: 15px; } body.byhand #hint { top: 26vh; } body.byhand.touch #hint { font-size: 14px; }
 @media (orientation: portrait) { body.byhand.touch #hint { top: 17.5vh; } }
 #hint { top: 73vh; width: max-content; font-size: 18px; font-weight: 700; max-width: min(620px, 84vw); opacity: 0; transition: opacity .25s; } #hint.on { opacity: 1; }
 #table { position: fixed; inset: 0; display: none; place-content: center; pointer-events: none; } #table.show { display: grid; grid-template-columns: repeat(2, minmax(300px, 400px)); gap: 0 44px; background: rgba(4,14,9,.72); padding: 0 4vw; } #table .sc { align-self: start; font-size: 15px; }
@@ -565,7 +565,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0093,0.7861,0.8687,0.8724,0.8757,0.8826,0.8829,0.8833,0.8839,0.8842,0.8856,0.8859,0.8875,0.8879,0.8883,0.892,0.8936,0.8952,0.8976,0.9003,0.9026,0.9045,0.9055,0.9068,0.9074,0.9118,0.9128,0.915,0.917,0.9209,0.9238,0.9253,0.9264,0.9265,0.9308,0.9341,0.9385,0.9392,0.9397,0.942,0.943,0.9438,0.9488,0.95,0.951,0.952,0.9532,0.9536,0.9544,0.955,0.9582,0.9608,0.9648,0.9654,0.9655,0.968,0.9725,0.9741,0.9747,0.9768,0.9773,0.9783,0.9805,0.9828,0.9867,0.9896,0.9897,0.9955,1],N=10058401,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0093,0.7821,0.8643,0.868,0.8713,0.8782,0.8784,0.8789,0.8795,0.8798,0.8811,0.8815,0.883,0.8834,0.8838,0.8875,0.8891,0.8907,0.8931,0.8958,0.8981,0.9,0.901,0.9023,0.9028,0.9072,0.9082,0.9104,0.9124,0.9163,0.9191,0.9206,0.9218,0.9219,0.9261,0.9294,0.9338,0.9345,0.9349,0.9373,0.9382,0.9391,0.9433,0.9491,0.9503,0.9512,0.9522,0.9534,0.9539,0.9547,0.9553,0.9584,0.961,0.965,0.9656,0.9657,0.9681,0.9726,0.9742,0.9749,0.977,0.9774,0.9784,0.9806,0.9829,0.9868,0.9896,0.9898,0.9955,1],N=10109189,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -10027,10 +10027,211 @@ class Wounds {
 }
 </script>
 <script>GameShell.at(41)</script><script>
+/* ===== Furball/src/cabin.js ===== */
+/* What the cockpits are made of: panels with printed letters, knobs, switches and lamps that work, stitched leather, hands on the stick; how dark it is in the
+   corners (worked out once for every seat), the shadows of the frames (every frame), and the shader for all of it. cockpit.js puts it together for each seat.
+   Metres, with the eye at 0,0,0 and the nose towards -z. What a surface is made of (the shader below knows): 0 leather, 1 painted panel, 2 screen, 3 black plastic,
+   4 grey plastic, 5 metal in the cockpit's colour, 6 warning stripes, 7 orange light, 8 printed panel, 9 steel, 10 rubber, 11 cloth, 12 mirror, 13 the sight's lens,
+   14 glove, 15 red plastic; from 20 up a lamp (20 + its number in LAMPS) with its letters from the printed sheet */
+'use strict';
+const LAMPS = { caution: 0, missile: 1, lock: 2, fire: 3, damage: 4, low: 5, armed: 6, slow: 7, good: 8, fast: 9, on: 10, gear: 11 };
+const Cabin = {
+  /* ---- shapes ---- triangles, sheets, boxes, tubes. Everything made after moving(k) belongs to moving part k (1 the stick, 2 the throttle or the lever) */
+  clay(pages) {
+    const P = [], N = [], A = [], O = [], a = v3(), b = v3(), n = v3(); let part = 0, small = 0, spot = null;
+    const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], unit = p => { const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; }, mid = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t)];
+    const tri = (p, q, r, m, u, np, nq, nr, w) => { if (!np) { n.crossVectors(a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]), b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])).normalize(); np = nq = nr = [n.x, n.y, n.z]; } [[p, np], [q, nq], [r, nr]].forEach(([k, l], i) => { P.push(...k); N.push(...l); A.push(u ? u[i][0] : 0, u ? u[i][1] : 0, m); O.push(small, part ? part + (w ? w[i] : 0.99) : 0); }); };
+    // (big flat things in small pieces, so that the corners can be darker than the middle)
+    const quad = (p, q, r, s, m, u) => { const X = Math.hypot(...sub(q, p)), Y = Math.hypot(...sub(s, p)), i = !u && (m < 2 || m === 5 || m === 11) && !small ? Math.min(14, Math.ceil(X / 0.085)) : 1, j = i > 1 || !u && (m < 2 || m === 5 || m === 11) && !small ? Math.min(14, Math.ceil(Y / 0.085)) : 1; if (i * j < 2) { tri(p, q, r, m, u && [u[0], u[1], u[2]]); tri(p, r, s, m, u && [u[0], u[2], u[3]]); return; } const at = (x, y) => mid(mid(p, q, x / i), mid(s, r, x / i), y / j); for (let y = 0; y < j; y++) for (let x = 0; x < i; x++) { const A0 = at(x, y), B0 = at(x + 1, y), C0 = at(x + 1, y + 1), D0 = at(x, y + 1); tri(A0, B0, C0, m); tri(A0, C0, D0, m); } };
+    const both = f => { f(1); f(-1); }, flip = (s, ...q) => s > 0 ? q : [q[0], q[3], q[2], q[1]];
+    // a smooth sheet through rows of points
+    const sheet = (R, m, out = 1) => { const nn = R.map((r, i) => r.map((p, j) => { const u = R[Math.min(R.length - 1, i + 1)][j], d = R[Math.max(0, i - 1)][j], e = r[Math.min(r.length - 1, j + 1)], w = r[Math.max(0, j - 1)]; n.crossVectors(a.set(u[0] - d[0], u[1] - d[1], u[2] - d[2]), b.set(e[0] - w[0], e[1] - w[1], e[2] - w[2])).normalize().multiplyScalar(out); return [n.x, n.y, n.z]; })); for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < R[0].length - 1; j++) { tri(R[i][j], R[i + 1][j], R[i + 1][j + 1], m, null, nn[i][j], nn[i + 1][j], nn[i + 1][j + 1]); tri(R[i][j], R[i + 1][j + 1], R[i][j + 1], m, null, nn[i][j], nn[i + 1][j + 1], nn[i][j + 1]); } };
+    // a box: middle, size, material, tilt (round x)
+    const box = (c, z, m, t = 0) => { const co = Math.cos(t), si = Math.sin(t), v = [-1, 1].flatMap(X => [-1, 1].flatMap(Y => [-1, 1].map(Z => { const y = Y * z[1] / 2, w = Z * z[2] / 2; return [c[0] + X * z[0] / 2, c[1] + y * co - w * si, c[2] + y * si + w * co]; }))), was = small; if (Math.max(...z) < 0.09) small = 1; for (const [i, j, k, l] of [[4, 6, 7, 5], [0, 1, 3, 2], [2, 3, 7, 6], [0, 4, 5, 1], [1, 5, 7, 3], [0, 2, 6, 4]]) quad(v[i], v[j], v[k], v[l], m); small = was; };
+    const arc = (k, f) => Array.from({ length: k + 1 }, (_, i) => f(i / k));
+
+    /* ---- small things on a surface ---- F: a surface to stand on (a point on it, which way is right, which way is up), as a function of x, y and how far out */
+    const on = (o, R, U) => { R = unit(R); const Z = unit(cross(R, U)); U = unit(cross(Z, R)); const F = (x, y, z = 0) => [o[0] + R[0] * x + U[0] * y + Z[0] * z, o[1] + R[1] * x + U[1] * y + Z[1] * z, o[2] + R[2] * x + U[2] * y + Z[2] * z]; F.dir = (x, y, z) => [R[0] * x + U[0] * y + Z[0] * z, R[1] * x + U[1] * y + Z[1] * z, R[2] * x + U[2] * y + Z[2] * z]; return F; };
+    // a block: middle x, y, from z0 out to z1, w by h, its upper edges cut off by c. uv: what is printed on its top
+    const block = (F, x, y, z0, z1, w, h, m, c = 0, top = m, uv = null) => {
+      const was = small; if (Math.max(w, h) < 0.09) small = 1; const R = (z, d) => [F(x - w / 2 + d, y - h / 2 + d, z), F(x + w / 2 - d, y - h / 2 + d, z), F(x + w / 2 - d, y + h / 2 - d, z), F(x - w / 2 + d, y + h / 2 - d, z)], a = R(z0, 0), b = R(z1 - c, 0), t = R(z1, c); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(a[i], a[j], b[j], b[i], m); if (c) quad(b[i], b[j], t[j], t[i], m); } quad(...t, top, uv); small = was;
+    };
+    // something round: r at the foot, r1 at the top; tilt: the top moved over by [x, y]
+    const can = (F, x, y, z0, z1, r, r1, m, k = 12, top = m, lean = [0, 0]) => {
+      const was = small; small = 1; const s = (r - r1) / Math.max(1e-6, z1 - z0); for (let i = 0; i < k; i++) { const g = i / k * TAU, h = (i + 1) / k * TAU, [c, d, e, f] = [Math.cos(g), Math.sin(g), Math.cos(h), Math.sin(h)], p = F(x + c * r, y + d * r, z0), q = F(x + e * r, y + f * r, z0), u = F(x + lean[0] + e * r1, y + lean[1] + f * r1, z1), v = F(x + lean[0] + c * r1, y + lean[1] + d * r1, z1), n0 = unit(F.dir(c, d, s)), n1 = unit(F.dir(e, f, s)); tri(p, q, u, m, null, n0, n1, n1); tri(p, u, v, m, null, n0, n1, n0); if (top >= 0) tri(v, u, F(x + lean[0], y + lean[1], z1), top); } small = was;
+    };
+    // a pipe through points, with a radius at each (w: how much each point goes along with the moving part, 0 to 0.99)
+    const tube = (L, r, m, k = 9, w = null) => { const was = small; small = 1; let side = null; const R = L.map((p, i) => { const d = unit(sub(L[Math.min(L.length - 1, i + 1)], L[Math.max(0, i - 1)])); if (!side) side = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; const x = unit(cross(side, d)), y = cross(d, x); side = y; return arc(k, t => { const g = t * TAU, c = Math.cos(g), s = Math.sin(g), n = [x[0] * c + y[0] * s, x[1] * c + y[1] * s, x[2] * c + y[2] * s], q = Array.isArray(r) ? r[i] : r; return [[p[0] + n[0] * q, p[1] + n[1] * q, p[2] + n[2] * q], n]; }); }); for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < k; j++) { const [p, q, u, v] = [R[i][j], R[i + 1][j], R[i + 1][j + 1], R[i][j + 1]], W = w && [w[i], w[i + 1]]; tri(p[0], q[0], u[0], m, null, p[1], q[1], u[1], W && [W[0], W[1], W[1]]); tri(p[0], u[0], v[0], m, null, p[1], u[1], v[1], W && [W[0], W[1], W[0]]); } for (const [i, s] of [[0, -1], [R.length - 1, 1]]) for (let j = 0; j < k; j++) { const c = L[i]; tri(c, R[i][j][0], R[i][j + 1][0], m, null, null, null, null, w && [w[i], w[i], w[i]]); } small = was; };
+    // stitches along a line of points, lying on a surface (up: out of it)
+    const stitch = (L, up = [0, 1, 0], step = 0.0085) => { const was = small; small = 1; let left = 0; for (let i = 0; i < L.length - 1; i++) { const d = sub(L[i + 1], L[i]), l = Math.hypot(...d); if (l < 1e-5) continue; const u = unit(d), s = unit(cross(u, up)); for (let t = left; t < l; t += step) { const c = mid(L[i], L[i + 1], t / l), e = 0.0025, f = 0.0007, h = 0.0010, q = (x, y) => [c[0] + u[0] * x + s[0] * y + up[0] * h, c[1] + u[1] * x + s[1] * y + up[1] * h, c[2] + u[2] * x + s[2] * y + up[2] * h]; tri(q(-e, -f), q(e, -f), q(e, f), 4); tri(q(-e, -f), q(e, f), q(-e, f), 4); left = t + step - l; } } small = was; };
+    // screws in the corners of something w by h
+    const screws = (F, x, y, z, w, h, r = 0.0030) => { for (const X of [-1, 1]) for (const Y of [-1, 1]) { can(F, x + X * w / 2, y + Y * h / 2, z, z + 0.0012, r, r * 0.8, 9, 8); } };
+
+    // a screen in its frame: which page, where, how big, how far it leans back. (spot: where the map is, for looking at it closely)
+    const screen = (k, x, y, z, w, T, edge = 0.034) => { if (edge) box([x, y, z + 0.008], [w + edge, w + edge, 0.03], 3, T); const e = 0.0245, co = Math.cos(T), si = Math.sin(T), c = (X, Y) => [x + X * w / 2, y + Y * w / 2 * co - e * si, z + 0.004 + Y * w / 2 * si + e * co], [a, b, n] = pages[k], u0 = a / 3, u1 = (a + n) / 3, v0 = 1 - (b + n) / 2, v1 = 1 - b / 2; quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), 2, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); if (!k) spot = { at: c(0, 0), w, T }; };
+
+    /* A printed panel (PLATES) on a surface, its middle at x, y: a plate with bevelled edges and everything on it as real knobs and switches */
+    const plate = (F, name, x, y, k = 1, thick = 0.006) => {
+      const D = Cabin.place(name), w = D.w / 1000 * k, h = D.h / 1000 * k, uv = (X, Y) => [D.u + X / D.w * D.du, D.v - Y / D.h * D.dv], cut = (X, Y, a, b) => [uv(X - a / 2, Y + b / 2), uv(X + a / 2, Y + b / 2), uv(X + a / 2, Y - b / 2), uv(X - a / 2, Y - b / 2)], was = small; block(F, x, y, 0, thick, w, h, 3, 0.0014, 8, cut(D.w / 2, D.h / 2, D.w - 2.8, D.h - 2.8)); small = 1;
+      const G = (X, Y, Z = 0) => F(x - w / 2 + X / 1000 * k, y + h / 2 - Y / 1000 * k, thick + Z); G.dir = F.dir; const mm = v => v / 1000 * k; for (const [kind, X, Y, t, o = {}] of D.things) {
+        const q = (x, y, z) => { const p = F(0, 0, 0), c = G(X, Y, 0); const d = F(x, y, z); return [c[0] + d[0] - p[0], c[1] + d[1] - p[1], c[2] + d[2] - p[2]]; }; q.dir = F.dir;
+        if (kind === 'knob') { const r = mm(o.r || 6.5), a = (o.a || 0) * DEG; can(q, 0, 0, 0, mm(2.4), r * 1.18, r * 1.10, 3, 16); can(q, 0, 0, mm(2.4), mm(12), r, r * 0.84, o.m || 3, 14); const c = [Math.sin(a) * r * 0.42, Math.cos(a) * r * 0.42]; can(q, c[0], c[1], mm(12), mm(12.6), r * 0.17, r * 0.17, 4, 6); }
+        else if (kind === 'sw') { const d = o.d === undefined ? 1 : o.d; can(q, 0, 0, 0, mm(1.8), mm(4.6), mm(4.2), 9, 6); can(q, 0, 0, mm(1.8), mm(14), mm(1.5), mm(2.5), o.m || 9, 8, o.m || 9, [0, mm(5.2) * d]); }
+        else if (kind === 'guard') { block(q, 0, 0, 0, mm(3), mm(15), mm(25), 3, 0.0006); block(q, 0, mm(1.5), mm(3), mm(12), mm(11), mm(19), o.m || 15, mm(2.5)); }
+        else if (kind === 'btn') { const a = o.w || 13, b = o.h || 13; block(q, 0, 0, 0, mm(o.z || 4.5), mm(a), mm(b), 3, mm(1.1), 8, cut(X, Y, a - 2.2, b - 2.2)); }
+        else if (kind === 'lamp') { const a = o.w || 17, b = o.h || 10; block(q, 0, 0, 0, mm(2.6), mm(a), mm(b), 3, mm(0.9), 20 + LAMPS[o.on || 'on'], cut(X, Y, a - 1.8, b - 1.8)); }
+        else if (kind === 'cb') { can(q, 0, 0, 0, mm(1.2), mm(4), mm(3.6), 9, 8); can(q, 0, 0, mm(1.2), mm(6.5), mm(2.6), mm(2.4), 3, 8, 4); }
+        else if (kind === 'dial') can(q, 0, 0, 0, mm(1.4), mm((o.r || 16) + 2), mm((o.r || 16) + 0.6), 3, 20, -1);
+        else if (kind === 'wheel') { block(q, 0, 0, 0, mm(1.4), mm(9), mm(22), 3, 0); const f = (a, b, c) => q(c - mm(3), a, b); f.dir = (a, b, c) => q.dir(c, a, b); can(f, 0, 0, 0, mm(6), mm(8), mm(8), 4, 16); }
+      } screws(F, x, y, thick, w - 0.010 * k, h - 0.010 * k, 0.0026 * k); small = was; return h;
+    };
+
+    /* A hand in a glove round a grip. F: the grip's own frame (x to the right, y forwards, z along the grip), r how thick the grip is; s: which hand; elbow: where the arm
+       goes to. The arm is held by the shoulder: its far end doesn't move with the stick */
+    const hand = (F, r, z, s, elbow, wrist = null) => {
+      const f = 0.0088, R = r + f * 0.85; for (let i = 0; i < 4; i++) { const Z = z + 0.030 - i * 0.0195, k = i === 3 ? 0.86 : 1; tube(arc(9, t => { const g = lerp(-0.18, 1.20, t) * Math.PI, q = R + (t < 0.18 ? (0.18 - t) * 0.07 : 0); return F(Math.cos(g) * q * s, Math.sin(g) * q, Z - t * 0.006); }), arc(9, t => f * k * (t > 0.92 ? 0.72 : 1.02 - 0.10 * Math.abs(Math.sin(t * 9)))), 14, 8); }
+      tube([F(0.034 * s, -0.022, z + 0.020), F(0.024 * s, -0.034, z + 0.042), F(0.002 * s, -0.036, z + 0.052), F(-0.020 * s, -0.026, z + 0.054)], [0.0135, 0.0115, 0.0100, 0.0080], 14, 8);
+      const back = F(0.040 * s, -0.022, z + 0.004), w = wrist || F(0.056 * s, -0.082, z - 0.018); tube([F(0.036 * s, 0.014, z + 0.002), back, mid(back, w, 0.55), w], [0.026, 0.034, 0.031, 0.027], 14, 12, [0.99, 0.99, 0.97, 0.9]);
+      // the cuff, and the sleeve with its folds
+      tube([mid(back, w, 0.86), w, mid(w, elbow, 0.10)], [0.030, 0.034, 0.036], 14, 12, [0.95, 0.9, 0.8]); tube(arc(16, t => { const p = mid(w, elbow, 0.05 + t * 0.95); return [p[0], p[1] - Math.sin(t * Math.PI) * 0.012, p[2]]; }), arc(16, t => lerp(0.036, 0.054, t) * (1 + 0.05 * Math.sin(t * 34) + 0.03 * Math.sin(t * 13 + 1))), 11, 14, arc(16, t => 0.85 * (1 - t)));
+    };
+    const done = () => { const g = new THREE.BufferGeometry(), O2 = Cabin.dark(P, N, O); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(A, 3)); g.setAttribute('aO', new THREE.Float32BufferAttribute(O2, 2)); g.spot = spot; return g; };
+    return { tri, quad, both, flip, sheet, box, arc, on, block, can, tube, stitch, screws, screen, plate, hand, moving: k => { part = k; }, unit, mid, done };
+  },
+
+  /* ---- how dark it is in the corners ---- From every point rays go out to all sides: the more of them hit something close by, the less of the sky gets there. Small
+     things only ask once (for the whole of a knob), or it would take seconds */
+  dark(P, N, O) {
+    const n = P.length / 9, box = new Float32Array(n * 6), mid = new Float32Array(n * 3), id = new Uint32Array(n); for (let i = 0; i < n; i++) { id[i] = i; for (let k = 0; k < 3; k++) { const a = P[i * 9 + k], b = P[i * 9 + 3 + k], c = P[i * 9 + 6 + k]; box[i * 6 + k] = Math.min(a, b, c); box[i * 6 + 3 + k] = Math.max(a, b, c); mid[i * 3 + k] = (a + b + c) / 3; } }
+    // boxes in boxes: [min, max, first, count] or [min, max, left child, 0]
+    const B = [], make = (s, e) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], cl = [1e9, 1e9, 1e9], ch = [-1e9, -1e9, -1e9]; for (let i = s; i < e; i++) for (let k = 0; k < 3; k++) { const j = id[i]; lo[k] = Math.min(lo[k], box[j * 6 + k]); hi[k] = Math.max(hi[k], box[j * 6 + 3 + k]); cl[k] = Math.min(cl[k], mid[j * 3 + k]); ch[k] = Math.max(ch[k], mid[j * 3 + k]); } const at = B.length, q = { lo, hi, s, e, r: 0 }; B.push(q); if (e - s <= 6) return at; const w = [0, 1, 2].map(k => ch[k] - cl[k]), k = w.indexOf(Math.max(...w)), m = (cl[k] + ch[k]) / 2; let i = s; for (let j = s; j < e; j++) if (mid[id[j] * 3 + k] < m) { const t = id[i]; id[i] = id[j]; id[j] = t; i++; } if (i === s || i === e) return at; q.s = -1; make(s, i); q.r = make(i, e); return at; }; if (n) make(0, n);
+    const stack = new Int32Array(64), REACH = 0.62, hit = (ox, oy, oz, dx, dy, dz) => { let top = 0, best = REACH; stack[top++] = 0; const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz; while (top) { const at = stack[--top], q = B[at], lo = q.lo, hi = q.hi; let a = (lo[0] - ox) * ix, b = (hi[0] - ox) * ix, t0 = Math.min(a, b), t1 = Math.max(a, b); a = (lo[1] - oy) * iy; b = (hi[1] - oy) * iy; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); a = (lo[2] - oz) * iz; b = (hi[2] - oz) * iz; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t1 < Math.max(t0, 0) || t0 > best) continue; if (q.s < 0) { stack[top++] = q.r; stack[top++] = at + 1; continue; }
+      for (let i = q.s; i < q.e; i++) { const j = id[i] * 9, ax = P[j], ay = P[j + 1], az = P[j + 2], ux = P[j + 3] - ax, uy = P[j + 4] - ay, uz = P[j + 5] - az, vx = P[j + 6] - ax, vy = P[j + 7] - ay, vz = P[j + 8] - az, px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx, d = ux * px + uy * py + uz * pz; if (Math.abs(d) < 1e-12) continue; const f = 1 / d, sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * px + sy * py + sz * pz) * f; if (u < 0 || u > 1) continue; const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (dx * qx + dy * qy + dz * qz) * f; if (v < 0 || u + v > 1) continue; const t = (vx * qx + vy * qy + vz * qz) * f; if (t > 1e-4 && t < best) best = t; } } return best; };
+    const RAYS = Gfx.q.fine ? 20 : 8, D = Array.from({ length: RAYS }, (_, i) => { const y = 1 - (i + 0.5) / RAYS, r = Math.sqrt(1 - y * y), a = i * 2.399963; return [Math.cos(a) * r, y, Math.sin(a) * r]; }), seen = new Map(), out = new Float32Array(O.length); let last = null, lastAt = null, lastV = 1;
+    const ask = (x, y, z, nx, ny, nz) => { // (a surface can be seen from both sides: the one towards the eye counts)
+      if (nx * x + ny * y + nz * z > 0) { nx = -nx; ny = -ny; nz = -nz; } const key = `${Math.round(x * 500)},${Math.round(y * 500)},${Math.round(z * 500)},${Math.round(nx * 3)},${Math.round(ny * 3)},${Math.round(nz * 3)}`, had = seen.get(key); if (had !== undefined) return had; let tx = Math.abs(ny) < 0.9 ? 0 : 1, ty = 1 - tx, tz = 0, ax = ty * nz - tz * ny, ay = tz * nx - tx * nz, az = tx * ny - ty * nx; const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l; const bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax; let s = 0, all = 0; for (const [c, h, d] of D) { const dx = ax * c + nx * h + bx * d, dy = ay * c + ny * h + by * d, dz = az * c + nz * h + bz * d, t = hit(x + nx * 0.003, y + ny * 0.003, z + nz * 0.003, dx || 1e-9, dy || 1e-9, dz || 1e-9), w = h * (0.35 + 0.65 * Math.max(0, dy * 0.6 + 0.4)); all += w; s += w * (t / REACH) ** 0.8; } const v = s / all; seen.set(key, v); return v; };
+    for (let i = 0; i < O.length / 2; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let v; if (O[i * 2]) { if (!lastAt || Math.hypot(x - lastAt[0], y - lastAt[1], z - lastAt[2]) > 0.030) { lastAt = [x, y, z]; lastV = 0.25 + 0.75 * ask(x, y, z, ...((l => [-x / l, -y / l, -z / l])(Math.hypot(x, y, z) || 1))); } v = lastV; } else v = ask(x, y, z, N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); out[i * 2] = v; out[i * 2 + 1] = O[i * 2 + 1]; }
+    return out;
+  },
+
+  /* ---- printed panels ---- millimetres, x from the left, y from the top: [w, h, title, things]. A thing: what it is, where, what is written at it, and more: r how big,
+     a which way a knob points, d where a switch stands, on: what makes a lamp light up, t: words round a knob */
+  PLATES: {
+    lights: [150, 74, 'LIGHTS', [['knob', 24, 36, 'INSTR', { a: 40 }], ['knob', 57, 36, 'CONSOLE', { a: 70 }], ['knob', 90, 36, 'FLOOD', { a: -120 }], ['sw', 119, 34, 'LAND', { d: -1, t: ['ON', 'OFF'] }], ['sw', 137, 34, 'FORM', { t: ['ON', 'OFF'] }]]],
+    radio: [150, 96, 'COMM', [['seg', 40, 22, '251.000', { w: 52 }], ['seg', 108, 22, '130.500', { w: 52 }], ['knob', 22, 52, 'CH', { r: 8, a: -30 }], ['knob', 128, 52, 'VOL', { r: 8, a: 50 }], ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n, i) => ['btn', 58 + (i % 3) * 17, 42 + Math.floor(i / 3) * 15, String(n), { w: 13, h: 12 }]), ['sw', 22, 78, 'SQL', { t: ['ON', 'OFF'], flat: 1 }], ['sw', 128, 78, 'GUARD', { d: -1, t: ['ON', 'OFF'], flat: 1 }]]],
+    fuel: [150, 74, 'FUEL', [['guard', 20, 36, 'MASTER'], ['knob', 60, 36, 'FEED', { r: 10, a: 0, t: ['AFT', 'NORM', 'FWD'] }], ['sw', 100, 34, 'PUMP L', { t: ['ON', 'OFF'] }], ['sw', 118, 34, 'PUMP R', { t: ['ON', 'OFF'] }], ['sw', 136, 34, 'DUMP', { d: -1, t: ['ON', 'OFF'] }]]],
+    engine: [150, 74, 'ENGINE', [['guard', 20, 36, 'START 1', { m: 6 }], ['guard', 44, 36, 'START 2', { m: 6 }], ['sw', 72, 34, 'IGN', { t: ['AUTO', 'OFF'] }], ['sw', 90, 34, 'BLEED', { t: ['ON', 'OFF'] }], ['lamp', 114, 28, 'RUN', { on: 'on', c: 'g' }], ['lamp', 136, 28, 'FIRE', { on: 'fire', c: 'r' }], ['btn', 125, 46, 'TEST', { w: 22, h: 10 }]]],
+    oxygen: [150, 60, 'OXYGEN', [['dial', 26, 29, 'PSI', { r: 16, v: 0.7 }], ['sw', 62, 27, 'SUPPLY', { t: ['ON', 'OFF'] }], ['sw', 86, 27, 'MIX', { t: ['NORM', '100%'] }], ['sw', 110, 27, 'EMER', { d: -1, m: 15, t: ['EMER', 'NORM'] }], ['lamp', 135, 26, 'FLOW', { on: 'on', c: 'g', w: 18 }]]],
+    radar: [150, 96, 'RADAR', [['knob', 26, 42, 'MODE', { r: 11, a: 45, t: ['OFF', 'STBY', 'OPR', 'EMER'] }], ['knob', 72, 40, 'GAIN', { a: 10 }], ['knob', 104, 40, 'TILT', { a: -30 }], ['wheel', 134, 40, 'EL'], ...['PULSE', 'TWS', 'GND', 'A-A'].map((t, i) => ['btn', 26 + i * 33, 76, t, { w: 27, h: 12 }])]],
+    arms: [120, 92, 'ARMAMENT', [['guard', 22, 38, 'MASTER ARM', { m: 15 }], ['lamp', 52, 26, 'ARMED', { on: 'armed', c: 'a', w: 24 }], ['lamp', 52, 42, 'LOCK', { on: 'lock', c: 'g', w: 24 }], ['knob', 92, 36, 'BURST', { r: 9, a: 30, t: ['10', '50', '100'] }], ['btn', 26, 74, 'JETTISON', { w: 34, h: 16, hot: 1 }], ['sw', 62, 74, 'GUN', { t: ['HI', 'LO'], flat: 1 }], ['sw', 90, 74, 'LASER', { t: ['ARM', 'SAFE'], flat: 1 }]]],
+    flares: [120, 74, 'COUNTERMEASURES', [['knob', 28, 36, 'PROG', { r: 10, a: 60, t: ['1', '2', '3', '4'] }], ['seg', 72, 24, '06', { w: 24 }], ['lamp', 72, 42, 'GO', { on: 'on', c: 'g', w: 22 }], ['btn', 102, 34, 'FLARE', { w: 22, h: 22 }], ['sw', 102, 60, '', { flat: 1 }]]],
+    caution: [120, 70, 'CAUTION', [...[['ENGINE', 'fire'], ['HYD', 'damage'], ['FLT CONT', 'damage'], ['FUEL LOW', 'none'], ['OIL', 'fire'], ['GEN', 'none'], ['TERRAIN', 'low'], ['SEAT ARM', 'on'], ['ANTI ICE', 'none']].map(([t, on], i) => ['lamp', 22 + (i % 3) * 38, 16 + Math.floor(i / 3) * 15, t, { on: LAMPS[on] === undefined ? 'gear' : on, c: t === 'SEAT ARM' ? 'g' : on === 'fire' ? 'r' : 'a', w: 34, h: 12 }])]],
+    gear: [80, 100, 'GEAR', [['lamp', 24, 22, 'NOSE', { on: 'gear', c: 'g', w: 22 }], ['lamp', 14, 38, 'L', { on: 'gear', c: 'g', w: 16 }], ['lamp', 34, 38, 'R', { on: 'gear', c: 'g', w: 16 }], ['sw', 22, 66, 'HOOK', { t: ['UP', 'DN'] }], ['dial', 58, 72, 'FLAPS', { r: 14, v: 0.12 }]]],
+    breakers: [150, 74, 'CIRCUIT BREAKERS', Array.from({ length: 24 }, (_, i) => ['cb', 14 + (i % 8) * 17.4, 18 + Math.floor(i / 8) * 18, ['5', '10', '3', '15', '20', '5', '7', '3'][i * 5 % 8]])],
+    trim: [150, 60, 'TRIM', [['wheel', 24, 27, 'PITCH'], ['knob', 60, 27, 'ROLL', { a: 0, r: 7 }], ['knob', 92, 27, 'YAW', { a: 0, r: 7 }], ['sw', 118, 26, 'AUTO', { t: ['ON', 'OFF'] }], ['btn', 138, 26, 'RST', { w: 14, h: 14 }]]],
+    rotor: [150, 74, 'ROTOR', [['dial', 24, 36, 'NR %', { r: 17, v: 0.78 }], ['guard', 58, 36, 'BRAKE', { m: 6 }], ['sw', 86, 34, 'GOV', { t: ['AUTO', 'MAN'] }], ['lamp', 112, 26, 'LOW NR', { on: 'low', c: 'r', w: 24 }], ['lamp', 112, 42, 'ENG OUT', { on: 'fire', c: 'r', w: 24 }], ['btn', 137, 34, 'HORN', { w: 16, h: 14 }]]],
+    sight: [120, 74, 'SIGHT', [['knob', 26, 36, 'POLARITY', { a: 45, r: 7, t: ['WHT', 'BLK'] }], ['knob', 60, 36, 'LEVEL', { a: 20 }], ['sw', 88, 34, 'FLIR', { t: ['ON', 'OFF'] }], ['sw', 106, 34, 'LASER', { t: ['ARM', 'SAFE'], m: 15 }]]],
+    key: [168, 56, '', [['seg', 45, 14, 'NAV 03  STR 001', { w: 78, h: 12 }], ['seg', 128, 14, 'TCN 47X', { w: 60, h: 12 }], ...'1 2 3 4 5 6 7 8 9 0 CL EN'.split(' ').map((t, i) => ['btn', 15 + (i % 6) * 22, 30 + Math.floor(i / 6) * 14, t, { w: 19, h: 11 }]), ['knob', 154, 38, '', { r: 7, a: -40 }]]],
+    row: [150, 24, '', ['A/C', 'NAV', 'WPN', 'COM', 'SYS', 'MAP', 'TGT'].map((t, i) => ['btn', 13 + i * 20.6, 12, t, { w: 17, h: 11 }])],
+    index: [20, 78, '', [['lamp', 10, 15, '\u2228', { on: 'slow', c: 'r', w: 15, h: 17, big: 1 }], ['lamp', 10, 39, 'O', { on: 'good', c: 'g', w: 15, h: 17, big: 1 }], ['lamp', 10, 63, '\u2227', { on: 'fast', c: 'a', w: 15, h: 17, big: 1 }]]],
+    shoot: [26, 78, '', [['lamp', 13, 15, 'LOCK', { on: 'lock', c: 'g', w: 22, h: 17 }], ['lamp', 13, 39, 'ARMED', { on: 'armed', c: 'a', w: 22, h: 17 }], ['lamp', 13, 63, 'MISSILE', { on: 'missile', c: 'r', w: 22, h: 17 }]]],
+    master: [66, 24, '', [['lamp', 18, 12, 'MASTER|CAUTION', { on: 'caution', c: 'a', w: 29, h: 18 }], ['lamp', 49, 12, 'FIRE', { on: 'fire', c: 'r', w: 26, h: 18, big: 1 }]]],
+    warn: [132, 24, '', [['lamp', 18, 12, 'MASTER|CAUTION', { on: 'caution', c: 'a', w: 30, h: 18 }], ['lamp', 50, 12, 'ENG FIRE', { on: 'fire', c: 'r', w: 30, h: 18 }], ['lamp', 82, 12, 'LOW ALT', { on: 'low', c: 'a', w: 30, h: 18 }], ['lamp', 114, 12, 'MISSILE', { on: 'missile', c: 'r', w: 30, h: 18 }]]],
+    standby: [80, 100, 'STANDBY', [['dial', 40, 28, 'FUEL', { r: 18, v: 0.72 }], ['dial', 40, 72, 'TEMP', { r: 18, v: 0.55 }]]],
+    notes: [120, 160, null, []],
+    seat: [90, 40, '', [['btn', 45, 20, 'EJECTION SEAT|ARMED', { w: 80, h: 30, z: 2, hot: 1 }]]]
+  },
+  SHEET: [1024, 640],     // (in millimetres: twice as many pixels, or as many where that is too much)
+  place(name) { this.print(); return this.at[name]; },
+  // all the panels side by side on one sheet
+  print() {
+    if (this.at) return; const [W, H] = this.SHEET, k = this.k = Gfx.q.fine && !Input.touch ? 2 : 1, c = document.createElement('canvas'); c.width = W * k; c.height = H * k; const x = c.getContext('2d'); x.scale(k, k); x.fillStyle = '#1b1c1d'; x.fillRect(0, 0, W, H); this.at = {}; let X = 0, Y = 0, row = 0;
+    for (const [n, [w, h, title, things]] of Object.entries(this.PLATES).sort((a, b) => b[1][1] - a[1][1])) { if (X + w + 4 > W) { X = 0; Y += row + 4; row = 0; } this.at[n] = { w, h, things, u: X / W, v: 1 - Y / H, du: w / W, dv: h / H }; x.save(); x.translate(X, Y); this.draw(x, w, h, title, things); x.restore(); X += w + 4; row = Math.max(row, h); }
+    const t = this.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8;
+  },
+  draw(x, w, h, title, things) {
+    const T = (s, X, Y, z, c = '#e9ece8', bold = 700) => { x.font = `${bold} ${z}px B612, "Segoe UI", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = c; const L = String(s).split('|'); L.forEach((l, i) => x.fillText(l, X, Y + (i - (L.length - 1) / 2) * z * 1.12)); }, L = (c, l, f) => { x.strokeStyle = c; x.lineWidth = l; x.beginPath(); f(); x.stroke(); }, C = (X, Y, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, TAU); x.fill(); }, box = (X, Y, a, b, c) => { x.fillStyle = c; x.fillRect(X - a / 2, Y - b / 2, a, b); };
+    if (title === null) { // a sheet of paper on the pilot's knee
+      box(w / 2, h / 2, w, h, '#d8d4c4'); L('rgba(60,60,60,.5)', 0.5, () => x.rect(4, 4, w - 8, h - 8)); T('BEFORE TAKE-OFF', w / 2, 13, 7, '#26282a'); ['Canopy: shut', 'Seat: armed', 'Flaps: set', 'Flares: checked', 'Guns: loaded', 'Tail: still there', 'Whiskers: straight', 'Naps: after landing'].forEach((s, i) => { x.textAlign = 'left'; x.font = '400 6.4px B612, sans-serif'; x.fillStyle = '#2c2e30'; x.fillText(s, 22, 30 + i * 14.5); L('#2c2e30', 0.7, () => x.rect(10, 26.5 + i * 14.5, 6, 6)); if (i < 6) L('#1d4f8f', 1.3, () => { x.moveTo(10.5, 30 + i * 14.5); x.lineTo(13, 33 + i * 14.5); x.lineTo(18, 24 + i * 14.5); }); }); return;
+    }
+    x.save(); x.beginPath(); x.rect(0, 0, w, h); x.clip(); x.fillStyle = '#3a3c3d'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(0,0,0,.10)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    if (h > 40 && w > 40 && title !== '') { L('rgba(233,236,232,.55)', 0.5, () => x.rect(3.2, 3.2, w - 6.4, h - 6.4)); const z = 4.2; x.font = `700 ${z}px B612, sans-serif`; const a = x.measureText(title).width + 5; box(w / 2, h - 3.2, a, 5.6, '#3a3c3d'); T(title, w / 2, h - 4.4, z); }
+    // hands wear the paint off round what they use most
+    for (const [kind, X, Y] of things) if (kind === 'knob' || kind === 'sw' || kind === 'guard') { const q = x.createRadialGradient(X, Y, 4, X, Y, 17); q.addColorStop(0, 'rgba(120,122,120,.30)'); q.addColorStop(1, 'rgba(120,122,120,0)'); x.fillStyle = q; x.fillRect(X - 17, Y - 17, 34, 34); }
+    for (const [kind, X, Y, t, o = {}] of things) {
+      if (kind === 'knob') { const r = o.r || 6.5, W = o.t, n = W ? W.length : 11; for (let i = 0; i < n; i++) { const a = (n > 1 ? lerp(-130, 130, i / (n - 1)) : 0) * DEG * (W ? 0.62 : 1), q = r * 1.18 + 1.4; L('#e9ece8', 0.6, () => { x.moveTo(X + Math.sin(a) * q, Y - Math.cos(a) * q); x.lineTo(X + Math.sin(a) * (q + 1.8), Y - Math.cos(a) * (q + 1.8)); }); if (W) T(W[i], X + Math.sin(a) * (q + 5.6), Y - Math.cos(a) * (q + 4.6), 3); } T(t, X, Y + r * 1.18 + 6.4, 3.5); }
+      else if (kind === 'sw') { if (o.t) { T(o.t[0], X, Y - 9.6, 2.9); T(o.t[1], X, Y + 9.2, 2.9); } T(t, X, Y + (o.t ? 14 : 9.6), 3.3); }
+      else if (kind === 'guard') T(t.replace(' ', t.length > 8 ? '|' : ' '), X, Y + 19 + (t.length > 8 ? 1.5 : 0), 3.3);
+      else if (kind === 'btn') { const a = o.w || 13, b = o.h || 13; box(X, Y, a, b, o.hot ? '#d9a514' : '#232526'); if (o.hot) { x.save(); x.beginPath(); x.rect(X - a / 2, Y - b / 2, a, b); x.clip(); x.fillStyle = '#17130a'; for (let i = -b; i < a + b; i += 6) { x.beginPath(); x.moveTo(X - a / 2 + i, Y - b / 2); x.lineTo(X - a / 2 + i + 3, Y - b / 2); x.lineTo(X - a / 2 + i + 3 - b, Y + b / 2); x.lineTo(X - a / 2 + i - b, Y + b / 2); x.fill(); } x.restore(); box(X, Y, a - 6, b - 6, '#17130a'); T(t, X, Y, Math.min(5, (a - 8) / (Math.max(...t.split('|').map(q => q.length)) * 0.68)), '#ffd23f'); } else T(t, X, Y + 0.2, Math.min(b * 0.52, (a - 4) / (t.length * 0.66))); }
+      else if (kind === 'lamp') { const a = o.w || 17, b = o.h || 10, c = { g: '#7dffa0', a: '#ffc24a', r: '#ff6a55' }[o.c || 'g'], n = Math.max(...t.split('|').map(q => q.length)); box(X, Y, a, b, '#101112'); T(t, X, Y + 0.3, o.big ? b * 0.62 : Math.min(b * 0.44, (a - 4) / (n * 0.70)), c); }
+      else if (kind === 'seg') { const a = o.w || 40, b = o.h || 13; box(X, Y, a, b, '#060807'); L('rgba(200,205,200,.35)', 0.5, () => x.rect(X - a / 2, Y - b / 2, a, b)); T(t, X, Y + 0.3, Math.min(b * 0.62, a / (t.length * 0.62)), '#8dffb0'); }
+      else if (kind === 'cb') { C(X, Y, 5.4, 'rgba(233,236,232,.85)'); C(X, Y, 4.8, '#2c2e2f'); T(t, X, Y + 8.6, 3); }
+      else if (kind === 'wheel') T(t, X, Y + 15.5, 3.3);
+      else if (kind === 'dial') { const r = o.r || 16; C(X, Y, r + 2, '#0b0c0c'); C(X, Y, r, '#0e1010'); for (let i = 0; i <= 20; i++) { const a = lerp(-135, 135, i / 20) * DEG, q = i % 5 ? 0.86 : 0.76; L('#e9ece8', i % 5 ? 0.4 : 0.8, () => { x.moveTo(X + Math.sin(a) * r * 0.96, Y - Math.cos(a) * r * 0.96); x.lineTo(X + Math.sin(a) * r * q, Y - Math.cos(a) * r * q); }); if (i % 5 === 0) T(String(i * 5), X + Math.sin(a) * r * 0.55, Y - Math.cos(a) * r * 0.55, r * 0.20); } L('#ff6a55', 1.6, () => x.arc(X, Y, r * 0.90, 20 * DEG, 45 * DEG)); T(t, X, Y + r * 0.62, r * 0.20); { const a = lerp(-135, 135, o.v || 0.5) * DEG; L('#ffb23f', 1.1, () => { x.moveTo(X - Math.sin(a) * r * 0.2, Y + Math.cos(a) * r * 0.2); x.lineTo(X + Math.sin(a) * r * 0.78, Y - Math.cos(a) * r * 0.78); }); C(X, Y, r * 0.12, '#2c2e2f'); } }
+    } x.restore();
+  },
+
+  /* ---- the shader ---- */
+  // moving parts: 1 turns round the foot of the stick (uStick: forwards, sideways), 2 goes along the console or turns up from its hinge (uLever). f: how much of it
+  MOVE: `uniform vec4 uStick, uLever; uniform vec3 uFoot, uHinge; vec3 moved(vec3 p, float k, out mat3 R) { R = mat3(1.); int i = int(k); float f = clamp(fract(k) * 1.0101, 0., 1.); if (i == 1) { float a = uStick.x * f, b = uStick.y * f, ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b); R = mat3(cb, sb * ca, sb * sa, -sb, cb * ca, cb * sa, 0., -sa, ca); return uFoot + R * (p - uFoot); } if (i == 2) { float a = uLever.w * f, c = cos(a), s = sin(a); R = mat3(1., 0., 0., 0., c, s, 0., -s, c); return uHinge + R * (p - uHinge) + uLever.xyz * f; } return p; }`,
+  shader(near) {
+    const v = `precision highp float; in vec3 aM; in vec2 aO; out vec3 vP, vN, vL, vA; out float vO; ${near} ${this.MOVE} void main() { mat3 R; vec3 p = moved(position, aO.y, R); vP = p; vL = R * normal; vA = aM; vO = aO.x; vN = mat3(modelMatrix) * vL; gl_Position = near(modelViewMatrix * vec4(p, 1.)); }`;
+    const f = `precision highp float; precision highp sampler2D; in vec3 vP, vN, vL, vA; in float vO; out vec4 o; uniform sampler2D uScr, uPrint, uDet; uniform highp sampler2D uCabSh; uniform mat4 uCabM; uniform vec3 uSun, uTone; uniform float uGlow, uLitC, uSill, uShC, uNight, uLamp[12]; uniform mat3 uOut; ${AIR_GLSL}
+      // is the sun in here? follow its light back to where it crossed the sill, and past the frames
+      float sunIn(vec3 p) { vec3 s = uSun; float tx = (sign(s.x) * .5 - p.x) / (abs(s.x) < 1e-3 ? 1e-3 : s.x), tz = ((s.z < 0. ? -.80 : .5) - p.z) / (abs(s.z) < 1e-3 ? 1e-3 : s.z); if (tx < 0.) tx = 9.; if (tz < 0.) tz = 9.; float t = min(tx, tz), y = p.y + s.y * t; return smoothstep(-.03, .03, y + uSill) * smoothstep(-.05, .1, s.y); }
+      float shade(vec3 p, float nl) { if (uShC <= 0.) return 1.; vec4 q = uCabM * vec4(p, 1.); vec3 c = q.xyz * .5 + .5; if (c.x < 0. || c.y < 0. || c.x > 1. || c.y > 1. || c.z > 1.) return 1.; float s = 0., b = .0012 + .0030 * (1. - nl), r = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; mat2 R = mat2(cos(r), sin(r), -sin(r), cos(r)); for (int i = 0; i < 12; i++) { float k = sqrt((float(i) + .5) / 12.) * 2.6, a = float(i) * 2.39996; s += step(c.z - b, textureLod(uCabSh, c.xy + R * vec2(cos(a), sin(a)) * k * uShC, 0.).r); } return s / 12.; }
+      float grain(vec2 u) { vec4 d = texture(uDet, u); return d.a * .6 + d.r * .4; }
+      void main() {
+        int m = int(vA.z + .5); vec3 V = normalize(-vP), L = normalize(vL), N = normalize(vN); if (dot(L, V) < 0.) { N = -N; L = -L; } vec3 q = abs(L); vec2 u = q.y > q.x && q.y > q.z ? vP.xz : q.x > q.z ? vP.zy : vP.xy; vec4 d = texture(uDet, u * 5.5 + .13); float n1 = grain(u * 9.), n2 = grain(u * 9. + vec2(.0035, 0.)), n3 = grain(u * 9. + vec2(0., .0035)); vec2 b = vec2(n1 - n2, n1 - n3);
+        // what it is made of: colour, how much it mirrors, how rough, how bumpy
+        vec3 c = vec3(.021, .022, .024), f0 = vec3(.04), e = vec3(0.); float r = .55, k = 0.; vec4 t = vec4(0.);
+        if (m == 0) { c = vec3(.030, .031, .033) * (.62 + .76 * d.a); r = .74; k = .55; } else if (m == 1) { c = uTone * (.80 + .34 * d.r) * (.94 + .12 * d.a); r = .52; k = .10; } else if (m == 3) { c = vec3(.030) * (.8 + .4 * d.a); r = .42; k = .10; } else if (m == 4) { c = vec3(.150, .153, .152) * (.86 + .28 * d.a); r = .46; k = .08; }
+        else if (m == 5) { c = uTone * 1.7 + .015; vec4 d2 = texture(uDet, u * 17. + .4); float w = smoothstep(.70, .86, d2.r * .5 + d2.a * .3 + d.r * .2); c = mix(c * (.90 + .16 * d.r + .06 * d2.a), vec3(.24, .24, .235), w * .28); r = .42 - .08 * w; f0 = mix(f0, vec3(.40), w * .35); k = .08; } else if (m == 6) { c = mod(floor((vP.z + vP.x + vP.y) * 70.), 2.) < .5 ? vec3(.72, .48, .03) : vec3(.02); r = .45; }
+        else if (m == 8 || m >= 20) { t = texture(uPrint, vA.xy); vec3 p = t.rgb * t.rgb; float w = smoothstep(.55, .85, min(t.r, min(t.g, t.b))); c = p * (.80 + .40 * d.a) * .62; r = .50; k = .05; if (m >= 20) c = p * mix(.10, .5, uLamp[m - 20]) + .006; if (m == 8) e = p * w * uNight * .85 * uGlow + (t.g > .9 && t.r < .7 ? p * .55 * uGlow : vec3(0.)); }
+        else if (m == 9) { c = vec3(.05); f0 = vec3(.52, .51, .49) * (.75 + .5 * d.a); r = .30; k = .06; } else if (m == 10) { c = vec3(.012); r = .80; k = .2; } else if (m == 11) { float w = sin(u.x * 1900.) * sin(u.y * 1900.); c = vec3(.060, .072, .046) * (.72 + .4 * d.r + .10 * w); r = .92; k = .5; } else if (m == 13) { c = vec3(.004, .010, .008); f0 = vec3(.10, .16, .15); r = .06; }
+        else if (m == 14) { c = vec3(.052, .058, .044) * (.70 + .6 * d.a); r = .70; k = .6; } else if (m == 15) { c = vec3(.34, .030, .018); r = .34; }
+        vec3 T0 = normalize(abs(L.y) < .9 ? cross(L, vec3(0., 1., 0.)) : cross(L, vec3(1., 0., 0.))), B0 = cross(L, T0); vec3 Lb = normalize(L + (T0 * b.x + B0 * b.y) * k * 3.); mat3 M = uOut; vec3 Nw = normalize(M * Lb), Vw = normalize(M * V);
+        // light: the sun where it gets in, the sky from above, what the ground and the walls send back, less of all that in the corners
+        float open = vO, ao = .22 + .78 * pow(open, .95); float nl = max(dot(Lb, uSun), 0.), sh = nl > 0. ? sunIn(vP + L * .01) * uLitC * shade(vP + L * .004, nl) : 0.; vec3 H = normalize(V + uSun); float a = r * r, nh = max(dot(Lb, H), 0.), g = a * a / max(1e-4, 3.1416 * pow(nh * nh * (a * a - 1.) + 1., 2.)), fr = pow(1. - max(dot(Lb, V), 0.), 5.); vec3 F = f0 + (1. - f0) * pow(1. - max(dot(V, H), 0.), 5.);
+        vec3 amb = mix(uAmbLow * .6, uAmb, Lb.y * .5 + .5) * ao * 1.55 + uSunE * uLitC * max(uSun.y, 0.) * ao * .034, R = reflect(-Vw, Nw), sky = R.y > 0. ? skyAt(normalize(vec3(R.x, R.y + .02, R.z))) : uAmbLow * .5; sky = mix(sky, uAmb, r * .85); vec3 fe = f0 + (max(vec3(1. - r), f0) - f0) * fr;
+        vec3 col = c * (uSunE * nl * sh + amb) + uSunE * min(g, 40.) * F * nl * sh * .25 + sky * fe * ao * (m == 9 || m == 13 ? 1. : .8) + c * vec3(.30, .46, .34) * uNight * (.35 + .65 * open) * .55 * uGlow;
+        if (m == 2) { vec3 s = texture(uScr, vA.xy).rgb; col = s * s * uGlow * .85 + uAmb * (.010 + fr * .20) * ao + uSunE * sh * (.004 + pow(max(dot(L, H), 0.), 240.) * .4); }
+        else if (m == 7) col = vec3(1., .34, .05) * uGlow * .9;
+        else if (m == 12) { vec2 g = vA.xy - .5; vec3 x = normalize(cross(vec3(0., 1., 0.), L)), y = cross(L, x), D = normalize(M * reflect(-V, normalize(L + x * g.x * .34 + y * (g.y * .22 - .05)))); col = (D.y > 0. ? skyAt(normalize(D + vec3(0., .004, 0.))) : mix(uAmb * .34, uAmbLow * 1.1 + uSunE * .012, smoothstep(0., .22, -D.y))) * .74 + uSunE * pow(max(dot(D, uSunDir), 0.), 700.) * 20.;
+          vec2 h = vec2(abs(g.x + .10 * sign(vP.x)), g.y); float back = max(smoothstep(.02, -.01, h.y + .30 + h.x * h.x * 1.1), smoothstep(.012, -.004, max(h.x - .020 - max(0., .10 - h.y) * .05, abs(h.y + .05) - .30))); col = mix(col, uAmb * .16 + uTone * .5 * uSunE * uLitC * .05, back * .92); }
+        else if (m >= 20) { float l = uLamp[m - 20]; vec3 p = t.rgb * t.rgb; float w = max(p.r, max(p.g, p.b)); vec3 h = w > .02 ? p / w : vec3(0.); col += (h * smoothstep(.08, .4, w) * 1.5 + p * .2) * l * uGlow; if (w < .05) col += textureLod(uPrint, vA.xy, 4.).rgb * .5 * l * uGlow; }
+        o = vec4(col + e, 1.);
+      }`;
+    return [v, f];
+  },
+
+  /* ---- shadows of the frames ---- seen from the sun, in the cockpit's own measure */
+  rt: null, cam: new THREE.OrthographicCamera(-1.35, 1.35, 1.35, -1.35, 0.1, 6), size: 0,
+  init(u) {
+    this.print(); this.u = Object.assign(u, { uPrint: { value: this.tex }, uCabSh: { value: null }, uCabM: { value: new THREE.Matrix4() }, uShC: { value: 0 }, uNight: { value: 0 }, uLamp: { value: new Array(12).fill(0) }, uOut: { value: new THREE.Matrix3() }, uStick: { value: new THREE.Vector4() }, uLever: { value: new THREE.Vector4() }, uFoot: { value: v3(0, -0.95, -0.34) }, uHinge: { value: v3() } });
+    this.cast = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, colorWrite: false, uniforms: { uStick: u.uStick, uLever: u.uLever, uFoot: u.uFoot, uHinge: u.uHinge }, vertexShader: `precision highp float; in vec2 aO; ${this.MOVE} void main() { mat3 R; gl_Position = projectionMatrix * viewMatrix * vec4(moved(position, aO.y, R), 1.); }`, fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.); }' }); this.scene = new THREE.Scene(); this.scene.matrixAutoUpdate = false;
+  },
+  shadow(g) {
+    const n = Gfx.q.shadow ? Gfx.q.shadow >= 4096 ? 2048 : Gfx.q.shadow >= 2048 ? 1536 : 1024 : 0; if (n !== this.size) { this.size = n; if (this.rt) this.rt.dispose(); this.rt = null; this.u.uCabSh.value = null; if (n) { this.rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); this.rt.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter; } }
+    const s = this.u.uSun.value; if (!this.rt || s.y < -0.05) { this.u.uShC.value = 0; if (this.rt) this.u.uCabSh.value = this.rt.depthTexture; return; } if (!this.mesh) { this.mesh = new THREE.Mesh(g, this.cast); this.mesh.frustumCulled = false; this.scene.add(this.mesh); } this.mesh.geometry = g;
+    const c = this.cam; c.position.set(0, -0.30, -0.30).addScaledVector(s, 3); c.up.set(0, 0, 1); if (Math.abs(s.z) > 0.95) c.up.set(0, 1, 0); c.lookAt(0, -0.30, -0.30); c.updateMatrixWorld(); c.updateProjectionMatrix(); this.u.uCabM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); renderer.setRenderTarget(this.rt); renderer.clear(true, true, false); renderer.render(this.scene, c); renderer.setRenderTarget(null); this.u.uCabSh.value = this.rt.depthTexture; this.u.uShC.value = 1 / n;
+  },
+
+  // what the lamps say, and where stick and throttle are
+  live(G, p, dt) {
+    const L = this.u.uLamp.value, D = p.dmg || {}, heli = p.kind === 'heli', hurt = p.hp / p.hpMax, blink = G.time % 0.5 < 0.3 ? 1 : 0, set = (k, v) => { L[LAMPS[k]] = v; }, torn = D.cut && Array.from(D.cut).some(c => c < 0.9), lock = p.locked || G.hand && G.hand.gLocked; let msl = false; for (const m of G.world.missiles) if (m.tgt === p && !m.lost) msl = true;
+    const eng = (D.eng || 0) > 0.35 || p.fire > 0, low = heli ? p.agl < 8 && p.V > 12 : p.agl < 150 && p.vel.y < -8; set('fire', eng ? 0.4 + 0.6 * blink : 0); set('damage', torn || heli && p.hl.mast > 0.3 ? 1 : 0); set('low', low ? blink : 0); set('caution', eng || torn || hurt < 0.6 ? 0.35 + 0.65 * blink : 0); set('missile', msl ? blink : 0); set('lock', lock ? 1 : 0); set('armed', (G.hand ? G.hand.arm : 'heat') === 'heat' ? p.msl > 0 ? 1 : 0 : p.store && p.store[G.hand.arm] > 0 ? 1 : 0); set('on', 0.8); set('gear', 0);
+    { const a = (p.alpha || 0) / DEG; set('slow', !heli && a > 16 ? 1 : 0); set('good', !heli && a > 9 && a <= 17 ? 1 : 0); set('fast', !heli && a <= 9 ? 0.55 : 0); } const S = this.u.uStick.value, T = this.u.uLever.value, H = p.ctl.hand, C = G.C, own = !G.gunner && !p.remote; let x = 0, y = 0, k = 0.7;
+    if (heli) { if (own && H) { x = H.hold ? clamp(p.r.y * -1.2, -1, 1) : H.x; y = H.hold ? clamp(p.f.y * 1.2, -1, 1) : H.y; k = H.lift; } } else { x = clamp(C.x !== undefined ? C.x : p.ctl.roll || 0, -1, 1); y = clamp(C.y !== undefined ? C.y : 0, -1, 1); k = p.ctl.ab ? 1 : (C.thr !== undefined ? C.thr : p.ctl.thr || 0) * 0.86; } S.x = damp(S.x, y * 0.16, 14, dt); S.y = damp(S.y, -x * 0.17, 14, dt); this.pull = damp(this.pull === undefined ? k : this.pull, k, 10, dt); if (heli) T.set(0, 0, 0, -this.pull * 0.42); else T.set(0, 0, 0.09 - this.pull * 0.17, 0);
+  }
+};
+</script>
+<script>GameShell.at(42)</script><script>
 /* ===== Furball/src/cockpit.js ===== */
 /* The view from the seat. The jets' own cockpits are made to be looked into from outside; this one is made to be looked out of: hood, sight
-   glass, canopy frame, side consoles and three screens that work (who is where, the horizon, weapons and damage). Metres, with the pilot's eye
-   at 0,0,0 and the nose towards -z. It is drawn into the nearest sliver of the depth range, so the far camera never has to come closer. */
+   glass, canopy frame, side consoles, hands on the stick and three screens that work (the map or the radar, the horizon, weapons and damage).
+   What it is made of, its lamps, light and shadows are in cabin.js. Metres, with the pilot's eye at 0,0,0 and the nose towards -z. It is drawn
+   into the nearest sliver of the depth range, so the far camera never has to come closer. */
 'use strict';
 const Cockpit = {
   on: false, sets: {}, tick: 0, spots: {}, k: 0,
@@ -10039,87 +10240,93 @@ const Cockpit = {
   // front: where the front hoop of the canopy is, for the jets that have one there
   FRONT: { caracal: 0.74, lynx: 0.80, jackal: 0.56, mastiff: 0.86 },
 
-  /* ---- shapes ---- */
-  // what they are made with: triangles, sheets, boxes. m: what it is made of (the shader below knows)
-  clay() {
-    const P = [], N = [], A = [], a = v3(), b = v3(), n = v3();
-    const tri = (p, q, r, m, u, np, nq, nr) => { if (!np) { n.crossVectors(a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]), b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])).normalize(); np = nq = nr = [n.x, n.y, n.z]; } [[p, np, 0], [q, nq, 1], [r, nr, 2]].forEach(([k, l, i]) => { P.push(...k); N.push(...l); A.push(u ? u[i][0] : 0, u ? u[i][1] : 0, m); }); };
-    const quad = (p, q, r, s, m, u) => { tri(p, q, r, m, u && [u[0], u[1], u[2]]); tri(p, r, s, m, u && [u[0], u[2], u[3]]); };
-    const both = f => { f(1); f(-1); }, flip = (s, ...q) => s > 0 ? q : [q[0], q[3], q[2], q[1]];
-    // a smooth sheet through rows of points
-    const sheet = (R, m, out = 1) => { const nn = R.map((r, i) => r.map((p, j) => { const u = R[Math.min(R.length - 1, i + 1)][j], d = R[Math.max(0, i - 1)][j], e = r[Math.min(r.length - 1, j + 1)], w = r[Math.max(0, j - 1)]; n.crossVectors(a.set(u[0] - d[0], u[1] - d[1], u[2] - d[2]), b.set(e[0] - w[0], e[1] - w[1], e[2] - w[2])).normalize().multiplyScalar(out); return [n.x, n.y, n.z]; })); for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < R[0].length - 1; j++) { tri(R[i][j], R[i + 1][j], R[i + 1][j + 1], m, null, nn[i][j], nn[i + 1][j], nn[i + 1][j + 1]); tri(R[i][j], R[i + 1][j + 1], R[i][j + 1], m, null, nn[i][j], nn[i + 1][j + 1], nn[i][j + 1]); } };
-    // a box: middle, size, material, tilt (round x), and a frame of its own for things that sit on the panel
-    const box = (c, z, m, t = 0) => { const co = Math.cos(t), si = Math.sin(t), v = [-1, 1].flatMap(X => [-1, 1].flatMap(Y => [-1, 1].map(Z => { const y = Y * z[1] / 2, w = Z * z[2] / 2; return [c[0] + X * z[0] / 2, c[1] + y * co - w * si, c[2] + y * si + w * co]; }))); for (const [i, j, k, l] of [[4, 6, 7, 5], [0, 1, 3, 2], [2, 3, 7, 6], [0, 4, 5, 1], [1, 5, 7, 3], [0, 2, 6, 4]]) quad(v[i], v[j], v[k], v[l], m); };
-    const arc = (k, f) => Array.from({ length: k + 1 }, (_, i) => f(i / k));
-    const done = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(A, 3)); return g; };
-    // a screen in its frame: which of the three pages, where, how big, how far it leans back. (spot: where the map is, for looking at it closely)
-    let spot = null; const screen = (k, x, y, z, w, T, edge = 0.034) => { if (edge) box([x, y, z + 0.008], [w + edge, w + edge, 0.03], 3, T); const e = 0.0245, co = Math.cos(T), si = Math.sin(T), c = (X, Y) => [x + X * w / 2, y + Y * w / 2 * co - e * si, z + 0.004 + Y * w / 2 * si + e * co], [a, b, n] = this.PAGES[k], u0 = a / 3, u1 = (a + n) / 3, v0 = 1 - (b + n) / 2, v1 = 1 - b / 2; quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), 2, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); if (!k) spot = { at: c(0, 0), w, T }; };
-    return { tri, quad, both, flip, sheet, box, arc, screen, done: () => { const g = done(); g.spot = spot; return g; } };
-  },
+  /* ---- shapes ---- put together from the parts in cabin.js */
   shape(id) {
-    if (SPECS[id].kind === 'heli') return this.back(id); const { tri, quad, both, flip, sheet, box, arc, screen, done } = this.clay(), fut = JETS[id].gen === 'Near future';
-    // the hood over the panel: leather, its lip rolled under
-    const hood = []; for (const [z, y] of [[-1.46, -0.350], [-1.20, -0.292], [-0.98, -0.266], [-0.83, -0.258], [-0.775, -0.261], [-0.758, -0.270], [-0.762, -0.284], [-0.80, -0.292]]) hood.push(arc(18, t => { const x = (t * 2 - 1) * 0.47, q = Math.abs(x) / 0.47; return [x, y - 0.115 * Math.pow(q, 2.4), z - 0.035 * q * q]; })); sheet(hood, 0, 1);
-    // the panel, leaning back
-    const T = -0.24, py = y => -0.81 + (y + 0.30) * -0.25; quad([-0.45, -0.95, py(-0.95)], [0.45, -0.95, py(-0.95)], [0.45, -0.28, py(-0.28) - 0.02], [-0.45, -0.28, py(-0.28) - 0.02], 1);
-    const screens = fut ? [[-0.262, -0.448, 0.232, 0.232, 1], [0, -0.448, 0.282, 0.282, 0], [0.262, -0.448, 0.232, 0.232, 2]] : [[-0.252, -0.414, 0.166, 0.166, 1], [0, -0.474, 0.272, 0.272, 0], [0.252, -0.414, 0.166, 0.166, 2]]; if (fut) box([0, -0.448, py(-0.448) + 0.008], [0.784, 0.308, 0.03], 3, T);
+    if (SPECS[id].kind === 'heli') return this.back(id); const K = Cabin.clay(this.PAGES), { tri, quad, both, flip, sheet, box, arc, on, block, can, tube, stitch, plate, hand, screen, moving, done } = K, fut = JETS[id].gen === 'Near future';
+    // the hood over the panel: leather, its lip rolled under, sewn together from pieces
+    const lid = (x, y, z) => { const q = Math.abs(x) / 0.47; return [x, y - 0.115 * Math.pow(q, 2.4), z - 0.035 * q * q]; }, hood = []; for (const [z, y] of [[-1.46, -0.350], [-1.20, -0.292], [-0.98, -0.266], [-0.83, -0.258], [-0.775, -0.261], [-0.758, -0.270], [-0.762, -0.284], [-0.80, -0.292]]) hood.push(arc(24, t => lid((t * 2 - 1) * 0.47, y, z))); sheet(hood, 0, 1);
+    for (const dz of [0, 0.016]) stitch(arc(40, t => lid((t * 2 - 1) * 0.45, -0.2592 + dz * 0.10, -0.790 - dz))); both(s => { for (const x of [0.156, 0.164]) stitch(arc(16, t => { const z = lerp(-0.80, -1.18, t); return lid(s * (x + t * 0.03), lerp(-0.2580, -0.2880, Math.max(0, (t - 0.45) / 0.55)), z); })); });
+    // the panel, leaning back. PF: standing on it (to the right, up along it, out of it)
+    const T = -0.24, py = y => -0.81 + (y + 0.30) * -0.25, PF = on([0, -0.45, py(-0.45)], [1, 0, 0], [0, 1, -0.25]), up = y => (y + 0.45) * 1.0308; quad([-0.45, -0.95, py(-0.95)], [0.45, -0.95, py(-0.95)], [0.45, -0.28, py(-0.28) - 0.02], [-0.45, -0.28, py(-0.28) - 0.02], 1);
+    const screens = fut ? [[-0.262, -0.431, 0.230, 0.230, 1], [0, -0.448, 0.282, 0.282, 0], [0.262, -0.431, 0.230, 0.230, 2]] : [[-0.252, -0.414, 0.166, 0.166, 1], [0, -0.474, 0.272, 0.272, 0], [0.252, -0.414, 0.166, 0.166, 2]]; if (fut) { block(PF, 0, up(-0.446), 0, 0.022, 0.800, 0.318, 3, 0.006); K.screws(PF, 0, up(-0.446), 0.022, 0.780, 0.300, 0.0036); }
     for (const [x, y, w, h, k] of screens) {
-      const z = py(y), co = Math.cos(T), si = Math.sin(T); screen(k, x, y, z, w, T, fut ? 0 : 0.034);
-      const nB = fut ? 0 : 5; for (let i = 0; i < nB; i++) { const q = (i / 4 - 0.5) * 0.74; for (const [X, Y] of [[q * w, h / 2 + 0.009], [q * w, -h / 2 - 0.009], [w / 2 + 0.009, q * h], [-w / 2 - 0.009, q * h]]) box([x + X, y + Y * co, z + 0.028 + Y * si], [0.0115, 0.0095, 0.008], 4, T); }
+      if (!fut) block(PF, x, up(y), 0, 0.021, w + 0.036, h + 0.036, 3, 0.005); screen(k, x, y, py(y), w, T, 0); const n = fut ? 0 : 5; for (let i = 0; i < n; i++) { const q = (i / 4 - 0.5) * 0.74; for (const [X, Y] of [[q * w, h / 2 + 0.0095], [q * w, -h / 2 - 0.0095], [w / 2 + 0.0095, q * h], [-w / 2 - 0.0095, q * h]]) block(PF, x + X, up(y) + Y, 0.020, 0.026, 0.0125, 0.0105, 4, 0.0016); }
     }
-    // small things on the panel and the pedestal between the legs
-    if (!fut) { for (let i = 0; i < 4; i++) { box([-0.396, -0.375 - i * 0.045, py(-0.375 - i * 0.045) + 0.012], [0.05, 0.03, 0.022], i % 2 ? 4 : 3, T); box([0.396, -0.375 - i * 0.045, py(-0.375 - i * 0.045) + 0.012], [0.05, 0.03, 0.022], i % 2 ? 3 : 4, T); } box([0, -0.309, py(-0.309) + 0.016], [0.16, 0.026, 0.03], 3, T); for (let i = 0; i < 6; i++) box([-0.062 + i * 0.025, -0.309, py(-0.309) + 0.034], [0.016, 0.014, 0.008], 4, T); }
-    box([0, -0.88, -0.58], [0.21, 0.5, 0.26], 1); box([0, -0.625, -0.50], [0.10, 0.014, 0.05], 6);
-    // the sill: one strip up one side, round the front of the windscreen and back down the other
-    { const path = [], n = 40; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, k = Math.abs(t), sg = Math.sign(t) || 1; if (k > 0.5) path.push([sg * 0.487, 0, lerp(-0.80, 0.80, (k - 0.5) * 2), sg, 0]); else { const g = k * Math.PI; path.push([sg * Math.sin(g) * 0.487, -0.11 * Math.pow(Math.cos(g), 1.5), -0.80 - Math.cos(g) * 0.86, sg * Math.sin(g), -Math.cos(g)]); } } sheet([[-0.034, -0.36], [-0.034, -0.268], [-0.028, -0.253], [-0.012, -0.246], [0.012, -0.247], [0.026, -0.258], [0.030, -0.285], [0.030, -0.36]].map(([o, h]) => path.map(p => [p[0] + p[3] * o, p[1] + h, p[2] + p[4] * o])), 5, -1); }
-    // side walls, consoles
+    plate(PF, 'row', 0, up(-0.3015), fut ? 0.86 : 1, 0.004); both(s => { plate(PF, s < 0 ? 'arms' : 'caution', s * (fut ? 0.200 : 0.236), up(fut ? -0.668 : -0.566), 1); plate(PF, s < 0 ? 'gear' : 'standby', s * (fut ? 0.336 : 0.399), up(fut ? -0.676 : -0.425), fut ? 0.95 : 0.98); });
+    // the pedestal between the legs, the handle of the seat in front of it
+    box([0, -0.88, -0.58], [0.21, 0.5, 0.26], 1); { const F = on([0, -0.63, -0.58], [1, 0, 0], [0, 0, -1]); plate(F, 'trim', 0, 0.045, 1); plate(on([0, -0.72, -0.449], [1, 0, 0], [0, 1, 0]), 'flares', 0, 0.02, 1); }
+    tube(arc(18, t => { const g = lerp(-0.42, 1.42, t) * Math.PI; return [Math.cos(g) * 0.036, -0.700 + Math.sin(g) * 0.042, -0.155 - Math.sin(g) * 0.012]; }), 0.0085, 6, 8); plate(on([0, -0.772, -0.140], [1, 0, 0], [0, 1, -0.2]), 'seat', 0, 0, 0.9, 0.003);
+    // the sill: one strip up one side, round the front of the windscreen and back down the other, a seal along it, and what locks the canopy
+    { const path = [], n = 44; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, k = Math.abs(t), sg = Math.sign(t) || 1; if (k > 0.5) path.push([sg * 0.487, 0, lerp(-0.80, 0.80, (k - 0.5) * 2), sg, 0]); else { const g = k * Math.PI; path.push([sg * Math.sin(g) * 0.487, -0.11 * Math.pow(Math.cos(g), 1.5), -0.80 - Math.cos(g) * 0.86, sg * Math.sin(g), -Math.cos(g)]); } } const along = (L, m) => sheet(L.map(([o, h]) => path.map(p => [p[0] + p[3] * o, p[1] + h, p[2] + p[4] * o])), m, -1); along([[-0.034, -0.36], [-0.034, -0.268], [-0.028, -0.253], [-0.012, -0.246]], 5); along([[-0.012, -0.246], [-0.010, -0.2425], [0.002, -0.2418], [0.006, -0.2465]], 10); along([[0.006, -0.2465], [0.012, -0.247], [0.026, -0.258], [0.030, -0.285], [0.030, -0.36]], 5); }
+    both(s => { const F = on([s * 0.4545, -0.300, 0], [0, 0, s], [0, 1, 0]); for (let i = 0; i < 15; i++) can(F, s * (-0.78 + i * 0.105), 0.022, 0, 0.0016, 0.0034, 0.0026, 9, 8); for (const z of [-0.62, 0.06]) { block(F, s * z, 0.024, 0, 0.012, 0.050, 0.030, 9, 0.002); can(F, s * z, 0.030, 0.012, 0.018, 0.0075, 0.0070, 3, 10); }
+      // where the elbow rests: a leather pad on the rail
+      sheet([[0.449, -0.290], [0.446, -0.262], [0.452, -0.247], [0.470, -0.240], [0.487, -0.243], [0.492, -0.252]].map(([x, y]) => arc(10, t => { const e = Math.min(1, Math.min(t, 1 - t) * 9); return [s * lerp(0.468, x, 0.55 + 0.45 * e), lerp(-0.262, y, 0.5 + 0.5 * e), lerp(-0.42, 0.22, t)]; })), 0, -s); for (const x of [0.4545, 0.4850]) stitch(arc(20, t => [s * x, -0.2425 + (x > 0.47 ? 0.0005 : -0.0025), lerp(-0.395, 0.195, t)])); });
+    // side walls and consoles
     both(s => {
-      const wall = []; for (const [x, y] of [[0.456, -0.29], [0.452, -0.42], [0.435, -0.535]]) wall.push(arc(6, t => [s * x, y, -1.1 + t * 1.9])); sheet(wall, 1, s);
-      quad(...flip(s, [s * 0.255, -0.535, 0.7], [s * 0.437, -0.535, 0.7], [s * 0.437, -0.535, -0.72], [s * 0.255, -0.535, -0.72]), 1); quad(...flip(-s, [s * 0.255, -0.535, 0.7], [s * 0.255, -0.535, -0.72], [s * 0.255, -1.1, -0.72], [s * 0.255, -1.1, 0.7]).reverse(), 1);
-      for (let i = 0; i < 5; i++) { box([s * 0.345, -0.527, -0.56 + i * 0.20], [0.155, 0.022, 0.165], 3); for (let j = 0; j < 6; j++) box([s * (0.295 + (j % 3) * 0.05), -0.510, -0.60 + i * 0.20 + (j > 2 ? 0.075 : 0)], [0.018, 0.018, 0.018], 4); }
-      // ribs on the wall, a handle under the sill
-      for (let i = 0; i < 4; i++) box([s * 0.449, -0.405, -0.70 + i * 0.36], [0.014, 0.20, 0.020], 5); box([s * 0.447, -0.312, -0.20], [0.024, 0.020, 0.17], s > 0 ? 6 : 5);
-      if (fut) box([s * 0.4525, -0.300, -0.30], [0.006, 0.006, 1.3], 7);
+      const wall = []; for (const [x, y] of [[0.456, -0.29], [0.454, -0.36], [0.451, -0.43], [0.444, -0.49], [0.435, -0.535]]) wall.push(arc(18, t => [s * x, y, -1.1 + t * 1.9])); sheet(wall, 1, s);
+      quad(...flip(s, [s * 0.255, -0.535, 0.7], [s * 0.437, -0.535, 0.7], [s * 0.437, -0.535, -0.74], [s * 0.255, -0.535, -0.74]), 1); quad(...flip(-s, [s * 0.255, -0.535, 0.7], [s * 0.255, -0.535, -0.74], [s * 0.255, -1.1, -0.74], [s * 0.255, -1.1, 0.7]).reverse(), 1); tube([[s * 0.257, -0.5365, 0.7], [s * 0.257, -0.5365, -0.74]], 0.004, 5, 6);
+      const F = on([s * 0.346, -0.535, 0], [1, 0, 0], [0, 0, -1]); let z = -0.725; for (const n of s < 0 ? ['engine', 'fuel', null, 'radar', 'trim', 'lights'] : ['radio', 'lights', 'oxygen', 'radar', 'breakers', 'fuel']) { const h = n ? Cabin.place(n).h / 1000 : 0.235; if (n) plate(F, n, 0, -(z + h / 2)); z += h + 0.005; }
+      // ribs on the wall, a handle under the rail, fuses, a pocket for the maps
+      for (const q of [-0.66, -0.36, 0.16, 0.46]) box([s * 0.4465, -0.405, q], [0.016, 0.21, 0.022], 5); tube([[s * 0.450, -0.318, -0.30], [s * 0.424, -0.322, -0.285], [s * 0.424, -0.322, -0.115], [s * 0.450, -0.318, -0.10]], 0.0075, s > 0 ? 6 : 3, 8);
+      const W = on([s * 0.4505, -0.415, 0], [0, 0, s], [0, 1, 0]); plate(W, s > 0 ? 'breakers' : 'oxygen', s * -0.51, 0.005, 1); if (s > 0) { block(W, 0.31, -0.02, 0, 0.022, 0.22, 0.13, 11, 0.006); block(W, 0.31, 0.030, 0.004, 0.018, 0.20, 0.09, 4, 0); } else plate(W, 'lights', 0.31, 0, 1);
+      if (fut) box([s * 0.4505, -0.282, -0.30], [0.004, 0.004, 1.3], 7);
+      // the legs, in the boots at the end
+      tube([[s * 0.105, -0.80, 0.24], [s * 0.120, -0.735, -0.02], [s * 0.150, -0.690, -0.26], [s * 0.168, -0.700, -0.37], [s * 0.170, -0.790, -0.47], [s * 0.160, -0.930, -0.66], [s * 0.150, -1.02, -0.80]], [0.092, 0.086, 0.074, 0.068, 0.062, 0.055, 0.050], 11, 14); tube([[s * 0.150, -1.00, -0.77], [s * 0.148, -1.045, -0.84], [s * 0.146, -1.03, -0.93], [s * 0.145, -0.985, -1.01]], [0.052, 0.050, 0.044, 0.034], 10, 10);
     });
+    { const F = on([0.140, -0.617, -0.170], [0.98, 0.06, -0.10], [-0.10, 0.18, -0.98]); block(F, 0, 0, -0.006, 0.004, 0.130, 0.172, 3, 0.002); block(F, 0, 0, 0.004, 0.0046, 0.116, 0.156, 8, 0, 8, (D => [[D.u, D.v - D.dv], [D.u + D.du, D.v - D.dv], [D.u + D.du, D.v], [D.u, D.v]])(Cabin.place('notes'))); block(F, 0, 0.080, 0.004, 0.010, 0.050, 0.014, 9, 0.002); }
     // floor, footwell and the wall behind the seat
-    quad([-0.52, -1.08, -1.4], [0.52, -1.08, -1.4], [0.52, -1.08, 0.85], [-0.52, -1.08, 0.85], 0); quad([-0.52, -1.1, -1.12], [0.52, -1.1, -1.12], [0.52, -0.30, -1.12], [-0.52, -0.30, -1.12], 0); quad([-0.50, -1.1, 0.62], [0.50, -1.1, 0.62], [0.50, -0.27, 0.70], [-0.50, -0.27, 0.70], 0); both(s => quad([s * 0.44, -0.95, -0.66], [s * 0.53, -0.95, -0.66], [s * 0.53, -0.27, -0.83], [s * 0.44, -0.27, -0.83], 1));
-    // the sight: a box on the hood, the glass held by two thin posts
-    box([0, -0.236, -0.92], [0.196, 0.075, 0.24], 0); box([0, -0.194, -0.91], [0.156, 0.012, 0.12], 3); box([0, -0.206, -0.858], [0.300, 0.014, 0.022], 3); both(s => { box([s * 0.1455, -0.047, -0.9077], [0.0065, 0.33, 0.013], 3, -0.30); }); box([0, 0.111, -0.957], [0.292, 0.005, 0.011], 3, -0.30);
-    // the hoops of the canopy
+    quad([-0.52, -1.08, -1.4], [0.52, -1.08, -1.4], [0.52, -1.08, 0.85], [-0.52, -1.08, 0.85], 1); quad([-0.52, -1.1, -1.12], [0.52, -1.1, -1.12], [0.52, -0.30, -1.12], [-0.52, -0.30, -1.12], 10); quad([-0.50, -1.1, 0.62], [0.50, -1.1, 0.62], [0.50, -0.27, 0.70], [-0.50, -0.27, 0.70], 1); both(s => quad([s * 0.44, -0.95, -0.66], [s * 0.53, -0.95, -0.66], [s * 0.53, -0.27, -0.83], [s * 0.44, -0.27, -0.83], 10));
+    // the sight: its box on the hood with the keys on the side towards you, the lens, the glass held by two thin posts, lamps beside it
+    { const F = on([0, -0.262, -0.92], [1, 0, 0], [0, 0, -1]); block(F, 0, 0, 0, 0.066, 0.200, 0.240, 3, 0.006); can(F, 0, 0.012, 0.066, 0.070, 0.066, 0.062, 3, 28, -1); can(F, 0, 0.012, 0.0685, 0.0690, 0.058, 0.058, 13, 28); const S = on([0, -0.229, -0.799], [1, 0, 0], [0, 1, 0]); plate(S, 'key', 0, 0, 1, 0.005);
+      both(s => { block(F, s * 0.104, 0.020, 0.010, 0.050, 0.010, 0.16, 5, 0.002); plate(on([s * 0.180, -0.228, -0.830], [1, 0, 0], [0, 1, -0.12]), 'master', 0, 0, 0.92, 0.012); }); }
+    box([0, -0.206, -0.858], [0.300, 0.014, 0.022], 3); both(s => { box([s * 0.1455, -0.047, -0.9077], [0.0065, 0.33, 0.013], 3, -0.30); block(on([s * 0.1455, -0.198, -0.850], [1, 0, 0], [0, 1, -0.3]), 0, 0, -0.010, 0.012, 0.020, 0.036, 9, 0.002); }); box([0, 0.111, -0.957], [0.292, 0.005, 0.011], 3, -0.30);
+    plate(on([-0.1665, -0.100, -0.880], [1, 0, 0], [0, 1, -0.31]), 'index', 0, 0, 0.92, 0.012); plate(on([0.1695, -0.100, -0.880], [1, 0, 0], [0, 1, -0.31]), 'shoot', 0, 0, 0.92, 0.012);
+    // the hoops of the canopy, and mirrors on the front one
     const hoop = (z0, lean, w, t, m) => { const R = []; for (const [r, k] of [[-0.5, 0.5], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) R.push(arc(26, q => { const g = Math.PI * q, rx = 0.487 + r * t, ry = 0.74 + r * t, y = Math.sin(g) * ry; return [Math.cos(g) * rx, -0.255 + y, z0 + lean * y + k * w]; })); for (let i = 0; i < 4; i++) sheet([R[i], R[i + 1]], m, 1); };
-    const F = this.FRONT[id]; if (F) hoop(-F, 0.50, 0.042, 0.026, 0); hoop(0.44, -0.12, 0.07, 0.03, 0);
+    const F = this.FRONT[id], mirror = (x, y, z, w, h, turn, nod) => { const M = on([x, y, z], [Math.cos(turn), 0, Math.sin(turn)], [0, 1, nod]); block(M, 0, 0, -0.016, 0, w + 0.008, h + 0.008, 3, 0.003); quad(M(-w / 2, -h / 2, 0.0006), M(w / 2, -h / 2, 0.0006), M(w / 2, h / 2, 0.0006), M(-w / 2, h / 2, 0.0006), 12, [[0, 0], [1, 0], [1, 1], [0, 1]]); }; if (F) { hoop(-F, 0.50, 0.042, 0.026, 5); for (const g of [0.30, 0.5, 0.70]) { const y = Math.sin(g * Math.PI) * 0.700; mirror(Math.cos(g * Math.PI) * 0.452, -0.255 + y, -F + 0.50 * y + 0.026, g === 0.5 ? 0.130 : 0.110, 0.048, (0.5 - g) * 1.5, -0.20); } } else both(s => mirror(s * 0.418, -0.150, -0.800, 0.080, 0.050, s * 0.55, -0.12)); hoop(0.44, -0.12, 0.07, 0.03, 5);
+    // the stick with a hand on it, and the throttle beside you
+    K.foot = [0, -0.95, -0.34]; moving(1); { const o = [0, -0.560, -0.318], G = on(o, [0.99, 0, 0.12], [0.10, 0.22, -0.97]); tube([[0, -0.94, -0.340], [0, -0.78, -0.334], [0, -0.66, -0.326], [0, -0.60, -0.320]], [0.016, 0.0135, 0.0135, 0.017], 3, 12); tube([G(0, 0, -0.045), G(0, 0.004, -0.030), G(0, 0, 0.02), G(0, 0.004, 0.055), G(0, 0.010, 0.072)], [0.0185, 0.0165, 0.0170, 0.0185, 0.0200], 3, 12); block(G, 0, 0.010, 0.064, 0.090, 0.044, 0.046, 3, 0.006); can(G, 0.010, 0.012, 0.090, 0.097, 0.0065, 0.0055, 9, 8); can(G, -0.011, 0.004, 0.090, 0.095, 0.0055, 0.0050, 15, 10); block(G, 0, 0.034, 0.030, 0.052, 0.012, 0.010, 15, 0.002); hand(G, 0.0175, 0, 1, [0.300, -0.660, 0.130]); }
+    moving(0); tube([[0, -0.99, -0.342], [0, -0.955, -0.341], [0, -0.93, -0.340], [0, -0.915, -0.340]], [0.075, 0.058, 0.040, 0.020], 10, 16);
+    { const F0 = on([-0.346, -0.535, -0.225], [1, 0, 0], [0, 0, -1]); block(F0, 0, 0, 0, 0.018, 0.120, 0.225, 3, 0.004); block(F0, 0.004, 0, 0.018, 0.0185, 0.014, 0.200, 10, 0); K.screws(F0, 0, 0, 0.018, 0.106, 0.210); moving(2); const H = on([-0.342, -0.445, -0.225], [0, 0, -1], [0.10, 0.05, 0.99]), H2 = on([-0.342, -0.440, -0.225], [1, 0, 0], [0, 0.1, -1]); tube([[-0.342, -0.525, -0.225], [-0.342, -0.470, -0.225]], 0.010, 9, 10); tube([H2(0, 0, -0.030), H2(0, 0, -0.012), H2(0, 0, 0.030), H2(0, 0.004, 0.050)], [0.020, 0.0215, 0.0205, 0.0165], 3, 12); can(H2, 0.004, 0.006, 0.050, 0.056, 0.0060, 0.0050, 9, 8); can(H2, -0.012, 0.010, 0.046, 0.052, 0.0045, 0.0040, 15, 8); hand(H2, 0.0205, -0.002, -1, [-0.330, -0.560, 0.190]); moving(0); }
     // the seat behind the pilot's head
-    box([0, 0.02, 0.40], [0.22, 0.26, 0.10], 0, 0.1); box([0, -0.48, 0.42], [0.42, 0.72, 0.13], 0, 0.14); both(s => box([s * 0.137, -0.06, 0.43], [0.035, 0.44, 0.10], 5, 0.12));
+    box([0, 0.02, 0.40], [0.22, 0.26, 0.10], 0, 0.1); box([0, -0.48, 0.42], [0.42, 0.72, 0.13], 11, 0.14); both(s => { box([s * 0.137, -0.06, 0.43], [0.035, 0.44, 0.10], 5, 0.12); tube([[s * 0.070, -0.12, 0.330], [s * 0.085, -0.30, 0.190], [s * 0.092, -0.46, 0.160], [s * 0.085, -0.62, 0.200]], 0.011, 10, 6); }); box([0, -0.86, 0.08], [0.40, 0.10, 0.56], 11);
     // behind the seat: the deck under the back of the canopy, and the front of the jet's back that it ends at
     const B = this.behind(id); if (B) {
       const z = B.z, R = B.rim, in_ = r => r[0] < 0.66 ? 0.5 : lerp(0.5, r[1] * 0.9, ss(0.66, 1.0, r[0])); for (let i = 0; i < B.edge.length - 1; i++) tri([0, -0.32, z], [...B.edge[i + 1], z], [...B.edge[i], z], 5);
       for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], p = in_(a), q = in_(b); both(s => quad(...flip(s, [s * p, -0.272, a[0]], [s * a[1], a[2], a[0]], [s * b[1], b[2], b[0]], [s * q, -0.272, b[0]]), a[0] < 0.6 ? 5 : 0)); if (b[0] > 0.66) quad([p, -0.272, Math.max(0.66, a[0])], [-p, -0.272, Math.max(0.66, a[0])], [-q, -0.272, b[0]], [q, -0.272, b[0]], 0); }
       box([0, -0.258, 0.88], [0.30, 0.03, 0.22], 1); box([0, -0.234, 0.88], [0.10, 0.03, 0.12], 4);
     }
-    return done();
+    return Object.assign(done(), { foot: K.foot, hinge: [0, 0, 0] });
   },
   /* The back seat of an attack helicopter: the gunner's helmet in front of you, a panel low enough to look down over it, thin frames where the model's own canopy
      has them, consoles at your sides. The rest is the model itself: the nose, the front seat, the stub wings and what hangs from them */
   back(id) {
-    const { tri, quad, both, flip, sheet, box, arc, screen, done } = this.clay(), C = this.canopy(id), T = -0.34, z0 = -0.60, B = this.behind(id);
+    const K = Cabin.clay(this.PAGES), { tri, quad, both, flip, sheet, box, arc, on, block, can, tube, stitch, plate, hand, screen, moving, done } = K, C = this.canopy(id), T = -0.34, z0 = -0.60, B = this.behind(id);
     // the hood and the panel under it
-    const hood = []; for (const [z, y] of [[-0.82, -0.296], [-0.72, -0.256], [-0.64, -0.240], [-0.585, -0.240], [-0.570, -0.247], [-0.576, -0.258], [-0.605, -0.264]]) hood.push(arc(16, t => { const x = (t * 2 - 1) * 0.37, q = Math.abs(x) / 0.37; return [x, y - 0.085 * Math.pow(q, 2.6), z - 0.03 * q * q]; })); sheet(hood, 0, 1);
-    const pz = y => z0 + (y + 0.30) * -0.34; quad([-0.36, -1.0, pz(-1.0)], [0.36, -1.0, pz(-1.0)], [0.36, -0.29, pz(-0.29) - 0.015], [-0.36, -0.29, pz(-0.29) - 0.015], 1); screen(0, 0, -0.462, pz(-0.462), 0.284, T, 0.030); both(s => screen(s < 0 ? 1 : 2, s * 0.248, -0.398, pz(-0.398), 0.150, T, 0.024));
-    both(s => { for (let i = 0; i < 5; i++) box([s * (0.180 + i * 0.034), -0.506, pz(-0.506) + 0.014], [0.018, 0.016, 0.018], i % 3 ? 4 : 3, T); box([s * 0.248, -0.575, pz(-0.575) + 0.010], [0.130, 0.080, 0.022], 3, T); for (let i = 0; i < 6; i++) box([s * (0.208 + (i % 3) * 0.040), -0.558 - (i > 2 ? 0.034 : 0), pz(-0.558 - (i > 2 ? 0.034 : 0)) + 0.024], [0.026, 0.016, 0.012], i === 1 ? 6 : 4, T); }); for (let i = 0; i < 4; i++) box([-0.030 + i * 0.020, -0.300, pz(-0.300) + 0.012], [0.013, 0.012, 0.010], i ? 3 : 7, T);
+    const lid = (x, y, z) => { const q = Math.abs(x) / 0.37; return [x, y - 0.085 * Math.pow(q, 2.6), z - 0.03 * q * q]; }, hood = []; for (const [z, y] of [[-0.82, -0.296], [-0.72, -0.256], [-0.64, -0.240], [-0.585, -0.240], [-0.570, -0.247], [-0.576, -0.258], [-0.605, -0.264]]) hood.push(arc(20, t => lid((t * 2 - 1) * 0.37, y, z))); sheet(hood, 0, 1); for (const dz of [0, 0.012]) stitch(arc(36, t => lid((t * 2 - 1) * 0.355, -0.2392, -0.594 - dz))); both(s => { for (const x of [0.118, 0.125]) stitch(arc(10, t => lid(s * (x + t * 0.02), -0.2392 - 0.016 * Math.max(0, t - 0.4) / 0.6, lerp(-0.600, -0.715, t)))); });
+    const pz = y => z0 + (y + 0.30) * -0.34, PF = on([0, -0.45, pz(-0.45)], [1, 0, 0], [0, 1, -0.34]), up = y => (y + 0.45) * 1.0562; quad([-0.36, -1.0, pz(-1.0)], [0.36, -1.0, pz(-1.0)], [0.36, -0.29, pz(-0.29) - 0.015], [-0.36, -0.29, pz(-0.29) - 0.015], 1);
+    block(PF, 0, up(-0.462), 0, 0.021, 0.318, 0.318, 3, 0.005); K.screws(PF, 0, up(-0.462), 0.021, 0.304, 0.304, 0.0032); screen(0, 0, -0.462, pz(-0.462), 0.284, T, 0); both(s => { block(PF, s * 0.248, up(-0.398), 0, 0.021, 0.178, 0.178, 3, 0.005); K.screws(PF, s * 0.248, up(-0.398), 0.021, 0.166, 0.166, 0.0028); screen(s < 0 ? 1 : 2, s * 0.248, -0.398, pz(-0.398), 0.150, T, 0); });
+    plate(PF, 'warn', 0, up(-0.2835), 0.92, 0.004); plate(PF, 'row', 0, up(-0.638), 1.05, 0.005); both(s => { plate(PF, s < 0 ? 'arms' : 'caution', s * 0.248, up(s < 0 ? -0.545 : -0.534), 0.98); plate(PF, s < 0 ? 'flares' : 'sight', s * 0.248, up(s < 0 ? -0.634 : -0.612), 0.98); });
     // the rim all round, the walls under it and the consoles
-    const rim = []; for (let i = 0; i <= 18; i++) { const z = lerp(-0.80, Math.min(0.62, B.z - 0.06), i / 18), k = C.at(z); if (k) rim.push([z, k.w, k.y]); } both(s => {
-      sheet(rim.map(([z, w, y]) => [[w - 0.045, y - 0.10], [w - 0.045, y + 0.020], [w - 0.036, y + 0.038], [w - 0.014, y + 0.045], [w + 0.012, y + 0.040], [w + 0.030, y + 0.020], [w + 0.034, y - 0.06]].map(([x, h]) => [s * x, h, z])), 5, -s); sheet(rim.map(([z, w, y]) => [[w - 0.045, y - 0.05], [w - 0.055, y - 0.18], [0.415, -0.90]].map(([x, h]) => [s * x, h, z])), 1, -s);
-      quad(...flip(s, [s * 0.250, -0.80, 0.62], [s * 0.425, -0.80, 0.62], [s * 0.425, -0.80, -0.60], [s * 0.250, -0.80, -0.60]), 1); quad(...flip(-s, [s * 0.250, -0.80, 0.62], [s * 0.250, -0.80, -0.60], [s * 0.250, -1.3, -0.60], [s * 0.250, -1.3, 0.62]).reverse(), 1); for (let i = 0; i < 4; i++) { box([s * 0.338, -0.790, -0.44 + i * 0.21], [0.150, 0.024, 0.175], 3); for (let j = 0; j < 6; j++) box([s * (0.290 + (j % 3) * 0.047), -0.772, -0.48 + i * 0.21 + (j > 2 ? 0.08 : 0)], [0.017, 0.018, 0.017], 4); }
-      // a handle on the frame, and the door's lock
-      box([s * (rim[8][1] - 0.052), rim[8][2] - 0.075, rim[8][0]], [0.020, 0.018, 0.15], s > 0 ? 6 : 5);
-    });
+    const rim = []; for (let i = 0; i <= 22; i++) { const z = lerp(-0.80, Math.min(0.62, B.z - 0.06), i / 22), k = C.at(z); if (k) rim.push([z, k.w, k.y]); } both(s => {
+      const along = (L, m) => sheet(rim.map(([z, w, y]) => L(w, y).map(([x, h]) => [s * x, h, z])), m, -s); along((w, y) => [[w - 0.045, y - 0.10], [w - 0.045, y + 0.020], [w - 0.036, y + 0.038], [w - 0.016, y + 0.0445]], 5); along((w, y) => [[w - 0.016, y + 0.0445], [w - 0.012, y + 0.0490], [w + 0.002, y + 0.0490], [w + 0.006, y + 0.0430]], 10); along((w, y) => [[w + 0.006, y + 0.043], [w + 0.030, y + 0.020], [w + 0.034, y - 0.06]], 5); along((w, y) => [[w - 0.045, y - 0.05], [w - 0.050, y - 0.12], [w - 0.055, y - 0.18], [lerp(w - 0.055, 0.415, 0.5), lerp(y - 0.18, -0.90, 0.5)], [0.415, -0.90]], 1);
+      for (let i = 2; i < rim.length - 1; i += 2) { const [z, w, y] = rim[i]; can(on([s * (w - 0.0455), y + 0.004, z], [0, 0, s], [0, 1, 0]), 0, 0, 0, 0.0016, 0.0034, 0.0026, 9, 8); }
+      quad(...flip(s, [s * 0.250, -0.80, 0.62], [s * 0.425, -0.80, 0.62], [s * 0.425, -0.80, -0.62], [s * 0.250, -0.80, -0.62]), 1); quad(...flip(-s, [s * 0.250, -0.80, 0.62], [s * 0.250, -0.80, -0.62], [s * 0.250, -1.3, -0.62], [s * 0.250, -1.3, 0.62]).reverse(), 1); tube([[s * 0.252, -0.8015, 0.62], [s * 0.252, -0.8015, -0.62]], 0.004, 5, 6); const F = on([s * 0.338, -0.80, 0], [1, 0, 0], [0, 0, -1]); let z = -0.605; for (const n of s < 0 ? ['engine', 'fuel', 'rotor', 'trim', 'lights'] : ['radio', 'lights', 'radar', 'oxygen', 'breakers']) { const h = Cabin.place(n).h / 1000; plate(F, n, 0, -(z + h / 2)); z += h + 0.005; }
+      // a handle on the frame, fuses on the wall
+      { const q = rim[9], x = q[1] - 0.047, y = q[2] - 0.080; tube([[s * x, y, q[0] - 0.095], [s * (x - 0.026), y - 0.004, q[0] - 0.080], [s * (x - 0.026), y - 0.004, q[0] + 0.080], [s * x, y, q[0] + 0.095]], 0.0080, s > 0 ? 6 : 3, 8); } const k = C.at(-0.30) || C.at(-0.2), a = [k.w - 0.055, k.y - 0.18], b = [0.415, -0.90], t = 0.42, m = [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], d = [a[0] - b[0], a[1] - b[1]]; plate(on([s * (m[0] - 0.004), m[1], -0.30], [0, 0, s], [s * d[0], d[1], 0]), s > 0 ? 'breakers' : 'oxygen', 0, 0, 1);
+      // the legs
+      tube([[s * 0.105, -0.93, 0.22], [s * 0.120, -0.870, -0.04], [s * 0.145, -0.830, -0.26], [s * 0.160, -0.840, -0.36], [s * 0.162, -0.930, -0.45], [s * 0.155, -1.06, -0.56], [s * 0.150, -1.17, -0.64]], [0.090, 0.084, 0.072, 0.066, 0.060, 0.053, 0.048], 11, 14); tube([[s * 0.150, -1.15, -0.62], [s * 0.148, -1.21, -0.68], [s * 0.146, -1.20, -0.76]], [0.050, 0.048, 0.036], 10, 10);
+    }); { const F = on([0.135, -0.750, -0.165], [0.98, 0.05, -0.08], [-0.08, 0.16, -0.98]); block(F, 0, 0, -0.006, 0.004, 0.130, 0.172, 3, 0.002); block(F, 0, 0, 0.004, 0.0046, 0.116, 0.156, 8, 0, 8, (D => [[D.u, D.v - D.dv], [D.u + D.du, D.v - D.dv], [D.u + D.du, D.v], [D.u, D.v]])(Cabin.place('notes'))); block(F, 0, 0.080, 0.004, 0.010, 0.050, 0.014, 9, 0.002); }
     // the frames: the arch in front, two thin rails up over the head, the arch behind it
     // (not between -0.80 and -0.70: the model has a little sight glass there, which isn't part of the canopy)
-    const [hoop, rails] = this.frames(C, sheet, arc, both), Z = id === 'saluki' ? [-0.64, 0.56] : [-0.54, 0.46]; hoop(Z[0], 0.034, 0.030, 0, -0.135); hoop(Z[1], 0.060, 0.032, 0); rails(Z[0], Z[1], -0.14, 1.3);
+    const [hoop, rails] = this.frames(C, sheet, arc, both), Z = id === 'saluki' ? [-0.64, 0.56] : [-0.54, 0.46]; hoop(Z[0], 0.034, 0.030, 5, -0.135); hoop(Z[1], 0.060, 0.032, 5); rails(Z[0], Z[1], -0.14, 1.3);
+    // the stick between the knees and the lever at your left, with your hands on them
+    K.foot = [0, -1.22, -0.27]; K.hinge = [-0.215, -0.93, 0.24]; moving(1); { const G = on([0, -0.700, -0.290], [0.99, 0, 0.12], [0.10, 0.20, -0.97]); tube([[0, -1.21, -0.270], [0, -1.00, -0.300], [0, -0.84, -0.305], [0, -0.75, -0.293]], [0.016, 0.0135, 0.0135, 0.017], 3, 12); tube([G(0, 0, -0.050), G(0, 0.004, -0.030), G(0, 0, 0.02), G(0, 0.004, 0.055), G(0, 0.010, 0.072)], [0.0185, 0.0165, 0.0170, 0.0185, 0.0200], 3, 12); block(G, 0, 0.010, 0.064, 0.090, 0.046, 0.048, 3, 0.006); can(G, 0.011, 0.012, 0.090, 0.097, 0.0065, 0.0055, 9, 8); can(G, -0.012, 0.004, 0.090, 0.095, 0.0055, 0.0050, 15, 10); block(G, 0, 0.035, 0.030, 0.052, 0.012, 0.010, 15, 0.002); hand(G, 0.0175, 0, 1, [0.300, -0.780, 0.150]); }
+    moving(2); { tube([K.hinge, [-0.215, -0.875, 0.06], [-0.215, -0.815, -0.085]], [0.017, 0.015, 0.016], 5, 12); const G = on([-0.215, -0.785, -0.150], [1, 0, 0], [0, 0.90, -0.42]), G2 = on([-0.215, -0.790, -0.145], [0.96, 0, -0.25], [0, 0.92, 0.38]); tube([[-0.215, -0.830, -0.055], [-0.215, -0.790, -0.145], [-0.215, -0.766, -0.200]], [0.0190, 0.0200, 0.0195], 3, 12); block(on([-0.215, -0.755, -0.222], [1, 0, 0], [0, 0.42, -0.90]), 0, 0, -0.018, 0.026, 0.050, 0.052, 3, 0.006); can(on([-0.215, -0.731, -0.212], [1, 0, 0], [0, 0.42, -0.90]), 0.010, 0.008, 0, 0.007, 0.0060, 0.0050, 9, 8); hand(G2, 0.0200, 0, -1, [-0.300, -0.790, 0.200], [-0.252, -0.772, -0.066]); } moving(0);
     // the seat, the deck behind it, and where the engines begin
-    box([0, 0.0, 0.36], [0.24, 0.25, 0.10], 0, 0.1); box([0, -0.52, 0.38], [0.42, 0.74, 0.12], 0, 0.14); both(s => box([s * 0.140, -0.08, 0.39], [0.034, 0.44, 0.09], 5, 0.12)); quad([-0.52, -1.28, -0.75], [0.52, -1.28, -0.75], [0.52, -1.28, 0.75], [-0.52, -1.28, 0.75], 0);
-    { const z = B.z, k = C.at(z - 0.08) || C.at(z - 0.16), y = k.y - 0.01; quad([0.52, y, 0.46], [-0.52, y, 0.46], [-k.w, y, z], [k.w, y, z], 0); quad([-0.52, -1.3, 0.47], [0.52, -1.3, 0.47], [0.52, y, 0.47], [-0.52, y, 0.47], 0); for (let i = 0; i < B.edge.length - 1; i++) tri([0, B.mid, z], [...B.edge[i + 1], z], [...B.edge[i], z], 5); box([0, y + 0.03, 0.64], [0.34, 0.06, 0.16], 1); }
-    return done();
+    box([0, 0.0, 0.36], [0.24, 0.25, 0.10], 0, 0.1); box([0, -0.52, 0.38], [0.42, 0.74, 0.12], 11, 0.14); box([0, -0.99, 0.06], [0.42, 0.10, 0.56], 11); both(s => { box([s * 0.140, -0.08, 0.39], [0.034, 0.44, 0.09], 5, 0.12); tube([[s * 0.070, -0.14, 0.300], [s * 0.085, -0.32, 0.170], [s * 0.092, -0.50, 0.145], [s * 0.085, -0.70, 0.190]], 0.011, 10, 6); }); quad([-0.52, -1.28, -0.75], [0.52, -1.28, -0.75], [0.52, -1.28, 0.75], [-0.52, -1.28, 0.75], 1);
+    { const z = B.z, k = C.at(z - 0.08) || C.at(z - 0.16), y = k.y - 0.01; quad([0.52, y, 0.46], [-0.52, y, 0.46], [-k.w, y, z], [k.w, y, z], 0); quad([-0.52, -1.3, 0.47], [0.52, -1.3, 0.47], [0.52, y, 0.47], [-0.52, y, 0.47], 1); for (let i = 0; i < B.edge.length - 1; i++) tri([0, B.mid, z], [...B.edge[i + 1], z], [...B.edge[i], z], 5); box([0, y + 0.03, 0.64], [0.34, 0.06, 0.16], 1); }
+    return Object.assign(done(), { foot: K.foot, hinge: K.hinge });
   },
   // what holds the canopy (C) of a helicopter: arches across it at z, no higher than top, and two thin rails (k: how thin) along it, which start at y and climb with it
   frames(C, sheet, arc, both) {
@@ -10129,24 +10336,27 @@ const Cockpit = {
   /* The front seat (mate.js): lower, right behind the nose, under a flat pane. A wide screen for the sight with a handle on either side, the map and the weapons beside
      it. Looking back you see the pilot over the wall behind you: that is the model itself */
   fore(id) {
-    const { tri, quad, both, flip, sheet, box, arc, screen, done } = this.clay(), C0 = this.canopy(id), [dy, dz] = SPECS[id].front, C = { at(z) { const k = C0.at(z + dz); return k && { w: k.w, y: k.y - dy, up: x => k.up(x) - dy }; } }, T = -0.42, z1 = 0.42;
+    const K = Cabin.clay(this.PAGES), { tri, quad, both, flip, sheet, box, arc, on, block, can, tube, stitch, plate, hand, screen, done } = K, C0 = this.canopy(id), [dy, dz] = SPECS[id].front, C = { at(z) { const k = C0.at(z + dz); return k && { w: k.w, y: k.y - dy, up: x => k.up(x) - dy }; } }, T = -0.42, z1 = 0.42;
     // the hood, close under the glass, and the panel below it
-    const lid = z => { const k = C.at(z); return k ? k.up(0.01) - 0.035 : -0.42; }, hood = []; for (const [z, d] of [[-0.72, 0.03], [-0.64, 0], [-0.56, 0.01], [-0.50, 0.055], [-0.480, 0.070], [-0.488, 0.082], [-0.52, 0.086]]) hood.push(arc(14, t => { const x = (t * 2 - 1) * 0.345, q = Math.abs(x) / 0.345; return [x, lid(z) - d - 0.105 * Math.pow(q, 2.2), z - 0.02 * q * q]; })); sheet(hood, 0, 1);
-    const top = lid(-0.50) - 0.08, pz = y => -0.525 + (y - top) * -0.43, lip = x => top - 0.105 * Math.pow(Math.abs(x) / 0.345, 2.2); sheet([-1.0, -0.72, null].map(y => arc(14, t => { const x = (t * 2 - 1) * 0.345, Y = y === null ? lip(x) : y; return [x, Y, pz(Y)]; })), 1, -1); const y0 = top - 0.148; screen(0, 0, y0, pz(y0) + 0.012, 0.268, T, 0.030); both(s => screen(s < 0 ? 1 : 2, s * 0.238, y0 + 0.020, pz(y0 + 0.020), 0.160, T, 0.022));
-    both(s => { for (let i = 0; i < 5; i++) box([s * (0.170 + i * 0.033), y0 - 0.092, pz(y0 - 0.092) + 0.012], [0.017, 0.014, 0.014], i % 3 ? 4 : 3, T);
-      // the handles: a bar out of the panel, a grip, its buttons
-      box([s * 0.176, y0 - 0.235, pz(y0) + 0.085], [0.022, 0.022, 0.14], 3); box([s * 0.176, y0 - 0.195, pz(y0) + 0.150], [0.030, 0.105, 0.036], 0, -0.25); box([s * 0.176, y0 - 0.140, pz(y0) + 0.138], [0.040, 0.020, 0.044], 3, -0.25); box([s * 0.176, y0 - 0.126, pz(y0) + 0.132], [0.012, 0.010, 0.012], s > 0 ? 7 : 4); });
+    const lid = z => { const k = C.at(z); return k ? k.up(0.01) - 0.035 : -0.42; }, roof = (x, z, d) => { const q = Math.abs(x) / 0.345; return [x, lid(z) - d - 0.105 * Math.pow(q, 2.2), z - 0.02 * q * q]; }, hood = []; for (const [z, d] of [[-0.72, 0.03], [-0.64, 0], [-0.56, 0.01], [-0.50, 0.055], [-0.480, 0.070], [-0.488, 0.082], [-0.52, 0.086]]) hood.push(arc(18, t => roof((t * 2 - 1) * 0.345, z, d))); sheet(hood, 0, 1); for (const z of [-0.494, -0.506]) stitch(arc(34, t => { const p = roof((t * 2 - 1) * 0.33, z, z > -0.5 ? 0.059 : 0.050); return [p[0], p[1] + 0.0012, p[2]]; }));
+    const top = lid(-0.50) - 0.08, pz = y => -0.525 + (y - top) * -0.43, lip = x => top - 0.105 * Math.pow(Math.abs(x) / 0.345, 2.2), U = [0, 1, -0.43], PF = on([0, top - 0.15, pz(top - 0.15)], [1, 0, 0], U), up = y => (y - top + 0.15) * 1.0885; sheet([-1.0, -0.90, -0.80, -0.72, null].map(y => arc(16, t => { const x = (t * 2 - 1) * 0.345, Y = y === null ? lip(x) : y; return [x, Y, pz(Y)]; })), 1, -1);
+    const y0 = top - 0.148; block(PF, 0, up(y0), 0, 0.034, 0.300, 0.300, 3, 0.005); K.screws(PF, 0, up(y0), 0.034, 0.288, 0.288, 0.0030); screen(0, 0, y0, pz(y0) + 0.013, 0.268, T, 0); both(s => { block(PF, s * 0.238, up(y0 + 0.020), 0, 0.022, 0.184, 0.184, 3, 0.005); K.screws(PF, s * 0.238, up(y0 + 0.020), 0.022, 0.174, 0.174, 0.0026); screen(s < 0 ? 1 : 2, s * 0.238, y0 + 0.020, pz(y0 + 0.020), 0.160, T, 0); });
+    both(s => { plate(PF, s < 0 ? 'arms' : 'caution', s * 0.242, up(y0 - 0.124), 0.98); }); plate(PF, 'warn', 0, up(y0 - 0.160), 0.98, 0.005); plate(PF, 'sight', 0, up(y0 - 0.216), 1, 0.005);
+    // the handles: a bar out of the panel, a grip, its buttons, and your hands on them
+    both(s => { const o = [s * 0.168, y0 - 0.215, pz(y0) + 0.165], G = on(o, [0.97, 0, s * 0.18], [0, 0.26, -0.96]); { const y = y0 - 0.290; can(on([s * 0.164, y, pz(y)], [1, 0, 0], U), 0, 0, 0, 0.012, 0.030, 0.026, 3, 18); tube([[s * 0.164, y, pz(y) - 0.004], [s * 0.166, y + 0.008, pz(y) + 0.030], [o[0], o[1] - 0.050, o[2] + 0.004]], [0.015, 0.015, 0.016], 5, 12); } tube([G(0, 0, -0.052), G(0, 0.003, -0.030), G(0, 0, 0.02), G(0, 0.004, 0.052), G(0, 0.010, 0.068)], [0.0180, 0.0162, 0.0168, 0.0180, 0.0190], 3, 12); block(G, 0, 0.008, 0.062, 0.084, 0.042, 0.042, 3, 0.005); can(G, s * -0.010, 0.010, 0.084, 0.091, 0.0060, 0.0050, 9, 8); can(G, s * 0.011, 0.004, 0.084, 0.089, 0.0055, 0.0050, s > 0 ? 15 : 4, 10); block(G, 0, 0.032, 0.026, 0.048, 0.011, 0.010, 15, 0.002); hand(G, 0.0172, 0, s, [s * 0.290, y0 - 0.300, 0.170]); });
     // the rim all round, the walls, the consoles
-    const rim = []; for (let i = 0; i <= 16; i++) { const z = lerp(-0.72, z1, i / 16), k = C.at(z); if (k) rim.push([z, k.w, k.y]); } both(s => {
-      sheet(rim.map(([z, w, y]) => [[w - 0.040, y - 0.10], [w - 0.040, y + 0.018], [w - 0.032, y + 0.034], [w - 0.012, y + 0.040], [w + 0.012, y + 0.036], [w + 0.028, y + 0.018], [w + 0.032, y - 0.06]].map(([x, h]) => [s * x, h, z])), 5, -s); sheet(rim.map(([z, w, y]) => [[w - 0.040, y - 0.05], [w - 0.050, y - 0.16], [0.385, -0.95]].map(([x, h]) => [s * x, h, z])), 1, -s);
-      quad(...flip(s, [s * 0.235, -0.84, z1], [s * 0.400, -0.84, z1], [s * 0.400, -0.84, -0.50], [s * 0.235, -0.84, -0.50]), 1); quad(...flip(-s, [s * 0.235, -0.84, z1], [s * 0.235, -0.84, -0.50], [s * 0.235, -1.25, -0.50], [s * 0.235, -1.25, z1]).reverse(), 1); for (let i = 0; i < 3; i++) { box([s * 0.318, -0.830, -0.34 + i * 0.22], [0.142, 0.024, 0.185], 3); for (let j = 0; j < 6; j++) box([s * (0.272 + (j % 3) * 0.045), -0.812, -0.38 + i * 0.22 + (j > 2 ? 0.08 : 0)], [0.016, 0.018, 0.016], 4); }
-      box([s * (rim[9][1] - 0.047), rim[9][2] - 0.075, rim[9][0]], [0.018, 0.018, 0.14], s > 0 ? 6 : 5);
+    const rim = []; for (let i = 0; i <= 20; i++) { const z = lerp(-0.72, z1, i / 20), k = C.at(z); if (k) rim.push([z, k.w, k.y]); } both(s => {
+      const along = (L, m) => sheet(rim.map(([z, w, y]) => L(w, y).map(([x, h]) => [s * x, h, z])), m, -s); along((w, y) => [[w - 0.040, y - 0.10], [w - 0.040, y + 0.018], [w - 0.032, y + 0.034], [w - 0.014, y + 0.0395]], 5); along((w, y) => [[w - 0.014, y + 0.0395], [w - 0.010, y + 0.0440], [w + 0.003, y + 0.0440], [w + 0.007, y + 0.0385]], 10); along((w, y) => [[w + 0.007, y + 0.0385], [w + 0.028, y + 0.018], [w + 0.032, y - 0.06]], 5); along((w, y) => [[w - 0.040, y - 0.05], [w - 0.045, y - 0.10], [w - 0.050, y - 0.16], [lerp(w - 0.050, 0.385, 0.5), lerp(y - 0.16, -0.95, 0.5)], [0.385, -0.95]], 1);
+      for (let i = 2; i < rim.length - 1; i += 2) { const [z, w, y] = rim[i]; can(on([s * (w - 0.0405), y + 0.002, z], [0, 0, s], [0, 1, 0]), 0, 0, 0, 0.0016, 0.0032, 0.0024, 9, 8); }
+      quad(...flip(s, [s * 0.235, -0.84, z1], [s * 0.400, -0.84, z1], [s * 0.400, -0.84, -0.52], [s * 0.235, -0.84, -0.52]), 1); quad(...flip(-s, [s * 0.235, -0.84, z1], [s * 0.235, -0.84, -0.52], [s * 0.235, -1.25, -0.52], [s * 0.235, -1.25, z1]).reverse(), 1); tube([[s * 0.237, -0.8415, z1], [s * 0.237, -0.8415, -0.52]], 0.004, 5, 6); const F = on([s * 0.318, -0.84, 0], [1, 0, 0], [0, 0, -1]); let z = -0.505; for (const n of s < 0 ? ['radar', 'lights', 'fuel', 'oxygen'] : ['radio', 'flares', 'breakers', 'trim']) { const h = Cabin.place(n).h / 1000; plate(F, n, 0, -(z + h / 2)); z += h + 0.005; }
+      { const q = rim[10], x = q[1] - 0.042, y = q[2] - 0.078; tube([[s * x, y, q[0] - 0.090], [s * (x - 0.024), y - 0.004, q[0] - 0.075], [s * (x - 0.024), y - 0.004, q[0] + 0.075], [s * x, y, q[0] + 0.090]], 0.0078, s > 0 ? 6 : 3, 8); }
+      tube([[s * 0.100, -0.93, 0.20], [s * 0.115, -0.880, -0.02], [s * 0.135, -0.850, -0.20], [s * 0.148, -0.862, -0.29], [s * 0.150, -0.950, -0.37], [s * 0.145, -1.08, -0.46], [s * 0.140, -1.16, -0.52]], [0.088, 0.082, 0.070, 0.064, 0.058, 0.052, 0.047], 11, 14); tube([[s * 0.140, -1.14, -0.50], [s * 0.138, -1.19, -0.56], [s * 0.136, -1.18, -0.64]], [0.049, 0.047, 0.035], 10, 10);
     });
-    const [hoop, rails] = this.frames(C, sheet, arc, both); hoop(z1 - 0.02, 0.052, 0.030, 0); rails(-0.66, z1 - 0.02, 9, 0, 0.55, 0.27, 0.36);
+    const [hoop, rails] = this.frames(C, sheet, arc, both); hoop(z1 - 0.02, 0.052, 0.030, 5); rails(-0.66, z1 - 0.02, 9, 0, 0.55, 0.27, 0.36);
     // the seat, the floor, and the wall behind it
-    box([0, -0.02, 0.34], [0.24, 0.24, 0.09], 0, 0.1); box([0, -0.54, 0.355], [0.42, 0.74, 0.11], 0, 0.14); both(s => box([s * 0.140, -0.10, 0.365], [0.034, 0.44, 0.08], 5, 0.12)); quad([-0.5, -1.24, -0.75], [0.5, -1.24, -0.75], [0.5, -1.24, 0.5], [-0.5, -1.24, 0.5], 0);
+    box([0, -0.02, 0.34], [0.24, 0.24, 0.09], 0, 0.1); box([0, -0.54, 0.355], [0.42, 0.74, 0.11], 11, 0.14); box([0, -0.99, 0.04], [0.40, 0.10, 0.50], 11); both(s => { box([s * 0.140, -0.10, 0.365], [0.034, 0.44, 0.08], 5, 0.12); tube([[s * 0.070, -0.16, 0.285], [s * 0.085, -0.34, 0.160], [s * 0.092, -0.52, 0.140], [s * 0.085, -0.72, 0.180]], 0.011, 10, 6); }); quad([-0.5, -1.24, -0.75], [0.5, -1.24, -0.75], [0.5, -1.24, 0.5], [-0.5, -1.24, 0.5], 1);
     { const k = C.at(z1), w = k.w + 0.02, up = x => Math.min(k.up(Math.abs(x)) - 0.03, 0.13 - 0.34 * Math.pow(Math.abs(x) / w, 2.6)), row = (f, z) => arc(16, t => { const x = lerp(w, -w, t); return [x, f(x), z]; }); sheet([row(() => -1.25, z1 + 0.01), row(up, z1 + 0.01), row(x => up(x) + 0.012, z1 + 0.03), row(x => up(x) + 0.004, z1 + 0.10)], 0, 1); }
-    return done();
+    return Object.assign(done(), { foot: [0, 0, 0], hinge: [0, 0, 0] });
   },
   // where the eye is, seen from the middle of the seat's own measure: jets sit a little further back than their model's pilot
   off: id => SPECS[id].kind === 'heli' ? [0, 0] : [0.02, -0.15],
@@ -10178,16 +10388,7 @@ const Cockpit = {
   init() {
     this.cv = document.createElement('canvas'); { const n = this.cell = Gfx.q.fine && !Input.touch ? 384 : 256; this.cv.width = n * 3; this.cv.height = n * 2; } this.cx = this.cv.getContext('2d'); this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.NoColorSpace; this.tex.generateMipmaps = true; this.tex.minFilter = THREE.LinearMipmapLinearFilter; this.tex.anisotropy = 4;
     this.u = Object.assign({ uScr: { value: this.tex }, uSun: { value: v3() }, uGlow: { value: 1 }, uSill: { value: 0.25 }, uTone: { value: new THREE.Color() }, uDet: { value: Land3D.det.a }, uLitC: { value: 1 } }, U);
-    this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: this.u, vertexShader: `precision highp float; in vec3 aM; out vec3 vP, vN, vL, vA; ${this.NEAR} void main() { vP = position; vL = normal; vA = aM; vN = mat3(modelMatrix) * normal; gl_Position = near(modelViewMatrix * vec4(position, 1.)); }`,
-      fragmentShader: `precision highp float; precision highp sampler2D; in vec3 vP, vN, vL, vA; out vec4 o; uniform sampler2D uScr, uDet; uniform vec3 uSun, uTone; uniform float uGlow, uLitC, uSill; ${AIR_GLSL}
-        // is the sun in here? follow its light back to where it crossed the sill
-        float sunIn(vec3 p) { vec3 s = uSun; float tx = (sign(s.x) * .5 - p.x) / (abs(s.x) < 1e-3 ? 1e-3 : s.x), tz = ((s.z < 0. ? -.80 : .5) - p.z) / (abs(s.z) < 1e-3 ? 1e-3 : s.z); if (tx < 0.) tx = 9.; if (tz < 0.) tz = 9.; float t = min(tx, tz), y = p.y + s.y * t; return smoothstep(-.03, .03, y + uSill) * smoothstep(-.05, .1, s.y); }
-        void main() { int m = int(vA.z + .5); vec3 V = normalize(-vP), N = normalize(vN), L = normalize(vL); if (dot(L, V) < 0.) { N = -N; L = -L; } vec3 c = vec3(.021, .022, .024); float g = .10, r = 18.; vec4 d = texture(uDet, vP.xz * 5.5 + vP.y * 3.1);
-          if (m == 0) { c = vec3(.026, .027, .029) * (.7 + .6 * d.a); g = .05; r = 8.; } else if (m == 1) { c = uTone * (.85 + .3 * d.r); g = .06; r = 14.; } else if (m == 3) { c = vec3(.034); g = .14; r = 26.; } else if (m == 4) { c = vec3(.115, .118, .12); g = .15; r = 20.; } else if (m == 5) { c = uTone * 1.9 + .02; g = .25; r = 30.; } else if (m == 6) c = mod(floor((vP.z + vP.x + vP.y) * 70.), 2.) < .5 ? vec3(.75, .52, .03) : vec3(.02);
-          float sh = sunIn(vP + L * .01) * uLitC, nl = max(dot(L, uSun), 0.), ao = mix(.16, 1., smoothstep(-.80, -.20, vP.y)) * (.55 + .45 * L.y); vec3 H = normalize(V + uSun); float sp = pow(max(dot(L, H), 0.), r) * g; vec3 R = reflect(-V, L); float fr = pow(1. - max(dot(L, V), 0.), 4.);
-          vec3 e = c * (uSunE * nl * sh + uAmb * ao * 1.15 + uAmbLow * .25) + uSunE * sp * sh + uAmb * fr * .10 * ao;
-          if (m == 2) { vec3 t = texture(uScr, vA.xy).rgb; e = t * t * uGlow * .85 + uAmb * (.010 + fr * .20) + uSunE * sh * (.004 + pow(max(dot(L, H), 0.), 240.) * .4); } else if (m == 7) e = vec3(1., .34, .05) * uGlow * .9;
-          o = vec4(e, 1.); }` });
+    Cabin.init(this.u); const [vertexShader, fragmentShader] = Cabin.shader(this.NEAR); this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: this.u, vertexShader, fragmentShader });
     this.gm = fxMat(`in float aK; out vec3 vP, vN, vL; out float vK; ${this.NEAR} void main() { vP = position; vL = normal; vN = mat3(modelMatrix) * normal; vK = aK; gl_Position = near(modelViewMatrix * vec4(position, 1.)); }`,
       `in vec3 vP, vN, vL; in float vK; uniform float uGlow; uniform mat4 uIn; void main() { if (vK < .5 && texture(tDepth, gl_FragCoord.xy / uRes).r < .0102) discard; vec3 V = normalize(-vP), L = normalize(vL), N = normalize(vN), D = normalize(mat3(uIn) * vP); float f = .02 + .98 * pow(1. - abs(dot(L, V)), 5.); vec3 col;
         if (vK > .5) col = vec3(.10, .34, .16) * uGlow * .020 + uAmb * .012; else { vec3 r = reflect(D, N); float s = max(dot(D, uSunDir), 0.); col = skyAt(normalize(vec3(r.x, abs(r.y) * .8 + .05, r.z))) * min(f, .28) * .5 + uSunE * (pow(s, 90.) * .010 + pow(s, 12.) * .0035); } o = vec4(col, 0.); }`, { add: 1, uniforms: { uGlow: this.u.uGlow, uIn: { value: new THREE.Matrix4() } } });
@@ -10197,9 +10398,10 @@ const Cockpit = {
   mesh(id, key = id) { if (!this.u) this.init(); if (!Models.got[id]) return null; if (!this.sets[key]) { const m = new THREE.Mesh(key === id ? this.shape(id) : this.fore(id), this.mat); m.frustumCulled = false; m.renderOrder = 15; m.visible = false; scene.add(m); this.sets[key] = m; } return this.sets[key]; }, key: G => G.me.spec.id + (G.gunner ? '+' : ''),
 
   // every frame: where it is, how the light falls in, what the screens say
-  update(G, show, q) {
+  update(G, show, q, dt = 1 / 60) {
     const p = G.me, key = p && this.key(G); if (this.was && (!show || this.was !== key)) { this.sets[this.was].visible = false; this.pane.visible = false; this.was = null; } const id = p.spec.id, m = show ? this.mesh(id, key) : null; this.on = !!m; if (!m) return; this.was = key; const heli = p.kind === 'heli'; m.visible = true; this.pane.visible = !heli;
     for (const o of [m, this.pane]) { o.position.copy(this.at); o.quaternion.copy(q); } this.gm.uniforms.uIn.value.makeRotationFromQuaternion(q); this.u.uSun.value.copy(Gfx.sun).applyQuaternion(_dq.copy(q).conjugate()); this.u.uGlow.value = 1 / Gfx.exposure; this.u.uLitC.value = p.view && p.view.lit !== undefined ? p.view.lit : 1; const f = !heli && SPECS[id].gen === 'Near future'; this.u.uSill.value = heli ? 0.6 : 0.25; this.u.uTone.value.setRGB(...(heli ? [0.040, 0.042, 0.040] : f ? [0.045, 0.048, 0.052] : id === 'jackal' || id === 'mastiff' ? [0.05, 0.115, 0.115] : [0.085, 0.092, 0.098]), THREE.LinearSRGBColorSpace);
+    { const g = m.geometry, U = this.u; U.uOut.value.setFromMatrix4(_m4.makeRotationFromQuaternion(q)); U.uNight.value = clamp(1.15 - Gfx.sun.y * 3.2, 0.12, 1); U.uFoot.value.set(...g.foot); U.uHinge.value.set(...g.hinge); Cabin.live(G, p, dt); if (!G.silent) Cabin.shadow(g); }
     if (G.time - (this.drawn || -9) > 0.07 || G.time < this.drawn) { this.drawn = G.time; this.screens(G, p, f); this.tex.needsUpdate = true; }
   },
   screens(G, p, fut) {
@@ -10224,7 +10426,7 @@ const Cockpit = {
   views(q) { const m = (TANKS[q.spec.id] ? TankModels : Models).got[q.spec.id]; return m ? Hud.tinted(m, '#7dff9a') : null; },
   /* ---- the map on the big screen ---- It stands still, with north at the top, and you move across it: so A is always where A was, and a friend who looks at his
      sees the same. As much of it as you need: the battlefield, or further out when you are (a jet: always). Made once for every battle, in two pictures */
-  FAR: 3400, INKS: [[[98, 132, 80], [52, 98, 58], [142, 152, 88]], [[152, 166, 176], [74, 102, 90], [136, 148, 142]], [[182, 148, 104], [124, 126, 80], [164, 146, 92]]],
+  FAR: 3400, INKS: [[[98, 132, 80], [52, 98, 58], [142, 152, 88]], [[122, 136, 148], [56, 82, 74], [106, 118, 114]], [[182, 148, 104], [124, 126, 80], [164, 146, 92]]],
   paper(W) {
     if (this.land && this.land.W === W) return this.land; const F = FIELD, big = Gfx.q.fine && !Input.touch, cx = F.X0 + F.S / 2, cz = F.Z0 + F.S / 2, [low, wood, crop] = this.INKS[MAPS[LAND.map].kind], sea = [24, 62, 92];
     // n points a side, every d metres from x0, z0. what(i, j, x, z): 0 grass, 1 wood, 2 a field, 3 a road
@@ -10274,7 +10476,7 @@ const Cockpit = {
   at: v3()
 };
 </script>
-<script>GameShell.at(42)</script><script>
+<script>GameShell.at(43)</script><script>
 /* ===== Furball/src/input.js ===== */
 /* What the player's hands are doing, whatever they hold: mouse and keyboard, a controller, or a phone. Input.read() gives the same answer
    for all of them; pilot.js turns it into flying. The mouse (or a stick) moves an aim point and the jet flies itself there. */
@@ -10346,7 +10548,7 @@ const Input = {
   }
 };
 </script>
-<script>GameShell.at(43)</script><script>
+<script>GameShell.at(44)</script><script>
 /* ===== Furball/src/pilot.js ===== */
 /* The player: turns what the hands do (input.js) into where the jet should point, and looks after the camera. The aim is a direction in the
    world, not on the screen: you put it somewhere and the same autopilot the AI uses brings the nose round to it. */
@@ -10408,7 +10610,7 @@ const Cam = {
 // what to aim at next: the foe nearest the middle of the view that isn't the current one (ok: only those it says yes to)
 function nextTarget(p, W, dir, skip, ok) { let best = null, top = 1e9; for (const q of W.air) { if (!q.alive || q.gone || q.team === p.team || q === skip || q.seenBy === false || ok && !ok(q)) continue; _p1.copy(q.pos).sub(p.pos); const d = _p1.length(), a = Math.acos(clamp(_p1.dot(dir) / d, -1, 1)), s = a * 2.2 + d / 3500 + (q.tgt === p ? -0.25 : 0); if (s < top) { top = s; best = q; } } return best || (skip && skip.alive ? skip : null); }
 </script>
-<script>GameShell.at(44)</script><script>
+<script>GameShell.at(45)</script><script>
 /* ===== Furball/src/stick.js ===== */
 /* Realistic mode in a jet: you fly it by hand, from the seat. The mouse is the stick. How far you have moved it says how hard the jet pulls, pushes or
    rolls: sideways it springs back by itself (a flick of the mouse banks the jet and leaves it banked), a pull stays until you take it back, as in a long
@@ -10499,7 +10701,7 @@ function eyesTo(out, d) {
   _hq3.setFromUnitVectors(_a.set(0, 0, -1), _b.copy(d)); return out.slerp(_hq3, k);
 }
 </script>
-<script>GameShell.at(45)</script><script>
+<script>GameShell.at(46)</script><script>
 /* ===== Furball/src/gunner.js ===== */
 /* You in a tank. The mouse moves where you look, the turret follows as fast as it can, and the gun is laid for the distance by itself (a laser
    measures it), so a shell lands where the little circle is; how far to aim ahead of something that moves is up to you. Two views: from behind the
@@ -10568,7 +10770,7 @@ const Gunner = {
 };
 const _mid = v3();
 </script>
-<script>GameShell.at(46)</script><script>
+<script>GameShell.at(47)</script><script>
 /* ===== Furball/src/hover.js ===== */
 /* You in a helicopter. The mouse moves where you look: the nose comes round to it, the gun under the nose and the rockets go to the place under the
    cross by themselves. The keys say how fast to go, as seen along your view (heli.js does the leaning). Two views: from behind, and the sight (right
@@ -10602,7 +10804,7 @@ const Hover = {
   leave(p) { Land3D.mid = null; FU.uClear.value = 0; if (p && p.view) p.view.hide = false; }
 };
 </script>
-<script>GameShell.at(47)</script><script>
+<script>GameShell.at(48)</script><script>
 /* ===== Furball/src/cyclic.js ===== */
 /* Realistic mode in a helicopter: you fly it by hand, from the back seat. The mouse is the stick: how far it is from the middle says how far the helicopter leans
    (byHand in heli.js), and it stays there. W and S move the lever beside the seat that lifts it, A and D (or Q and E) push the pedals. C or the right button turns
@@ -10661,7 +10863,7 @@ const Cyclic = {
    is, o[c]: how much of the catch is left, and on which side */
 function nudge(o, a, c, d) { const s = Math.sign(d); if (!d) return; if (d * o[a] < 0) { d *= 1.5; if (Math.abs(d) >= Math.abs(o[a])) { o[a] = d = 0; o[c] = 0.12 * s; } } else if (!o[a] && d * o[c] > 0) { const k = Math.min(Math.abs(o[c]), Math.abs(d)); o[c] -= k * s; d -= k * s; } o[a] = clamp(o[a] + d, -1, 1); }
 </script>
-<script>GameShell.at(48)</script><script>
+<script>GameShell.at(49)</script><script>
 /* ===== Furball/src/mate.js ===== */
 /* You in the front seat of a helicopter that somebody else flies: a friend, or a computer when you play alone. The gun under the nose looks where you look, and the
    guided missiles are yours (World.board, second in sim.js). The view is the pilot's own (hover.js): from behind, or through the sight. In realistic mode you
@@ -10713,7 +10915,7 @@ const Mate = {
   }
 };
 </script>
-<script>GameShell.at(49)</script><script>
+<script>GameShell.at(50)</script><script>
 /* ===== Furball/src/hud.js ===== */
 /* What is drawn over the view while flying: the aim, the nose, the target and where to shoot, warnings, speed, height, weapons, radar, score.
    One 2D canvas, redrawn every frame. Text is B612, the typeface made for cockpit screens. */
@@ -10867,7 +11069,7 @@ const Hud = {
 };
 const _hv = v3(), _hv2 = v3(), _o1 = {}, _o2 = {};
 </script>
-<script>GameShell.at(50)</script><script>
+<script>GameShell.at(51)</script><script>
 /* ===== Furball/src/glass.js ===== */
 /* Realistic mode: what a jet's pilot can read. Nothing lies over the picture any more. Speed, height and weapons, the horizon, where the jet is really going
    and the enemy you picked are drawn on the sight glass in front of you, and only there: look away and they are gone. (Near-future jets have a helmet that
@@ -11026,7 +11228,7 @@ const Monocle = {
 };
 const _gl1 = v3(), _gl2 = v3(), _gl3 = v3();
 </script>
-<script>GameShell.at(51)</script><script>
+<script>GameShell.at(52)</script><script>
 /* ===== Furball/src/tankhud.js ===== */
 /* What is drawn over the view in a ground battle: zones and marked targets, the cross, where the gun is pointing and whether the shell would go
    through there, loading, the state of your tank, the map, and after every hit a picture of what the shell did inside (HitView). Uses the lines,
@@ -11196,7 +11398,7 @@ const TankHud = {
   }
 };
 </script>
-<script>GameShell.at(52)</script><script>
+<script>GameShell.at(53)</script><script>
 /* ===== Furball/src/helihud.js ===== */
 /* What is drawn over the view in a helicopter: the cross and the little circle where the gun under the nose points, how far to aim ahead of something
    that moves, what is broken, and the edges of the sight. Boxes, locks and rings come from hud.js and tankhud.js. */
@@ -11231,13 +11433,13 @@ const HeliHud = {
   }
 };
 </script>
-<script>GameShell.at(53)</script><script>
+<script>GameShell.at(54)</script><script>
 /* ===== Furball/src/sounds.js ===== */
 /* Written by tools/make-sounds.py. loop: how long the part that repeats is, in seconds (it starts a little way in, see audio.js). land: in ground/sfx, fetched when a ground battle starts. */
 'use strict';
 const SOUNDS = {"jet":{"loop":6.0},"burner":{"loop":5.0},"whine":{"loop":5.0},"cabin":{"loop":8.0},"fly1":{"peak":2.91},"fly2":{"peak":4.0},"fly3":{"peak":4.21},"fly4":{"peak":3.37},"wind":{"loop":5.0},"gun1":{"loop":1.0},"gun2":{"loop":1.0},"gunend":{},"coil":{"loop":1.0},"launch":{},"pass":{},"boom1":{},"boom2":{},"boom3":{},"boomfar":{},"hit1":{},"hit2":{},"hit3":{},"splash":{},"flare":{},"tick":{},"click":{},"rwr":{},"base":{"loop":12.0},"chat":{},"diesel":{"loop":4.0,"land":1},"tracks":{"loop":4.0,"land":1},"servo":{"loop":3.0,"land":1},"tank1":{"land":1},"tank2":{"land":1},"gunfar":{"land":1},"clang1":{"land":1},"clang2":{"land":1},"bounce":{"land":1},"breech":{"land":1},"timber":{"land":1},"smash":{"land":1},"heli":{"loop":5.26603,"land":1},"helin":{"loop":5.26603,"land":1},"chain":{"loop":2.0,"land":1}};
 </script>
-<script>GameShell.at(54)</script><script>
+<script>GameShell.at(55)</script><script>
 /* ===== Furball/src/audio.js ===== */
 /* Everything you hear except the radio. Your own jet is five loops of real jets (roar, afterburner, turbine whine, air, and the cabin from the
    seat) mixed by throttle, speed and G; a tank is its diesel, its tracks and the turret's motor; a helicopter its blades, from outside or from the
@@ -11375,7 +11577,7 @@ const Sound = window.Sound = {
   duckFor(s) { if (!this.ctx) return; const t = this.ctx.currentTime, g = this.duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.62, t, 0.05); g.setTargetAtTime(1, t + s, 0.18); }
 };
 </script>
-<script>GameShell.at(55)</script><script>
+<script>GameShell.at(56)</script><script>
 /* ===== Furball/src/lines.js ===== */
 /* Written by tools/make-voices.py from tools/lines.json: what everybody says on the radio. NEAR: how many recordings of each are in the page itself */
 'use strict';
@@ -11383,7 +11585,7 @@ const LINES = {"perch":{"start":["Alley Cats, this is Perch. Hounds in front of 
 const CHAT = [{"who":["a","b"],"lines":["I got a new box! It's huge!","What came in it?","No idea! I threw that part away!"]},{"who":["a","b"],"lines":["Why do the Hounds always bring the stick back?","Nobody told them they could keep it."]},{"who":["a","c"],"lines":["Do you ever chase something and then forget why?","Constantly. I believe it's called a career."]},{"who":["c","a"],"lines":["I once stalked a butterfly for most of a week.","No way! Did you get it?","It turned out to be a leaf."]},{"who":["d","a"],"lines":["The tuna in the fridge had my name on it.","Oh! I thought that was the kind of tuna!"]},{"who":["d","a"],"lines":["When I was your age, the birds were slower.","Really?","No. I was faster."]},{"who":["a","e"],"lines":["What do you say to a bird before you chase it?","Ready when you are, dear! One must be fair!"]},{"who":["e","a"],"lines":["Did you remember to eat something, dear?","I ate everything! Was I supposed to stop?"]},{"who":["a","f"],"lines":["Are you ever scared? Like, even a little?","Every day. I just do it with better posture."]},{"who":["c","b"],"lines":["I wonder whether the Hounds stop for tea.","They'd bury the cups."]},{"who":["b","c"],"lines":["Is it true you lost a fight with a curtain?","I wouldn't say lost. It came down, too."]},{"who":["b","d"],"lines":["How many naps is that today?","I don't count. Counting wakes me up."]},{"who":["d","b"],"lines":["They changed the coffee.","That was never coffee."]},{"who":["e","b"],"lines":["I've knitted blankets for the whole team!","I don't need a blanket. What does mine look like?"]},{"who":["f","b"],"lines":["If anybody asks, I was inspecting that box.","You were in it for three hours.","It was a thorough inspection."]},{"who":["f","b"],"lines":["Be honest. How do I sound on the radio?","Often."]},{"who":["d","c"],"lines":["I had a good sunny spot once. On a windowsill.","What became of it?","The sun moved."]},{"who":["c","e"],"lines":["I've a flask of tea here, if anyone's interested.","Oh, heavenly! Is it still hot?","It was on Tuesday."]},{"who":["e","c"],"lines":["I've baked a sardine cake for everybody!","How brave. I mean, how kind."]},{"who":["c","f"],"lines":["I'm told you keep a diary.","I call it a first draft.","Am I in it?"]},{"who":["f","c"],"lines":["I don't sleep. I rehearse.","You rehearse very loudly, if I may say so."]},{"who":["d","e"],"lines":["Somebody ate my lunch.","Was that yours? It was delicious! I'm so sorry!"]},{"who":["e","d"],"lines":["What would you like for your birthday?","Quiet.","I'll wrap it beautifully!"]},{"who":["d","f"],"lines":["You combed your fur for this?","You didn't?"]},{"who":["f","d"],"lines":["What do you tell the young ones about me?","To bring earplugs."]},{"who":["f","e"],"lines":["I've decided to be modest from now on.","Good for you! When do you start?"]}];
 const NEAR = {"perch":{"start":3,"duel":3,"ahead":2,"behind":2,"half":1,"minute":1,"nearwin":1,"nearlose":1,"win":2,"lose":2,"draw":1,"duelwin":2,"duellose":2,"died":3,"back":1,"kill":4,"double":1,"triple":1,"many":1,"edge":1},"a":{"tally":1,"engage":1,"splash":3,"help":2,"thanks":1,"hit":1,"down":2,"six":1,"missile":1,"nice":2,"attack":1,"cover":1,"form":1,"free":1},"b":{"tally":1,"engage":1,"splash":3,"help":2,"thanks":1,"hit":1,"down":2,"six":1,"missile":1,"nice":2,"attack":1,"cover":1,"form":1,"free":1},"c":{"tally":1,"engage":1,"splash":3,"help":2,"thanks":1,"hit":1,"down":2,"six":1,"missile":1,"nice":2,"attack":1,"cover":1,"form":1,"free":1},"jet":{"pull":1,"slow":1,"damage":1,"flares":1,"gun":1},"beagle":{"start":1,"hit":1,"low":1,"lose":1,"win":1},"basset":{"start":1,"hit":1,"low":1,"lose":1,"win":1},"greyhound":{"start":1,"hit":1,"low":1,"lose":1,"win":1},"husky":{"start":1,"hit":1,"low":1,"lose":1,"win":1},"rottweiler":{"start":1,"hit":1,"low":1,"lose":1,"win":1},"borzoi":{"start":1,"hit":1,"low":1,"lose":1,"win":1},"cerberus":{"start":1,"hit":1,"low":1,"lose":1,"win":1}};
 </script>
-<script>GameShell.at(56)</script><script>
+<script>GameShell.at(57)</script><script>
 /* ===== Furball/src/radio.js ===== */
 /* The radio: Perch (who watches the fight from far away), your wingmen, the aces, your own jet's warnings, and in a tank your crew over the intercom (the gunner of a
    helicopter, the Major and small talk: talk.js). Lines are in lines.js, their recordings in voice/ and ground/voice/. One person talks at a time; when several want to, the more important one goes first and small talk is dropped. */
@@ -11463,7 +11665,7 @@ const Radio = window.Radio = {
   }
 };
 </script>
-<script>GameShell.at(57)</script><script>
+<script>GameShell.at(58)</script><script>
 /* ===== Furball/src/talk.js ===== */
 /* More people on the radio (radio.js lets one talk at a time and decides who goes first): the gunner in the front seat of your helicopter, or the pilot behind you when
    you sit there yourself, the Major, who leads the Hounds and breaks in on your channel, and what the Cats chat about when nothing happens. What they say is in
@@ -11518,7 +11720,7 @@ Object.assign(Radio, {
   chatOn() { const s = this.small, L = CHAT[s.i].lines, p = s.who[s.j % 2]; if (!p.alive || p.gone) { this.small = null; return; } this.speak({ name: p.name, team: 0, rate: this.WHO[p.name][1], text: L[s.j], f: `chat-${s.i}-${s.j}` }); if (++s.j >= L.length) this.small = null; }
 });
 </script>
-<script>GameShell.at(58)</script><script>
+<script>GameShell.at(59)</script><script>
 /* ===== Furball/src/hints.js ===== */
 /* The first flights: one short line at a time, shown when it is useful and gone for good once you have done it. */
 'use strict';
@@ -11634,7 +11836,7 @@ const Hints = {
   }
 };
 </script>
-<script>GameShell.at(59)</script><script>
+<script>GameShell.at(60)</script><script>
 /* ===== Furball/src/orders.js ===== */
 /* Telling the computers on your side what to do in a battle on the ground. Hold the key and a ring opens round the cross: push the mouse towards one of the
    words, or press its number, and let go. What can be said depends on the battle: the zones by their letters, or what the mission is about (Front.command
@@ -11666,7 +11868,7 @@ const Orders = {
   }
 };
 </script>
-<script>GameShell.at(60)</script><script>
+<script>GameShell.at(61)</script><script>
 /* ===== Furball/src/battle.js ===== */
 /* The rules of a fight: who is in it, where they start, coming back after being shot down, the score, and when it is over.
    Team battle: the Alley Cats against the Hounds, first to a number of kills. Duel: you against one of the Hounds' aces, one life each. */
@@ -11725,7 +11927,7 @@ class Battle {
   table() { return [...this.w.units].filter(p => !p.minion).map(p => ({ p, name: p.name, team: p.team, spec: p.spec.n, kills: p.kills, assists: p.assists, deaths: p.deaths, dmg: Math.round(p.hurtDone), me: p === this.me, pts: p.kills * 100 + p.assists * 40 + Math.round(p.hurtDone * 0.3) })).sort((a, b) => b.pts - a.pts); }
 }
 </script>
-<script>GameShell.at(61)</script><script>
+<script>GameShell.at(62)</script><script>
 /* ===== Furball/src/mission.js ===== */
 /* The missions: everybody plays for the Cats, against Hounds that the computer runs.
      Kibble run (convoy)   convoys of trucks cross the field on the long road, with tanks round them. Stop enough of them.
@@ -11895,7 +12097,7 @@ class Trucker {
 }
 const _k1 = [0, 0];
 </script>
-<script>GameShell.at(62)</script><script>
+<script>GameShell.at(63)</script><script>
 /* ===== Furball/src/front.js ===== */
 /* A ground battle, with everything in it: tanks, anti-aircraft tanks and aircraft on both sides, three zones on the battlefield (field.js) between them.
    A zone is taken by driving a tank into it and staying; the side with fewer zones loses tickets all the time, and every vehicle lost costs some
@@ -12038,7 +12240,7 @@ class Front {
 }
 const _f1 = v3(), _f2 = v3();
 </script>
-<script>GameShell.at(63)</script><script>
+<script>GameShell.at(64)</script><script>
 /* ===== Furball/src/net.js ===== */
 /* Flying with friends, through libs/netroom (no server of our own). Everybody's machine flies their own jet, and the host's also flies the
    computer pilots; the others are told where each one is (25 times a second when the browsers are linked directly, about ten through a relay) and
@@ -12313,7 +12515,7 @@ class NetBattle extends Battle {
   orderFrom(pid, k) { const o = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }[k]; if (o) for (const p of this.slots) if (p.pilot && p.pilot.lead && p.pilot.lead.pid === pid) { p.pilot.order = o; p.pilot.stale = 9; } }
 }
 </script>
-<script>GameShell.at(64)</script><script>
+<script>GameShell.at(65)</script><script>
 /* ===== Furball/src/netfront.js ===== */
 /* A ground battle with friends in it (net.js has the room, the clock and everything about jets). Who decides what:
      - where a vehicle is, what is left of it and when it is lost: the machine it sits at. The host's has all the computers.
@@ -12474,7 +12676,7 @@ class NetFront extends Front {
   table() { const s = this.S; return s.crew.map((c, i) => Object.hasOwn(CAMP, c.j) || this.mis && this.slots[i] && this.mis.idle(this.slots[i], s.st[i]) ? null : ({ p: this.slots[i], name: c.n, team: c.t, spec: c.w >= 0 ? 'Gunner' : SPECS[this.slots[i] ? this.slots[i].spec.id : c.j].n, kills: s.st[i][0], assists: s.st[i][1], deaths: s.st[i][2], caps: s.st[i][3] || 0, me: c.id === Net.me, person: !!c.id, pts: s.st[i][0] * 100 + s.st[i][1] * 40 + (s.st[i][3] || 0) * 60 - s.st[i][2] })).filter(Boolean).sort((a, b) => b.pts - a.pts); }
 }
 </script>
-<script>GameShell.at(65)</script><script>
+<script>GameShell.at(66)</script><script>
 /* ===== Furball/src/cloud.js ===== */
 /* For players signed in on the home screen (libs/account): aces beaten, totals and choices follow them to every device. Nothing here is
    needed to play; when the account can't be reached, the copy in this browser is what counts. */
@@ -12490,7 +12692,7 @@ const Cloud = {
   }
 };
 </script>
-<script>GameShell.at(66)</script><script>
+<script>GameShell.at(67)</script><script>
 /* ===== Furball/src/ui.js ===== */
 /* The menus: an air base in dark green glass. Your jet flies in the middle of the screen; what to fly today is on the left, what the jet can do
    on the right, the other jets along the bottom, and the button that starts it all hangs from the top. Phones get the same parts stacked. */
@@ -12683,7 +12885,7 @@ const TASK_TIPS = {
 const LAND_TIPS = ['A helicopter behind a row of trees is hard to see. Come up, shoot, drop down again.', 'A ground missile finds its own way once it is off. Fire it and hide.', 'Turn your hull a little to the side: shells then meet your front plate at an angle and bounce off.', 'The circle turns green where your shell would go through, red where it would bounce.', 'Aim at the lower front plate. It is the weak spot of nearly every tank.', 'Space marks what you look at. Everybody on your side sees it, and pilots come for it.', 'A side shot goes through almost anything. Drive round them.', 'Smoke (F) hides you while a broken track is mended.', 'Hold two zones and time is on your side: the others lose tickets every second.', 'Explosive shells break tracks, houses and anti-aircraft tanks, not battle tanks.', 'Fire, then drive back behind the hill while the next shell goes in.'];
 const TIPS = ['The afterburner makes you easy to lock. Let go of it when a missile is coming.', 'Green on the speed bar is where you turn tightest. Too fast is as bad as too slow.', 'Clouds break missile locks. Hills do too.', 'Hold G to swing the nose round past its limits. It costs a lot of speed.', 'Someone behind you? Turn towards them, not away.', 'Coming in too fast? Pull up, let them go under you, and drop back in behind.', 'Your wingmen listen: 2 makes them cover you, 1 sends them at your target.', 'Height is speed you haven\'t spent yet.', 'Lost half a wing? You can still fly and shoot, but you turn wide. Stay fast and get your wingmen to cover you.', 'Keep your shells on one wing and it comes off.', 'Shoot at the circle, not at the jet.', 'Hold R to keep turning after your target while you look at it.'];
 </script>
-<script>GameShell.at(67)</script><script>
+<script>GameShell.at(68)</script><script>
 /* ===== Furball/src/main.js ===== */
 /* Runs the game: loads a fight, steps it 60 times a second whatever the screen does, moves everything on screen in between, and keeps the
    picture smooth by drawing at a lower resolution when the computer can't keep up. Game is also what the tests hold on to (window.game). */
@@ -12849,7 +13051,7 @@ const Game = {
     const w = this.world, me = this.me, x = this.state === 'fight' ? this.acc : 0, playing = this.state === 'fight' || this.state === 'paused', still = this.state === 'paused'; U.uTime.value += still ? 0 : dt; if (this.scene3d) this.drawTitle(dt);
     else if (w) for (const p of w.units) { p.rpos = (p.rpos || v3()).copy(p.pos).addScaledVector(p.vel, x); p.rq = (p.rq || new Q4()).copy(p.q); const l = p.w.length(); if (l > 1e-4) p.rq.multiply(_dq.setFromAxisAngle(_a.copy(p.w).multiplyScalar(1 / l), l * x)); }
     if (playing && w && !still) { if (this.spectating && this.grave) Cam.mourn(this.killerWreck() || this.grave, this.killer && this.killer.alive ? this.killer.pos : null, dt); else if (me) this.C.place(me, me.rpos, me.rq, dt, me.tgt && me.tgt.alive ? me.tgt : null); }
-    { const c = playing && this.seat && me.alive && !this.spectating, front = this.gunner; if (c || Cockpit.on) Cockpit.update(this, c, c ? me.rq : null); if (me && me.view && !me.K.ground) { for (const L of me.view.lods) if (L.parts.glass) L.parts.glass.m.visible = !c; const u = me.view.u; u.uCabin.value = c ? 1.75 : 0; if (c && me.kind === 'heli') { const E = me.view.model.info.points.eye, S = front ? me.spec.front : [0, 0]; u.uBack.value = front ? 1.43 - S[1] : 1; u.uEye.value.set(E[0], E[1] + S[0], E[2] + S[1]); } } }
+    { const c = playing && this.seat && me.alive && !this.spectating, front = this.gunner; if (c || Cockpit.on) Cockpit.update(this, c, c ? me.rq : null, dt); if (me && me.view && !me.K.ground) { for (const L of me.view.lods) if (L.parts.glass) L.parts.glass.m.visible = !c; const u = me.view.u; u.uCabin.value = c ? 1.75 : 0; if (c && me.kind === 'heli') { const E = me.view.model.info.points.eye, S = front ? me.spec.front : [0, 0]; u.uBack.value = front ? 1.43 - S[1] : 1; u.uEye.value.set(E[0], E[1] + S[0], E[2] + S[1]); } } }
     const cam = camera.position, tiny = Math.tan(camera.fov * DEG / 2); let mi = 0; FX.extra = FX.extra || []; FX.extra.length = 0;
     if (w) for (const p of w.units) { const v = p.view; if (!v) continue; const d = p.rpos.distanceTo(cam), hero = p === me && playing || p === this.hero && !!this.scene3d; v.hero = hero; const land = p.K.ground, heli = p.kind === 'heli', vis = hero || land ? 1 : playing ? heli ? 1 + (bigger(d) - 1) * 0.35 : bigger(d) : 1; if (!land && ((this.eyeN + p.id) % 8 === 0 || v.lit === undefined)) v.lit = sunAt(p.pos.x, p.pos.y, p.pos.z) * this.cloudLit(p.pos); const sp = p.pos, sq = p.q; p.pos = p.rpos; p.q = p.rq; v.update(p, still ? 0 : dt, d * tiny / 0.6, vis); p.pos = sp; p.q = sq; if (!still) v.fx.update(p, dt, d);
       // missiles still on their rails
@@ -12889,6 +13091,6 @@ const Game = {
 };
 window.game = Game;
 </script>
-<script>GameShell.at(68)</script><script>Game.boot();</script>
+<script>GameShell.at(69)</script><script>Game.boot();</script>
 </body>
 </html>

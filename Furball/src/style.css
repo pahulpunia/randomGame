@@ -71,7 +71,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 14px 
 #dead { bottom: 21vh; opacity: 0; transition: opacity .3s; } #dead.show { opacity: 1; } #dead b { display: block; font-size: 26px; line-height: 1.25; } #dead span { font-size: 16px; } #dead i { font-style: normal; font-weight: 700; }
 #radio { bottom: 9vh; width: min(620px, 74vw); font-size: 16px; line-height: 1.4; } #radio p { opacity: 0; transition: opacity .2s; } #radio p.on { opacity: 1; } #radio b { margin-right: 9px; } #radio .t0 b { color: #74c4ff; } #radio .t1 b { color: #ff7565; } #radio .t2 b { color: #8cfb8c; }
 body.menu #radio { display: none; }
-body.byhand:not(.touch) #radio { left: 28px; top: 24px; bottom: auto; transform: none; text-align: left; width: min(440px, 34vw); font-size: 15px; } body.byhand #hint { top: 26vh; } body.byhand.touch #hint { font-size: 14px; }
+body.byhand:not(.touch) #radio { left: 28px; top: 24px; bottom: auto; transform: none; text-align: left; width: min(440px, 30vw); font-size: 15px; } body.byhand #hint { top: 26vh; } body.byhand.touch #hint { font-size: 14px; }
 @media (orientation: portrait) { body.byhand.touch #hint { top: 17.5vh; } }
 #hint { top: 73vh; width: max-content; font-size: 18px; font-weight: 700; max-width: min(620px, 84vw); opacity: 0; transition: opacity .25s; } #hint.on { opacity: 1; }
 #table { position: fixed; inset: 0; display: none; place-content: center; pointer-events: none; } #table.show { display: grid; grid-template-columns: repeat(2, minmax(300px, 400px)); gap: 0 44px; background: rgba(4,14,9,.72); padding: 0 4vw; } #table .sc { align-self: start; font-size: 15px; }
