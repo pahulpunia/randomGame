@@ -4,7 +4,7 @@ Everything here was given away free for any use (CC0, public domain) by the peop
 
 ## Sounds
 
-59 packs from [OpenGameArt](https://opengameart.org), cut, layered and retuned by `tools/make-sounds.py`:
+60 packs from [OpenGameArt](https://opengameart.org), cut, layered and retuned by `tools/make-sounds.py`:
 
 | By | Recordings |
 | --- | --- |
@@ -43,6 +43,7 @@ Everything here was given away free for any use (CC0, public domain) by the peop
 | Tsorthan Grove | [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) |
 | w.forster | [Creaky Door Hinge Spooky](https://opengameart.org/content/creaky-door-hinge-spooky) |
 | Wolfgang_ | [Crickets Ambient Noise - loopable](https://opengameart.org/content/crickets-ambient-noise-loopable) |
+| wolfwoot | [Voice Clip Pack - Male Adventurer RPG](https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg) |
 | WuxiaScrub | [Rain + Long Thunder](https://opengameart.org/content/rain-long-thunder) |
 | Ylmir | [Rain (loopable)](https://opengameart.org/content/rain-loopable) |
 | Zane Little Music | [Deep Bone Crack/Break SFX](https://opengameart.org/content/deep-bone-crackbreak-sfx) |
@@ -61,4 +62,4 @@ From [Poly Haven](https://polyhaven.com) (CC0): [gravelly sand](https://polyhave
 ## Code
 
 [three.js](https://threejs.org) (MIT); the sun's shadows in `src/world.js` are shaped like its SunLight addon. Fonts: Saira Stencil One and
-Barlow Condensed (SIL Open Font License). Icons: [Tabler](https://tabler.io/icons) (MIT), through `libs/icons`.
+Barlow Condensed (SIL Open Font License). Icons: [Tabler](https://tabler.io/icons) (MIT) and our own, through `libs/icons`.

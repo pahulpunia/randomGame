@@ -7,7 +7,7 @@
    Messages: hi (let me in), ro (who is here), p (where I am), o (ops), s (the host's snapshot), y (slow sync), c (what I
    carry, for the save), t (to one player), k (a piece of something long), by (bye). */
 'use strict';
-const NET_V = 1, SEATS = 4, NICKS = ['Heron', 'Limpet', 'Wrack', 'Cockle', 'Plover'], TOOL_IDS = Object.keys(TOOLS), cm = v => Math.round(v * 100);
+const NET_V = 2, SEATS = 4, NICKS = ['Heron', 'Limpet', 'Wrack', 'Cockle', 'Plover'], TOOL_IDS = Object.keys(TOOLS), cm = v => Math.round(v * 100);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14);
 Object.assign(P, { id: 'me', seat: 0, name: cleanName(store.get('name', '')) || 'You', swings: 0, down: 0, helping: 0 });
@@ -82,7 +82,8 @@ const Net = {
   welcome(l) { l.sent = Date.now(); const s = Game.pack(), mine = s.guests[l.uid]; for (const k of ['p', 'items', 'tools', 'gear']) delete s[k]; s.guests = Object.assign({}, s.guests, { [this.uid]: Game.char() }); s.char = mine || null; s.crew = G.crew; this.long(l.id, 'island', s); this.syncT = 0; },
   long(to, what, o) { const s = JSON.stringify(o), n = Math.ceil(s.length / 7000), i = Math.random().toString(36).slice(2, 7); for (let j = 0; j < n; j++) setTimeout(() => this.room && this.room.send('k', { to, w: what, i, j, n, s: s.slice(j * 7000, (j + 1) * 7000) }), j * 45); },
   now() { return G.manual ? this.t : performance.now() / 1000; },
-  place(q, [t, x, y, z, yaw, pitch, f, tool, sw, hp, draw]) { if (!q.beat) { q.beat = new Beat(); q.trail = []; } q.beat.add(t / 1e3); mark(q.trail, t / 1e3, x / 100, y / 100, z / 100, yaw / 100, pitch / 100); if (q.trail.length === 1) { q.x = x / 100; q.y = y / 100; q.z = z / 100; q.yaw = yaw / 100; } Object.assign(q, { ground: !!(f & 1), swim: !!(f & 2), crouch: !!(f & 4), sprint: !!(f & 8), torch: !!(f & 16), dead: !!(f & 32), down: !!(f & 64), sleeping: !!(f & 128), coat: !!(f & 256), vest: !!(f & 512), away: !!(f & 1024), busy: !!(f & 2048), tool: TOOL_IDS[tool] || 'hands', swings: sw, hp, draw: draw / 10 }); },
+  place(q, [t, x, y, z, yaw, pitch, f, tool, sw, hp, draw]) { if (hp < q.hp - 2 && !q.dead && !q.down && !(f & 1056)) hear(f & 64 ? 'dying' : q.hp - hp > 16 ? 'pain' : 'ouch', 0.9, x / 100, z / 100, 45);   // you hear it when they are hit
+    if (!q.beat) { q.beat = new Beat(); q.trail = []; } q.beat.add(t / 1e3); mark(q.trail, t / 1e3, x / 100, y / 100, z / 100, yaw / 100, pitch / 100); if (q.trail.length === 1) { q.x = x / 100; q.y = y / 100; q.z = z / 100; q.yaw = yaw / 100; } Object.assign(q, { ground: !!(f & 1), swim: !!(f & 2), crouch: !!(f & 4), sprint: !!(f & 8), torch: !!(f & 16), dead: !!(f & 32), down: !!(f & 64), sleeping: !!(f & 128), coat: !!(f & 256), vest: !!(f & 512), away: !!(f & 1024), busy: !!(f & 2048), tool: TOOL_IDS[tool] || 'hands', swings: sw, hp, draw: draw / 10 }); },
   snap(d) {
     this.beat.add(d.c / 1e3); this.target = d.t / 1e4; this.fastK = d.f || 1; const b = G.beacon, lit = b.lit; [b.lit, b.hp, b.oil, b.nights, b.dark, b.broken] = [!!d.b[0], d.b[1], d.b[2] / 100, d.b[3], d.b[4] / 100, !!d.b[5]]; if (lit !== b.lit) UI.dirty = true;
     if (d.e) for (const [n, ...a] of d.e) if (Object.hasOwn(EVS, n)) EVS[n](...a); if (d.d) for (const [id, hp] of d.d) { const p = Build.by(id); if (p) { if (hp < p.hp) p.shake = 0.25; p.hp = hp; } } Mobs.unpack(d.m, !!d.a, d.c / 1e3);

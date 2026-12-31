@@ -78,6 +78,7 @@ def pitch(x, lo, hi):   # what note a recording really is (cycles a second)
 
 
 I, R = 'kenney_impactsounds', 'kenney_rpgaudio'
+MAN = 'voice-clip-pack-male-adventurer-rpg'
 SNARL, CRACK, SPLAT, SWISH, MUD, CREA, WET, BONE = 'monster-snarls', '35-wooden-crackshitsdestructions', '8-wet-squish-slurp-impacts', 'swish-bamboo-stick-weapon-swhoshes', '25-cc0-mud-sfx', '80-cc0-creature-sfx', '40-cc0-water-splash-slime-sfx', 'deep-bone-crackbreak-sfx'
 
 HITS = {   # tools, things, feet and water
@@ -91,6 +92,15 @@ HITS = {   # tools, things, feet and water
     'swing': [clip(L(SWISH, f'swosh-{n}', hp=120)) for n in ('05', '08', '12', '20')],
     'flesh': [clip(L(SPLAT, f'impactsplat{n}', t=0.5, fo=0.35), L(I, f'impactPunch_heavy_00{i}', t=0.3, g=0, fo=0.2)) for i, n in enumerate(('01', '03', '04', '07'))],
     'hurt': [clip(L(I, f'impactPunch_heavy_00{i}', r=0.86), L(I, f'impactSoft_heavy_00{i}', g=-1), L(R, f'cloth{i + 1}', t=0.4, g=-9)) for i in range(3)],
+    'ouch': [clip(L(MAN, f'hurt{n}', hp=110)) for n in (3, 4, 6, 7, 8)],      # your voice: a small knock, a bad one, the last
+    'pain': [clip(L(MAN, f'hurt{n}', hp=110)) for n in (0, 1, 2)],
+    'dying': [clip(L(MAN, f'death{n}', hp=110)) for n in (0, 1)],
+    'bag': [clip(L(R, f'clothBelt{n}', t=0.6), L(R, f'beltHandle{m}', t=0.35, at=0.05, g=-6)) for n, m in (('', 1), ('2', 2))],
+    'draw': [clip(L(R, f'drawKnife{n}', r=0.8, lp=5200), L(R, f'handleSmallLeather{m}', t=0.35, g=-2)) for n, m in ((1, ''), (2, '2'), (3, ''))],
+    'lid': [clip(L(R, 'doorOpen_2', r=1.25, t=0.7), L(R, 'creak1', r=1.2, t=0.4, g=-8)), clip(L(R, 'doorClose_4', r=1.1, t=0.6), L(I, 'impactPlank_medium_002', at=0.02, g=-9, r=1.2))],
+    'rivet': [clip(*[L(I, f'impactMetal_medium_00{j}', at=0.17 * k, r=1.05 + 0.06 * k, g=-k, t=0.3, fo=0.2) for k, j in enumerate(q)], L(I, 'impactPlate_heavy_002', g=-5, r=1.1), L(R, 'metalLatch', at=0.52, g=-5)) for q in ((0, 1, 2), (3, 4, 0))],
+    'clang': [clip(L(I, f'impactPlate_heavy_00{i}', r=0.86), L(I, f'impactMetal_heavy_00{i}', g=-4)) for i in range(4)],
+    'rip': [clip(L(R, 'knifeSlice', g=-4), L(R, 'cloth1', at=0.03, r=0.8), L(R, 'cloth2', at=0.2, r=0.9)), clip(L(R, 'knifeSlice2', g=-4), L(R, 'cloth3', at=0.03, r=0.8), L(R, 'cloth4', at=0.2, r=0.9))],
     'pickup': [clip(L(R, 'handleSmallLeather'), L(R, 'cloth3', t=0.3, g=-6)), clip(L(R, 'handleSmallLeather2'), L(R, 'beltHandle1', g=-9, lp=5000)), clip(L(R, 'dropLeather', r=1.25), L(R, 'cloth4', t=0.3, g=-6))],
     'craft': [clip(L(I, f'impactWood_medium_00{i}', r=1.2), L(I, f'impactWood_medium_00{i + 1}', at=0.17, r=1.3, g=-1), L(R, 'metalLatch', at=0.36, g=-3), L(R, 'cloth2', at=0.02, t=0.4, g=-10)) for i in range(2)],
     'build': [clip(L(I, f'impactPlank_medium_00{i}'), L(I, f'impactPlank_medium_00{i + 1}', at=0.21, r=1.06, g=-1), L(I, f'impactMetal_light_00{i}', g=-13), L(I, f'impactMetal_light_00{i + 1}', at=0.21, g=-14)) for i in range(3)],

@@ -38,8 +38,12 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
 - **The opening** (`intro.js`): four shots, 68 seconds, all through your own eyes: lashing the new lens down on deck, the
   wheelhouse as the light goes out and something takes the boat apart (one shot, no cuts), under water, and waking on the beach.
   You never see the creature whole. The game starts from the last frame. Space skips it.
-- **Weather** (`weather.js`): clear, fog in the morning (day 2 always, one day in five after that), rain, storms (every king
-  tide), and some nights fog that rolls in with the tide and stays (`murk`). Dawn and dusk have a low mist over the wet sand.
+- **The night comes in waves** (`waveStep` in `creatures.js`): `tonight()` plans two to five of them, `muster()` picks who comes.
+  A pack lands together, and once it is beaten or has given up there are at least 20 to 30 quiet seconds. Players are never told.
+- **Weather** (`plan` in `weather.js`): each day is a list of spells. Showers (one on day 1, then most days), long rain, storms (every
+  king tide), fog in the morning (day 2 always) or fog that rolls in with the tide and stays (`murk`). Low mist at dawn and dusk.
+- **Being hit** (`hurtPlayer`): your voice, a red edge with a mark on the side it came from, the head knocked round, and what it cost
+  beside the health bar. Falls hurt from about 7.5 m and never take more than 45.
 - **Dying** washes you ashore at dawn. Tools lose wear, materials stay in a sack where you fell until the next high tide,
   and what is in a chest is safe.
 - Pages, feats and keepsakes are kept from one island to the next.
@@ -103,7 +107,7 @@ link. `src/net.js` explains the messages at its top. In short:
 | `src/lobby.js` | The screens for friends, name tags, pointing, chat |
 | `src/intro.js` | The opening: each shot's setup, cues and movement |
 | `src/main.js` | Start, save, days and nights, win, the loop, and the `game` test hooks |
-| `src/icon-data.js` | Icons from `libs/icons` (names in items.js have to be listed when remaking it with `pick.mjs`) |
+| `src/icon-data.js` | Icons from `libs/icons`, collected by `tools/icons.sh` (run it after using a new one) |
 | `src/fonts/` | Saira Stencil One and Barlow Condensed (SIL OFL) |
 | `CREDITS.md` | Who made the recordings and photos |
 

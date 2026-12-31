@@ -50,6 +50,7 @@ brush palette color-picker color-swatch paint bucket bucket-droplet ruler ruler-
 file file-text notes note book book-2 books notebook quote abc alphabet-latin hash
 divide equal equal-not percentage math-symbols infinity square-root sum calculator
 bomb confetti magnet rocket planet mask masks-theater ladder tools hammer shovel flashlight candle radar spy detective eye-table
+olympic-torch backpack jacket stairs barrel trident yarn wheat
 letter-a letter-b letter-c letter-d letter-e letter-f letter-g letter-h letter-i letter-j letter-k letter-l letter-m letter-n letter-o letter-p letter-q letter-r letter-s letter-t letter-u letter-v letter-w letter-x letter-y letter-z
 number-0 number-1 number-2 number-3 number-4 number-5 number-6 number-7 number-8 number-9 number-10 number-11 number-12
 `.trim().split(/\s+/);
@@ -101,4 +102,5 @@ fs.writeFileSync(path.join(OUT, 'all.js'), `// Every icon in libs/icons, for ico
 fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ version, count: names.length, filled: nf, icons: info }));
 fs.copyFileSync(path.join(PKG, 'LICENSE'), path.join(OUT, 'LICENSE-tabler.txt'));
 console.log(`${names.length} icons (${nf} also filled), all.js ${(fs.statSync(path.join(OUT, 'all.js')).size / 1024).toFixed(0)} KB`);
+(await import('./own.mjs')).merge();   // and our own icons
 if (missing.length) console.log('not in this Tabler version (skipped):', missing.join(' '));

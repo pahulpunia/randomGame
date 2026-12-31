@@ -14,6 +14,7 @@ function fbm(x, y, n = 4) { let s = 0, a = 0.5, t = 0; for (let i = 0; i < n; i+
 
 // ---- settings and saved game ----
 const store = { get(k, d) { try { const v = localStorage.getItem(ID + ':' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(ID + ':' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(ID + ':' + k); } catch (e) {} } };
+const SAVE_V = 3, readable = sv => sv && (sv.v === 2 || sv.v === SAVE_V) ? sv : null;   // saved games this version can still open
 const settings = Object.assign({ sens: 1, volume: 0.8, music: 0.7, quality: COARSE ? 'low' : 'high', skin: 1 }, store.get('settings', {}));
 
 // ---- how hard it is. Multipliers: damage to you, creature health, how many come, hunger and thirst, how far fire keeps

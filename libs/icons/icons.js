@@ -4,6 +4,7 @@
 
      Icons.svg('heart')                          '<svg ...>' string, 1em, currentColor (CSS colours it)
      Icons.svg('heart', { filled: true, size: 32, color: '#e5484d', title: 'Lives' })
+     Icons.svg('spear', { tone: 0.3 })           two-tone: the filled shape faintly under the line, for big colourful ones
      Icons.el('settings')                        an <svg> element
      Icons.url('trophy', { color: '#fc0' })      a data: URL, for <img src> or CSS background-image
      Icons.draw(ctx, 'ghost', x, y, 32, { color: '#fff', filled: true })   on a canvas, centred on x, y
@@ -33,7 +34,8 @@
       const paint = p && p.filled ? `fill="${esc(col)}"` : `fill="none" stroke="${esc(col)}" stroke-width="${o.stroke || 2}" stroke-linecap="round" stroke-linejoin="round"`;
       const label = o.title ? ` role="img" aria-label="${esc(o.title)}"><title>${esc(o.title)}</title` : ' aria-hidden="true"';
       const cls = o.class ? ` class="${esc(o.class)}"` : '', style = o.size === undefined ? ' style="vertical-align:-0.125em"' : '';
-      return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" ${paint}${cls}${style}${label}>` +
+      const under = o.tone && p && !p.filled && Icons.has(name, true) ? DATA[name][1].map(d => `<path d="${d}" fill="${esc(col)}" fill-opacity="${o.tone === true ? 0.3 : +o.tone}" stroke="none"/>`).join('') : '';
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" ${paint}${cls}${style}${label}>` + under +
         (p ? p.d.map(d => `<path d="${d}"/>`).join('') : '') + '</svg>';
     },
     el(name, o) { const t = document.createElement('template'); t.innerHTML = Icons.svg(name, o); return t.content.firstChild; },

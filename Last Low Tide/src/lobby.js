@@ -10,7 +10,7 @@ Object.assign(UI, {
 
   // ---- the way in ----
   friends(code = '') {
-    this.lobbyOn = false; this.back = 'friends'; const good = s => s && s.v === 2 ? s : null, own = good(store.get('save', null)), ours = good(store.get('coop', null)), day = s => `day ${dayOf(s.time)}, ${DIFFS[s.diff].n}`;
+    this.lobbyOn = false; this.back = 'friends'; const own = readable(store.get('save', null)), ours = readable(store.get('coop', null)), day = s => `day ${dayOf(s.time)}, ${DIFFS[s.diff].n}`;
     this.screen(`<h1>Play with friends</h1><p>Two to four of you on one island. One of you opens it, the others join with the code.</p>${Net.err ? `<p class="bad" role="alert">${esc(Net.err)}</p>` : ''}<label class="field">Your name<input id="myname" maxlength="14" value="${esc(P.name === 'You' ? '' : P.name)}" placeholder="So they know who you are" autocomplete="off" spellcheck="false"></label>
       <div class="two"><section><h3>Join a friend's island</h3><div class="join"><input id="code" maxlength="4" value="${esc(code)}" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Island code"><button class="btn" data-go="join">Join</button></div></section>
       <section><h3>Open one for them</h3><div class="btns col"><button class="btn ${code ? 'alt' : ''}" data-go="opennew">New island</button>${ours ? `<button class="btn alt" data-go="openours">The one you share (${day(ours)})</button>` : ''}${own ? `<button class="btn alt" data-go="openown">Your own (${day(own)})</button>` : ''}</div></section></div>

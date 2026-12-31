@@ -1,8 +1,8 @@
 # Icons
 
-1,064 icons for the games, all from one family ([Tabler Icons](https://tabler.io/icons) 3.61, MIT, see
-`LICENSE-tabler.txt`): the same 24 px grid and 2 px rounded line, so they sit together. 462 of them also come
-**filled**. Picked for games: controls, arrows, media, people and moods, animals, food, weather, nature, sport,
+1,105 icons for the games in one style: [Tabler Icons](https://tabler.io/icons) 3.61 (MIT, see `LICENSE-tabler.txt`),
+and 35 of our own for things Tabler doesn't have (spear, harpoon, cloth, workbench, ballista, glow gland...), on the
+same 24 px grid with the same 2 px rounded line, so they sit together. 497 of them also come **filled**. Picked for games: controls, arrows, media, people and moods, animals, food, weather, nature, sport,
 vehicles, buildings, shapes, letters and numbers, cards, dice, chess and more. No brand logos or trademarks.
 
 Browse them: open `libs/icons/index.html` (search names and tags, outline or filled, size, colour; click to copy a name).
@@ -17,6 +17,7 @@ Or search from the terminal: `node libs/icons/find.mjs arrow left` (`*` = has a 
 | `games/*.svg` | Generic icons the games already drew themselves before this set (their own styles): Puzzle Hub's gear, help, stats, calendar, back, backspace, sun and moon; Doodle Party's tools and buttons; the home screen's search, play and download; game2d's rotate-your-phone. Copies; the games still use their own. |
 | `meta.json` | Names, categories and tags (for search). |
 | `make.mjs` | Rebuilds the set from the `@tabler/icons` npm package; the selection lists are in it. |
+| `own.py`, `own.json`, `own.mjs` | Our own icons: drawn as lines in `own.py` (which works out the filled versions), put into the set by `own.mjs`. To add one: a line in `own.py`, then `python3 libs/icons/own.py && node libs/icons/own.mjs`. |
 
 ## In a game
 
@@ -28,6 +29,7 @@ Or search from the terminal: `node libs/icons/find.mjs arrow left` (`*` = has a 
 ```js
 button.innerHTML = Icons.svg('settings') + ' Settings';      // 1em, currentColor: CSS sets size and colour
 Icons.svg('heart', { filled: true, size: 32, color: '#e5484d', title: 'Lives' });
+Icons.svg('spear', { size: 48, color: '#c98f55', tone: 0.3 });   // two-tone: the filled shape faintly under the line (inventories, shops)
 document.body.append(Icons.el('trophy'));                   // an <svg> element
 img.src = Icons.url('ghost', { color: '#fff' });            // a data: URL (also for CSS background-image)
 Icons.draw(ctx, 'star', x, y, 24, { color: '#fc0', filled: true });   // canvas (game2d too), centred on x, y

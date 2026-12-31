@@ -5,8 +5,8 @@
 'use strict';
 // each clip: how loud, how much its pitch varies from one time to the next, how much echo
 const MIX = {
-  chop: [0.72, 0.05, 0.10], timber: [0.75, 0.04, 0.2], thud: [0.9, 0.06, 0.25], mine: [0.66, 0.06, 0.14], rockfall: [0.7, 0.05, 0.2], metal: [0.42, 0.06, 0.2], bash: [0.8, 0.08, 0.2], swing: [0.2, 0.1, 0.02], flesh: [0.6, 0.08, 0.05], hurt: [0.75, 0.06, 0.03],
-  pickup: [0.3, 0.08, 0], cloth: [0.16, 0.06, 0], craft: [0.36, 0.04, 0.02], build: [0.55, 0.05, 0.12], eat: [0.3, 0.05, 0], drink: [0.3, 0.05, 0], splash: [0.6, 0.06, 0.12], swim: [0.2, 0.1, 0.03],
+  chop: [0.72, 0.05, 0.10], timber: [0.75, 0.04, 0.2], thud: [0.9, 0.06, 0.25], mine: [0.66, 0.06, 0.14], rockfall: [0.7, 0.05, 0.2], metal: [0.42, 0.06, 0.2], bash: [0.8, 0.08, 0.2], swing: [0.2, 0.1, 0.02], flesh: [0.6, 0.08, 0.05], hurt: [0.8, 0.06, 0.03], ouch: [0.85, 0.03, 0.03], pain: [1.05, 0.03, 0.05], dying: [0.95, 0.02, 0.12],
+  bag: [0.32, 0.05, 0], draw: [0.24, 0.06, 0.02], lid: [0.4, 0.05, 0.06], rivet: [0.5, 0.04, 0.1], clang: [0.7, 0.06, 0.25], rip: [0.5, 0.05, 0.02], pickup: [0.3, 0.08, 0], cloth: [0.16, 0.06, 0], craft: [0.36, 0.04, 0.02], build: [0.55, 0.05, 0.12], eat: [0.3, 0.05, 0], drink: [0.3, 0.05, 0], splash: [0.6, 0.06, 0.12], swim: [0.2, 0.1, 0.03],
   sand: [0.13, 0.08, 0], mud: [0.16, 0.1, 0], grass: [0.14, 0.1, 0], plank: [0.2, 0.07, 0.03], stone: [0.12, 0.07, 0.03], steel: [0.16, 0.07, 0.1], wade: [0.22, 0.1, 0.02], thunk: [0.4, 0.08, 0.04], deny: [0.24, 0.02, 0],
   bow: [0.42, 0.06, 0.05], ignite: [0.5, 0.05, 0.05], douse: [0.45, 0.05, 0.05], creak: [0.24, 0.1, 0.1], gate: [0.7, 0.03, 0.4], crash: [1.0, 0.06, 0.3], break: [0.6, 0.06, 0.05], page: [0.4, 0.05, 0], glass: [0.7, 0.05, 0.2], click: [0.3, 0.04, 0.05],
   flare: [0.4, 0.05, 0.1], boom: [1.1, 0.06, 0.35], heart: [0.6, 0.01, 0], breath: [0.22, 0.05, 0], gasp: [0.4, 0.04, 0.02],
@@ -14,7 +14,7 @@ const MIX = {
   horn: [0.5, 0, 0.7], bell: [0.65, 0, 0.6], thunder: [1.7, 0.06, 0.25], rumble: [1.1, 0.08, 0.3], wave: [0.3, 0.08, 0.05], gull: [0.12, 0.05, 0.4], ram: [1.5, 0.02, 0.3], knock: [1.1, 0.06, 0.3], groan: [0.8, 0.05, 0.35], moan: [0.9, 0.05, 0.6], sting: [0.6, 0, 0.3], drown: [0.55, 0, 0.1]
 };
 // the loops: how loud each is when it is wanted in full
-const LAYERS = { sea: 0.52, wind: 0.38, gale: 0.42, rain: 0.34, roof: 0.38, fire: 0.60, night: 0.09, under: 0.7, drone: 0.16, engine: 0.40, radio: 0.12 };
+const LAYERS = { sea: 0.52, wind: 0.38, gale: 0.42, rain: 0.50, roof: 0.56, fire: 0.60, night: 0.09, under: 0.7, drone: 0.16, engine: 0.40, radio: 0.12 };
 const Snd = {
   ctx: null, out: null, music: null, muffle: null, echo: null, buf: {}, off: {}, amb: {}, live: [], last: {}, seen: {}, t: { wave: 2, gull: 9, far: 30, heart: 0, breath: 0 },
   // decoded as soon as the page is up, before the first click, so that nothing comes late

@@ -113,14 +113,14 @@ const cry = (name, v, x, z, range = 48) => { hear(name, v, x, z, range); Net.emi
 const quake = (k, x, z, range) => { P.shake = Math.max(P.shake, clamp(k * (1.1 - Math.hypot(x - P.x, z - P.z) / range), 0, 1.2)); Net.emit('quake', k, Math.round(x), Math.round(z), range); };
 const KEYS = Object.keys(KINDS);
 const Mobs = {
-  list: [], spawnT: 6, bell: 0, boss: null, wantBoss: false, ids: 0,
+  list: [], spawnT: 0, planned: 0, waves: [], wave: null, bell: 0, boss: null, wantBoss: false, ids: 0,
   make(kind, x, z, o = {}) {
     const K = KINDS[kind], scale = o.scale || 1, hp = (K.hp + K.grow * (G.day - 1)) * (kind === 'crab' ? 1 : DIFF().hp) * (o.tough || 1) * (/wader|under/.test(kind) || o.alpha ? 1 + 0.45 * (Crew.n() - 1) : 1), c = Object.assign(mobModel(kind), { id: ++this.ids, kind, K, x, z, y: heightAt(x, z), yaw: Math.random() * TAU, hp, max: hp, scale, t: Math.random() * 9, cd: 1, flash: 0, flee: 0, atk: 0, vx: 0, vz: 0, mx: 0, mz: 0, side: Math.random() < 0.5 ? -1 : 1, walk: 0, dodge: 0, stun: 0, bold: 0, beamT: 0, nerve: this.nerve(kind) }, o);
     c.grp.scale.setScalar(scale); if (kind === 'maw') { const n = V(heightAt(x - 0.8, z) - heightAt(x + 0.8, z), 1.6, heightAt(x, z - 0.8) - heightAt(x, z + 0.8)).normalize(); c.grp.quaternion.setFromUnitVectors(_sv.set(0, 1, 0), n); } scene.add(c.grp); this.list.push(c); return c;
   },
   name: c => c.alpha ? 'Old Lanternjaw' : c.K.n,
   remove(c) { const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); scene.remove(c.grp); c.mat.dispose(); if (this.boss === c) this.boss = null; if (P.held === c) P.held = null; },
-  clear() { while (this.list.length) this.remove(this.list[0]); this.spawnT = 6; P.deepT = 0; this.boss = null; this.wantBoss = false; P.held = null; },
+  clear() { while (this.list.length) this.remove(this.list[0]); this.spawnT = 0; this.planned = 0; this.wave = null; P.deepT = 0; this.boss = null; this.wantBoss = false; P.held = null; },
   wild() { return kingTide(G.day) || G.beacon.lit; },
   // how long one of them stands at the edge of the firelight before it comes through anyway
   nerve(kind) { const f = DIFF().fear * (this.wild() ? 0.7 : 1); return Math.max(1.6, (kind === 'skitter' ? 3 : 8.5 - G.day * 0.45) + Math.random() * (kind === 'skitter' ? 3 : 6)) * f; },
@@ -139,7 +139,7 @@ const Mobs = {
   hit(c, d, o = {}) { if (o.flee && !/wader|under/.test(c.kind)) c.flee = o.flee; if (Net.auth()) return this.hurt(c, d, P, o); c.flash = 0.12; c.hp = Math.max(1, c.hp - d); c.asleep = false; UI.foe(c); Snd.play('flesh'); FX.burst(c.x, c.y + (c.K.fly ? 0 : c.K.h * 0.6 * c.scale), c.z, 9, { color: '#58d3c0', speed: 3, size: 0.14, g: 8, life: 0.6 }); Net.tell(Net.hostId, 'hit', c.id, d, o.flee || 0, o.shot ? 1 : 0); },
   die(c) {
     c.dead = c.kind === 'under' ? 5 : 1.1; if (P.held === c) P.held = null; if (c.kind !== 'crab') G.stats.kills++; Net.emit('die', c.id, c.kind, c.alpha ? 1 : 0, +c.x.toFixed(1), +c.z.toFixed(1)); this.spoils(c.kind, c.alpha, c.x, c.z);
-    if (c.kind === 'under') { G.bossDown = true; this.spawnT = 999; for (const q of this.list) if (!/crab|maw|under/.test(q.kind)) q.leave = true; }
+    if (c.kind === 'under') { G.bossDown = true; this.waves = []; this.wave = null; for (const q of this.list) if (!/crab|maw|under/.test(q.kind)) q.leave = true; }
   },
   // what it leaves you, if you were anywhere near. Everyone gets their own
   spoils(kind, alpha, x, z) {
@@ -153,14 +153,29 @@ const Mobs = {
     for (const c of [...this.list]) if (c.kind === 'maw' || c.guard) this.remove(c); const n = Math.round(Math.min(2 + day * 1.3, 15) * DIFF().count), r = rng(G.seed * 77 + day * 31), bait = daily.filter(q => q.y < -2.2 && /crate|scrap|clam/.test(q.kind)); for (let i = 0; i < n && bait.length; i++) { const q = bait.splice(Math.floor(r() * bait.length), 1)[0], a = r() * TAU, d = 1.8 + r() * 2.6, x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (slopeAt(x, z) < 0.7 && !Col.near(x, z).some(k => Math.hypot(k.x - x, k.z - z) < (k.r || Math.hypot(k.hx, k.hz)) + 1.2)) this.make('maw', x, z, { asleep0: true }); }
     if (day >= 2) for (const w of G.sites) if (!w.taken && GUARDS[w.id] && w.y > lowOf(day) - 0.3) for (let i = 0; i < Math.max(1, Math.round(GUARDS[w.id] * DIFF().count)); i++) { const a = r() * TAU, d = w.flat * (0.55 + r() * 0.35); this.make('jaw', w.x + Math.cos(a) * d, w.z + Math.sin(a) * d, { guard: w, asleep: true }); }
   },
+  // ---- the night comes in waves, though nobody is told: a pack out of the sea together, then quiet until the next one ----
+  // spawnT: seconds of quiet still to go. waves: when the rest of tonight's come ashore, and how many. wave: the one that is here
+  tonight(h) {
+    const d = G.day, more = (kingTide(d) ? 1 : 0) + (G.beacon.lit ? 1 : 0), n = (d < 3 ? 2 : d < 7 ? 3 : 4) + (more ? 1 : 0), from = 20 + Math.random() * 0.4, gap = (27.2 - from) / n, size = (1.6 + d * 0.42 + more) * (1 + 0.55 * (Crew.n() - 1)) * DIFF().count;
+    this.planned = d; this.wave = null; this.waves = []; for (let i = 0; i < n; i++) { const at = from + gap * (i + Math.random() * 0.2); if (at > h - 0.4) this.waves.push({ at, size: Math.max(1, Math.round(size * lerp(0.8, 1.25, i / (n - 1)))) }); }
+  },
+  // who comes: one kind leads and others come along. A Wader counts double, and Skitters come two or three for one
+  muster(size) {
+    const d = G.day, bag = [['jaw', 10, 99]]; if (d >= 2) bag.push(['skitter', 5 + d * 0.2, 2 + Math.floor(d / 8)]); if (d >= 3) bag.push(['wader', 3.2, 1 + Math.floor(d / 6)]); if (d >= 4) bag.push(['drifter', 4, 1 + Math.floor(d / 5)]);
+    bag[Math.floor(Math.random() * bag.length)][1] += 9; const out = []; while (size > 0.4) { const open = bag.filter(b => b[2] > 0 && (b[0] !== 'wader' || size > 1.4)); let k = Math.random() * open.reduce((q, b) => q + b[1], 0), one = open[0]; for (const b of open) { if (k < b[1]) { one = b; break; } k -= b[1]; } one[2]--; out.push(one[0]); size -= one[0] === 'wader' ? 2 : 1; } return out;
+  },
+  waveStep(dt, h) {
+    const d = G.day, wild = this.wild(), w = this.wave; if (this.planned !== d) this.tonight(h);
+    if (!w) { this.spawnT -= dt; if (this.spawnT > 0 || !this.waves.length || h < this.waves[0].at) return; const s = this.shore(18, 50) || this.shore(40, 120); if (!s) return; const left = this.muster(this.waves.shift().size * (this.boss ? 0.5 : 1)); this.wave = { t: 0, next: 0, left, at: [s, left.length > 3 && this.shore(18, 50) || s], max: G.beacon.lit ? 85 : 62 }; return; }
+    w.t += dt; if (w.left.length) {   // they come ashore a moment apart, a big pack from two sides
+      if ((w.next -= dt) > 0) return; w.next = 0.5 + Math.random() * 0.9; const kind = w.left.shift(), s = w.at[w.left.length % 2], m = kind === 'skitter' ? 2 + (Math.random() < 0.3 + d * 0.03 ? 1 : 0) : 1; let c = null; for (let i = 0; i < m; i++) c = this.make(kind, s[0] + (Math.random() - 0.5) * 3.4, s[1] + (Math.random() - 0.5) * 3.4, { wave: true }); cry({ jaw: 'growl', wader: 'wader', skitter: 'chitter', drifter: 'drifter' }[kind], 0.75, c.x, c.z, 70); return; }
+    const here = this.list.filter(c => c.wave && !c.dead); if (!here.length) { this.wave = null; this.spawnT = Math.max(this.spawnT, (wild ? 17 : 26) * (0.9 + Math.random() * 0.4)); } else if (w.t > w.max) for (const c of here) c.leave = true;   // it took them too long: they go back in
+  },
   spawn(dt) {
-    const h = hourOf(G.time), night = h > 19.7 && h < 28.6, d = G.day, D = DIFF(), crew = 1 + 0.55 * (Crew.n() - 1), n = k => this.list.reduce((s, c) => s + (c.kind === k && !c.dead ? 1 : 0), 0), hunters = this.list.filter(c => !c.dead && !c.guard && !/crab|maw|gulper|under/.test(c.kind)).length; T = Crew.any();
-    if (!night) { if (n('crab') < 5 + Crew.n() && Math.random() < dt * 0.4) { const a = Math.random() * TAU, q = 24 + Math.random() * 26, x = T.x + Math.cos(a) * q, z = T.z + Math.sin(a) * q, y = heightAt(x, z); if (y > G.sea - 0.6 && y < 1.6 && Math.hypot(x, z) < 240) this.make('crab', x, z); } this.spawnT = 4; if (h > 5 && h < 19) for (const c of this.list) if (!/crab|maw|gulper/.test(c.kind) && !c.guard) c.leave = true; }
+    const h = hourOf(G.time), night = h > 19.7 && h < 28.6, d = G.day, D = DIFF(), n = k => this.list.reduce((s, c) => s + (c.kind === k && !c.dead ? 1 : 0), 0); T = Crew.any();
+    if (!night) { if (n('crab') < 5 + Crew.n() && Math.random() < dt * 0.4) { const a = Math.random() * TAU, q = 24 + Math.random() * 26, x = T.x + Math.cos(a) * q, z = T.z + Math.sin(a) * q, y = heightAt(x, z); if (y > G.sea - 0.6 && y < 1.6 && Math.hypot(x, z) < 240) this.make('crab', x, z); } this.spawnT = 0; if (h > 5 && h < 19) for (const c of this.list) if (!/crab|maw|gulper/.test(c.kind) && !c.guard) c.leave = true; }
     else {
-      const king = kingTide(d), lit = G.beacon.lit, cap = Math.min(12 + Crew.n() * 2, Math.round(crew * (1.5 + d * 0.45 + (king ? 1.5 : 0) + (lit ? 1.5 : 0)) * D.count * (this.boss ? 0.4 : 1))); this.spawnT -= dt; if (this.spawnT <= 0 && hunters < cap) {
-        this.spawnT = Math.max(6.5, 25 - d * 1.6) * (king || lit ? 0.85 : 1) / D.count / crew * (0.7 + Math.random() * 0.6); const s = this.shore(18, 50) || this.shore(40, 120); if (s) {
-          const bag = [['jaw', 10]]; if (d >= 2) bag.push(['skitter', 4 + d * 0.2]); if (d >= 3) bag.push(['wader', n('wader') < 1 + Math.floor(d / 6) ? 3.4 : 0]); if (d >= 4) bag.push(['drifter', n('drifter') < 1 + Math.floor(d / 4) ? 4 : 0]); let k = Math.random() * bag.reduce((q, b) => q + b[1], 0), kind = 'jaw'; for (const [b, w] of bag) { if (k < w) { kind = b; break; } k -= w; }
-          const m = kind === 'skitter' ? 2 + Math.floor(Math.random() * 1.6 + d / 7) : 1; let c = null; for (let i = 0; i < m; i++) c = this.make(kind, s[0] + (Math.random() - 0.5) * 2.4, s[1] + (Math.random() - 0.5) * 2.4); cry({ jaw: 'growl', wader: 'wader', skitter: 'chitter', drifter: 'drifter' }[kind], 0.75, c.x, c.z, 70); } }
+      const king = kingTide(d); this.waveStep(dt, h);
       if (king && h > 21.5 && this.oldDay !== d) { this.oldDay = d; const s = this.shore(22, 60); if (s) { this.make('jaw', ...s, { scale: 1.6, tough: 3.4, alpha: true }); cry('roar', 0.8, ...s, 140); Net.say('Something bigger has come up with the king tide', true); } }
       if (this.wantBoss && h > 22 && !this.boss) { let s = null; for (let i = 0; i < 90 && !s; i++) { const a = Math.random() * TAU, q = 60 + Math.random() * 60, x = Math.cos(a) * q, z = Math.sin(a) * q, w = G.sea - heightAt(x, z); if (w > 4 && w < 12) s = [x, z]; } if (s) { this.wantBoss = false; this.boss = this.make('under', ...s, { roar: 3, roarT: 14 }); cry('roar', 1.2, ...s, 400); quake(1.2, ...s, 400); Net.say('The Undertow', true); } }
     }
@@ -196,7 +211,7 @@ const Mobs = {
       let [target, tx, tz] = c.guard ? (T.dead ? [null, c.x, c.z] : ['player', T.x, T.z]) : Mobs.prey(c), sp = c.K.speed * (depth > 1 ? 1.3 : 1) * (c.alpha ? 0.92 : 1);
       if (c.lunge > 0) { c.lunge -= dt; if (c.lunge > 0.42) { c.walk = 0; c.yaw += clamp(wrap(Math.atan2(tx - c.x, tz - c.z) - c.yaw), -3 * dt, 3 * dt); Mobs.go(c, dt, c.x, c.z, 0); } else { if (!c.leapt) { c.leapt = true; cry('swing', 2, c.x, c.z); } c.vx = Math.sin(c.yaw) * 10.5; c.vz = Math.cos(c.yaw) * 10.5; Mobs.go(c, dt, c.x + c.vx, c.z + c.vz, 0); const wall = pd < 3 && Build.between(c.x, c.z, T.x, T.z, T.y); if (wall && pd < 2.4) { c.lunge = 0; Build.hurt(wall, c.K.smash * c.scale); cry(STEELY.test(wall.kind) ? 'metal' : 'bash', 1, c.x, c.z); } else if (!wall && pd < 1.75 * c.scale && Math.abs(T.y - c.y) < 1.9) { c.lunge = 0; Crew.hurt(T, c.K.dmg * (0.95 + Math.min(G.day, 14) * 0.028) * (c.alpha ? 1.45 : 1), `A ${Mobs.name(c)} caught you`, c); } } if (c.lunge <= 0) { c.leapt = false; c.cd = c.K.cd + 0.4; c.vx *= 0.2; c.vz *= 0.2; c.nerve = Mobs.nerve(c.kind); c.bold = 0; } return; }
       if (c.flee > 0) return void Mobs.go(c, dt, c.x * 2 - T.x, c.z * 2 - T.z, sp * 1.1);
-      const f = c.alpha || c.bold > 0 ? null : Mobs.dread(c); if (f && target) { const a = Math.atan2(c.x - f[1], c.z - f[2]) + c.side * 0.45, R = f[0] + 1.2; tx = f[1] + Math.sin(a) * R; tz = f[2] + Math.cos(a) * R; if (!f[3]) c.nerve -= dt; if (c.nerve <= 0) { c.bold = 3.4; cry('growl', 1.2, c.x, c.z); } if (Math.random() < dt * 0.25) c.side *= -1; Mobs.go(c, dt, tx, tz, sp * 0.7); if (pd < 2.2) Mobs.bite(c, 'player', null, pd); return; } c.bold -= dt;
+      const f = c.alpha || c.bold > 0 ? null : Mobs.dread(c); if (f && target) { const a = Math.atan2(c.x - f[1], c.z - f[2]) + c.side * 0.45, R = f[0] + 1.2; tx = f[1] + Math.sin(a) * R; tz = f[2] + Math.cos(a) * R; if (!f[3]) c.nerve -= dt; if (c.nerve <= 0) { c.bold = 3.4; cry('growl', 1.2, c.x, c.z); if (c.wave) for (const q of Mobs.list) if (q.wave && q !== c && q.nerve > 3) q.nerve = 0.4 + Math.random() * 2.6; } if (Math.random() < dt * 0.25) c.side *= -1; Mobs.go(c, dt, tx, tz, sp * 0.7); if (pd < 2.2) Mobs.bite(c, 'player', null, pd); return; } c.bold -= dt;
       const lim = Mobs.climb(); if (!c.guard && c.y > lim - 0.4 && heightAt(c.x + Math.sin(c.yaw), c.z + Math.cos(c.yaw)) > lim) { const a = Math.atan2(tx - c.x, tz - c.z) + Math.PI / 2 * c.side; if (Math.random() < dt * 0.3) c.side *= -1; const q = [c.x + Math.sin(a) * 4, c.z + Math.cos(a) * 4]; return void Mobs.go(c, dt, ...(c.y > lim + 0.4 ? [c.x * 2, c.z * 2] : q), sp * 0.4); }
       const d = Math.hypot(tx - c.x, tz - c.z); if (target === 'player' && c.cd <= 0 && c.atk <= 0 && pd > 3 * c.scale && pd < 6.4 * c.scale && Math.abs(T.y - c.y) < 1.4 && Math.abs(wrap(Math.atan2(T.x - c.x, T.z - c.z) - c.yaw)) < 0.35 && Math.random() < dt * 1.5) { c.lunge = 0.95; cry('snarl', 1.1, c.x, c.z); return; }
       const hit = Mobs.go(c, dt, tx, tz, c.atk > 0 ? 0 : sp, target ? c.K.reach * 0.75 * c.scale : 0.3); Mobs.bite(c, target, hit, d);
