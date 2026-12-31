@@ -29,7 +29,8 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
 - **Tide** (`core.js`): `LOW` is the sea level at low tide for each day, `peakOf(day)` at night (every fourth night is a king
   tide, with a storm). A day is 10 minutes (`HOUR`).
 - **Difficulty** (`DIFFS`): Steady, Rough (the default) and Merciless (one life). All multipliers are there.
-- **Tools**: only an axe fells palms and only a pickaxe breaks boulders (`chop` and `mine` in `TOOLS`). Tools wear out.
+- **Tools**: only an axe fells palms and only a pickaxe breaks boulders (`chop` and `mine` in `TOOLS`). Tools wear out: `wear` is how
+  many hits one lasts (a spear 200, which is a busy night), `burn` how many seconds a torch does (a whole night).
 - **What you carry** (`inventory.js`): slots, eight on the keys and sixteen in the pack (8 more with a satchel, 16 with a frame pack).
   `stack` in `ITEMS` is how many fit in one; tools and clothes are things like any other, with their own wear, and can go in chests and
   sacks. `Inv` is the only way in: `n`, `room`, `add`, `take`, `move`. The held thing follows the chosen slot (`syncHand`): `P.tool` is a
@@ -38,6 +39,11 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
 - **Steel plating**: made at a forge after the drilling rig (day 6). Any piece can take it, and nothing can break that piece again
   (`p.steel`, `PLATED` is how it looks). Creatures try it now and then, then feel along it for a way in (`soft` in `creatures.js`).
   The lighthouse can't be plated, Drifters still spit over walls and the Undertow steps over them.
+- **Floors** (`Build.trim`): ground floors up to 4.5 m (`LEGS`) above the ground are boarded up down to it on every side where no other
+  floor joins on (`p.shut`), and are solid from the side for everybody (`Col.push`). Creatures can't get under them, come up through any
+  floor (`Col.lid`) or bite through one (`Build.cover`): they have to break it. Higher ones stand on open legs, and so does one with a
+  chest, a fire or the like under it. You step on to a floor up to 0.95 m, jump on to one up to 1.7 m, and climb out of the water
+  on to one with Space.
 - **Sites** (`SITES`): trawler (day 1), seaplane (2), chapel (3), freighter (5), drilling rig (6), submarine (8). Each has
   a part, and most have plans for new things to make, two story pages and something asleep in the shade.
 - **Creatures** (`KINDS`): Lanternjaws keep back from fire until their nerve is up, Skitters come in packs, Waders ignore
@@ -52,6 +58,8 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
   A pack lands together, and once it is beaten or has given up there are at least 20 to 30 quiet seconds. Players are never told.
 - **Weather** (`plan` in `weather.js`): each day is a list of spells. Showers (one on day 1, then most days), long rain, storms (every
   king tide), fog in the morning (day 2 always) or fog that rolls in with the tide and stays (`murk`). Low mist at dawn and dusk.
+  Rain stops at whatever is over it (`Shelter` in `world.js`): buildings and wrecks near the camera are drawn from above, along the way
+  the rain falls, into a small picture of heights that the drops and splashes look up.
 - **Being hit** (`hurtPlayer`): your voice, a red edge with a mark on the side it came from, the head knocked round, and what it cost
   beside the health bar. Falls hurt from about 7.5 m and never take more than 45.
 - **Dying** washes you ashore at dawn. Tools lose wear, materials stay in a sack where you fell until the next high tide,

@@ -26,10 +26,10 @@ const ITEMS = {
 // held tools. dmg to creatures, chop / mine strength (0: useless for it), reach, seconds a swing, stamina, wear: how many hits it lasts
 const TOOLS = {
   hands: { n: 'Hands', i: 'hand-stop', c: '#f3e3c0', dmg: 4, chop: 0, mine: 0, reach: 2.3, t: 0.48, st: 5 },
-  hatchet: { n: 'Stone hatchet', i: 'axe', c: '#d8a468', dmg: 10, chop: 3, mine: 0, reach: 2.6, t: 0.58, st: 7, wear: 70 }, steelaxe: { n: 'Steel axe', i: 'axe', c: '#a9dcf0', dmg: 19, chop: 5, mine: 0, reach: 2.8, t: 0.56, st: 7, wear: 240, tier: 2 },
-  pick: { n: 'Stone pickaxe', i: 'pick', c: '#d8a468', dmg: 9, chop: 0, mine: 3, reach: 2.6, t: 0.68, st: 8, wear: 60 }, steelpick: { n: 'Steel pickaxe', i: 'pick', c: '#a9dcf0', dmg: 15, chop: 0, mine: 6, reach: 2.8, t: 0.66, st: 8, wear: 220, tier: 2 },
-  spear: { n: 'Spear', i: 'spear', c: '#d8a468', dmg: 15, chop: 0, mine: 0, reach: 3.6, t: 0.62, st: 8, wear: 60 }, harpoon: { n: 'Harpoon', i: 'harpoon', c: '#a9dcf0', dmg: 30, chop: 0, mine: 0, reach: 3.9, t: 0.64, st: 8, wear: 220, tier: 2 },
-  bow: { n: 'Bow', i: 'bow', c: '#d8a468', dmg: 26, chop: 0, mine: 0, reach: 0, t: 0.35, st: 4, wear: 110 }, torch: { n: 'Torch', i: 'olympic-torch', c: '#ffb04d', off: true, burn: 165 },
+  hatchet: { n: 'Stone hatchet', i: 'axe', c: '#d8a468', dmg: 10, chop: 3, mine: 0, reach: 2.6, t: 0.58, st: 7, wear: 220 }, steelaxe: { n: 'Steel axe', i: 'axe', c: '#a9dcf0', dmg: 19, chop: 5, mine: 0, reach: 2.8, t: 0.56, st: 7, wear: 800, tier: 2 },
+  pick: { n: 'Stone pickaxe', i: 'pick', c: '#d8a468', dmg: 9, chop: 0, mine: 3, reach: 2.6, t: 0.68, st: 8, wear: 200 }, steelpick: { n: 'Steel pickaxe', i: 'pick', c: '#a9dcf0', dmg: 15, chop: 0, mine: 6, reach: 2.8, t: 0.66, st: 8, wear: 750, tier: 2 },
+  spear: { n: 'Spear', i: 'spear', c: '#d8a468', dmg: 15, chop: 0, mine: 0, reach: 3.6, t: 0.62, st: 8, wear: 200 }, harpoon: { n: 'Harpoon', i: 'harpoon', c: '#a9dcf0', dmg: 30, chop: 0, mine: 0, reach: 3.9, t: 0.64, st: 8, wear: 750, tier: 2 },
+  bow: { n: 'Bow', i: 'bow', c: '#d8a468', dmg: 26, chop: 0, mine: 0, reach: 0, t: 0.35, st: 4, wear: 350 }, torch: { n: 'Torch', i: 'olympic-torch', c: '#ffb04d', off: true, burn: 300 },
   flare: { n: 'Flare', i: 'flare-stick', c: '#ff8a6b', thrown: true, t: 0.7 }, firebottle: { n: 'Fire bottle', i: 'fire-bottle', c: '#ffb04d', thrown: true, t: 0.7 }
 };
 // which tools do the same job, the best one first
@@ -42,7 +42,7 @@ const GEAR = {
 // near: has to be made beside a workbench, forge or lit fire. plan: the site where the plans are
 const RECIPES = [
   { id: 'hatchet', cat: 'Tools', tool: 1, cost: { wood: 2, stone: 2, fiber: 2 }, d: 'The only way to fell a palm' }, { id: 'pick', cat: 'Tools', tool: 1, cost: { wood: 2, stone: 3, fiber: 2 }, d: 'Breaks boulders into stone' },
-  { id: 'spear', cat: 'Tools', tool: 1, cost: { wood: 3, stone: 2, fiber: 2 }, d: 'Reach. Make this before dark' }, { id: 'torch', cat: 'Tools', tool: 1, cost: { wood: 1, fiber: 4 }, d: 'Goes in your other hand. Burns for six hours' },
+  { id: 'spear', cat: 'Tools', tool: 1, cost: { wood: 3, stone: 2, fiber: 2 }, d: 'Reach. Make this before dark' }, { id: 'torch', cat: 'Tools', tool: 1, cost: { wood: 1, fiber: 4 }, d: 'Goes in your other hand. Burns all night' },
   { id: 'arrow', cat: 'Tools', give: { arrow: 5 }, cost: { wood: 1, stone: 1 }, d: 'Makes 5' }, { id: 'bow', cat: 'Tools', tool: 1, near: 'bench', cost: { wood: 5, fiber: 8 }, d: 'Hold to draw, let go to shoot' },
   { id: 'steelaxe', cat: 'Tools', tool: 1, near: 'forge', plan: 'freighter', cost: { steel: 3, wood: 2 }, d: 'Fells a palm in two hits, and hurts' }, { id: 'steelpick', cat: 'Tools', tool: 1, near: 'forge', plan: 'freighter', cost: { steel: 3, wood: 2 }, d: 'Twice the stone for the effort' },
   { id: 'harpoon', cat: 'Tools', tool: 1, near: 'forge', plan: 'freighter', cost: { steel: 4, wood: 2, fiber: 4 }, d: 'Twice a spear' }, { id: 'steel', cat: 'Tools', give: { steel: 1 }, near: 'forge', plan: 'freighter', cost: { scrap: 2, wood: 1 }, d: 'Smelted from scrap' },

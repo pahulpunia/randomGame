@@ -82,6 +82,13 @@ const Chest = {
     if (!(p.tools || []).some(t => t[0] === id)) return 0; if (j !== undefined && j < Inv.size() && !Inv.slots[j]) { Inv.slots[j] = Inv.stack(id, 1, w); Inv.changed(); } else if (!Inv.add(id, 1, true, w)) { UI.full(id); return 0; } Net.op('fetch', p.id, id, Math.round(w || 0)); return 1;
   }
 };
+// saved games from before tools and buildings were made to last longer (version 5): as much is left of everything as there was
+const WORE = { hatchet: 70, steelaxe: 240, pick: 60, steelpick: 220, spear: 60, harpoon: 220, bow: 110, torch: 165 };
+function sturdier(sv) {
+  const up = (id, w) => WORE[id] && w > 0 ? w * freshOf(id) / WORE[id] : w, kit = l => { if (Array.isArray(l)) for (const t of l) if (Array.isArray(t)) t[1] = up(t[0], t[1]); };
+  const inv = o => { if (o && Array.isArray(o.slots)) { for (const q of o.slots) if (Array.isArray(q) && q[3]) q[3] = up(q[1], q[3]); } else if (o && o.tools) for (const id in o.tools) o.tools[id] = up(id, o.tools[id]); };
+  inv(sv.inv || sv); for (const id in sv.guests || {}) if (sv.guests[id]) inv(sv.guests[id].inv || sv.guests[id]); for (const s of sv.sacks || []) if (s) kit(s.kit); for (const p of sv.pieces || []) { if (p.hp) p.hp = Math.min(HP[p.kind] || p.hp, p.hp * 1.5); kit(p.tools); }
+}
 // tools and clothes as they are kept in chests and sacks: [what, hits left]
 const tidyKit = l => (Array.isArray(l) ? l : []).filter(t => Array.isArray(t) && (isTool(t[0]) || Object.hasOwn(GEAR, t[0]))).slice(0, 60).map(([id, w]) => [id, isTool(id) ? clamp(Math.round(+w || 1), 1, freshOf(id)) : 0]);
 // takes one tool out of such a list: the one whose wear is nearest

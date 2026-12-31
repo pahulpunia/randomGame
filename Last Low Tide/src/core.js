@@ -14,7 +14,7 @@ function fbm(x, y, n = 4) { let s = 0, a = 0.5, t = 0; for (let i = 0; i < n; i+
 
 // ---- settings and saved game ----
 const store = { get(k, d) { try { const v = localStorage.getItem(ID + ':' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(ID + ':' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(ID + ':' + k); } catch (e) {} } };
-const SAVE_V = 4, readable = sv => sv && sv.v >= 2 && sv.v <= SAVE_V ? sv : null;   // saved games this version can still open
+const SAVE_V = 5, readable = sv => sv && sv.v >= 2 && sv.v <= SAVE_V ? sv : null;   // saved games this version can still open
 const settings = Object.assign({ sens: 1, volume: 0.8, music: 0.7, quality: COARSE ? 'low' : 'high', skin: 1, muted: false, invertY: false, reduceFlash: false }, store.get('settings', {}));
 // what the player has set on the home screen for every game (libs/settings) wins over this game's own; a change made here
 // goes back there. Music, skin and the Ultra step of the graphics are only ours

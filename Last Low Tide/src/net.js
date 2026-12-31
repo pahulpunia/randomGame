@@ -7,7 +7,7 @@
    Messages: hi (let me in), ro (who is here), p (where I am), o (ops), s (the host's snapshot), y (slow sync), c (what I
    carry, for the save), t (to one player), k (a piece of something long), by (bye). */
 'use strict';
-const NET_V = 3, SEATS = 4, NICKS = ['Heron', 'Limpet', 'Wrack', 'Cockle', 'Plover'], TOOL_IDS = [...Object.keys(TOOLS), ...Object.keys(ITEMS).filter(usable), 'hammer'], cm = v => Math.round(v * 100);
+const NET_V = 4, SEATS = 4, NICKS = ['Heron', 'Limpet', 'Wrack', 'Cockle', 'Plover'], TOOL_IDS = [...Object.keys(TOOLS), ...Object.keys(ITEMS).filter(usable), 'hammer'], cm = v => Math.round(v * 100);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14);
 Object.assign(P, { id: 'me', seat: 0, name: cleanName(RG && RG.isSet('name') ? RG.get('name') : store.get('name', '') || RG && RG.playerName()) || 'You', swings: 0, down: 0, helping: 0 });

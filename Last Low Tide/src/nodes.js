@@ -9,16 +9,23 @@ const Col = {
   box(x, z, w, d, ry, y0, y1, o = {}) { return this.add(Object.assign({ x, z, hx: w / 2, hz: d / 2, c: Math.cos(ry), s: Math.sin(ry), y0, y1 }, o)); }, circle(x, z, r, y0, y1, o = {}) { return this.add(Object.assign({ x, z, r, y0, y1 }, o)); },
   near(x, z) { return this.map.get(this.key(Math.floor(x / 8), Math.floor(z / 8))) || []; },
   local(c, x, z) { const dx = x - c.x, dz = z - c.z; return [dx * c.c - dz * c.s, dx * c.s + dz * c.c]; },
-  // the highest thing to stand on at or just above the feet
-  ground(x, z, feet, step = 0.55) {
+  // the highest thing to stand on at or just above the feet. lid: a floor it is under, which it can't step up through; own: how
+  // high it can step on to a floor that people built
+  ground(x, z, feet, step = 0.55, lid = null, own = step) {
     let g = heightAt(x, z), on = null; for (const c of this.near(x, z)) { if (c.off) continue;
       if (c.ramp) { const [u, v] = this.local(c, x, z); if (Math.abs(u) <= c.hx && Math.abs(v) <= c.hz) { const y = c.y0 + (c.y1 - c.y0) * clamp((v + c.hz) / (2 * c.hz), 0, 1); if (y <= feet + step + 0.25 && y > g) { g = y; on = c; } } continue; }
-      if (c.y1 > feet + step || c.y1 <= g) continue; if (c.r ? Math.hypot(x - c.x, z - c.z) < c.r : (([u, v]) => Math.abs(u) < c.hx + 0.05 && Math.abs(v) < c.hz + 0.05)(this.local(c, x, z))) { g = c.y1; on = c; } }
+      if (c.y1 > feet + (c.flat && c.owner ? own : step) || c.y1 <= g || (lid && c.flat && Math.abs(c.y1 - lid.y1) < 0.3)) continue; if (c.r ? Math.hypot(x - c.x, z - c.z) < c.r : (([u, v]) => Math.abs(u) < c.hx + 0.05 && Math.abs(v) < c.hz + 0.05)(this.local(c, x, z))) { g = c.y1; on = c; } }
     this.on = on; return g;
   },
-  // pushes a circle out of whatever it overlaps; `hit` is the last thing touched
-  push(p, r, feet, tall, step = 0.55) {
-    this.hit = null; for (let k = 0; k < 2; k++) for (const c of this.near(p.x, p.z)) { if (c.off || c.ramp || c.flat || c.y1 <= feet + step || c.y0 >= feet + tall) continue;
+  over(c, x, z) { const [u, v] = this.local(c, x, z); return Math.abs(u) < c.hx + 0.01 && Math.abs(v) < c.hz + 0.01; },
+  // the lowest floor over somebody's feet, if they are under one (own: only ground floors that people built)
+  lid(x, z, feet, own) { let b = null; for (const c of this.near(x, z)) if (c.flat && !c.off && c.y1 > feet + 0.12 && (!b || c.y0 < b.y0) && (!own || (c.owner && !c.owner.roof)) && this.over(c, x, z)) b = c; return b; },
+  // pushes a circle out of whatever it overlaps; `hit` is the last thing touched. o: { x, z } where it was a moment ago, and h, how tall
+  // it is. With that, floors people built are solid from the side: the ones boarded up down to the ground (shut), and the others for
+  // whoever is too tall to fit underneath. Whoever is in there already can move about and get out; `mob`: only where it fits
+  push(p, r, feet, tall, step = 0.55, o = null, h = tall, mob = false, own = step) {
+    this.hit = null; let in_; for (let k = 0; k < 2; k++) for (const c of this.near(p.x, p.z)) { if (c.off || c.ramp || c.y1 <= feet + (c.flat && c.owner ? own : step)) continue;
+      if (c.flat) { const fits = c.y0 >= feet + h; if (!o || !c.owner || (fits && !c.shut) || this.over(c, o.x, o.z)) continue; if (in_ === undefined) in_ = this.lid(o.x, o.z, feet, true); if (in_ && (in_.shut ? fits || !mob : !mob && !c.shut)) continue; } else if (c.y0 >= feet + tall) continue;
       if (c.r) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 0.001; if (d < c.r + r) { p.x = c.x + dx / d * (c.r + r); p.z = c.z + dz / d * (c.r + r); this.hit = c; } continue; }
       const [u, v] = this.local(c, p.x, p.z), cu = clamp(u, -c.hx, c.hx), cv = clamp(v, -c.hz, c.hz); let du = u - cu, dv = v - cv, d = Math.hypot(du, dv), nu, nv; if (d >= r) continue;
       if (d > 1e-5) { nu = cu + du / d * r; nv = cv + dv / d * r; } else if (c.hx - Math.abs(u) < c.hz - Math.abs(v)) { nu = Math.sign(u || 1) * (c.hx + r); nv = v; } else { nu = u; nv = Math.sign(v || 1) * (c.hz + r); }
@@ -26,9 +33,9 @@ const Col = {
     return this.hit;
   },
   // the underside of a floor between `head` and `head + up`, if there is one
-  ceiling(x, z, head, up) { for (const c of this.near(x, z)) if (c.flat && !c.off && c.y0 >= head - 0.05 && c.y0 < head + up) { const [u, v] = this.local(c, x, z); if (Math.abs(u) < c.hx && Math.abs(v) < c.hz) return true; } return false; },
+  ceiling(x, z, head, up) { for (const c of this.near(x, z)) if (c.flat && !c.off && c.y0 >= head - 0.05 && c.y0 < head + up && this.over(c, x, z)) return true; return false; },
   // is a point inside anything solid?
-  inside(x, y, z, m = 0.05) { for (const c of this.near(x, z)) { if (c.off || c.ramp || y < c.y0 || y > c.y1) continue; if (c.r) { if (Math.hypot(c.x - x, c.z - z) < c.r + m) return c; } else { const [u, v] = this.local(c, x, z); if (Math.abs(u) < c.hx + m && Math.abs(v) < c.hz + m) return c; } } return null; }
+  inside(x, y, z, m = 0.05) { for (const c of this.near(x, z)) { if (c.off || c.ramp || (y < c.y0 && !c.shut) || y > c.y1) continue; if (c.r) { if (Math.hypot(c.x - x, c.z - z) < c.r + m) return c; } else { const [u, v] = this.local(c, x, z); if (Math.abs(u) < c.hx + m && Math.abs(v) < c.hz + m) return c; } } return null; }
 };
 
 // ---- models ----

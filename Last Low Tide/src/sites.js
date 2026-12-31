@@ -108,4 +108,9 @@ function buildLighthouse() {
   for (const s of [1, -1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 11, 130, 32, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 65), bm); c.rotation.y = s > 0 ? 0 : Math.PI; c.frustumCulled = false; Beacon.beams.add(c); } Beacon.beams.visible = false; grp.add(Beacon.beams); worldGroup.add(grp);
   Col.circle(HILL.x, HILL.z, 2.25, y, y + 8.3); Col.circle(HILL.x, HILL.z, 3.1, y, y + 0.7); const bx = HILL.x + 2.5, bz = HILL.z + 1.6; Col.circle(bx, bz, 0.6, y, y + 1.8); Beacon.px = bx; Beacon.pz = bz; addNode('page', HILL.x - 0.7, y + 0.72, HILL.z + 2.75, 0.3, 1, { page: 'tables', fixed: true });
 }
+// is a wreck's hull or deck, or the lighthouse gallery, right over somebody's head?
+const _up = new THREE.Raycaster();
+function overhead(x, y, z) {
+  const m = Math.hypot(Beacon.x - x, Beacon.z - z) < 3 ? Beacon.group.children[0] : (G.sites.find(w => w.mesh && Math.hypot(w.x - x, w.z - z) < 24) || {}).mesh; if (!m) return false; _up.far = 14; return [[0, 0], [0.45, 0.2], [-0.3, -0.4]].every(([a, b]) => { _up.ray.origin.set(x + a, y, z + b); _up.ray.direction.set(0, 1, 0); return _up.intersectObject(m, false).length > 0; });
+}
 function showBeam(on, k = 1) { Beacon.beams.visible = Beacon.halo.visible = on; Beacon.mat.uniforms.uK.value = k; Beacon.halo.material.opacity = 0.75 * k; Beacon.lamp.material.color.setHex(on ? 0xfff0b8 : 0x39424a); }

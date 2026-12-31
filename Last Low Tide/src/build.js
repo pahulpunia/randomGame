@@ -1,12 +1,16 @@
 /* Building: the 3 m grid, the ghost that shows where a piece will go, what holds what up, and what fires, catchers,
    crab pots, planters and ballistas do by themselves. */
 'use strict';
-const GRID = 3, FLOOR_T = 0.18, WALL = 2.9, EDGE = /^(wall|slit|rail|door|metalwall)$/, HOLDS = /^(wall|slit|door|metalwall)$/, LOOSE = /^(campfire|bench|forge|chest|catcher|bed|pot|planter|post|spikes|razor|ballista)$/;
+const GRID = 3, FLOOR_T = 0.18, WALL = 2.9, LEGS = 4.5, EDGE = /^(wall|slit|rail|door|metalwall)$/, HOLDS = /^(wall|slit|door|metalwall)$/, LOOSE = /^(campfire|bench|forge|chest|catcher|bed|pot|planter|post|spikes|razor|ballista)$/;
 const TARGETS = /^(floor|wall|slit|rail|door|metalwall|stairs|spikes|razor|ballista|catcher|planter|post)$/;    // what creatures will tear down
-const PLANK = ['#b98a55', '#a97a48', '#c49763'], BEAM = '#7d5a37', METAL = ['#7f8f92', '#8d9ca0', '#6d7d82'];
+const PLANK = ['#b98a55', '#a97a48', '#c49763'], BEAM = '#7d5a37', METAL = ['#7f8f92', '#8d9ca0', '#6d7d82'], SKIRT = ['#94704a', '#876443', '#a07b52'], SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const plank = (g, w, h, d, n, cx, cy, cz, along, c = PLANK) => { for (let i = 0; i < n; i++) { const o = (i + 0.5) / n - 0.5; if (along === 'x') g.box(w / n - 0.03, h, d, cx + o * w, cy, cz, c[i % c.length]); else g.box(w, h / n - 0.03, d, cx, cy + o * h, cz, c[i % c.length]); } };
 const PIECE_GEO = {
-  floor(g, p) { plank(g, 3, FLOOR_T, 3, 6, 0, -FLOOR_T / 2, 0, 'x'); g.box(3, 0.16, 0.16, 0, -0.26, 1.2, BEAM).box(3, 0.16, 0.16, 0, -0.26, -1.2, BEAM); if (p && !p.roof) for (const x of [-1.3, 1.3]) for (const z of [-1.3, 1.3]) { const y = heightAt(p.x + x, p.z + z) - p.y - 0.4; if (y < -0.3) g.cyl([x, y, z], [x, -0.2, z], 0.11, 0.1, 6, '#8a6540'); } },
+  floor(g, p) { plank(g, 3, FLOOR_T, 3, 6, 0, -FLOOR_T / 2, 0, 'x'); g.box(3, 0.16, 0.16, 0, -0.26, 1.2, BEAM).box(3, 0.16, 0.16, 0, -0.26, -1.2, BEAM); if (p && !p.roof) for (const x of [-1.3, 1.3]) for (const z of [-1.3, 1.3]) { const y = heightAt(p.x + x, p.z + z) - p.y - 0.4; if (y < -0.3) g.cyl([x, y, z], [x, -0.2, z], 0.11, 0.1, 6, '#8a6540'); }
+    // boards from there down to the ground, on the sides where no other floor joins on (Build.trim)
+    if (p && p.sides) { if (p.steel) g.tex(5); SIDES.forEach(([X, Z], i) => { if (!(p.sides >> i & 1)) return; let low = 0; const at = v => heightAt(p.x + (X * 1.45 || v), p.z + (Z * 1.45 || v)) - p.y;
+      for (let j = 0; j < 7; j++) { const u = (j - 3) * 3 / 7, y = Math.min(at(u - 0.2), at(u), at(u + 0.2)) - 0.14, h = -0.12 - y; if (h < 0.1) continue; low = Math.min(low, y); g.box(X ? 0.07 : 0.4, h, X ? 0.4 : 0.07, X * 1.45 || u, y + h / 2, Z * 1.45 || u, (p.steel ? METAL : SKIRT)[(j * 2 + i) % 3]); if (p.steel) for (const q of [-0.36, y + 0.42]) if (q > y + 0.3 && q < -0.3) g.box(X ? 0.1 : 0.06, 0.06, X ? 0.06 : 0.1, X * 1.455 || u, q, Z * 1.455 || u, '#e2ecf0'); }
+      for (const q of [-0.34, -1.5]) if (low < q - 0.35) g.box(X ? 0.06 : 3, 0.13, X ? 3 : 0.06, X * 1.475, q, Z * 1.475, p.steel ? '#768993' : BEAM); }); g.tex(null); } },
   wall(g) { plank(g, 3, WALL, 0.14, 7, 0, WALL / 2, 0, 'y'); for (const x of [-1.4, 1.4]) g.box(0.16, WALL, 0.22, x, WALL / 2, 0, BEAM); },
   slit(g) { plank(g, 3, 1.25, 0.14, 3, 0, 0.625, 0, 'y'); plank(g, 3, 1.05, 0.14, 3, 0, WALL - 0.525, 0, 'y'); for (const x of [-1.4, 0, 1.4]) g.box(0.16, WALL, 0.2, x, WALL / 2, 0, BEAM); },
   rail(g) { for (const x of [-1.4, 0, 1.4]) g.box(0.13, 1.05, 0.13, x, 0.525, 0, BEAM); g.box(3, 0.13, 0.1, 0, 1.0, 0, PLANK[0]).box(3, 0.13, 0.08, 0, 0.62, 0, PLANK[1]).box(3, 0.13, 0.08, 0, 0.26, 0, PLANK[2]); },
@@ -46,7 +50,7 @@ const PLATED = {
   chest(g) { cage(g, 1.17, 0.7, 0.5); }, lid(g) { for (const x of [-0.6, 0.6]) g.box(0.07, 0.12, 0.8, x, 0.05, 0.37, IRON2); for (const z of [0.0, 0.74]) g.box(1.24, 0.12, 0.06, 0, 0.05, z, IRON); g.box(1.24, 0.05, 0.12, 0, 0.215, 0.37, IRON); for (const x of [-0.6, 0.6]) for (const z of [0, 0.74]) g.box(0.09, 0.14, 0.08, x, 0.05, z, RIVET); },
   forge(g) { hoop(g, 0.12, 0.8, 0.12); hoop(g, 0.62, 0.74, 0.1); hoop(g, 0.92, 0.64, 0.08); }
 };
-const HP = { floor: 170, wall: 150, slit: 130, rail: 60, metalwall: 460, door: 150, stairs: 140, campfire: 60, bench: 200, forge: 300, chest: 300, catcher: 60, bed: 60, pot: 60, planter: 80, post: 50, spikes: 110, razor: 320, ballista: 160 };
+const HP = { floor: 255, wall: 225, slit: 195, rail: 90, metalwall: 690, door: 225, stairs: 210, campfire: 90, bench: 300, forge: 450, chest: 450, catcher: 90, bed: 90, pot: 90, planter: 120, post: 75, spikes: 165, razor: 480, ballista: 240 };
 const STEELY = /^(metalwall|razor|ballista)$/;
 const SIZE = { bench: [1.9, 0.9, 0.95], forge: [1.5, 1.4, 1.1], chest: [1.2, 0.8, 0.75], bed: [1.1, 2.1, 0.42], catcher: [1.2, 1.2, 1.4], planter: [1.7, 0.9, 0.45], spikes: [2.6, 0.9, 1], razor: [2.6, 1, 1.1] };
 const pieceMesh = (kind, p, mat = MAT.flat) => { const g = new Geo(17); PIECE_GEO[kind](g, p); if (p && p.steel) { g.tex(5); if (PLATED[kind]) PLATED[kind](g, p); else cage(g, ...SIZE[kind]); } const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = mat === MAT.flat; return m; };
@@ -62,7 +66,7 @@ const Build = {
       if (kind === 'floor') { const ys = floors.filter(q => Math.abs(q.x - mx) + Math.abs(q.z - mz) < 3.1).map(q => q.y).concat(walls.filter(w => HOLDS.test(w.kind) && Math.abs(w.x - mx) + Math.abs(w.z - mz) < 1.6).map(w => w.y + 3)); if (ys.some(y => Math.abs(y - p.y) < 0.3 && !this.find('floor', mx, y, mz))) return p; }
       else { const fx = p.x - mx, fz = p.z - mz, onX = Math.abs(fx) > Math.abs(fz); if (Math.max(Math.abs(fx), Math.abs(fz)) < 1.28) continue; const x = onX ? mx + Math.sign(fx) * 1.5 : mx, z = onX ? mz : mz + Math.sign(fz) * 1.5; if (floors.some(q => Math.abs(q.x - x) + Math.abs(q.z - z) < 1.6 && p.y > q.y - 0.5 && p.y < q.y + 3) && !walls.some(w => Math.abs(w.x - x) + Math.abs(w.z - z) < 0.1 && p.y > w.y - 0.5 && p.y < w.y + 3)) return p; } }
     return null; },
-  aim() { const d = camera.getWorldDirection(V()), p = camera.position.clone(); for (let t = 0; t < 26; t++) { p.addScaledVector(d, 0.2); if (p.y <= heightAt(p.x, p.z)) return p; for (const c of Col.near(p.x, p.z)) if (c.flat && p.y <= c.y1 && p.y >= c.y0) { const [u, v] = Col.local(c, p.x, p.z); if (Math.abs(u) < c.hx && Math.abs(v) < c.hz) return p; } } return p; },
+  aim() { const d = camera.getWorldDirection(V()), p = camera.position.clone(); for (let t = 0; t < 26; t++) { p.addScaledVector(d, 0.2); if (p.y <= heightAt(p.x, p.z)) return p; for (const c of Col.near(p.x, p.z)) if (c.flat && p.y <= c.y1 && (p.y >= c.y0 || c.shut)) { const [u, v] = Col.local(c, p.x, p.z); if (Math.abs(u) < c.hx && Math.abs(v) < c.hz) return p; } } return p; },
   find(kind, x, y, z) { return this.list.find(q => (kind === 'any' || q.kind === kind) && Math.abs(q.x - x) < 0.1 && Math.abs(q.y - y) < 0.4 && Math.abs(q.z - z) < 0.1); },
   place(kind) {   // works out position and turn for the ghost
     const edge = EDGE.test(kind), p = ((edge || kind === 'floor') && this.snapRay(kind)) || this.aim(), cx = Math.floor(p.x / GRID), cz = Math.floor(p.z / GRID), mx = (cx + 0.5) * GRID, mz = (cz + 0.5) * GRID, walls = this.list.filter(q => EDGE.test(q.kind)), floors = this.list.filter(q => q.kind === 'floor'), best = (ys, def) => ys.length ? ys.reduce((a, b) => Math.abs(b - p.y) < Math.abs(a - p.y) ? b : a) : def;
@@ -77,7 +81,7 @@ const Build = {
   solid(p) {   // (re)makes a piece's colliders
     (p.cols || []).forEach(c => Col.remove(c)); p.cols = []; const own = { owner: p }, box = (w, d, y0, y1, o) => p.cols.push(Col.box(p.x, p.z, w, d, p.ry, p.y + y0, p.y + y1, Object.assign({}, own, o)));
     switch (p.kind) {
-      case 'floor': box(3, 3, -FLOOR_T, 0, { flat: true }); break; case 'wall': case 'metalwall': box(3, 0.2, 0, WALL); break; case 'rail': box(3, 0.16, 0, 1.05); break; case 'slit': box(3, 0.2, 0, 1.25); box(3, 0.2, 1.85, WALL); break; case 'stairs': box(1.8, 3, 0, 3, { ramp: true }); break;
+      case 'floor': box(3, 3, -FLOOR_T, 0, { flat: true, shut: !!p.shut }); break; case 'wall': case 'metalwall': box(3, 0.2, 0, WALL); break; case 'rail': box(3, 0.16, 0, 1.05); break; case 'slit': box(3, 0.2, 0, 1.25); box(3, 0.2, 1.85, WALL); break; case 'stairs': box(1.8, 3, 0, 3, { ramp: true }); break;
       case 'campfire': p.cols.push(Col.circle(p.x, p.z, 0.35, p.y, p.y + 0.35, own)); break; case 'pot': p.cols.push(Col.circle(p.x, p.z, 0.5, p.y, p.y + 0.62, own)); break; case 'post': p.cols.push(Col.circle(p.x, p.z, 0.12, p.y, p.y + 2.1, own)); break; case 'ballista': p.cols.push(Col.circle(p.x, p.z, 0.5, p.y, p.y + 1.2, own)); break;
       case 'door': for (const s of [-1.05, 1.05]) p.cols.push(Col.box(p.x + s * Math.cos(p.ry), p.z - s * Math.sin(p.ry), 0.9, 0.2, p.ry, p.y, p.y + WALL, own)); p.leafCol = Col.box(p.x, p.z, 1.2, 0.2, p.ry, p.y, p.y + WALL, own); p.cols.push(p.leafCol); break;
       default: { const s = SIZE[p.kind]; box(s[0], s[1], 0, s[2]); }
@@ -89,16 +93,23 @@ const Build = {
     if (p.kind === 'door') { p.leaf = pieceMesh('leaf', p); p.leaf.position.x = -0.56; p.mesh.add(p.leaf); this.swing(p, !!p.open, true); }
     if (p.kind === 'campfire') { if (p.fuel === undefined) p.fuel = 110; p.flame = child(flameGeo, flameMat, 0, 0.1, 0); p.flame.castShadow = false; } if (p.kind === 'catcher' && p.water === undefined) p.water = 0.5; if (p.kind === 'chest') { p.items = tidy(p.items, ITEMS); p.tools = tidyKit(p.tools); p.lid = pieceMesh('lid', p); p.lid.position.set(0, 0.52, -0.37); p.mesh.add(p.lid); } if (p.kind === 'pot') { p.soak = p.soak || 0; p.catch = p.catch || 0; } if (p.kind === 'planter') { p.grown = p.grown || 0; p.plant = child(inst.bush.mesh.geometry, MAT.flat, 0, 0.35, 0); p.plant.userData.keep = true; }
     if (p.kind === 'post') { child(new THREE.OctahedronGeometry(0.085, 1), glowMat(0x9affe0), 0.4, 1.88, 0); const s = glowSprite(0x59ffd0, 1.9); s.position.set(0.4, 1.88, 0); p.mesh.add(s); } if (p.kind === 'ballista') { p.ammo = p.ammo || 0; p.top = pieceMesh('ballistaTop', null); p.top.position.y = 1.16; p.mesh.add(p.top); p.cool = 0; }
-    this.list.push(p); return p;
+    this.list.push(p); this.stale = true; return p;
+  },
+  remake(m, kind, p) { const n = pieceMesh(kind, p); m.geometry.dispose(); m.geometry = n.geometry; },
+  // floors near the ground are boarded up underneath, so that nothing can get in there. Not the ones on long legs, or over something
+  // you have put down there yourself
+  trim() {
+    this.stale = false; const floors = this.list.filter(p => p.kind === 'floor' && !p.roof); for (const p of floors) { if (p.gap === undefined) { p.gap = 0; for (let a = -1.45; a < 1.5; a += 0.725) for (let b = -1.45; b < 1.5; b += 0.725) p.gap = Math.max(p.gap, p.y - FLOOR_T - heightAt(p.x + a, p.z + b)); } p.shut = p.gap < LEGS && !this.list.some(q => LOOSE.test(q.kind) && Math.abs(q.x - p.x) < 1.15 && Math.abs(q.z - p.z) < 1.15 && q.y < p.y - 0.6); if (p.cols[0]) p.cols[0].shut = p.shut; }
+    for (const p of floors) { let s = 0; if (p.shut) SIDES.forEach(([x, z], i) => { if (!floors.some(q => q.shut && Math.abs(q.x - p.x - x * 3) < 0.1 && Math.abs(q.z - p.z - z * 3) < 0.1 && Math.abs(q.y - p.y) < 0.1)) s |= 1 << i; }); if (s !== (p.sides || 0)) { p.sides = s; this.remake(p.mesh, 'floor', p); } }
   },
   swing(p, open, now) { p.open = open; p.leafCol.off = open; if (now) p.leaf.rotation.y = open ? 1.7 : 0; else Motion.wake(p); },
   // steel plating: from here on nothing can break it
-  plate(p) { p.steel = 1; p.hp = HP[p.kind]; const remake = (m, kind) => { const n = pieceMesh(kind, p); m.geometry.dispose(); m.geometry = n.geometry; }; remake(p.mesh, p.kind); if (p.leaf) remake(p.leaf, 'leaf'); if (p.lid) remake(p.lid, 'lid'); },
+  plate(p) { p.steel = 1; p.hp = HP[p.kind]; this.remake(p.mesh, p.kind, p); if (p.leaf) this.remake(p.leaf, 'leaf', p); if (p.lid) this.remake(p.lid, 'lid', p); },
   // a creature tries the steel: a clang, sparks, and nothing else
   ring(p, x, z) { hear('clang', 1, p.x, p.z, 55); p.shake = 0.1; FX.burst(lerp(p.x, x, 0.3), p.y + 1.1, lerp(p.z, z, 0.3), 12, { color: '#ffe2a6', speed: 3.4, up: 1.6, size: 0.055, g: 9, glow: 2, life: 0.5 }); Net.emit('ring', p.id, Math.round(x * 10) / 10, Math.round(z * 10) / 10); },
   // only ever called on the screen that decides (net.js)
   hurt(p, d) { if (p.steel) return; p.hp -= d; p.shake = 0.25; if (p.hp <= 0) { Net.emit('gone', p.id); this.remove(p, true); } else Net.mark(p); },
-  drop(p) { const i = this.list.indexOf(p); if (i < 0) return false; this.list.splice(i, 1); p.cols.forEach(c => Col.remove(c)); scene.remove(p.mesh); p.mesh.traverse(o => o.geometry && !o.userData.keep && o.geometry.dispose()); return true; },
+  drop(p) { const i = this.list.indexOf(p); if (i < 0) return false; this.list.splice(i, 1); this.stale = true; p.cols.forEach(c => Col.remove(c)); scene.remove(p.mesh); p.mesh.traverse(o => o.geometry && !o.userData.keep && o.geometry.dispose()); return true; },
   remove(p, smashed) { if (!this.drop(p)) return; if (UI.box === p) { UI.box = null; if (UI.open === 'chest') UI.toggle(false); } if (smashed) { hear(p.kind === 'floor' || HOLDS.test(p.kind) ? 'crash' : 'bash', 0.55, p.x, p.z, 70); FX.burst(p.x, p.y + 1, p.z, 22, { color: STEELY.test(p.kind) ? '#9fb0b6' : '#b98a55', speed: 4, size: 0.22, g: 9, life: 0.9 }); } if (p.kind === 'floor' || EDGE.test(p.kind) || p.kind === 'stairs') this.settle(); },
   // anything that has lost what held it up comes down: roofs and walls break, loose things drop to the ground
   settle() {
@@ -114,13 +125,13 @@ const Build = {
   between(ax, az, bx, bz, y, poke) {
     for (const p of this.list) { if (!HOLDS.test(p.kind) || p.open || (poke && p.kind === 'slit') || Math.abs(p.x - ax) > 9 || Math.abs(p.z - az) > 9 || y + 1.2 < p.y || y + 0.4 > p.y + WALL) continue; const c = Math.cos(p.ry), s = Math.sin(p.ry), at = (x, z) => [(x - p.x) * c - (z - p.z) * s, (x - p.x) * s + (z - p.z) * c], [u0, v0] = at(ax, az), [u1, v1] = at(bx, bz); if (v0 * v1 < 0 && Math.abs(u0 + (u1 - u0) * v0 / (v0 - v1)) < 1.5) return p; } return null;
   },
-  // the floor over a creature's head, if whoever it is after stands on it: it has to come through that first
-  cover(c, q) { return q.y - c.y < 0.45 ? null : this.list.find(p => p.kind === 'floor' && Math.abs(p.x - c.x) < 1.55 && Math.abs(p.z - c.z) < 1.55 && p.y > c.y + 0.45 && p.y < q.y + 0.4) || null; },
+  // the floor between a creature and whoever it is after, one over the other: it has to come through that first
+  cover(c, q) { const [a, b] = q.y > c.y ? [c, q] : [q, c]; return b.y - a.y < 0.45 ? null : this.list.find(p => p.kind === 'floor' && Math.abs(p.x - a.x) < 1.55 && Math.abs(p.z - a.z) < 1.55 && p.y > a.y + 0.45 && p.y < b.y + 0.4) || null; },
   // is there a workbench, a forge or a lit fire within reach?
   near(kind) { return this.list.some(p => (kind === 'fire' ? this.lit(p) : p.kind === kind) && Math.hypot(p.x - P.x, p.z - P.z) < 5 && Math.abs(p.y - P.y) < 3); },
   dawn() { for (const p of this.list) if (p.kind === 'pot') { if (p.soak > 45) p.catch = Math.min(4, p.catch + 1 + Math.floor(Math.random() * 3)); p.soak = 0; } },
   step(dt) {
-    const wet = Weather.rain > 0.3; for (const p of [...this.list]) {
+    if (this.stale) this.trim(); const wet = Weather.rain > 0.3; for (const p of [...this.list]) {
       if (wet && p.kind === 'floor' && p.roof && Math.abs(p.x - P.x) < 12 && Math.abs(p.z - P.z) < 12 && Math.random() < dt * 9 * Weather.rain) { const s = Math.random() < 0.5 ? -1.52 : 1.52, q = (Math.random() - 0.5) * 3, on = Math.random() < 0.5, x = p.x + (on ? s : q), z = p.z + (on ? q : s); if (!this.list.some(f => f.kind === 'floor' && Math.abs(f.y - p.y) < 0.1 && f !== p && Math.abs(f.x - x) < 1.6 && Math.abs(f.z - z) < 1.6)) FX.add(x, p.y - 0.12, z, { g: 9, color: '#cfe0e6', size: 0.05, life: 0.8, a: 0.7 }); }
       if (p.kind === 'campfire') { if ((p.rt = (p.rt || 0) - dt) <= 0) { p.rt = 1; p.dry = !wet || this.roofed(p); } if (p.fuel > 0) { p.fuel -= dt * (p.dry ? 1 : 3.2); if (G.sea > p.y + 0.15) { p.fuel = 0; hear('douse', 1, p.x, p.z); if (Math.hypot(p.x - P.x, p.z - P.z) < 60) UI.toast('The sea put your fire out'); FX.burst(p.x, p.y + 0.5, p.z, 25, { color: '#dfe8ea', speed: 1.5, up: 4, size: 0.6, grow: 0.5, life: 1.6, a: 0.5 }); } else if (p.fuel <= 0 && !p.dry) { hear('douse', 0.6, p.x, p.z); UI.toast('The rain put your fire out. It needs a roof'); } if (p.cook > 0) { p.cook -= dt; if (p.cook <= 0) { if (p.chef === P.id || !Net.on) { Inv.add('cooked', p.cooking); Snd.play('craft'); } p.cooking = 0; } }
           if (Math.random() < dt * 22) FX.add(p.x + (Math.random() - 0.5) * 0.35, p.y + 0.35, p.z + (Math.random() - 0.5) * 0.35, { vy: 1.4 + Math.random(), color: Math.random() < 0.5 ? '#ffb347' : '#ff7a2e', size: 0.32, grow: -0.35, life: 0.7, a: 0.85, glow: 1.6 }); if (Math.random() < dt * 5) FX.add(p.x, p.y + 1.1, p.z, { vy: 1.1, vx: 0.4 + Weather.wind, color: '#6d6a68', size: 0.3, grow: 0.5, life: 2.4, a: 0.22 }); }
