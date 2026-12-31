@@ -14,7 +14,9 @@ to four of you on one island.
 | Use, eat or drink what you need most | E, F | hand and bowl buttons |
 | Torch in the other hand | T | tap it on the tool bar |
 | Pack and crafting | Tab | tools button |
-| Tools | 1-8, wheel, Q | tap the tool bar |
+| What you hold | 1-8 (twice puts it away), wheel, Q goes back to the last | tap the tool bar |
+| Eat, drink, bandage or plate with what you hold | click | big button |
+| In the pack | drag, right click uses or wears, Shift+click sends across, 1-8 puts on a key, Q puts down | tap, drag, buttons |
 | While building | R turns, Q or right click stops | buttons |
 | Crouch, dive | C | look down and swim |
 | Help a friend up | hold E | hold the hand button |
@@ -28,6 +30,14 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
   tide, with a storm). A day is 10 minutes (`HOUR`).
 - **Difficulty** (`DIFFS`): Steady, Rough (the default) and Merciless (one life). All multipliers are there.
 - **Tools**: only an axe fells palms and only a pickaxe breaks boulders (`chop` and `mine` in `TOOLS`). Tools wear out.
+- **What you carry** (`inventory.js`): slots, eight on the keys and sixteen in the pack (8 more with a satchel, 16 with a frame pack).
+  `stack` in `ITEMS` is how many fit in one; tools and clothes are things like any other, with their own wear, and can go in chests and
+  sacks. `Inv` is the only way in: `n`, `room`, `add`, `take`, `move`. The held thing follows the chosen slot (`syncHand`): `P.tool` is a
+  tool or `'hands'`, `P.hand` something you use up. The pack shows what each thing is for and where to find it (`d` and `from` in `ITEMS`).
+- **Chests near a workbench or forge** (15 m) count for crafting, building, mending, fires and the lighthouse: `Inv.have`, `can`, `pay`.
+- **Steel plating**: made at a forge after the drilling rig (day 6). Any piece can take it, and nothing can break that piece again
+  (`p.steel`, `PLATED` is how it looks). Creatures try it now and then, then feel along it for a way in (`soft` in `creatures.js`).
+  The lighthouse can't be plated, Drifters still spit over walls and the Undertow steps over them.
 - **Sites** (`SITES`): trawler (day 1), seaplane (2), chapel (3), freighter (5), drilling rig (6), submarine (8). Each has
   a part, and most have plans for new things to make, two story pages and something asleep in the shade.
 - **Creatures** (`KINDS`): Lanternjaws keep back from fire until their nerve is up, Skitters come in packs, Waders ignore
@@ -47,6 +57,12 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
 - **Dying** washes you ashore at dawn. Tools lose wear, materials stay in a sack where you fell until the next high tide,
   and what is in a chest is safe.
 - Pages, feats and keepsakes are kept from one island to the next.
+- **How things move**: the hands hang on a spring (`Rig.push`), blows are keyframes that land at 0.45 of a swing (`MOVES`) and stop dead for a
+  moment where they hit (`Rig.land`). Friends use the same blows (`crew.js`). Creatures step by the ground they cover (`poseMob`), and fall
+  their own way (`poseDead`). Doors, lids, palms, what you pick up: `motion.js`. On a screen faster than 60 Hz everything is drawn between steps.
+- **The home screen** (`home.js`, `core.js`): settings made there hold here and the other way round (`libs/settings`); signed-in players keep
+  their islands and log on their account (`Cloud`, newest wins, an island that is over stays over); a new open island is on the home screen's
+  list until its host unticks it, a saved one only if the host ticks it (`Rooms`); Join buttons there lead straight in (`?join=CODE`).
 
 ## Playing with friends
 
@@ -90,12 +106,15 @@ link. `src/net.js` explains the messages at its top. In short:
 | `src/world.js` | Renderer, terrain height map (`heightAt`), sky, sea shader and swell (`waterY`), rain, particles |
 | `src/gfx.js` | High and Ultra: contact shadows, fog and light in it, glow, grading, drops on the lens |
 | `src/scenery.js` | Grass, pebbles, flames: only there to look nice |
-| `src/items.js` | Items, tools, recipes, parts, story pages, feats: plain data to tune, and the inventory |
+| `src/items.js` | Items, tools, recipes, parts, story pages, feats: plain data to tune |
+| `src/inventory.js` | Slots, what you wear, chests, paying for things |
+| `src/pack.js` | The pack screen: slots, dragging, what a thing is, crafting, chests |
 | `src/weather.js` | Each day's weather, mist, lightning |
 | `src/creatures.js` | Creature models, what each one does, spawning, arrows and thrown things |
 | `src/nodes.js` | Colliders (`Col`), plants and pickups, `buildWorld(seed)`, `washUp(day)` |
 | `src/sites.js` | The six sites and the lighthouse |
-| `src/build.js` | Building pieces, snapping, what holds what up, campfires, ballistas |
+| `src/build.js` | Building pieces, snapping, what holds what up, steel plating, campfires, ballistas |
+| `src/motion.js` | Doors, lids, shaking palms, things flying to your hand, pieces going up |
 | `src/hands.js` | The hands (a small skinned skeleton made in code), what they hold, and how they move |
 | `src/crew.js` | Friends: who is here, their bodies (legs and arms worked out each frame), playing their positions back smoothly |
 | `src/player.js` | Moving, swimming, needs, using and hitting things |
@@ -103,8 +122,9 @@ link. `src/net.js` explains the messages at its top. In short:
 | `src/sound-map.js`, `src/sfx/` | Made by `tools/make-sounds.py`: the clips, and where each one sits |
 | `src/tex/` | Made by `tools/make-textures.mjs`: fine detail for sand, seabed, grass, rock, wood, painted metal |
 | `src/net.js` | Playing with friends: joining, ops, the host's snapshots, taking over, sacks |
-| `src/ui.js`, `src/style.css` | Tide gauge and the rest of the HUD, menus, input |
+| `src/ui.js`, `src/style.css` | Tide gauge, the eight keys and the rest of the HUD, menus, input |
 | `src/lobby.js` | The screens for friends, name tags, pointing, chat |
+| `src/home.js` | Saves on the account, open islands on the home screen's list, join links |
 | `src/intro.js` | The opening: each shot's setup, cues and movement |
 | `src/main.js` | Start, save, days and nights, win, the loop, and the `game` test hooks |
 | `src/icon-data.js` | Icons from `libs/icons`, collected by `tools/icons.sh` (run it after using a new one) |

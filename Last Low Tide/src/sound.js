@@ -27,13 +27,13 @@ const Snd = {
   start(given) {
     if (this.ctx && !given) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C && !given) return; try { this.ctx = given || new C(); } catch (e) { return; } this.load();
-    const c = this.ctx, mf = this.muffle = c.createBiquadFilter(), k = c.createDynamicsCompressor(); this.amb = {}; this.live = []; this.out = this.vol(settings.volume); mf.type = 'lowpass'; mf.frequency.value = 20000; k.threshold.value = -16; k.knee.value = 14; k.ratio.value = 4; k.attack.value = 0.004; k.release.value = 0.22; this.out.connect(mf); mf.connect(k); k.connect(c.destination);
+    const c = this.ctx, mf = this.muffle = c.createBiquadFilter(), k = c.createDynamicsCompressor(); this.amb = {}; this.live = []; this.out = this.vol(settings.muted ? 0 : settings.volume); mf.type = 'lowpass'; mf.frequency.value = 20000; k.threshold.value = -16; k.knee.value = 14; k.ratio.value = 4; k.attack.value = 0.004; k.release.value = 0.22; this.out.connect(mf); mf.connect(k); k.connect(c.destination);
     // echo: a couple of seconds of noise that dies away and gets duller, which is what open country gives back
     const n = Math.floor(c.sampleRate * 2.8), ir = c.createBuffer(2, n, c.sampleRate); for (let q = 0; q < 2; q++) { const d = ir.getChannelData(q); let l = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; l += (Math.random() * 2 - 1 - l) * (0.5 * Math.exp(-t * 1.3) + 0.05); d[i] = t < 0.014 ? 0 : l * Math.exp(-t * 2.3); } } this.echo = c.createConvolver(); this.echo.buffer = ir; this.echo.connect(this.out);
     this.music = this.vol(settings.music); const send = this.vol(0.55); this.music.connect(this.out); this.music.connect(send); send.connect(this.echo);
   },
   vol(v) { const g = this.ctx.createGain(); g.gain.value = v; return g; },
-  setVolume(v) { settings.volume = v; if (this.out) this.out.gain.value = v; }, setMusic(v) { settings.music = v; if (this.music) this.music.gain.value = v; },
+  setVolume(v) { settings.volume = v; if (this.out) this.out.gain.value = settings.muted ? 0 : v; }, setMusic(v) { settings.music = v; if (this.music) this.music.gain.value = v; },
   // plays a clip. v: 1 is its normal loudness. o: rate, at (seconds from now), and for a sound out in the world x, z, y and far (0 near to 1 as far as it can be heard)
   play(name, v = 1, o = {}) {
     if (!this.ctx || G.muteSfx) return null; if (CUES[name]) return CUES[name](v); const m = CLIPS[name], b = m && this.buf[m[0]]; if (!b) return null; const c = this.ctx, now = c.currentTime + (o.at || 0); if (!o.at && now - (this.seen[name] || -9) < 0.04) return null; this.seen[name] = now;

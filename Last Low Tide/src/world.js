@@ -35,10 +35,11 @@ for (const l of [suns.low, suns.high, hemi]) l.layers.enable(1);      // layer 1
 function sunReach(wide) { const s = suns.high.shadow, c = suns.low.shadow.camera, b = wide ? 90 : 48; s.reach = wide ? 250 : 125; s.split = wide ? 60 : 15; if (c.right !== b) { c.left = c.bottom = -b; c.right = c.top = b; c.updateProjectionMatrix(); } }
 let pixelScale = 1;
 const LOWQ = () => settings.quality === 'low';
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOWQ() ? 1.25 : settings.quality === 'ultra' ? 2 : 1.5) * pixelScale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 72; camera.updateProjectionMatrix(); if (typeof Gfx !== 'undefined') Gfx.size(canvas.width, canvas.height); }
+const baseFov = () => innerWidth < innerHeight ? 82 : 72;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOWQ() ? 1.25 : settings.quality === 'medium' ? 1 : settings.quality === 'ultra' ? 2 : 1.5) * pixelScale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov(); camera.updateProjectionMatrix(); if (typeof Gfx !== 'undefined') Gfx.size(canvas.width, canvas.height); }
 function applyQuality() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; if (typeof Gfx !== 'undefined') Gfx.set(!LOWQ(), settings.quality === 'ultra'); const hi = typeof Gfx !== 'undefined' && Gfx.on; scene.remove(sun); if (sun.target) scene.remove(sun.target); sun = hi ? suns.high : suns.low; scene.add(sun); if (sun.target) scene.add(sun.target); sun.castShadow = true;
-  const s = LOWQ() ? 1024 : settings.quality === 'ultra' ? 3072 : 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } if (sea) { sea.geometry.dispose(); sea.geometry = seaGrid(); } resize();
+  const s = LOWQ() ? 1024 : { medium: 1536, ultra: 3072 }[settings.quality] || 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } if (sea) { sea.geometry.dispose(); sea.geometry = seaGrid(); } resize();
 }
 
 // ---- shared uniforms and the one material nearly everything uses ----

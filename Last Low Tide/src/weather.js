@@ -21,7 +21,7 @@ const Weather = {
   },
   // lightning: a couple of quick flickers, then thunder after a pause that depends on how near it was
   strike(near = 1, loud = 1) { this.flashes.push({ t: 0, k: 0.45 + near * 0.55 }); if (loud) Snd.thunder(near, loud); },
-  glow(dt) { let f = 0; for (let i = this.flashes.length - 1; i >= 0; i--) { const q = this.flashes[i]; q.t += dt; const t = q.t; f = Math.max(f, q.k * (t < 0.07 ? 1 : t < 0.13 ? 0.15 : t < 0.2 ? 0.9 : Math.exp(-(t - 0.2) * 7))); if (t > 0.9) this.flashes.splice(i, 1); } this.flash = f; },
+  glow(dt) { let f = 0; for (let i = this.flashes.length - 1; i >= 0; i--) { const q = this.flashes[i]; q.t += dt; const t = q.t; f = Math.max(f, q.k * (t < 0.07 ? 1 : t < 0.13 ? 0.15 : t < 0.2 ? 0.9 : Math.exp(-(t - 0.2) * 7))); if (t > 0.9) this.flashes.splice(i, 1); } this.flash = f * calm(); },
   jump() { [this.storm, this.rain, this.fog, this.wind] = this.KIND[this.now()]; this.mist = this.mistAt(G.time) * (1 - this.storm * 0.8); SWELL.value = 0.09 + this.storm * 0.5 + this.rain * 0.06; skyU.uRainy.value = this.rain; this.flash = 0; this.flashes.length = 0; },
   clear() { this.storm = this.rain = this.fog = this.mist = this.flash = 0; this.wind = 0.2; this.flashes.length = 0; SWELL.value = 0.09; }
 };

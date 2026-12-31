@@ -14,8 +14,13 @@ function fbm(x, y, n = 4) { let s = 0, a = 0.5, t = 0; for (let i = 0; i < n; i+
 
 // ---- settings and saved game ----
 const store = { get(k, d) { try { const v = localStorage.getItem(ID + ':' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(ID + ':' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(ID + ':' + k); } catch (e) {} } };
-const SAVE_V = 3, readable = sv => sv && (sv.v === 2 || sv.v === SAVE_V) ? sv : null;   // saved games this version can still open
-const settings = Object.assign({ sens: 1, volume: 0.8, music: 0.7, quality: COARSE ? 'low' : 'high', skin: 1 }, store.get('settings', {}));
+const SAVE_V = 4, readable = sv => sv && sv.v >= 2 && sv.v <= SAVE_V ? sv : null;   // saved games this version can still open
+const settings = Object.assign({ sens: 1, volume: 0.8, music: 0.7, quality: COARSE ? 'low' : 'high', skin: 1, muted: false, invertY: false, reduceFlash: false }, store.get('settings', {}));
+// what the player has set on the home screen for every game (libs/settings) wins over this game's own; a change made here
+// goes back there. Music, skin and the Ultra step of the graphics are only ours
+const RG = window.RGSettings || null, SHARED = ['volume', 'muted', 'sens', 'quality', 'invertY', 'reduceFlash'], calm = () => settings.reduceFlash ? 0.3 : 1;
+function fromHome(k) { if (!RG || !RG.isSet(k)) return; const v = RG.get(k); if (k === 'quality') { const q = v === 'auto' ? (COARSE ? 'low' : 'high') : v; if (!(q === 'high' && settings.quality === 'ultra')) settings.quality = q; } else settings[k] = k === 'sens' ? clamp(v, 0.3, 2.5) : v; }
+const toHome = (k, v) => { if (RG && SHARED.includes(k)) RG.set(k, k === 'quality' && v === 'ultra' ? 'high' : v); }; SHARED.forEach(fromHome);
 
 // ---- how hard it is. Multipliers: damage to you, creature health, how many come, hunger and thirst, how far fire keeps
 // them off, what crates hold. keep: the share of materials you still have after dying. once: dying ends the game.
