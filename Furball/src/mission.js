@@ -9,7 +9,8 @@
 const TASKS = {
   war: { n: 'Capture zones', d: 'Two sides, three zones. Hold more of them than the Hounds.' },
   convoy: { n: 'Kibble run', d: 'Trucks full of kibble cross the field, with tanks round them. Stop enough of them. Everybody plays for the Cats.' },
-  base: { n: 'The Kennel', d: 'The Hounds have a camp behind the village. Destroy the radar, the fuel, the ammunition and the command bunker. Everybody plays for the Cats.' }
+  base: { n: 'The Kennel', d: 'The Hounds have a camp behind the village. Destroy the radar, the fuel, the ammunition and the command bunker. Everybody plays for the Cats.' },
+  free: { n: 'Practice', d: 'No computers and no end. Empty tanks stand about to shoot at, and you can sit in anything. With friends, everybody is against everybody.' }
 };
 // how many trucks each convoy has
 const TRUCKS = { short: [5, 6], normal: [5, 6, 7], long: [5, 6, 7, 7] };

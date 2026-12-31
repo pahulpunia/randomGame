@@ -143,7 +143,7 @@ const Game = {
   /* Something went off over there. How hard that shakes the camera depends on how big and how near it was (k: 1 is a missile). The strongest one counts, they
      don't add up: a burst of rockets would shake it without end. What you fired yourself shakes less */
   thump(p, k, mine) { k = Math.min(k, 2.4); const d = p.distanceTo(camera.position), far = 130 + 190 * k; if (d < far) Cam.shake = Math.max(Cam.shake, Math.min(0.95, k * 0.75 * (1 - d / far)) * (mine ? 0.5 : 1)); },
-  bump(k, n = 1) { const s = store.get('stats', {}); s[k] = (s[k] || 0) + n; store.set('stats', s); },
+  bump(k, n = 1) { if (this.battle && this.battle.free) return; /* (practice doesn't count) */ const s = store.get('stats', {}); s[k] = (s[k] || 0) + n; store.set('stats', s); },
   finish(winner) { this.slow = Net.live ? 0.6 : 0.3; this.endAt = 3.4; if (this.battle.mode === 'duel') { const d = store.get('aces', {}); if (winner === 0) { d[this.battle.ace.id] = (d[this.battle.ace.id] || 0) + 1; store.set('aces', d); } } else this.bump(winner === this.me.team ? 'wins' : 'losses'); this.bump('fights'); },
 
   tick(dt) {

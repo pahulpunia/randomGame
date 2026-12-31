@@ -113,3 +113,4 @@ body.byhand:not(.touch) #radio { left: 28px; top: 24px; bottom: auto; transform:
 @media (max-width: 560px) { #orders button { left: calc(50% + var(--x) * 31vw); top: calc(50% + var(--y) * 142px); min-width: 98px; padding: 8px 8px; } }
 @media (max-height: 420px) { #orders button { top: calc(50% + var(--y) * 112px); left: calc(50% + var(--x) * 170px); padding: 6px 12px; } }
 .ride button:disabled { cursor: default; pointer-events: none; } .ride button:disabled canvas, .ride button:disabled b, .kits button:disabled { opacity: .36; } .ride > button:disabled small { color: var(--warn, #ffd23f); } #hangar { margin: -6px 0 12px; } #hangar:empty { display: none; }
+@media (min-height: 541px) and (orientation: landscape) { .lineup.lots { grid-template-columns: repeat(13, 1fr); } .lots button { padding: 0 7px 9px; } .lots b { font-size: min(18px, 1.32vw); } .lots small { display: none; } .lots canvas { width: 56px; height: 56px; } }

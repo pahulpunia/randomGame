@@ -1,8 +1,13 @@
 /* The rules of a fight: who is in it, where they start, coming back after being shot down, the score, and when it is over.
-   Team battle: the Alley Cats against the Hounds, first to a number of kills. Duel: you against one of the Hounds' aces, one life each. */
+   Team battle: the Alley Cats against the Hounds, first to a number of kills. Duel: you against one of the Hounds' aces, one life each.
+   Free (isFree): no computers and no end. Alone you just fly; with friends everybody is against everybody. Each machine then counts its own player as side 0
+   and all the others as side 1, whatever the room says, so nothing that asks "is he on my side?" has to know about it. On a battlefield empty tanks stand about to shoot at. */
 'use strict';
 const CATS = ['Jinx', 'Tux', 'Calico', 'Manx', 'Socks', 'Pickles', 'Ziggy', 'Mochi', 'Smudge', 'Boots', 'Biscuit', 'Marble'], DOGS = ['Rex', 'Fang', 'Diesel', 'Brutus', 'Gnash', 'Bones', 'Ripper', 'Buster', 'Tank', 'Rufus', 'Mange', 'Bruno'];
 const FLEET = { modern: { cats: ['ocelot', 'caracal', 'lynx'], dogs: ['jackal', 'mastiff', 'jackal'] }, mixed: { cats: ['ocelot', 'margay', 'caracal', 'lynx', 'smilodon'], dogs: ['jackal', 'cerberus', 'mastiff', 'whippet', 'jackal'] }, future: { cats: ['margay', 'smilodon'], dogs: ['cerberus', 'whippet', 'whippet'] } };
+const isFree = o => !!o && (onLand(o) || o.what === 'ground' ? o.task === 'free' : !!o.free);
+// what everybody has done so far, in one line
+const tallyOf = (T, n = 'Free flight') => T.length < 2 ? T.length && T[0].kills ? `${n}, ${T[0].kills} down` : n : T.slice(0, 5).map(q => `${q.me ? 'You' : q.name} ${q.kills}`).join('   ');
 const LENGTHS = { short: { n: 'Quick', goal: 10, min: 6 }, normal: { n: 'Normal', goal: 20, min: 10 }, long: { n: 'Long', goal: 40, min: 18 } };
 
 /* The Hounds' aces, in the order you meet them. say: what they tell you on the radio. */
@@ -18,7 +23,7 @@ const ACES = [
 ];
 
 class Battle {
-  constructor(o) { this.o = o; this.mode = o.mode; this.L = LEVELS[o.level] || LEVELS.normal; this.T = LENGTHS[o.length] || LENGTHS.normal; this.score = [0, 0]; this.goal = this.T.goal; this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.started = false; this.hum = {}; }
+  constructor(o) { this.o = o; this.mode = o.mode; this.L = LEVELS[o.level] || LEVELS.normal; this.T = LENGTHS[o.length] || LENGTHS.normal; this.score = [0, 0]; this.goal = this.T.goal; this.left = this.T.min * 60; this.queue = []; this.over = null; this.t = 0; this.r = rng(o.seed || Date.now()); this.started = false; this.hum = {}; this.free = isFree(o); if (this.free) this.goal = this.left = 1e9; }
   build() {
     const o = this.o, L = this.L, D = MAPS[o.map], w = this.w = new World({ ground: groundAt, cloudy: (a, b) => Clouds.between(a, b), seed: Math.floor(this.r() * 1e6), sun: sunFor(o.time), cx: D.home[0], cz: D.home[1], radius: this.mode === 'duel' ? 11000 : 13500, ceil: 9500 });
     this.ax = this.r() * TAU; const me = this.me = w.add(new Unit(o.jet, 0, pilotName())); me.human = true; me.paint = o.paint; me.no = 7; me.assist = settings.assist && !o.real ? 1.9 * DEG : 0; w.real = !!o.real; const r = this.r, vary = s => clamp(s + (r() - 0.5) * 0.2, 0.05, 1);
@@ -26,9 +31,9 @@ class Battle {
       const A = this.ace = ACES[o.ace], a = w.add(new Unit(A.jet, 1, A.n)); a.paint = A.paint; a.no = o.ace + 1; a.tough = A.tough || 1; a.ace = A; new Pilot(a, w, A.skill, { style: A.style, nerve: A.nerve, seed: 5 }); a.pilot.prey = me; for (let i = 0; i < (A.drones || 0); i++) { const d = w.add(new Unit('whippet', 1, 'Drone ' + (i + 1))); d.paint = A.paint; d.no = 80 + i; d.minion = true; const P = new Pilot(d, w, 0.55, { style: 'angles', nerve: 0.7, seed: 9 + i }); P.lead = a; P.slot = i; P.order = 'cover'; P.prey = me; }
       w.maxOnHuman = 9; w.missGap = lerp(9, 2, A.skill); w.maxMslHuman = 1 + (A.skill > 0.7 ? 1 : 0); this.places = 1;
     } else {
-      w.maxOnHuman = L.onYou; w.maxMslHuman = L.msl; w.missGap = L.missGap; w.humanPull = 0.4; me.tough = L.tough; me.reset(); const F = FLEET[o.fleet] || FLEET.modern, cn = [...CATS].sort(() => r() - 0.5), dn = [...DOGS].sort(() => r() - 0.5); let lead = me;
-      for (let i = 1; i < o.n; i++) { const p = w.add(new Unit(F.cats[(i + 1) % F.cats.length], 0, cn[i - 1])); p.paint = 'alley'; p.no = 10 + i * 3; const P = new Pilot(p, w, vary(L.mate), { seed: i }); if (i % 4 === 0) { lead = p; } else { P.lead = lead; P.slot = (i % 4) - 1; } p.mine = lead === me; }
-      lead = null; for (let i = 0; i < o.n; i++) { const p = w.add(new Unit(F.dogs[i % F.dogs.length], 1, dn[i % dn.length])); p.paint = 'hounds'; p.no = 40 + i * 3; const P = new Pilot(p, w, vary(L.foe), { seed: i + 40 }); if (i % 4 === 0) lead = p; else { P.lead = lead; P.slot = (i % 4) - 1; } }
+      w.maxOnHuman = L.onYou; w.maxMslHuman = L.msl; w.missGap = L.missGap; w.humanPull = 0.4; me.tough = L.tough; me.reset(); const N = this.free ? 0 : o.n, F = FLEET[o.fleet] || FLEET.modern, cn = [...CATS].sort(() => r() - 0.5), dn = [...DOGS].sort(() => r() - 0.5); let lead = me;
+      for (let i = 1; i < N; i++) { const p = w.add(new Unit(F.cats[(i + 1) % F.cats.length], 0, cn[i - 1])); p.paint = 'alley'; p.no = 10 + i * 3; const P = new Pilot(p, w, vary(L.mate), { seed: i }); if (i % 4 === 0) { lead = p; } else { P.lead = lead; P.slot = (i % 4) - 1; } p.mine = lead === me; }
+      lead = null; for (let i = 0; i < N; i++) { const p = w.add(new Unit(F.dogs[i % F.dogs.length], 1, dn[i % dn.length])); p.paint = 'hounds'; p.no = 40 + i * 3; const P = new Pilot(p, w, vary(L.foe), { seed: i + 40 }); if (i % 4 === 0) lead = p; else { P.lead = lead; P.slot = (i % 4) - 1; } }
       for (const p of w.units) if (p.team === 1) { p.hits_ = L.dmg; p.tough = L.soft || 1; p.reset(); } // how much their hits hurt, how much they can take
     }
     const n = [0, 0]; for (const p of w.units) this.place(p, n[p.team]++, true); return w;
@@ -36,8 +41,8 @@ class Battle {
   // start in formation on your own side; come back high and behind your own lines, away from anyone who could pounce
   place(p, i, first) {
     const w = this.w, s = p.team ? 1 : -1, ax = this.ax, duel = this.mode === 'duel', D = duel ? 3300 : first ? 5000 : p === this.me ? 6000 : 7600; let x = 0, z = 0, best = -1;
-    if (first) { const k = Math.ceil(i / 2), q = i % 2 ? 1 : -1; const f = s * (D + k * 60), g = q * k * 90; x = w.cx + Math.cos(ax) * f - Math.sin(ax) * g; z = w.cz + Math.sin(ax) * f + Math.cos(ax) * g; }
-    else for (let k = 0; k < 9; k++) { const a = ax + (s < 0 ? Math.PI : 0) + (this.r() - 0.5) * 2.2, d = D * (0.75 + this.r() * 0.35), X = w.cx + Math.cos(a) * d, Z = w.cz + Math.sin(a) * d; let near = 1e9; for (const q of w.units) if (q.alive && q.team !== p.team) near = Math.min(near, Math.hypot(q.pos.x - X, q.pos.z - Z)); if (near > best) { best = near; x = X; z = Z; } }
+    if (first && !this.free) { const k = Math.ceil(i / 2), q = i % 2 ? 1 : -1; const f = s * (D + k * 60), g = q * k * 90; x = w.cx + Math.cos(ax) * f - Math.sin(ax) * g; z = w.cz + Math.sin(ax) * f + Math.cos(ax) * g; }
+    else for (let k = 0; k < 9; k++) { const a = this.free ? ax + (p.slot || 0) * 2.4 + (this.r() - 0.5) * (first ? 0.6 : 5) : ax + (s < 0 ? Math.PI : 0) + (this.r() - 0.5) * 2.2, d = (this.free ? 4200 : D) * (0.75 + this.r() * 0.35), X = w.cx + Math.cos(a) * d, Z = w.cz + Math.sin(a) * d; let near = 1e9; for (const q of w.units) if (q.alive && q.team !== p.team) near = Math.min(near, Math.hypot(q.pos.x - X, q.pos.z - Z)); if (near > best) { best = near; x = X; z = Z; } }
     const y = Math.max((duel ? 2900 : 2700) + (first ? Math.ceil(i / 2) * 12 : this.r() * 1100), groundAt(x, z) + 1100), dir = v3(w.cx - x, 0, w.cz - z).normalize(); p.place(v3(x, y, z), dir, duel ? 235 : 245); p.reset(); p.V = 240; p.safeT = first ? 0 : 3.5; if (p.pilot) { p.pilot.fresh(); if (first) p.pilot.tick = 0.3 + this.r(); } p.gone = false; if (p === this.me && this.onMe) this.onMe(p, first);
   }
   step(dt) {
@@ -49,7 +54,7 @@ class Battle {
     if (e.t !== 'kill' || this.over) return; const p = e.p; if (this.mode === 'duel') return; this.score[p.team ? 0 : 1]++; this.queue.push({ p, t: p === this.me ? 5.2 : 6 + this.r() * 3 }); const top = this.goal; if (this.score[0] >= top) this.end(0); else if (this.score[1] >= top) this.end(1);
   }
   wait() { const q = this.queue.find(q => q.p === this.me); return q ? q.t : 0; }
-  scoreline() { if (this.mode === 'duel') return { text: 'You against ' + this.ace.n }; const s = Math.max(0, Math.ceil(this.left)); return { teams: [{ name: 'Alley Cats', n: this.score[0] }, { name: 'Hounds', n: this.score[1] }], goal: this.goal, time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, last: s < 60 }; }
+  scoreline() { if (this.free) return { text: tallyOf(this.table()) }; if (this.mode === 'duel') return { text: 'You against ' + this.ace.n }; const s = Math.max(0, Math.ceil(this.left)); return { teams: [{ name: 'Alley Cats', n: this.score[0] }, { name: 'Hounds', n: this.score[1] }], goal: this.goal, time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, last: s < 60 }; }
   // orders to the pilots who fly with you
   order(k) { const names = { 1: 'attack', 2: 'cover', 3: 'form', 4: 'free' }, o = names[k]; let one = null; for (const p of this.w.units) if (p.mine && p.pilot && p.alive) { p.pilot.order = o; p.pilot.stale = 9; one = one || p; } return one ? { o, by: one } : null; }
   table() { return [...this.w.units].filter(p => !p.minion).map(p => ({ p, name: p.name, team: p.team, spec: p.spec.n, kills: p.kills, assists: p.assists, deaths: p.deaths, dmg: Math.round(p.hurtDone), me: p === this.me, pts: p.kills * 100 + p.assists * 40 + Math.round(p.hurtDone * 0.3) })).sort((a, b) => b.pts - a.pts); }
