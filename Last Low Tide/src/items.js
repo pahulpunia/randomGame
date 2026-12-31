@@ -1,11 +1,13 @@
 /* Items, tools, recipes, lighthouse parts, story pages and feats: plain data to tune. */
 'use strict';
+// what "Put materials away" puts in a chest; the rest is for using
+const GOODS = new Set(['wood', 'stone', 'fiber', 'scrap', 'steel', 'cloth', 'shell', 'gland', 'oil']);
 // stack: how many fit in one slot. d: what it is for, from: where you get it (the pack shows both)
 const ITEMS = {
   wood: { n: 'Wood', i: 'wood', c: '#d49a5e', stack: 25, d: 'Tools, fires, walls: nearly everything starts with it.', from: 'Driftwood on the sand, or a palm felled with a hatchet' },
   stone: { n: 'Stone', i: 'rocks', c: '#b4bdc3', stack: 25, d: 'Tools, campfires and the forge.', from: 'Loose stones, or a boulder broken up with a pickaxe' },
   fiber: { n: 'Fibre', i: 'fiber', c: '#a5cb60', stack: 30, d: 'Ties tools together. Six of them make a cloth.', from: 'Reeds in the grass, up on the island' },
-  scrap: { n: 'Scrap', i: 'scrap-metal', c: '#ec9355', stack: 20, d: 'Workbench gear and doors. Mends steel, and the light.', from: 'Rusty heaps on the seabed, wrecks and crates' },
+  scrap: { n: 'Scrap', i: 'scrap-metal', c: '#ec9355', stack: 20, d: 'Workbench gear and doors. Mends steel, and the light.', from: 'Rusty heaps round every wreck, new each morning. Crates. A pickaxe on a metal wreck. Some Lanternjaws, and Waders' },
   steel: { n: 'Steel', i: 'ingot', c: '#b9dcea', stack: 15, d: 'The best tools, steel walls, ballistas.', from: 'Smelted from scrap and wood at a forge' },
   cloth: { n: 'Cloth', i: 'cloth', c: '#f0e2c4', stack: 15, d: 'Bandages, bags, coats and beds.', from: 'Torn sails by the wrecks and on the sand, crates, or woven from 6 fibre' },
   shell: { n: 'Shell plate', i: 'scallop', c: '#c6aee0', stack: 15, d: 'Armour, the frame pack and steel plating.', from: 'Skitters, Waders and Sandmaws' },

@@ -77,7 +77,7 @@ Object.assign(UI, {
   // whose lid is up: the chest on the screen, and no other
   lift(p) { if (this.lifted === p) return; if (this.lifted && Build.list.includes(this.lifted)) Net.op('lid', this.lifted.id, 0); this.lifted = p; if (p) Net.op('lid', p.id, 1); },
   // everything you would not need on the way goes in; food, bandages and what is on the keys stays
-  stow() { let n = 0; Inv.slots.forEach((s, i) => { if (s && i >= HOT && ITEMS[s.id] && !TOOLS[s.id] && !ITEMS[s.id].food && !ITEMS[s.id].water && !ITEMS[s.id].heal && Chest.room(this.box, s.id)) n += Chest.put(this.box, i); }); Snd.play(n ? 'bag' : 'deny'); if (!n) this.toast('Nothing to put away'); },
+  stow() { let n = 0; Inv.slots.forEach((s, i) => { if (s && i >= HOT && GOODS.has(s.id) && Chest.room(this.box, s.id)) n += Chest.put(this.box, i); }); Snd.play(n ? 'bag' : 'deny'); if (!n) this.toast('Nothing to put away'); },
   takeAll() { let n = 0; for (const s of this.stacks) { if (!Inv.room(s.id)) continue; n += Chest.get(this.box, s.id, Math.min(s.n, Inv.room(s.id)), s.w); } Snd.play(n ? 'bag' : 'deny'); },
 
   // ---- doing things to a slot ----

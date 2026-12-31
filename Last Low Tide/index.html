@@ -37,7 +37,7 @@ svg { display: block; width: 1em; height: 1em; }
 @keyframes pulse { to { opacity: .55; } }
 
 #compass { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; width: min(440px, 46vw); height: 32px; transform: translateX(-50%); overflow: hidden; -webkit-mask: linear-gradient(90deg, #0000, #000 18%, #000 82%, #0000); mask: linear-gradient(90deg, #0000, #000 18%, #000 82%, #0000); } #compass > i { position: absolute; left: 50%; bottom: 0; width: 2px; height: 7px; background: #fff; }
-#marks > * { position: absolute; top: 2px; transform: translateX(-50%); font-weight: 700; display: flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 18px; } #marks .c { opacity: .85; } #marks .w { color: var(--warn); } #marks svg { font-size: 23px; } #marks .l { color: #ff9d85; } #marks .b { color: #fff; } #marks small { font-size: 15px; font-weight: 700; }
+#marks > * { position: absolute; top: 2px; transform: translateX(-50%); font-weight: 700; display: flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 18px; } #marks .c { opacity: .85; } #marks .w { color: var(--warn); } #marks .d { opacity: .62; } #marks svg { font-size: 23px; } #marks .l { color: #ff9d85; } #marks .b { color: #fff; } #marks small { font-size: 15px; font-weight: 700; }
 #clock { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 34px); left: 50%; transform: translateX(-50%); font-weight: 700; font-size: 20px; white-space: nowrap; display: flex; gap: 7px; align-items: center; }
 #foe { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 68px); left: 50%; width: 230px; margin-left: -115px; text-align: center; font-weight: 700; font-size: 17px; opacity: 0; transition: opacity .3s, width .3s; } #foe div { height: 7px; margin-top: 2px; background: #0d2a31bb; border-radius: 3px; overflow: hidden; } #foe i { display: block; height: 100%; background: var(--coral); transition: width .15s; } #foe.big { width: 420px; margin-left: -210px; font: 400 24px/1.1 Stencil; } #foe.big div { height: 11px; }
 #goal { position: absolute; top: max(16px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); width: min(290px, 25vw); font-size: 19px; line-height: 1.2; } #goal b { display: block; } #goal .parts { display: flex; gap: 8px; margin-top: 8px; font-size: 25px; } #goal .parts span { opacity: .55; } #goal .parts .got { opacity: 1; color: var(--warn); } #goal .parts .in { opacity: 1; color: #8ff0c2; }
@@ -545,7 +545,7 @@ window.RG_FIREBASE_CONFIG = {
 // GameShell: the bar follows the page as it streams in (marks before each script), estimating inside long stretches;
 // it goes away on window load (or later: const done = GameShell.hold(); ... done()). GameShell.guard(false) turns
 // off the "Leave site?" check that stops Ctrl+W from closing the game once you've played (any link click skips it).
-window.GameShell=(function(){var M=[0.0189,0.7528,0.8822,0.883,0.8963,0.8979,0.906,0.9087,0.9107,0.9113,0.9146,0.9261,0.9306,0.9321,0.9359,0.9412,0.942,0.949,0.9527,0.9581,0.959,0.9614,0.9723,0.9773,0.9821,0.9851,0.9869,0.9877,0.9962],N=6419938,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
+window.GameShell=(function(){var M=[0.0188,0.7514,0.8806,0.8814,0.8946,0.8963,0.9043,0.9071,0.9091,0.9097,0.913,0.9244,0.9291,0.9306,0.9344,0.94,0.9407,0.9415,0.9486,0.9522,0.958,0.9589,0.9614,0.9722,0.9773,0.9821,0.9851,0.9869,0.9877,0.9962],N=6431691,el=document.getElementById('gs-load'),bar=el.querySelector('i'),pct=el.querySelector('.gs-pct');
 var c=navigator.connection,rate=((c&&c.downlink)||4)*250,k=-1,f0=0,t0=performance.now(),shown=0,end=0,holds=0,loaded=0,gone=0,armed=0,leaving=0,guard=1;
 function cap(){return k+1<M.length?M[k+1]:0.97}
 function draw(){if(gone)return;var est=end?1:Math.min(cap()-0.004,f0+rate*(performance.now()-t0)/N);shown=Math.max(shown,shown+(est-shown)*0.2);
@@ -5248,8 +5248,7 @@ sea = new THREE.Mesh(seaGrid(), new THREE.ShaderMaterial({ transparent: true, si
 addEventListener('resize', resize); applyQuality();
 
 // ---- rain: streaks that wrap round the camera, all moved by the shader ----
-// what keeps it off: buildings, wrecks and the lighthouse, drawn from above along the way the rain falls into a small picture of
-// heights round the camera. Drops and splashes stop at whatever is up there (with its neighbours, so that none slips between two planks)
+// what keeps it off: buildings, wrecks and the lighthouse, drawn from above into a small picture of heights round the camera. Drops and splashes stop at whatever is up there (with its neighbours, so that none slips between two planks)
 const Shelter = {
   SPAN: 40, on: 0, t: 0, u: { uCov: { value: null }, uCC: { value: new THREE.Vector3() }, uCW: { value: new THREE.Vector2() }, uCOn: { value: 0 } },
   GLSL: `uniform sampler2D uCov; uniform vec3 uCC; uniform vec2 uCW; uniform float uCOn; float cov1(vec2 p){ vec4 t=texture2D(uCov,p); return t.a>.5?(floor(t.r*255.+.5)+t.g)/255.*80.:-999.; }
@@ -5259,10 +5258,10 @@ const Shelter = {
     this.scene.overrideMaterial = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: this.u, vertexShader: 'uniform vec3 uCC; uniform vec2 uCW; varying float vH; void main(){ vec3 r=(modelMatrix*vec4(position,1.)).xyz-uCC; vH=r.y; gl_Position=vec4((r.xz-uCW*r.y)/20.,(10.-r.y)/42.,1.); }', fragmentShader: 'varying float vH; void main(){ float h=clamp((vH+30.)/80.,0.,.9999)*255.; gl_FragColor=vec4(floor(h)/255.,fract(h),0.,1.); }' });
   },
   // drawn again a few times a second while it rains, if there is anything about
-  step(wind) {
+  step() {
     const c = camera.position, now = performance.now(); if (now - this.t < 250 && now > this.t && Math.hypot(c.x - this.u.uCC.value.x, c.z - this.u.uCC.value.z) < 1.5) return; this.t = now;
     const near = [], put = (m, x, z, r) => { if (m && Math.hypot(x - c.x, z - c.z) < 24 + r) near.push(m); }; for (const p of Build.list) if (p.kind !== 'campfire') put(p.mesh, p.x, p.z, 2); for (const w of G.sites) put(w.mesh, w.x, w.z, 26); if (Beacon.group) put(Beacon.group.children[0], Beacon.x, Beacon.z, 3);
-    if (!(this.u.uCOn.value = near.length ? 1 : 0)) return; if (!this.rt) this.init(); this.u.uCC.value.copy(c); this.u.uCW.value.copy(wind); this.scene.children = near; for (const m of near) m.updateMatrixWorld();
+    if (!(this.u.uCOn.value = near.length ? 1 : 0)) return; if (!this.rt) this.init(); this.u.uCC.value.copy(c); this.u.uCW.value.set(0, 0); this.scene.children = near; for (const m of near) m.updateMatrixWorld();
     const col = renderer.getClearColor(_c1).getHex(), a = renderer.getClearAlpha(), rt = renderer.getRenderTarget(); renderer.setClearColor(0, 0); renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, this.cam); renderer.setRenderTarget(rt); renderer.setClearColor(col, a);
     this.scene.children = [];
   }
@@ -5281,7 +5280,7 @@ const RainFX = (() => {
     vertexShader: `uniform float uTime,uAmt,uRoof,uPx,uSea; uniform sampler2D uH; varying float vA,vK; ${Shelter.GLSL} void main(){ float t=uTime*(1.9+position.x)+position.z*17., n=floor(t); vK=fract(t); vec2 h=fract(sin(vec2(dot(position.xy+mod(n,97.)*.0131,vec2(127.1,311.7)),dot(position.yx+mod(n,89.)*.0173,vec2(269.5,183.3))))*4375.5453), c=cameraPosition.xz, q=(sqrt(h.x)*11.+.5)*vec2(cos(h.y*6.2832),sin(h.y*6.2832)); float d=length(q); q+=c;
       float g=texture2D(uH,(q+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}).r; vA=step(position.z,uAmt*1.1)*smoothstep(11.5,6.,d)*(uRoof>.5?step(3.4,d):1.); vec3 w=vec3(q.x,max(g,uSea),q.y); float k=cover(w); if(k>w.y+.05) w+=vec3(uCW.x,1.,uCW.y)*(k-w.y); vec4 p=viewMatrix*vec4(w+vec3(0.,.05,0.),1.); gl_Position=projectionMatrix*p; gl_PointSize=uPx*(.13+.10*position.y)/max(.4,-p.z); if(vA<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
     fragmentShader: 'varying float vA,vK; uniform vec3 uTint; uniform float uK; float dot2(vec2 p,vec2 c,float r){ return smoothstep(r,r*.35,length(p-c)); } void main(){ vec2 p=gl_PointCoord*2.-1.; float up=vK*(1.-vK)*4., r=length(vec2(p.x,(p.y-.62)*2.6)), a=smoothstep(.15,.03,abs(r-vK*.85))*.7*step(-.1,p.y); a+=dot2(p,vec2(-.42*vK,.5-up*.9),.15)+dot2(p,vec2(.36*vK,.5-up*1.15),.13)+dot2(p,vec2(.05,.5-up*1.35),.12); gl_FragColor=vec4(uTint,min(a,1.)*vA*(1.-vK*vK)*min(uK*2.4,.8)); }' }, opt))); crowns.frustumCulled = false; crowns.renderOrder = 6; crowns.visible = false; scene.add(crowns);
-  return { u, mesh: m, set(amt, wind, roof, light) { m.visible = crowns.visible = amt > 0.02; if (!m.visible) return; u.uH.value = heightTex; u.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); u.uAmt.value = amt; u.uWind.value.set(0.08 + wind * 0.38, 0.05 + wind * 0.16); u.uRoof.value = roof ? 1 : 0; if (roof || G.state === 'intro') u.uCOn.value = 0; else Shelter.step(u.uWind.value); u.uTint.value.set('#dbe9ee').multiplyScalar(light); u.uK.value = (0.40 + 0.24 * clamp(light * 1.6 - 0.65, 0, 1)) * (Gfx.on ? 0.62 : 1); } };
+  return { u, mesh: m, set(amt, wind, roof, light) { m.visible = crowns.visible = amt > 0.02; if (!m.visible) return; u.uH.value = heightTex; u.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); u.uAmt.value = amt; u.uWind.value.set(0.08 + wind * 0.38, 0.05 + wind * 0.16); u.uRoof.value = roof ? 1 : 0; if (roof || G.state === 'intro') u.uCOn.value = 0; else Shelter.step(); u.uTint.value.set('#dbe9ee').multiplyScalar(light); u.uK.value = (0.40 + 0.24 * clamp(light * 1.6 - 0.65, 0, 1)) * (Gfx.on ? 0.62 : 1); } };
 })();
 
 const _c1 = new THREE.Color(), _c2 = new THREE.Color(), nightAt = h => (h %= 24) < 12 ? 1 - ss(4.6, 6, h) : ss(19.2, 20.8, h);   // 0 by day, 1 in the dark
@@ -5324,12 +5323,14 @@ const FX = (() => {
 /* ===== Last Low Tide/src/items.js ===== */
 /* Items, tools, recipes, lighthouse parts, story pages and feats: plain data to tune. */
 'use strict';
+// what "Put materials away" puts in a chest; the rest is for using
+const GOODS = new Set(['wood', 'stone', 'fiber', 'scrap', 'steel', 'cloth', 'shell', 'gland', 'oil']);
 // stack: how many fit in one slot. d: what it is for, from: where you get it (the pack shows both)
 const ITEMS = {
   wood: { n: 'Wood', i: 'wood', c: '#d49a5e', stack: 25, d: 'Tools, fires, walls: nearly everything starts with it.', from: 'Driftwood on the sand, or a palm felled with a hatchet' },
   stone: { n: 'Stone', i: 'rocks', c: '#b4bdc3', stack: 25, d: 'Tools, campfires and the forge.', from: 'Loose stones, or a boulder broken up with a pickaxe' },
   fiber: { n: 'Fibre', i: 'fiber', c: '#a5cb60', stack: 30, d: 'Ties tools together. Six of them make a cloth.', from: 'Reeds in the grass, up on the island' },
-  scrap: { n: 'Scrap', i: 'scrap-metal', c: '#ec9355', stack: 20, d: 'Workbench gear and doors. Mends steel, and the light.', from: 'Rusty heaps on the seabed, wrecks and crates' },
+  scrap: { n: 'Scrap', i: 'scrap-metal', c: '#ec9355', stack: 20, d: 'Workbench gear and doors. Mends steel, and the light.', from: 'Rusty heaps round every wreck, new each morning. Crates. A pickaxe on a metal wreck. Some Lanternjaws, and Waders' },
   steel: { n: 'Steel', i: 'ingot', c: '#b9dcea', stack: 15, d: 'The best tools, steel walls, ballistas.', from: 'Smelted from scrap and wood at a forge' },
   cloth: { n: 'Cloth', i: 'cloth', c: '#f0e2c4', stack: 15, d: 'Bandages, bags, coats and beds.', from: 'Torn sails by the wrecks and on the sand, crates, or woven from 6 fibre' },
   shell: { n: 'Shell plate', i: 'scallop', c: '#c6aee0', stack: 15, d: 'Armour, the frame pack and steel plating.', from: 'Skitters, Waders and Sandmaws' },
@@ -5844,7 +5845,7 @@ const Mobs = {
   // what it leaves you, if you were anywhere near. Everyone gets their own
   spoils(kind, alpha, x, z) {
     const d = Math.hypot(x - P.x, z - P.z), near = !P.dead && d < (kind === 'under' ? 60 : alpha ? 32 : 18), give = (id, n, p = 1) => { if (near && Math.random() < p) Inv.add(id, n); }, feat = id => { if (near) Feats.done(id); }; hear(kind === 'crab' || kind === 'skitter' ? 'squeal' : 'die', kind === 'crab' ? 0.35 : 1, x, z);
-    switch (kind) { case 'crab': give('raw', 1); break; case 'skitter': give('shell', 1, 0.4); give('raw', 1, 0.25); break; case 'jaw': give('raw', alpha ? 4 : 1); give('gland', alpha ? 4 : 1, alpha ? 1 : 0.6); if (alpha) give('shell', 3); break; case 'drifter': give('gland', 1); break; case 'wader': give('raw', 3); give('shell', 3); give('gland', 1); feat('wader'); break; case 'gulper': give('raw', 3); give('oil', 1); break; case 'maw': give('raw', 1); give('shell', 2); feat('clam'); break; case 'under': give('oil', 4); give('shell', 8); feat('under'); Snd.play('roar'); UI.toast('She lets go of the shore', true); break; }
+    switch (kind) { case 'crab': give('raw', 1); break; case 'skitter': give('shell', 1, 0.4); give('raw', 1, 0.25); break; case 'jaw': give('raw', alpha ? 4 : 1); give('gland', alpha ? 4 : 1, alpha ? 1 : 0.6); give('scrap', alpha ? 6 : Math.random() < 0.5 ? 1 : 2, alpha ? 1 : 0.4); if (alpha) give('shell', 3); break; case 'drifter': give('gland', 1); break; case 'wader': give('raw', 3); give('shell', 3); give('gland', 1); give('scrap', 3); feat('wader'); break; case 'gulper': give('raw', 3); give('oil', 1); break; case 'maw': give('raw', 1); give('shell', 2); feat('clam'); break; case 'under': give('oil', 4); give('shell', 8); give('scrap', 12); feat('under'); Snd.play('roar'); UI.toast('She lets go of the shore', true); break; }
   },
   // a point in the sea, about waist deep or more, some way off
   shore(r0, r1) { for (let i = 0; i < 60; i++) { const a = Math.random() * TAU, d = r0 + Math.random() * (r1 - r0), x = T.x + Math.cos(a) * d, z = T.z + Math.sin(a) * d, w = G.sea - heightAt(x, z); if (w > 0.8 && w < 4.5 && Math.hypot(x, z) < RIM) return [x, z]; } return null; },
@@ -6066,9 +6067,9 @@ const PICK = {   // things picked up with E: model, what they give, and the word
   barrel: { geo: () => new Geo(28).path([[0, 0, 0, 0.3], [0, 0.3, 0, 0.33], [0, 0.36, 0, 0.35], [0, 0.62, 0, 0.35], [0, 0.68, 0, 0.33], [0, 0.98, 0, 0.3]], 12, '#c4533b', '#a8432f').cyl([0.1, 0.98, 0], [0.1, 1.03, 0], 0.05, 0.05, 6, '#26343a').build(), give: { oil: 3 }, n: 'Oil drum' },
   page: { geo: () => new Geo(29).at(0, 0.075, 0, 0, 0.5, Math.PI / 2 - 0.12).path([[0, -0.2, 0, 0.058], [0, 0.06, 0, 0.062], [0, 0.13, 0, 0.034], [0, 0.24, 0, 0.026]], 10, '#8fd0c4', '#a6ddd2').cyl([0, 0.23, 0], [0, 0.275, 0], 0.024, 0.021, 7, '#c9a46b').cyl([0, -0.15, 0], [0, 0.04, 0], 0.0635, 0.0655, 10, '#f6efdc').build(), n: 'Message in a bottle' },
   sail: { geo: () => { const g = new Geo(30).tex(4).cyl([-0.98, 0.09, -0.3], [0.92, 0.17, -0.44], 0.055, 0.045, 6, '#b08a5a').tex(1), at = (i, j) => { const u = i / 7, v = j / 4; return V(-0.86 + u * 1.66 + Math.sin(v * 5 + u * 3) * 0.05, 0.16 * (1 - v) + 0.03 + (0.5 + 0.5 * Math.sin(u * 13 + v * 4)) * 0.1 * (0.35 + v), -0.4 + v * (0.95 + 0.26 * Math.sin(u * 8.3))); }; for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) { if (i === 1 && j === 3) continue; const c = i === 4 ? '#c4533b' : (i + j) % 2 ? '#efe4c8' : '#e2d5b3', a = at(i, j), b = at(i, j + 1), d = at(i + 1, j + 1), e = at(i + 1, j); g.leaf(a, b, d, c).leaf(a, d, e, c); } return g.build(); }, give: { cloth: 3 }, n: 'Torn sail', say: 'Cut cloth from the torn sail', sound: 'rip' },
-  crate: { geo: () => { const g = new Geo(26); g.box(0.8, 0.6, 0.6, 0, 0.3, 0, '#c58c4e'); for (const x of [-0.32, 0.32]) g.box(0.1, 0.64, 0.64, x, 0.3, 0, '#8e5f33'); g.box(0.84, 0.07, 0.64, 0, 0.56, 0, '#a87440'); return g.build(); }, n: 'Washed-up crate', loot: true }
+  crate: { geo: () => { const g = new Geo(26); g.box(0.8, 0.6, 0.6, 0, 0.3, 0, '#c58c4e'); for (const x of [-0.32, 0.32]) g.box(0.1, 0.64, 0.64, x, 0.3, 0, '#8e5f33'); g.box(0.84, 0.07, 0.64, 0, 0.56, 0, '#a87440'); g.tex(1).blob(0.53, 0.2, 0.36, 0.17, 0.19, 0.17, '#ff6f33', 0.02, 1).blob(0.72, 0.13, 0.14, 0.13, 0.14, 0.13, '#ff6f33', 0.02, 1).path([[0.3, 0.62, 0.1, 0.022], [0.45, 0.5, 0.33, 0.022], [0.53, 0.38, 0.36, 0.022]], 5, '#efe6cf').cyl([0.53, 0.2, 0.36], [0.72, 0.13, 0.14], 0.02, 0.02, 5, '#efe6cf'); return g.build(); }, n: 'Washed-up crate', loot: true }
 };
-const LOOT = [['can', 1], ['bottle', 1], ['cloth', 2], ['scrap', 3], ['bottle', 1], ['cloth', 3], ['can', 1], ['bandage', 1], ['fiber', 5], ['arrow', 6], ['scrap', 4], ['cloth', 3]], RICH = [['oil', 1], ['flare', 1], ['steel', 1], ['bandage', 2], ['gland', 1]];
+const LOOT = [['can', 1], ['bottle', 1], ['cloth', 2], ['scrap', 3], ['bottle', 1], ['cloth', 3], ['can', 1], ['bandage', 1], ['fiber', 5], ['arrow', 6], ['scrap', 4], ['cloth', 3], ['scrap', 5], ['scrap', 4]], RICH = [['oil', 1], ['flare', 1], ['steel', 1], ['bandage', 2], ['gland', 1]];
 
 // ---- instanced models: every copy is kept in `m`, only those near the camera are drawn ----
 const Nodes = [], inst = {}; const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -6123,6 +6124,9 @@ function washUp(day, dead = {}) {
   add('drift', 14, 30, 72, y => y > -0.5 && y < 3); add('drift', 12, 68, far, y => y > low - 0.4 && y < -1); add('pebble', 10, 20, 70, y => y > 0.2); add('pebble', 10, 66, far, y => y > low - 0.4 && y < -1); add('clam', 8, 66, far, y => y > low - 0.8 && y < -2.5); add('nut', 4, 20, 62, y => y > 1); add('crate', 2, 62, far * 0.8, y => y > low - 0.3 && y < -1); add('crate', 3, far * 0.72, far, y => y > low - 0.3 && y < -2); add('scrap', 7, 66, far, y => y > low - 0.3 && y < -2);
   for (const w of G.sites) if (w.y > low - 0.5) for (let i = 0; i < 3; i++) { const a = r() * TAU, d = w.flat * (0.6 + r() * 0.5), x = w.x + Math.cos(a) * d, z = w.z + Math.sin(a) * d; daily.push(addNode('scrap', x, heightAt(x, z), z, r() * TAU, 1, { daily: true })); }
   add('sail', 2, 36, 112, y => y > low - 0.3 && y < 1.8);
+  // more crates as the sea goes further out: some close in, some far, and one by every wreck (after the rest, so that a saved day keeps its things)
+  add('crate', Math.min(3, day), 60, 114, y => y > low - 0.3 && y < -0.8); if (day > 2) add('crate', Math.min(8, day * 0.7), 96, far, y => y > low - 0.3 && y < -2);
+  for (const w of G.sites) if (w.y > low - 0.5) for (let t = 0; t < 30; t++) { const a = r() * TAU, d = w.flat * (0.55 + r() * 0.5), x = w.x + Math.cos(a) * d, z = w.z + Math.sin(a) * d; if (Col.near(x, z).some(q => Math.hypot(q.x - x, q.z - z) < (q.r || Math.hypot(q.hx, q.hz)) + 0.5)) continue; daily.push(addNode('crate', x, heightAt(x, z), z, r() * TAU, 1, { daily: true })); break; }
   for (const n of Nodes) if (!n.alive && BACK[n.kind] && (dead[n.id] === undefined || day - dead[n.id] >= BACK[n.kind])) reviveNode(n);
   for (const id in dead) { const n = Nodes[id]; if (n && n.alive && !(BACK[n.kind] && day - dead[id] >= BACK[n.kind])) killNode(n, true); }
 }
@@ -6411,18 +6415,25 @@ const Build = {
   plate(p) { p.steel = 1; p.hp = HP[p.kind]; this.remake(p.mesh, p.kind, p); if (p.leaf) this.remake(p.leaf, 'leaf', p); if (p.lid) this.remake(p.lid, 'lid', p); },
   // a creature tries the steel: a clang, sparks, and nothing else
   ring(p, x, z) { hear('clang', 1, p.x, p.z, 55); p.shake = 0.1; FX.burst(lerp(p.x, x, 0.3), p.y + 1.1, lerp(p.z, z, 0.3), 12, { color: '#ffe2a6', speed: 3.4, up: 1.6, size: 0.055, g: 9, glow: 2, life: 0.5 }); Net.emit('ring', p.id, Math.round(x * 10) / 10, Math.round(z * 10) / 10); },
+  // done: it goes to whoever put it on. What they have no room for, or if they have left, waits by the fire in a sack
+  cooked(p) { let n = p.cooking; p.cook = p.cooking = 0; const mine = !Net.on || p.chef === (P.uid || Net.uid); if (mine) { n -= Inv.add('cooked', n); Snd.play('craft'); } else if (!Net.auth() || Crew.others.some(q => q.uid === p.chef)) return; if (n > 0) this.heap(p.x + 0.9, p.y, p.z + 0.4, { cooked: n }, 'fire'); },
+  // half of what a broken piece cost is left lying there, in as few heaps as will do. Only the screen that decides puts them down
+  left: [], leftT: 0,
+  spill(p) { if (!Net.auth()) return; const rec = RECIPES.find(r => r.id === p.kind); if (!rec) return; const q = this.left.find(q => Math.hypot(q.x - p.x, q.z - p.z) < 4.5) || (this.left.push({ x: p.x, y: p.y, z: p.z, items: {} }), this.left[this.left.length - 1]); for (const k in rec.cost) q.items[k] = (q.items[k] || 0) + rec.cost[k] / 2; if (p.cook > 0) q.items.raw = (q.items.raw || 0) + p.cooking; q.y = Math.max(q.y, p.y); this.leftT = 0.5; },
+  heap(x, y, z, items, by) { const s = Sacks.list.find(b => b.by === by && Math.hypot(b.x - x, b.z - z) < 4.5 && Math.abs(b.y - y) < 4), all = Object.assign({}, s && s.items); for (const k in items) if (Math.round(items[k])) all[k] = (all[k] || 0) + Math.round(items[k]); if (!Object.keys(all).length) return; if (s) Net.op('unsack', s.id, all, s.kit); else Net.op('sack', { id: Net.pid(), x: +x.toFixed(2), y: +Col.ground(x, z, y + 0.3).toFixed(2), z: +z.toFixed(2), day: G.day + (hourOf(G.time) < 20.4 ? 0 : 1), by, gift: 1, items: all, kit: [] }); },
   // only ever called on the screen that decides (net.js)
-  hurt(p, d) { if (p.steel) return; p.hp -= d; p.shake = 0.25; if (p.hp <= 0) { Net.emit('gone', p.id); this.remove(p, true); } else Net.mark(p); },
+  hurt(p, d) { if (p.steel) return; p.hp -= d; p.shake = 0.25; if (p.hp <= 0) { this.spill(p); Net.emit('gone', p.id); this.remove(p, true); } else Net.mark(p); },
   drop(p) { const i = this.list.indexOf(p); if (i < 0) return false; this.list.splice(i, 1); this.stale = true; p.cols.forEach(c => Col.remove(c)); scene.remove(p.mesh); p.mesh.traverse(o => o.geometry && !o.userData.keep && o.geometry.dispose()); return true; },
   remove(p, smashed) { if (!this.drop(p)) return; if (UI.box === p) { UI.box = null; if (UI.open === 'chest') UI.toggle(false); } if (smashed) { hear(p.kind === 'floor' || HOLDS.test(p.kind) ? 'crash' : 'bash', 0.55, p.x, p.z, 70); FX.burst(p.x, p.y + 1, p.z, 22, { color: STEELY.test(p.kind) ? '#9fb0b6' : '#b98a55', speed: 4, size: 0.22, g: 9, life: 0.9 }); } if (p.kind === 'floor' || EDGE.test(p.kind) || p.kind === 'stairs') this.settle(); },
   // anything that has lost what held it up comes down: roofs and walls break, loose things drop to the ground
   settle() {
     const floors = this.list.filter(q => q.kind === 'floor'), edges = this.list.filter(q => EDGE.test(q.kind)), held = new Set(floors.filter(f => !f.roof)); for (const w of edges) if (w.y - heightAt(w.x, w.z) < 0.6) held.add(w);
     for (let more = true; more;) { more = false; const hold = q => { if (!held.has(q)) { held.add(q); more = true; } }; for (const w of edges) if (!held.has(w) && (floors.some(f => held.has(f) && Math.abs(f.y - w.y) < 0.2 && Math.abs(f.x - w.x) + Math.abs(f.z - w.z) < 1.6) || edges.some(q => held.has(q) && HOLDS.test(q.kind) && Math.abs(q.y + 3 - w.y) < 0.2 && Math.abs(q.x - w.x) + Math.abs(q.z - w.z) < 0.1))) hold(w); for (const f of floors) if (!held.has(f) && (edges.some(w => held.has(w) && HOLDS.test(w.kind) && Math.abs(w.y + 3 - f.y) < 0.2 && Math.abs(w.x - f.x) + Math.abs(w.z - f.z) < 1.6) || floors.some(q => held.has(q) && Math.abs(q.y - f.y) < 0.1 && Math.abs(q.x - f.x) + Math.abs(q.z - f.z) < 3.1))) hold(f); }
-    let fell = 0; for (const q of [...floors, ...edges]) if (!held.has(q) && this.drop(q)) { fell++; FX.burst(q.x, q.y, q.z, 14, { color: '#b98a55', speed: 3, size: 0.22, g: 9, life: 1 }); } if (fell) { Snd.play('crash', 0.5); UI.toast('It came down. Nothing was holding it up'); }
+    let fell = 0; for (const q of [...floors, ...edges]) if (!held.has(q) && this.drop(q)) { fell++; this.spill(q); FX.burst(q.x, q.y, q.z, 14, { color: '#b98a55', speed: 3, size: 0.22, g: 9, life: 1 }); } if (fell) { Snd.play('crash', 0.5); UI.toast('It came down. Nothing was holding it up'); }
     for (const q of this.list) if (LOOSE.test(q.kind) || q.kind === 'stairs') { const y = q.kind === 'stairs' ? (floors.some(f => held.has(f) && Math.abs(f.x - q.x) + Math.abs(f.z - q.z) < 3.1 && Math.abs(f.y - q.y) < 0.3) ? q.y : Math.min(q.y, heightAt(q.x, q.z) + 0.05)) : Col.ground(q.x, q.z, q.y, 0.2); if (Math.abs(y - q.y) > 0.15 && !(Col.on && Col.on.owner === q)) { q.y = y; q.mesh.position.y = y; this.solid(q); } }
+    for (const s of Sacks.list) { const y = Col.ground(s.x, s.z, s.y + 0.1, 0.2); if (y < s.y - 0.15) { s.y = y; s.mesh.position.y = y; } }
   },
-  clear() { this.stop(); Motion.clear(); while (this.list.length) this.drop(this.list[0]); },
+  clear() { this.left.length = 0; this.stop(); Motion.clear(); while (this.list.length) this.drop(this.list[0]); },
   lit(p) { return p.kind === 'campfire' && p.fuel > 0; }, roofed: p => Col.ceiling(p.x, p.z, p.y + 0.6, 12),
   nearFire(x, z, y) { let b = null, bd = 99; for (const p of this.list) if (this.lit(p)) { const d = Math.hypot(p.x - x, p.z - z) + Math.abs(p.y - y) * 0.6; if (d < bd) { bd = d; b = p; } } return [b, bd]; },
   // the closed wall or door between two points at chest height, if there is one. poke: a weapon, which goes through a slit
@@ -6435,9 +6446,9 @@ const Build = {
   near(kind) { return this.list.some(p => (kind === 'fire' ? this.lit(p) : p.kind === kind) && Math.hypot(p.x - P.x, p.z - P.z) < 5 && Math.abs(p.y - P.y) < 3); },
   dawn() { for (const p of this.list) if (p.kind === 'pot') { if (p.soak > 45) p.catch = Math.min(4, p.catch + 1 + Math.floor(Math.random() * 3)); p.soak = 0; } },
   step(dt) {
-    if (this.stale) this.trim(); const wet = Weather.rain > 0.3; for (const p of [...this.list]) {
+    if (this.stale) this.trim(); if (this.left.length && (this.leftT -= dt) <= 0) for (const q of this.left.splice(0)) this.heap(q.x, q.y, q.z, q.items, 'wreck'); const wet = Weather.rain > 0.3; for (const p of [...this.list]) {
       if (wet && p.kind === 'floor' && p.roof && Math.abs(p.x - P.x) < 12 && Math.abs(p.z - P.z) < 12 && Math.random() < dt * 9 * Weather.rain) { const s = Math.random() < 0.5 ? -1.52 : 1.52, q = (Math.random() - 0.5) * 3, on = Math.random() < 0.5, x = p.x + (on ? s : q), z = p.z + (on ? q : s); if (!this.list.some(f => f.kind === 'floor' && Math.abs(f.y - p.y) < 0.1 && f !== p && Math.abs(f.x - x) < 1.6 && Math.abs(f.z - z) < 1.6)) FX.add(x, p.y - 0.12, z, { g: 9, color: '#cfe0e6', size: 0.05, life: 0.8, a: 0.7 }); }
-      if (p.kind === 'campfire') { if ((p.rt = (p.rt || 0) - dt) <= 0) { p.rt = 1; p.dry = !wet || this.roofed(p); } if (p.fuel > 0) { p.fuel -= dt * (p.dry ? 1 : 3.2); if (G.sea > p.y + 0.15) { p.fuel = 0; hear('douse', 1, p.x, p.z); if (Math.hypot(p.x - P.x, p.z - P.z) < 60) UI.toast('The sea put your fire out'); FX.burst(p.x, p.y + 0.5, p.z, 25, { color: '#dfe8ea', speed: 1.5, up: 4, size: 0.6, grow: 0.5, life: 1.6, a: 0.5 }); } else if (p.fuel <= 0 && !p.dry) { hear('douse', 0.6, p.x, p.z); UI.toast('The rain put your fire out. It needs a roof'); } if (p.cook > 0) { p.cook -= dt; if (p.cook <= 0) { if (p.chef === P.id || !Net.on) { Inv.add('cooked', p.cooking); Snd.play('craft'); } p.cooking = 0; } }
+      if (p.kind === 'campfire') { if ((p.rt = (p.rt || 0) - dt) <= 0) { p.rt = 1; p.dry = !wet || this.roofed(p); } if (p.fuel > 0) { p.fuel -= dt * (p.dry ? 1 : 3.2); if (G.sea > p.y + 0.15) { p.fuel = 0; hear('douse', 1, p.x, p.z); if (Math.hypot(p.x - P.x, p.z - P.z) < 60) UI.toast('The sea put your fire out'); FX.burst(p.x, p.y + 0.5, p.z, 25, { color: '#dfe8ea', speed: 1.5, up: 4, size: 0.6, grow: 0.5, life: 1.6, a: 0.5 }); } else if (p.fuel <= 0 && !p.dry) { hear('douse', 0.6, p.x, p.z); UI.toast('The rain put your fire out. It needs a roof'); } if (p.cook > 0 && (p.cook -= dt) <= 0) this.cooked(p);
           if (Math.random() < dt * 22) FX.add(p.x + (Math.random() - 0.5) * 0.35, p.y + 0.35, p.z + (Math.random() - 0.5) * 0.35, { vy: 1.4 + Math.random(), color: Math.random() < 0.5 ? '#ffb347' : '#ff7a2e', size: 0.32, grow: -0.35, life: 0.7, a: 0.85, glow: 1.6 }); if (Math.random() < dt * 5) FX.add(p.x, p.y + 1.1, p.z, { vy: 1.1, vx: 0.4 + Weather.wind, color: '#6d6a68', size: 0.3, grow: 0.5, life: 2.4, a: 0.22 }); }
         const on = p.fuel > 0; p.flame.visible = on; if (on) { const s = clamp(p.fuel / 60, 0.4, 1) * (0.85 + Math.sin(G.clock * 13 + p.x) * 0.12 + Math.random() * 0.1); p.flame.scale.set(s * 1.05, s * 1.5, s); } }
       if (p.kind === 'catcher') p.water = Math.min(4, p.water + dt * (wet && !this.roofed(p) ? 1 / 22 : 1 / (HOUR * 5))); if (p.kind === 'pot' && G.sea > p.y + 0.5) p.soak += dt; if (p.kind === 'planter') { if (G.sea > p.y + 0.4) p.grown = 0; p.grown = Math.min(1, p.grown + dt / (HOUR * 44)); p.plant.scale.setScalar(0.15 + p.grown * 0.42); }
@@ -6487,6 +6498,40 @@ const Motion = {
 const _mv = V();
 </script>
 <script>GameShell.at(16)</script><script>
+/* ===== Last Low Tide/src/gulls.js ===== */
+/* Gulls. By day a few of them circle over every crate the tide has left dry, so that you can find one from a long way
+   off. Open it and they fly away. Only to look at (and hear): each screen works them out for itself. */
+'use strict';
+const Gulls = {
+  MOST: 48, mesh: null, flocks: [], lookT: 0, cryT: 5, n: 0,
+  init() {
+    const g = new Geo(51).tex(1); g.jit = 0.03; g.cyl([0, 0, -0.30], [0, 0.02, 0.10], 0.03, 0.078, 6, '#f3f1ea').cyl([0, 0.02, 0.10], [0, 0.035, 0.29], 0.078, 0.05, 6, '#f8f6f0').cyl([0, 0.035, 0.28], [0, 0.012, 0.41], 0.024, 0.007, 4, '#e9a13c').leaf(V(0, 0.005, -0.24), V(-0.11, 0, -0.47), V(0.11, 0, -0.47), '#eceae2');
+    for (const s of [-1, 1]) { const a = V(s * 0.05, 0.04, 0.13), b = V(s * 0.05, 0.04, -0.09), c = V(s * 0.44, 0.05, 0.17), d = V(s * 0.42, 0.05, -0.05), e = V(s * 0.80, 0.045, 0.02), f = V(s * 0.72, 0.045, -0.09), t = V(s * 1.02, 0.04, -0.13); g.leaf(a, b, d, '#a9b4ba').leaf(a, d, c, '#b6c0c5').leaf(c, d, f, '#a9b4ba').leaf(c, f, e, '#b6c0c5').leaf(e, f, t, '#252a2d'); }
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); m.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aGull; uniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat out_=max(abs(position.x)-.05,0.); transformed.y+=out_*mix(.16,sin(uTime*10.5+aGull.x*6.2832-out_*1.5)*.62+.10,aGull.y);'); };
+    const geo = g.build(); this.a = new THREE.InstancedBufferAttribute(new Float32Array(this.MOST * 2), 2); geo.setAttribute('aGull', this.a); this.mesh = new THREE.InstancedMesh(geo, m, this.MOST); this.mesh.frustumCulled = false; this.mesh.count = 0; scene.add(this.mesh);
+  },
+  // the crates that are dry and near enough to matter
+  look() {
+    const h = hourOf(G.time), c = camera.position, out = G.state === 'play' && h > 6.2 && h < 18.3 && Weather.storm < 0.8 ? Nodes.filter(n => n.kind === 'crate' && n.alive && n.y > G.sea - 0.1 && Math.hypot(n.x - c.x, n.z - c.z) < 300).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)).slice(0, 12) : [];
+    for (const f of this.flocks) if (!f.out && !out.includes(f.n)) f.out = 0.001; for (const n of out) if (!this.flocks.some(f => f.n === n && !f.out)) this.flocks.push({ n, t: 0, out: 0, k: 3 + n.id % 2, dir: n.id % 3 ? 1 : -1, R: 4.2 + (n.id * 7 % 5) * 0.6, H: 10 + (n.id * 13 % 5) });
+  },
+  draw(dt) {
+    if (G.state !== 'play' && G.state !== 'paused') { this.flocks.length = 0; if (this.mesh) this.mesh.count = 0; return; } if (G.state === 'paused' && !Net.on) dt = 0; if (!this.mesh) this.init(); if ((this.lookT -= dt) <= 0) { this.lookT = 0.5; this.look(); }
+    let i = 0; const c = camera.position, near = []; for (let q = this.flocks.length - 1; q >= 0; q--) {
+      const f = this.flocks[q], n = f.n, d = Math.hypot(n.x - c.x, n.z - c.z), come = smooth(Math.min(1, f.t / 4)); f.t += dt; if (f.out && (f.out += dt / 5) >= 1) { this.flocks.splice(q, 1); continue; } if (!f.out && d < 120) near.push([f, d]);
+      for (let b = 0; b < f.k && i < this.MOST; b++) {
+        const R = f.R + b * 1.3 + (1 - come) * 14, a = f.dir * f.t * (6.2 - b * 0.5) / (f.R + b * 1.3) + b * 2.3 + n.id, go = f.out * f.out * 70, x = Math.cos(a) * R, z = Math.sin(a) * R, away = b * 2.1 + n.id; let vx = -Math.sin(a) * f.dir, vz = Math.cos(a) * f.dir; const e = Math.min(1, f.out * 5); vx = lerp(vx, Math.cos(away), e); vz = lerp(vz, Math.sin(away), e);
+        _gp.set(n.x + x + Math.cos(away) * go, n.y + f.H + b * 1.5 + Math.sin(f.t * 0.7 + b * 2) * 0.7 + (1 - come) * 20 + go * 0.45, n.z + z + Math.sin(away) * go); _ge.set(-0.05 - e * 0.15, Math.atan2(vx, vz), f.dir * 0.45 * (1 - e), 'YXZ'); const s = lerp(1.15, 3.4, clamp((d - 20) / 140, 0, 1)) * Math.min(1, f.t * 1.5) * (1 - clamp((f.out - 0.75) * 4, 0, 1)); _gm.compose(_gp, _gq.setFromEuler(_ge), _gs.setScalar(Math.max(s, 0.001))); this.mesh.setMatrixAt(i, _gm);
+        this.a.setXY(i, (n.id * 0.37 + b * 0.31) % 1, Math.max(e, 1 - come, smooth(clamp(Math.sin(f.t * 0.55 + b * 1.9 + n.id) * 2 - 0.4, 0, 1)))); i++;
+      }
+    }
+    this.mesh.count = this.n = i; this.mesh.instanceMatrix.needsUpdate = this.a.needsUpdate = true;
+    if (near.length && (this.cryT -= dt) < 0) { this.cryT = 4 + Math.random() * 7; const [f, d] = near[Math.floor(Math.random() * near.length)]; Snd.play('gull', clamp(1.25 - d / 130, 0.25, 1.1), { x: f.n.x, y: f.n.y + f.H, z: f.n.z, far: clamp(d / 150, 0, 0.8) }); if (d < 90 && !store.get('gulls', 0) && !UI.open) { store.set('gulls', 1); UI.toast('Gulls. They circle where the tide has left a crate'); } }
+  }
+};
+const _gp = V(), _gs = V(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gm = new THREE.Matrix4();
+</script>
+<script>GameShell.at(17)</script><script>
 /* ===== Last Low Tide/src/hands.js ===== */
 /* Your hands: one skinned mesh per arm (17 bones: hand, forearm, three for each finger and thumb), built in code.
    makeArm(side) gives an arm that can take any pose in POSES and hold a tool; the opening uses the same arms.
@@ -6718,7 +6763,7 @@ const Rig = {
 function watchMesh() { const g = new Geo(6); g.jit = 0.03; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, b = (i + 1) / 14 * TAU, r = 0.0292, q = 0.0222, P2 = (t, z, k) => V(Math.cos(t) * r * k, Math.sin(t) * q * k, z); g.quad(P2(a, 0.041, 1.04), P2(b, 0.041, 1.04), P2(b, 0.025, 1.04), P2(a, 0.025, 1.04), '#26343a'); } g.cyl([0, 0.0205, 0.033], [0, 0.0290, 0.033], 0.0172, 0.0160, 14, '#c9a24a', '#132026'); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, w = i ? 0.0016 : 0.0030; g.box(w, 0.0010, w, Math.cos(a) * 0.0128, 0.0296, 0.033 + Math.sin(a) * 0.0128, i ? '#bff5de' : '#ff9a5c'); } const m = new THREE.Mesh(g.build(), MAT.held); m.frustumCulled = false; const hands = [0.0072, 0.0110].map((l, i) => { const h = new THREE.Mesh(new THREE.BoxGeometry(0.0013, 0.0008, l).translate(0, 0, -l / 2), new THREE.MeshBasicMaterial({ color: i ? '#eafff6' : '#ffb27a' })); h.position.set(0, 0.0300 + i * 0.0006, 0.033); h.frustumCulled = false; h.onBeforeRender = () => { const h0 = hourOf(G.time); h.rotation.y = (i ? h0 % 1 : (h0 % 12) / 12) * TAU - Math.PI / 2; }; m.add(h); return h; }); m.userData.hands = hands; return m; }
 function bracer() { const g = new Geo(9); g.jit = 0.1; for (let i = 0; i < 4; i++) { const z = 0.165 + i * 0.043; for (let k = 0; k < 5; k++) { const a0 = (0.12 + k * 0.152) * Math.PI, a1 = a0 + 0.152 * Math.PI, r = 0.063 + (i % 2) * 0.002 + i * 0.0022, q = (a, zz, rr) => V(Math.cos(a) * rr, Math.sin(a) * rr * 0.95, zz); g.quad(q(a0, z + 0.05, r), q(a1, z + 0.05, r), q(a1, z, r + 0.007), q(a0, z, r + 0.007), k % 2 ? '#7a6a8c' : '#8f7fa3'); g.quad(q(a0, z, r + 0.007), q(a1, z, r + 0.007), q(a1, z + 0.004, r - 0.004), q(a0, z + 0.004, r - 0.004), '#c9b8d6'); } } const m = new THREE.Mesh(g.build(), MAT.held); m.frustumCulled = false; return m; }
 </script>
-<script>GameShell.at(17)</script><script>
+<script>GameShell.at(18)</script><script>
 /* ===== Last Low Tide/src/crew.js ===== */
 /* Friends on the same island: who is here (Crew), what they look like (Mate: a body with two-bone legs and arms worked out
    each frame, the same hands you have, and the same tools), and their name tags. net.js fills Crew.others. */
@@ -6828,7 +6873,7 @@ function bend(a, b, l0, l1, pole, out) { const d = _bd.copy(b).sub(a), L = clamp
 const _bd = V(), _bp = V();
 function span(m, a, b, len) { const d = _bd.copy(b).sub(a), L = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(UP, d.normalize()); m.scale.set(1, L / len, 1); }
 </script>
-<script>GameShell.at(18)</script><script>
+<script>GameShell.at(19)</script><script>
 /* ===== Last Low Tide/src/player.js ===== */
 /* You: input state, walking and swimming, needs, hitting things, and using them. The arms you see are in hands.js. */
 'use strict';
@@ -6836,9 +6881,9 @@ const P = { x: 0, y: 5, z: 30, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, f
 const keys = {}, look = { dx: 0, dy: 0 }, stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, lookTouch = { id: null, x: 0, y: 0 }, mouse = { down: false };
 const EYE = 1.62, PR = 0.36, FALL = 16.8;   // FALL: how fast you can hit the ground and be fine (a drop of 7.5 m)
 const locked = () => document.pointerLockElement === canvas;
-const lock = () => { if (!COARSE && canvas.requestPointerLock) try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
-let letGo = false; // the game itself freed the mouse, so that isn't the player leaving
-const unlock = () => { if (document.exitPointerLock && locked()) { letGo = true; document.exitPointerLock(); } };
+const lock = () => { leaving = false; if (!COARSE && canvas.requestPointerLock) try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+let letGo = 0, leaving = false; // how many times the game itself has freed the mouse without the browser having said so yet: that isn't the player leaving
+const unlock = () => { if (document.exitPointerLock && locked()) { if (!leaving) { leaving = true; letGo++; } document.exitPointerLock(); } };
 function clearInput() { for (const k in keys) keys[k] = false; mouse.down = false; stick.x = stick.y = 0; }
 
 // ---- what is in your hands: whatever is in the slot you have chosen. P.tool is a tool or 'hands', P.hand a thing you use up ----
@@ -6909,18 +6954,32 @@ function focusOn(reach) {
   for (const n of Nodes) if (n.alive && Math.abs(n.x - o.x) < 5 && Math.abs(n.z - o.z) < 5) { if (n.kind === 'palm') test(n.x, clamp(o.y + d.y * 1.5, n.y + 0.2, n.y + 4), n.z, 0.5, { node: n }); else test(n.x, n.y + (n.kind === 'boulder' ? 0.4 * n.s : n.kind === 'barrel' ? 0.6 : 0.3), n.z, n.kind === 'boulder' ? 0.95 * n.s : 0.42, { node: n }); }
   for (const p of Build.list) if (Math.abs(p.x - o.x) < 6 && Math.abs(p.z - o.z) < 6) test(p.x, p.y + FOCUS_H[p.kind], p.z, EDGE.test(p.kind) || p.kind === 'stairs' || p.kind === 'floor' ? 1.15 : 0.7, { piece: p });
   for (const w of G.sites) { if (!w.taken) test(w.px, w.py + 0.5, w.pz, 0.6, { site: w }); if (w.rope) test(w.rope[0], w.rope[2], w.rope[1], 0.45, { bell: w }); } for (const c of Mobs.list) if (c.kind === 'maw' && c.asleep0) test(c.x, c.y + 0.12, c.z, 0.42, { fake: c });
-  for (const q of Crew.others) if (q.down && !q.dead) test(q.x, q.y + 0.35, q.z, 1.1, { mate: q }); for (const b of Sacks.list) test(b.x, b.y + 0.3, b.z, 0.6, { sack: b }); test(Beacon.px, Beacon.y + 1.3, Beacon.pz, 0.7, { beacon: true }); return best;
+  for (const q of Crew.others) if (q.down && !q.dead) test(q.x, q.y + 0.35, q.z, 1.1, { mate: q }); for (const b of Sacks.list) test(b.x, b.y + 0.3, b.z, 0.6, { sack: b }); test(Beacon.px, Beacon.y + 1.3, Beacon.pz, 0.7, { beacon: true }); return best || hullNear(reach);
+}
+// a metal wreck right in front of you. A pickaxe breaks scrap off it, so much a day from each, for each of you
+const RUSTY = /^(petrel|plane|freighter|rig|sub)$/, LOOSE_SCRAP = 15, _hull = new THREE.Raycaster(); let hullT = 0, hullF = null;
+function hullAt(reach) { const o = camera.position, w = G.sites.find(q => q.mesh && RUSTY.test(q.id) && Math.hypot(q.x - o.x, q.z - o.z) < 27); if (!w) return null; _hull.ray.origin.copy(o); camera.getWorldDirection(_hull.ray.direction); _hull.far = reach; const h = _hull.intersectObject(w.mesh, false)[0]; return h ? { wreck: w, at: h.point } : null; }
+function hullNear(reach) { if (G.clock < hullT && hullT - G.clock < 0.3) return hullF; hullT = G.clock + 0.15; return hullF = hullAt(reach); }
+const looseOn = w => { const s = P.salv[w.id]; return LOOSE_SCRAP - (s && s[0] === G.day ? s[1] : 0); };
+function salvage(f, T) {
+  const w = f.wreck, p = f.at, n = looseOn(w), say = t => { if (noAxeT < G.clock) { noAxeT = G.clock + 2.5; UI.toast(t); } }; Rig.land(true); Snd.play('clang', T.mine ? 0.55 : 0.35); Net.push('tink', Math.round(p.x), Math.round(p.z)); FX.burst(p.x, p.y, p.z, 9, { color: '#ffcf8a', speed: 3.2, up: 1.4, size: 0.05, g: 9, glow: 1.8, life: 0.45 }); if (!T.mine) return Inv.best(2) ? say(`Switch to your ${lower(Inv.best(2))} to break scrap off it`) : say('A pickaxe would break scrap off this');
+  if (n <= 0) return say('Nothing loose left on it today'); if (!Inv.room('scrap')) return say('Your pack is full: no room for scrap'); FX.burst(p.x, p.y, p.z, 5, { color: '#9a5230', speed: 2.2, size: 0.09, g: 9 }); Inv.use(P.tool); P.chip = (P.chip || 0) + T.mine; const k = Math.min(n, Math.floor(P.chip / 4)); if (k) { P.chip %= 4; Inv.add('scrap', k); P.salv[w.id] = [G.day, LOOSE_SCRAP - n + k]; }
 }
 const partsLeft = () => Object.keys(PARTS).filter(k => G.parts[k] && !G.fitted[k]), nightsLeft = () => LIGHT_NIGHTS - G.beacon.nights;
 function promptFor(f) {
   if (!f) return null; if (f.mate) return { t: `Hold to help ${esc(f.mate.name)} up`, use: true }; if (f.fake) return { t: 'Take giant clam', use: true };
+  if (f.wreck) { const n = looseOn(f.wreck), slot = Inv.best(2), T = TOOLS[P.tool]; if (!slot || (n <= 0 && !T.mine)) return null; return { t: n <= 0 ? 'Nothing loose left on it today' : T.mine ? `Break scrap off it (${n} left today)` : `Switch to your ${lower(slot)} to break scrap off it` }; }
   if (f.node) { const n = f.node, full = k => !Inv.room(k) ? { t: `Your pack is full: no room for ${lower(k)}` } : null; if (n.kind === 'page') return { t: 'Read the message', use: true }; if (n.kind === 'crate') return { t: 'Open crate', use: true }; if (PICK[n.kind]) return full(Object.keys(PICK[n.kind].give)[0]) || { t: PICK[n.kind].say || 'Take ' + PICK[n.kind].n.toLowerCase(), use: true }; if (n.kind === 'bush') return full('berries') || { t: 'Pick berries', use: true }; if (n.kind === 'reed') return full('fiber') || { t: 'Cut fibre', use: true };
     const axe = n.kind === 'palm', slot = Inv.best(axe ? 1 : 2), T = TOOLS[P.tool]; if (!slot) return { t: axe ? 'You need a hatchet to fell this' : 'You need a pickaxe to break this' }; if (!(axe ? T.chop : T.mine)) return { t: `Switch to your ${TOOLS[slot].n.toLowerCase()}` }; return full(axe ? 'wood' : 'stone') || { t: axe ? 'Palm: chop it down' : 'Boulder: break it up' }; }
   if (f.site) { const w = f.site; return w.lock && !Inv.gear[w.lock] ? { t: w.lock === 'cutter' ? 'Welded shut. You need a cutting torch' : 'Sealed. You need a crowbar', use: true } : { t: `Take the ${PARTS[w.part].n.toLowerCase()}`, use: true }; }
-  if (f.bell) return Mobs.bell > 0 ? { t: 'The bell has to rest' } : { t: 'Ring the bell', use: true }; if (f.sack) { const l = [...Object.keys(f.sack.items).map(k => `${f.sack.items[k]} ${lower(k)}`), ...f.sack.kit.map(t => lower(t[0]))]; return { t: `${f.sack.by === Net.uid && !f.sack.gift ? 'Take back your things' : 'Take the sack'}: ${l.slice(0, 3).join(', ')}${l.length > 3 ? ` and ${l.length - 3} more` : ''}`, use: true }; }
+  if (f.bell) return Mobs.bell > 0 ? { t: 'The bell has to rest' } : { t: 'Ring the bell', use: true }; if (f.sack) { const l = [...Object.keys(f.sack.items).map(k => `${f.sack.items[k]} ${lower(k)}`), ...f.sack.kit.map(t => lower(t[0]))]; return { t: `${f.sack.by === 'wreck' ? 'Take what is left' : f.sack.by === 'fire' ? 'Take the food' : f.sack.by === Net.uid && !f.sack.gift ? 'Take back your things' : 'Take the sack'}: ${l.slice(0, 3).join(', ')}${l.length > 3 ? ` and ${l.length - 3} more` : ''}`, use: true }; }
   if (f.beacon) { const b = G.beacon, have = partsLeft(), n = Object.keys(G.fitted).length; if (b.broken) return { t: 'Mend the light (5 scrap)', use: true }; if (have.length) return { t: `Fit the ${PARTS[have[0]].n.toLowerCase()}`, use: true }; if (n < NPARTS) return { t: `Lighthouse machinery: ${n} of ${NPARTS} parts fitted` }; if (!b.lit) return b.oil >= 2 ? { t: 'Light the lighthouse', use: true, act: 'light' } : { t: `Pour in lamp oil (${Math.floor(b.oil)} of 2 needed to light it)`, use: true, act: 'oil' }; if (b.hp < 240 && Inv.have('scrap') >= 2) return { t: `Patch it up with 2 scrap (${Math.ceil(b.hp / 3)}%)`, use: true, act: 'patch' }; return b.oil < 7.5 ? { t: `Add lamp oil (burns ${Math.round(b.oil * 3)} more hours)`, use: true, act: 'oil' } : { t: 'The light is burning' }; }
   const p = f.piece; if (P.hand === 'plating' && !p.steel) return { t: `Bolt the steel on to the ${lower(p.kind)}`, use: true, act: 'plate' }; switch (p.kind) {
-    case 'campfire': if (p.cook > 0) return { t: `Cooking… ${Math.ceil(p.cook)}s` }; if (p.fuel > 25 && Inv.n('raw')) return { t: 'Cook meat', use: true, act: 'cook' }; if (Inv.have('wood')) return { t: p.fuel > 0 ? `Add wood (burns ${Math.max(1, Math.round(p.fuel / HOUR))} more hours)` : 'Relight with 1 wood', use: true, act: 'fuel' }; return { t: p.fuel > 0 ? 'Campfire' : 'Out. Needs wood' };
+    case 'campfire': {
+      const wood = Inv.have('wood') > 0, raw = Inv.n('raw'), on = p.cook > 0, say = `Cooking… ${Math.ceil(p.cook)}s`, fuel = { use: true, act: 'fuel' }, hours = Math.max(1, Math.round(p.fuel / HOUR / (p.dry === false ? 3.2 : 1))), burns = `burns ${hours} more hour${hours > 1 ? 's' : ''}`;
+      if (!(p.fuel > 0)) return wood ? { t: on ? 'It went out. Relight it with 1 wood to go on cooking' : 'Relight with 1 wood', ...fuel } : { t: on ? 'It went out. Needs wood to go on cooking' : 'Out. Needs wood' };
+      if (on && wood && p.fuel < (p.cook + 8) * (p.dry === false ? 3.2 : 1)) return { t: `${say}. Add wood, or it goes out first`, ...fuel }; if (raw && p.fuel > 25) return { t: on ? `${say}. Put ${raw} more on` : 'Cook meat', use: true, act: 'cook' };
+      return wood && p.fuel < 300 ? { t: `${on ? say + '. ' : ''}Add wood (${burns})`, ...fuel } : { t: on ? say : `Campfire (${burns})` }; }
     case 'door': return { t: p.open ? 'Close door' : 'Open door', use: true }; case 'catcher': return { t: p.water >= 1 ? `Drink (${Math.floor(p.water)} left)` : 'Rain catcher: still filling', use: p.water >= 1 }; case 'bed': return { t: isNight(G.time) ? 'Sleep' : 'Bed: sleep after dark', use: isNight(G.time) }; case 'bench': case 'forge': return { t: p.kind === 'bench' ? 'Use the workbench' : 'Use the forge', use: true }; case 'chest': return { t: 'Open chest', use: true };
     case 'pot': return p.catch ? { t: `Empty the pot (${p.catch})`, use: true } : { t: G.sea > p.y + 0.5 ? 'Crab pot: under water, working' : p.y + 0.5 < peakOf(G.day) ? 'Crab pot: check it in the morning' : 'Crab pot: too high, tonight\'s tide won\'t reach' }; case 'planter': return p.grown >= 1 ? { t: 'Pick berries', use: true } : { t: `Growing (${Math.floor(p.grown * 100)}%)` }; case 'ballista': return Inv.n('arrow') && p.ammo < 30 ? { t: `Load arrows (${p.ammo} in it)`, use: true } : { t: `Ballista: ${p.ammo} arrows` };
   }
@@ -6954,12 +7013,12 @@ function strike() {
   const T = TOOLS[P.tool], d = camera.getWorldDirection(V()), o = camera.position; if (T.thrown) { const v = d.clone().multiplyScalar(15); v.y += 3.4; v.x += P.vx * 0.6; v.z += P.vz * 0.6; const at = o.clone().addScaledVector(d, 0.5); Net.op('toss', P.tool, ...[at.x, at.y, at.z, v.x, v.y, v.z].map(n => +n.toFixed(2))); Inv.take(P.tool, 1); return; }
   const burn = P.tool === 'hands' && P.torch; let best = null, bs = 99; for (const c of Mobs.list) if (!c.dead) { const top = c.y + c.K.h * c.scale, cy = clamp(o.y, c.y + (c.K.fly ? -0.9 : 0.1), top), dx = c.x - o.x, dy = cy - o.y, dz = c.z - o.z, L = Math.hypot(dx, dy, dz); if (L - c.K.r * c.scale > T.reach) continue; const cos = (dx * d.x + dy * d.y + dz * d.z) / Math.max(L, 0.01); if ((P.held === c || cos > (L < 1.6 + c.K.r * c.scale * 0.5 ? 0.45 : 0.86)) && L < bs) { bs = L; best = c; } }
   if (best && Build.between(P.x, P.z, best.x, best.z, P.y, true)) { Rig.land(true); return void Snd.play('thunk'); }   // not through a wall
-  if (best) { Rig.land(false); Mobs.hit(best, burn ? 9 : T.dmg, { flee: burn ? 2.2 : 0 }); Inv.use(P.tool); P.shake = Math.max(P.shake, 0.08); UI.hit(); if (P.held === best && ++P.heldHits >= 3) { P.held = null; best.gone = 0; best.holds = null; if (!Net.auth()) Net.tell(Net.hostId, 'free', best.id); const a = Math.random() * TAU; P.vx = Math.sin(a) * 9; P.vz = Math.cos(a) * 9; P.vy = 4; P.ground = false; UI.toast('Loose!'); } return; } const f = focusOn(T.reach); if (!f) return;
+  if (best) { Rig.land(false); Mobs.hit(best, burn ? 9 : T.dmg, { flee: burn ? 2.2 : 0 }); Inv.use(P.tool); P.shake = Math.max(P.shake, 0.08); UI.hit(); if (P.held === best && ++P.heldHits >= 3) { P.held = null; best.gone = 0; best.holds = null; if (!Net.auth()) Net.tell(Net.hostId, 'free', best.id); const a = Math.random() * TAU; P.vx = Math.sin(a) * 9; P.vz = Math.cos(a) * 9; P.vy = 4; P.ground = false; UI.toast('Loose!'); } return; } let f = focusOn(T.reach); if (!f || f.wreck) { f = hullAt(T.reach); if (f) salvage(f, T); return; }
   if (f.node && (f.node.kind === 'palm' || f.node.kind === 'boulder')) {
     const n = f.node, palm = n.kind === 'palm', pow = palm ? T.chop : T.mine, p = o.clone().addScaledVector(d, 1.5); Rig.land(true); if (!pow) { Snd.play('thunk'); FX.burst(p.x, p.y, p.z, 2, { color: '#cbb48f', speed: 1, size: 0.07, g: 6 }); if (noAxeT < G.clock) { noAxeT = G.clock + 2; const slot = Inv.best(palm ? 1 : 2); UI.toast(slot ? `Switch to your ${TOOLS[slot].n.toLowerCase()}` : palm ? 'Not with that. You need a hatchet' : 'Not with that. You need a pickaxe'); } return; }
     const fell = n.hp - pow <= 0; Snd.play(palm ? 'chop' : 'mine'); P.shake = Math.max(P.shake, 0.05); FX.burst(p.x, p.y, p.z, 7, { color: palm ? '#d9b98a' : '#b9bec0', speed: 2.6, size: 0.1, g: 9 }); n.acc = (n.acc || 0) + pow; while (n.acc >= 3) { n.acc -= 3; Inv.add(palm ? 'wood' : 'stone', 2); } if (fell) { if (palm) { Inv.add('wood', 2); if ((n.id * 7) % 4 === 0) Inv.add('coconut', 1); } else Inv.add('stone', 2); } Net.op('chop', n.id, pow); Inv.use(P.tool); return;
   }
-  if (f.fake) return Mobs.hit(f.fake, T.dmg); if (f.node) { P.focus = f; use(); return; } if (f.piece && /axe|hatchet/.test(P.tool) && !Build.lit(f.piece)) { const p = f.piece; if (p.kind === 'chest' && Chest.count(p)) { UI.toast('Empty the chest first'); return; } p.taps = (p.taps || 0) + 1; Rig.land(true); Snd.play('chop'); p.shake = 0.2; if (p.taps >= 4) { const c = RECIPES.find(r => r.id === p.kind).cost; for (const k in c) if (Math.floor(c[k] / 2)) Inv.add(k, Math.floor(c[k] / 2)); if (p.steel) Inv.add('plating', 1); Net.op('pull', p.id); } }
+  if (f.fake) return Mobs.hit(f.fake, T.dmg); if (f.node) { P.focus = f; use(); return; } if (f.piece && /axe|hatchet/.test(P.tool) && !Build.lit(f.piece)) { const p = f.piece; if (p.kind === 'chest' && Chest.count(p)) { UI.toast('Empty the chest first'); return; } p.taps = (p.taps || 0) + 1; Rig.land(true); Snd.play('chop'); p.shake = 0.2; if (p.taps >= 4) { const c = RECIPES.find(r => r.id === p.kind).cost; for (const k in c) if (Math.floor(c[k] / 2)) Inv.add(k, Math.floor(c[k] / 2)); if (p.steel) Inv.add('plating', 1); if (p.cook > 0) Inv.add('raw', p.cooking); Net.op('pull', p.id); } }
 }
 function stepTool(dt) {
   P.cool -= dt; if (P.tool === 'bow' && !Build.kind) { if (mouse.down && P.cool <= 0 && !P.swim && !(P.down > 0)) { if (!Inv.n('arrow')) { Snd.play('deny'); UI.toast('No arrows'); P.cool = 0.6; mouse.down = false; } else { if (!P.draw) Snd.play('creak'); P.draw = Math.min(1, P.draw + dt / 0.72); P.stam = Math.max(0, P.stam - dt * 6); } } else if (P.draw > 0) { if (P.draw > 0.22) shootBow(); else P.draw = 0; } } else { P.draw = 0; if (mouse.down && P.cool <= 0) attack(); }
@@ -6972,7 +7031,7 @@ function placeCamera(dt, k = 1) {
   if (P.swim && !P.eyeUnder && camera.position.y < wy + 0.13 && P.y > G.sea - 1.55) camera.position.y = wy + 0.13; const ease = Math.exp(-dt * 6.5); P.kickR = (P.kickR || 0) * ease; P.kickP = (P.kickP || 0) * ease; if (dt > 0) { P.dipV = (P.dipV || 0) + (-190 * (P.dip || 0) - 17 * (P.dipV || 0)) * dt; P.dip = clamp((P.dip || 0) + P.dipV * dt, -0.32, 0.06); const f = baseFov() + Rig.runK * 4 - (P.draw || 0) * 7; if (Math.abs(f - camera.fov) > 0.01) { camera.fov = lerp(camera.fov, f, Math.min(1, dt * 9)); camera.updateProjectionMatrix(); } } camera.position.y += P.dip || 0; camera.rotation.set(P.sleeping ? 0.9 : P.pitch + P.kickP + (P.swayP || 0), P.yaw, (P.dead ? 0.5 : P.down > 0 ? 0.22 : P.swim ? Math.sin(G.clock * 0.9) * 0.012 * (1 + Weather.storm * 3) : 0) + P.kickR + (P.swayR || 0) - Rig.leanK * 0.007);
 }
 </script>
-<script>GameShell.at(19)</script><script>
+<script>GameShell.at(20)</script><script>
 /* ===== Last Low Tide/src/sound-map.js ===== */
 /* Where each sound sits in sfx/*.mp3, in seconds. Written by tools/make-sounds.py: change the recipe there, not this file. */
 'use strict';
@@ -7074,7 +7133,7 @@ const TONES = {   // instrument: [cycles a second, start, length], ...
   piano: [[73.63,56.39,3.2147],[164.62,59.6747,3.2524],[233.51,62.9971,3.1122],[330.67,66.1793,2.7111],[466.1,68.9604,2.9675],[588.78,71.9979,2.7254]],
 };
 </script>
-<script>GameShell.at(20)</script><script>
+<script>GameShell.at(21)</script><script>
 /* ===== Last Low Tide/src/sound.js ===== */
 /* Sound. Everything you hear is a real recording, cut, layered and packed into sfx/*.mp3 by tools/make-sounds.py (who made
    them: CREDITS.md); sound-map.js says where each clip sits. Sounds out in the world have a place: they come from
@@ -7178,7 +7237,7 @@ function footstep(v = 1) {
 }
 document.addEventListener('visibilitychange', () => { if (Snd.ctx && Snd.out && !Net.on) Snd.out.gain.setTargetAtTime(document.hidden ? 0 : settings.volume, Snd.ctx.currentTime, 0.15); });
 </script>
-<script>GameShell.at(21)</script><script>
+<script>GameShell.at(22)</script><script>
 /* ===== libs/netroom/netroom.js ===== */
 /* NetRoom: free, serverless multiplayer for the games in this repo (one <script> tag, no build step).
 
@@ -8268,7 +8327,7 @@ document.addEventListener('visibilitychange', () => { if (Snd.ctx && Snd.out && 
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>GameShell.at(22)</script><script>
+<script>GameShell.at(23)</script><script>
 /* ===== Last Low Tide/src/net.js ===== */
 /* Playing with friends, 2 to 4 on one island, over libs/netroom (free public relays, no server).
    One player keeps the island (the host): the clock, the creatures, damage to buildings and the lighthouse are worked out
@@ -8279,7 +8338,7 @@ document.addEventListener('visibilitychange', () => { if (Snd.ctx && Snd.out && 
    Messages: hi (let me in), ro (who is here), p (where I am), o (ops), s (the host's snapshot), y (slow sync), c (what I
    carry, for the save), t (to one player), k (a piece of something long), by (bye). */
 'use strict';
-const NET_V = 4, SEATS = 4, NICKS = ['Heron', 'Limpet', 'Wrack', 'Cockle', 'Plover'], TOOL_IDS = [...Object.keys(TOOLS), ...Object.keys(ITEMS).filter(usable), 'hammer'], cm = v => Math.round(v * 100);
+const NET_V = 5, SEATS = 4, NICKS = ['Heron', 'Limpet', 'Wrack', 'Cockle', 'Plover'], TOOL_IDS = [...Object.keys(TOOLS), ...Object.keys(ITEMS).filter(usable), 'hammer'], cm = v => Math.round(v * 100);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14);
 Object.assign(P, { id: 'me', seat: 0, name: cleanName(RG && RG.isSet('name') ? RG.get('name') : store.get('name', '') || RG && RG.playerName()) || 'You', swings: 0, down: 0, helping: 0 });
@@ -8395,7 +8454,7 @@ const OPS = {
   pull(who, id) { const p = Build.by(id); if (p) Build.remove(p, true); }, door(who, id, open) { const p = Build.by(id); if (p) { Build.swing(p, open); hear('creak', 1, p.x, p.z, 30); hear('plank', 1.4, p.x, p.z, 30); } },
   // somebody has a chest open, or has let the lid down again
   lid(who, id, on) { const p = Build.by(id); if (!p || !p.lid) return; p.by = p.by || new Set(); const k = who ? who.id : P.id; if (on) p.by.add(k); else p.by.delete(k); if (on) hear('lid', 0.9, p.x, p.z, 22); Motion.wake(p); },
-  fuel(who, id) { const p = Build.by(id); if (!p) return; if (p.fuel <= 0) hear('ignite', 1, p.x, p.z, 30); p.fuel = Math.min(330, Math.max(0, p.fuel) + 48); hear('thunk', 0.8, p.x, p.z, 30); }, cook(who, id, n) { const p = Build.by(id); if (!p) return; p.cooking = n; p.cook = 3 + n * 1.5; p.chef = who ? who.id : P.id; hear('ignite', 1, p.x, p.z, 30); },
+  fuel(who, id) { const p = Build.by(id); if (!p) return; if (p.fuel <= 0) hear('ignite', 1, p.x, p.z, 30); p.fuel = Math.min(330, Math.max(0, p.fuel) + 48); hear('thunk', 0.8, p.x, p.z, 30); }, cook(who, id, n) { const p = Build.by(id); if (!p) return; const on = p.cook > 0; p.cooking = (on ? p.cooking : 0) + n; p.cook = (on ? p.cook : 3) + n * 1.5; p.chef = who ? who.uid : P.uid || Net.uid; hear('ignite', 1, p.x, p.z, 30); }, tink(who, x, z) { if (who) hear('clang', 0.55, x, z, 45); },
   mend(who, id) { const p = Build.by(id); if (!p) return; p.hp = Math.min(HP[p.kind], p.hp + HP[p.kind] * 0.34); hear('build', 1, p.x, p.z, 30); Net.mark(p); }, drink(who, id) { const p = Build.by(id); if (p) p.water = Math.max(0, p.water - 1); }, pot(who, id, left) { const p = Build.by(id); if (p) p.catch = left; }, pick(who, id) { const p = Build.by(id); if (p) p.grown = 0; }, ammo(who, id, n) { const p = Build.by(id); if (p) p.ammo = Math.min(30, p.ammo + n); },
   put(who, id, item, k) { const p = Build.by(id); if (!p || !p.items || !ITEMS[item]) return; p.items[item] = Math.max(0, (p.items[item] || 0) + k); if (!p.items[item]) delete p.items[item]; UI.dirty = true; },
   // the same for tools and clothes, one at a time (w: the hits left in it)
@@ -8431,9 +8490,11 @@ const Ticker = { w: null, start() { if (this.w || !window.Worker) return; try { 
 // only things this game knows, and only sensible amounts of them
 const tidy = (o, known) => { const r = {}; for (const k in o || {}) if (Object.hasOwn(known, k) && o[k] > 0) r[k] = o[k] === true ? true : Math.min(+o[k], 999); return r; };
 // ---- what is left where someone fell, or was put down for a friend: sacks, until the next high tide reaches them ----
+// what is left of something you built: broken boards, thrown together
+const wreckage = seed => { const g = new Geo(Math.floor(seed * 97) || 1); g.jit = 0.1; for (let i = 0; i < 8; i++) { const a = i * 0.79 + g.r() * 0.5, l = 0.7 + g.r() * 0.75; g.at((g.r() - 0.5) * 0.5, 0.07 + i * 0.045, (g.r() - 0.5) * 0.5, (g.r() - 0.5) * 0.5, a, (g.r() - 0.5) * 0.45).box(l, 0.05, 0.17, 0, 0, 0, ['#a97a48', '#8f6a41', '#b98a55', '#7d5a37'][i % 4]); } return g.at().build(); };
 const Sacks = {
   list: [],
-  add(s) { if (!s || this.list.some(q => q.id === s.id)) return; const b = Object.assign({}, s, { items: tidy(s.items, ITEMS), kit: tidyKit(s.kit) }); if (!Object.keys(b.items).length && !b.kit.length) return; const m = new THREE.Group(), q = new THREE.Mesh(new Geo(14).blob(0, 0.26, 0, 0.36, 0.3, 0.32, '#c9b68c', 0.12, 1).path([[0, 0.48, 0, 0.14], [0, 0.56, 0, 0.06], [0, 0.66, 0, 0.12]], 7, '#b9a578').wrap(0.55, 0.57, 0.075, 0.03, 1, '#a8432f').build(), MAT.flat), g = glowSprite(0xffd36b, 1.6); q.castShadow = true; g.position.y = 0.4; m.add(q, g); m.position.set(b.x, b.y, b.z); scene.add(m); Motion.pop(m); Object.defineProperty(b, 'mesh', { enumerable: false, value: m }); this.list.push(b); },
+  add(s) { if (!s || this.list.some(q => q.id === s.id)) return; const b = Object.assign({}, s, { items: tidy(s.items, ITEMS), kit: tidyKit(s.kit) }); if (!Object.keys(b.items).length && !b.kit.length) return; const m = new THREE.Group(), q = new THREE.Mesh(b.by === 'wreck' ? wreckage(b.x) : new Geo(14).blob(0, 0.26, 0, 0.36, 0.3, 0.32, '#c9b68c', 0.12, 1).path([[0, 0.48, 0, 0.14], [0, 0.56, 0, 0.06], [0, 0.66, 0, 0.12]], 7, '#b9a578').wrap(0.55, 0.57, 0.075, 0.03, 1, '#a8432f').build(), MAT.flat), g = glowSprite(0xffd36b, 1.6); q.castShadow = true; g.position.y = 0.4; m.add(q, g); m.position.set(b.x, b.y, b.z); scene.add(m); Motion.pop(m); Object.defineProperty(b, 'mesh', { enumerable: false, value: m }); this.list.push(b); },
   keep(id, left, kit) { const b = this.list.find(q => q.id === id); if (!b) return; b.items = tidy(left, ITEMS); b.kit = tidyKit(kit); if (!Object.keys(b.items).length && !b.kit.length) this.remove(b); }, remove(b) { this.list = this.list.filter(q => q !== b); scene.remove(b.mesh); b.mesh.children[0].geometry.dispose(); }, clear() { for (const b of [...this.list]) this.remove(b); }, save() { return this.list.map(({ id, x, y, z, day, by, gift, items, kit }) => ({ id, x, y, z, day, by, gift, items, kit })); }, load(l) { this.clear(); for (const s of l || []) if (s) this.add(Object.assign({ id: Net.pid() }, s)); },
   // puts something down at your feet (w: the hits left in a tool), in the sack that is there if there is one
   give(k, n, w) { const thing = !ITEMS[k], x = P.x - Math.sin(P.yaw) * 1.1, z = P.z - Math.cos(P.yaw) * 1.1, s = this.list.find(b => Math.hypot(b.x - x, b.z - z) < 2.2 && Math.abs(b.y - P.y) < 2); if (s) Net.op('unsack', s.id, thing ? s.items : Object.assign({}, s.items, { [k]: (s.items[k] || 0) + n }), thing ? [...s.kit, [k, Math.round(w || 0)]] : s.kit); else Net.op('sack', { id: Net.pid(), x: +x.toFixed(2), y: +Col.ground(x, z, P.y + 0.3).toFixed(2), z: +z.toFixed(2), day: G.day + (hourOf(G.time) < 20.4 ? 0 : 1), by: P.uid || Net.uid, gift: 1, items: thing ? {} : { [k]: n }, kit: thing ? [[k, Math.round(w || 0)]] : [] }); UI.dirty = true; return true; },
@@ -8441,7 +8502,7 @@ const Sacks = {
   tide(day) { let mine = false; for (const b of [...this.list]) if (day >= b.day && peakOf(day) > b.y) { mine = mine || b.by === Net.uid; this.remove(b); } if (mine) UI.toast('The tide has taken what you dropped'); }, mine() { return this.list.find(b => b.by === Net.uid && !b.gift); }
 };
 </script>
-<script>GameShell.at(23)</script><script>
+<script>GameShell.at(24)</script><script>
 /* ===== Last Low Tide/src/ui.js ===== */
 /* Everything drawn over the 3D view: the tide staff, compass, needs, the eight keys, the full-page screens, and input.
    The pack, crafting and chests are in pack.js. */
@@ -8491,7 +8552,7 @@ const UI = {
     this.looseT = !COARSE && !locked() && !this.open && !P.sleeping ? (this.looseT || 0) + dt : 0; $('catch').style.opacity = this.looseT > 0.8 ? 1 : 0;
     // the compass: friends, then what is nearest. Where two would sit on each other the further one goes without its distance, or gives way
     const W = $('compass').clientWidth, used = [], far = (x, z) => Math.hypot(x - P.x, z - P.z), put = (c, html, x, z, w, m) => { const b = wrap(Math.atan2(x - P.x, -(z - P.z)) + P.yaw), at = W / 2 + b / 1.25 * W / 2, fits = w => used.every(([p, v]) => Math.abs(at - p) > (w + v) / 2); if (Math.abs(b) > 1.25) return ''; if (m && fits(w + 44)) { w += 44; html += `<small>${Math.round(far(x, z) / 5) * 5} m</small>`; } else if (c !== 'm' && !fits(w)) return ''; used.push([at, w]); return `<span class="${c}" style="left:${at.toFixed(0)}px">${html}</span>`; };
-    const marks = [['l', ic('building-lighthouse'), Beacon.x, Beacon.z], ...G.sites.filter(w => !w.taken && (G.chart || dryDay(w) <= G.day)).map(w => ['w', ic(w.icon), w.x, w.z]), ...Sacks.list.filter(b => b.by === (P.uid || Net.uid) && !b.gift).map(b => ['b', ic('satchel'), b.x, b.z])].sort((p, q) => far(p[2], p[3]) - far(q[2], q[3]));
+    const marks = [['l', ic('building-lighthouse'), Beacon.x, Beacon.z], ...G.sites.filter(w => w.taken || G.chart || dryDay(w) <= G.day).map(w => [w.taken ? 'd' : 'w', ic(w.icon), w.x, w.z]), ...Sacks.list.filter(b => b.by === (P.uid || Net.uid) && !b.gift).map(b => ['b', ic('satchel'), b.x, b.z])].sort((p, q) => (p[0] === 'd') - (q[0] === 'd') || far(p[2], p[3]) - far(q[2], q[3]));
     setHTML($('marks'), Crew.others.filter(q => !q.dead && !q.away).map(q => put('m', `<em style="--hue:${HUES[q.seat % 4]}"></em>`, q.x, q.z, 14)).join('') + marks.map(m => put(...m, 26, true)).join('') + [['N', 0, -1e4], ['E', 1e4, 0], ['S', 0, 1e4], ['W', -1e4, 0]].map(m => put('c', m[0], m[1], m[2], 16)).join(''));
     if (this.heldT > 0 && (this.heldT -= dt) <= 0) $('held').style.opacity = 0; if (this.fresh.size && !this.dirty) for (const [i, t] of this.fresh) if (G.clock - t > 1.5 || t > G.clock) { this.fresh.delete(i); this.dirty = true; } if (this.dirty && !(this.drag && this.drag.on)) { this.dirty = false; this.hotbar(); if (this.open === 'menu' || this.open === 'chest') this.sheet(); }
   },
@@ -8536,7 +8597,7 @@ addEventListener('mousemove', e => { if (locked() && Math.abs(e.movementX) < 400
 canvas.addEventListener('mousedown', e => { if (G.state !== 'play' || COARSE) return; if (!locked()) return lock(); if (P.dead) return Crew.nextWatch(); if (e.button === 0) { mouse.down = true; } else if (e.button === 2) { if (Build.kind) Build.stop(); else if (P.draw > 0) { P.draw = 0; mouse.down = false; } else use(); } }); addEventListener('mouseup', () => { mouse.down = false; }); addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => { if (G.state === 'play' && !UI.open) { if (Build.kind) Build.rot += Math.sign(e.deltaY); else cycle(Math.sign(e.deltaY)); } }, { passive: true });
 document.addEventListener('pointerlockchange', () => { if (locked()) { if (G.state !== 'play' || UI.open) unlock(); return; }   // caught only after a menu came up
-  if (letGo) { letGo = false; return; } if (G.state === 'play' && !UI.open && !P.dead && !COARSE) Game.pause(); });
+  leaving = false; if (letGo > 0) { letGo--; return; } if (G.state === 'play' && !UI.open && !P.dead && !COARSE) Game.pause(); });
 canvas.addEventListener('touchstart', e => { if (G.state !== 'play') return; if (P.sleeping) P.sleeping = null; for (const t of e.changedTouches) if (t.clientX < innerWidth * 0.45 && stick.id === null) { Object.assign(stick, { id: t.identifier, x0: t.clientX, y0: t.clientY, x: 0, y: 0 }); const p = $('pad'); p.style.left = t.clientX + 'px'; p.style.top = t.clientY + 'px'; p.classList.add('on'); } else if (lookTouch.id === null) Object.assign(lookTouch, { id: t.identifier, x: t.clientX, y: t.clientY }); }, { passive: true });
 canvas.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (t.identifier === stick.id) { const dx = t.clientX - stick.x0, dy = t.clientY - stick.y0, L = Math.hypot(dx, dy) || 1, k = Math.min(1, L / 48) / L; stick.x = dx * k; stick.y = dy * k; stick.run = L > 72; $('stick').style.transform = `translate(${stick.x * 36}px,${stick.y * 36}px)`; } else if (t.identifier === lookTouch.id) { look.dx += (t.clientX - lookTouch.x) * 2.6; look.dy += (t.clientY - lookTouch.y) * 2.6; lookTouch.x = t.clientX; lookTouch.y = t.clientY; } }, { passive: true });
 const touchOff = e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.id = null; stick.x = stick.y = 0; stick.run = false; $('pad').classList.remove('on'); $('stick').style.transform = ''; } if (t.identifier === lookTouch.id) lookTouch.id = null; } }; addEventListener('touchend', touchOff); addEventListener('touchcancel', touchOff);
@@ -8544,7 +8605,7 @@ for (const b of document.querySelectorAll('#touch button')) { const k = b.datase
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') { Game.save(); if (!UI.open && !Net.on) Game.pause(); } });
 addEventListener('pagehide', () => { if (Net.on) { if (G.state === 'play') Game.save(); Net.leave(); } });
 </script>
-<script>GameShell.at(24)</script><script>
+<script>GameShell.at(25)</script><script>
 /* ===== Last Low Tide/src/pack.js ===== */
 /* The pack screen: your slots, what you wear, and what a thing is for and where to find it; beside them crafting, or a chest.
    Drag things where you want them (outside the panel puts them down for a friend). Right click uses or wears a thing, Shift
@@ -8625,7 +8686,7 @@ Object.assign(UI, {
   // whose lid is up: the chest on the screen, and no other
   lift(p) { if (this.lifted === p) return; if (this.lifted && Build.list.includes(this.lifted)) Net.op('lid', this.lifted.id, 0); this.lifted = p; if (p) Net.op('lid', p.id, 1); },
   // everything you would not need on the way goes in; food, bandages and what is on the keys stays
-  stow() { let n = 0; Inv.slots.forEach((s, i) => { if (s && i >= HOT && ITEMS[s.id] && !TOOLS[s.id] && !ITEMS[s.id].food && !ITEMS[s.id].water && !ITEMS[s.id].heal && Chest.room(this.box, s.id)) n += Chest.put(this.box, i); }); Snd.play(n ? 'bag' : 'deny'); if (!n) this.toast('Nothing to put away'); },
+  stow() { let n = 0; Inv.slots.forEach((s, i) => { if (s && i >= HOT && GOODS.has(s.id) && Chest.room(this.box, s.id)) n += Chest.put(this.box, i); }); Snd.play(n ? 'bag' : 'deny'); if (!n) this.toast('Nothing to put away'); },
   takeAll() { let n = 0; for (const s of this.stacks) { if (!Inv.room(s.id)) continue; n += Chest.get(this.box, s.id, Math.min(s.n, Inv.room(s.id)), s.w); } Snd.play(n ? 'bag' : 'deny'); },
 
   // ---- doing things to a slot ----
@@ -8673,7 +8734,7 @@ Object.assign(UI, {
   addEventListener('pointercancel', () => UI.endDrag());
 }
 </script>
-<script>GameShell.at(25)</script><script>
+<script>GameShell.at(26)</script><script>
 /* ===== Last Low Tide/src/lobby.js ===== */
 /* What friends add to the screen: opening and joining an island, the wait for the opening to end, who is here and how they
    are, names over heads, pointing, and talking. net.js does the talking to other screens. */
@@ -8713,7 +8774,7 @@ Object.assign(UI, {
   // names over heads, and where somebody is pointing: page text, so that it stays sharp
   tags() {
     const box = $('tags'), on = G.state === 'play' && Net.on; box.hidden = $('screen').classList.contains('show'); const want = on ? Crew.others.filter(q => !q.dead && !q.away) : []; for (const e of [...box.querySelectorAll('.tag')]) if (!want.some(q => q.id === e.dataset.id)) e.remove(); if (!on) { this.pings.length = 0; for (const e of [...box.querySelectorAll('.ping')]) e.remove(); return; }
-    const spot = (e, x, y, z, far) => { const v = _tv.set(x, y, z).project(camera), ok = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15; e.style.display = ok ? '' : 'none'; if (ok) { e.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - v.y) / 2 * innerHeight).toFixed(1)}px)`; const d = Math.hypot(x - camera.position.x, z - camera.position.z); e.style.opacity = clamp(1.25 - d / far, 0.35, 1); return d; } return 0; };
+    const spot = (e, x, y, z, far) => { const v = _tv.set(x, y, z).project(camera), ok = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15; e.style.display = ok ? '' : 'none'; if (ok) { const X = (v.x + 1) / 2 * innerWidth, Y = (1 - v.y) / 2 * innerHeight; e.style.transform = `translate(-50%, -100%) translate(${X.toFixed(1)}px, ${(Math.abs(X - innerWidth / 2) < 170 ? Math.max(Y, 118) : Y).toFixed(1)}px)`; const d = Math.hypot(x - camera.position.x, z - camera.position.z); e.style.opacity = clamp(1.25 - d / far, 0.35, 1); return d; } return 0; };
     for (const q of want) { let e = box.querySelector(`[data-id="${q.id}"]`); if (!e) { e = document.createElement('div'); e.className = 'tag'; e.dataset.id = q.id; e.innerHTML = '<b></b><small></small>'; box.append(e); } e.style.setProperty('--hue', HUES[q.seat % 4]); e.classList.toggle('down', !!q.down); setText(e.firstChild, q.name); const d = spot(e, q.x, q.y + (q.down || q.sleeping ? 0.9 : q.swim ? 1.9 : 2.02), q.z, q.down ? 400 : 90); setText(e.lastChild, q.down ? `down, ${Math.round(d)} m` : d > 25 ? `${Math.round(d / 5) * 5} m` : ''); }
     for (const p of [...this.pings]) { p.t -= 1 / 60; if (p.t <= 0) { p.e.remove(); this.pings.splice(this.pings.indexOf(p), 1); continue; } spot(p.e, p.x, p.y + 0.4, p.z, 200); }
   },
@@ -8732,7 +8793,7 @@ const FRIENDS = {
   openhere() { if (P.name === 'You') UI.named(); Net.fresh = false; Net.open('play'); Net.phase = 'play'; UI.pause(); G.state = 'play'; UI.open = 'pause'; }
 };
 </script>
-<script>GameShell.at(26)</script><script>
+<script>GameShell.at(27)</script><script>
 /* ===== Last Low Tide/src/home.js ===== */
 /* What the site's home screen and this game share: saved islands kept on the player's account (libs/account), and open
    islands on its list of rooms (libs/netroom). The settings every game shares are read in core.js. A page without those
@@ -8770,7 +8831,7 @@ const Rooms = {
 };
 document.addEventListener('change', e => { if (!('listed' in e.target.dataset)) return; Net.listed = e.target.checked; store.set(Net.fresh ? 'listed' : 'listedOwn', Net.listed); Rooms.sync(); });
 </script>
-<script>GameShell.at(27)</script><script>
+<script>GameShell.at(28)</script><script>
 /* ===== Last Low Tide/src/intro.js ===== */
 /* The opening, all of it through your own eyes: lashing down the new lens on deck, the wheelhouse when the light goes out,
    what comes out of the fog, going under, and waking on the beach, where you simply take over. Made of the game's own sea,
@@ -8974,7 +9035,7 @@ const Intro = {
   lights() { if (this.flare > 0.02) hemi.intensity += this.flare * 1.1; const b = this.boat; for (const l of fireLights) l.intensity = 0; if (!b || !b.visible) return; if (this.lampK) { fireLights[0].position.copy(V(0.1, 6.4, 1.6).applyMatrix4(b.matrixWorld)); fireLights[0].color.setHex(0xffdca8); fireLights[0].intensity = 26 * this.lampK; } if (this.cabK) { fireLights[1].position.copy(V(0, -0.25, 0.1).applyMatrix4(this.hook.matrixWorld)); fireLights[1].color.setHex(0xffb468); fireLights[1].intensity = 2.0 * this.cabK; } if (this.i === 1 && Weather.flash > 0.02) { const p = this.at(2.6, 4.6, -2.2); fireLights[2].position.copy(p); fireLights[2].color.setHex(0xbfd4ff); fireLights[2].intensity = 22 * Weather.flash; } }
 };
 </script>
-<script>GameShell.at(28)</script><script>
+<script>GameShell.at(29)</script><script>
 /* ===== Last Low Tide/src/main.js ===== */
 /* The game's loop: starting, saving, days and nights, the lighthouse's three nights, dying and winning, one fixed 60 Hz
    step, drawing, and the test hooks. */
@@ -8984,16 +9045,16 @@ const Game = {
   // a new island (seed: from the host, or for tests)
   fresh(seed, keep) {
     this.wipe(); if (!Net.on) G.crew = 1; buildWorld(seed || 1 + Math.floor(Math.random() * 99999)); Object.assign(G, { time: 5.55, day: 1, taken: {}, parts: {}, fitted: {}, plans: {}, beacon: blankBeacon(), deaths: 0, stats: { kills: 0, gathered: 0 }, built: 0, endless: false, bossDown: false, chart: false, fire: false, guests: {} });
-    Inv.clear(); Object.assign(P, { hp: 100, food: 85, water: 80, warm: 100, stam: 100, air: 100, wet: 0, vx: 0, vz: 0, vy: 0, pitch: -0.02, heal: 0, fed: 0, tool: 'hands', hand: null, lastSel: -1 }); const k = KEEPSAKES[keep]; if (k) { for (const i in k.give || {}) Inv.cram(i, k.give[i]); if (k.tool) Inv.cram(k.tool); if (k.gear) Inv.gear[k.gear] = true; if (k.chart) G.chart = true; }
+    Inv.clear(); Object.assign(P, { hp: 100, food: 85, water: 80, warm: 100, stam: 100, air: 100, wet: 0, vx: 0, vz: 0, vy: 0, pitch: -0.02, heal: 0, fed: 0, salv: {}, tool: 'hands', hand: null, lastSel: -1 }); const k = KEEPSAKES[keep]; if (k) { for (const i in k.give || {}) Inv.cram(i, k.give[i]); if (k.tool) Inv.cram(k.tool); if (k.gear) Inv.gear[k.gear] = true; if (k.chart) G.chart = true; }
     washUp(1, {}); if (Net.auth()) Mobs.dawn(1); G.sea = tideAt(G.time); this.toBeach(); Rig.rebuild(); Weather.jump();
   },
   // what you carry and how you are. Friends get it now and then too, so that any copy of the island has everyone in it
-  char() { return { name: P.name, inv: Inv.save(), p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, hp: Math.max(P.hp, P.dead || P.down > 0 ? 35 : 1), food: P.food, water: P.water, warm: P.warm, wet: P.wet, heal: P.heal, fed: P.fed } }; },
+  char() { return { name: P.name, inv: Inv.save(), p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, hp: Math.max(P.hp, P.dead || P.down > 0 ? 35 : 1), food: P.food, water: P.water, warm: P.warm, wet: P.wet, heal: P.heal, fed: P.fed, salv: P.salv } }; },
   // the whole island as plain data: the saved game, and what a friend is sent when they arrive
-  pack() { const s = { v: SAVE_V }; for (const k of ['seed', 'time', 'diff', 'taken', 'parts', 'fitted', 'plans', 'beacon', 'deaths', 'stats', 'endless', 'bossDown', 'chart', 'crew', 'guests']) s[k] = G[k]; const c = this.char(); return Object.assign(s, { inv: c.inv, p: c.p, sacks: Sacks.save(), pieces: Build.list.map(({ id, kind, x, y, z, ry, roof, hp, steel, fuel, water, open, items, tools, ammo, grown, soak, catch: got }) => ({ id, kind, x, y, z, ry, roof, hp, steel, fuel, water, open, items, tools, ammo, grown, soak, catch: got })) }); },
+  pack() { const s = { v: SAVE_V }; for (const k of ['seed', 'time', 'diff', 'taken', 'parts', 'fitted', 'plans', 'beacon', 'deaths', 'stats', 'endless', 'bossDown', 'chart', 'crew', 'guests']) s[k] = G[k]; const c = this.char(); return Object.assign(s, { inv: c.inv, p: c.p, sacks: Sacks.save(), pieces: Build.list.map(({ id, kind, x, y, z, ry, roof, hp, steel, fuel, water, open, items, tools, ammo, grown, soak, catch: got, cook, cooking, chef }) => ({ id, kind, x, y, z, ry, roof, hp, steel, fuel, water, open, items, tools, ammo, grown, soak, catch: got, ...(cook > 0 ? { cook, cooking, chef } : {}) })) }); },
   load(sv) {
     if (sv.v < 5) sturdier(sv); this.wipe(); buildWorld(sv.seed); for (const k of ['time', 'diff', 'taken', 'parts', 'fitted', 'plans', 'beacon', 'deaths', 'stats', 'endless', 'bossDown', 'chart']) G[k] = sv[k]; if (sv.v === 2) { const more = G.fixedNodes - G.fixedOld, t = {}; for (const id in G.taken) t[+id >= G.fixedOld ? +id + more : id] = G.taken[id]; G.taken = t; }   // from before there were torn sails
-    G.crew = sv.crew || 1; G.guests = sv.guests || {}; G.built = 1; G.day = Math.max(1, dayOf(G.time)); Object.assign(P, { stam: 100, air: 100, vx: 0, vz: 0, vy: 0, pitch: -0.02, hp: 100, food: 70, water: 70, warm: 100, wet: 0, heal: 0, fed: 0 }, sv.p, { tool: 'hands', hand: null, lastSel: -1 }); Inv.load(sv.inv || sv); for (const p of sv.pieces) Build.add(p);
+    G.crew = sv.crew || 1; G.guests = sv.guests || {}; G.built = 1; G.day = Math.max(1, dayOf(G.time)); Object.assign(P, { stam: 100, air: 100, vx: 0, vz: 0, vy: 0, pitch: -0.02, hp: 100, food: 70, water: 70, warm: 100, wet: 0, heal: 0, fed: 0, salv: {} }, sv.p, { tool: 'hands', hand: null, lastSel: -1 }); Inv.load(sv.inv || sv); for (const p of sv.pieces) Build.add(p);
     washUp(G.day, G.taken); for (const w of G.sites) if (G.parts[w.part]) { w.taken = true; w.glow.visible = false; } Sacks.load(sv.sacks || (sv.bundle ? [Object.assign({ by: Net.uid }, sv.bundle)] : [])); if (Net.auth()) Mobs.dawn(G.day); Rig.rebuild(); G.sea = tideAt(G.time); Weather.jump();
   },
   // arriving on a friend's island: as you were last time, or fresh off the sea with a few things to hold on to
@@ -9021,7 +9082,7 @@ const Game = {
   up(who) { if (!(P.down > 0) || P.dead) return; P.down = 0; P.hp = 35; P.inv = 2; P.stam = 60; UI.toast(who ? `${who.name} got you back up` : 'You are back up', true); Snd.play('part'); },
   drown() { P.down = 0; P.dead = true; P.hp = 0; if (!Net.on) { setTimeout(() => UI.death(P.why), G.manual ? 0 : 1300); return; } G.deaths++; this.spill(); UI.shut(); UI.toast(DIFF().once ? 'You are gone until the sea gives you back at dawn' : 'The sea has you until dawn', true); },
   // your things stay where you fell, in a sack, and your tools suffer for it
-  spill() { if (P.spilt) return; P.spilt = true; const keep = DIFF().keep, drop = {}; for (const id in ITEMS) { const n = Inv.n(id), out = n - Math.floor(n * keep); if (out) { drop[id] = out; Inv.take(id, out); } } Inv.slots.forEach((s, i) => { if (s && isTool(s.id) && (s.w -= freshOf(s.id) * 0.3) <= 0) Inv.slots[i] = null; }); Inv.changed(); const h = hourOf(G.time); if (Object.keys(drop).length) Net.op('sack', { id: Net.pid(), x: +P.x.toFixed(2), y: +heightAt(P.x, P.z).toFixed(2), z: +P.z.toFixed(2), day: G.day + (h < 6 ? 0 : 1), by: P.uid || Net.uid, items: drop }); UI.dirty = true; },
+  spill() { if (P.spilt) return; P.spilt = true; const keep = DIFF().keep, drop = {}; for (const id in ITEMS) { const n = Inv.n(id), out = n - Math.floor(n * keep); if (out) { drop[id] = out; Inv.take(id, out); } } Inv.slots.forEach((s, i) => { if (s && isTool(s.id)) s.w = Math.max(Math.min(s.w, 1), s.w - freshOf(s.id) * 0.1); }); Inv.changed(); const h = hourOf(G.time); if (Object.keys(drop).length) Net.op('sack', { id: Net.pid(), x: +P.x.toFixed(2), y: +heightAt(P.x, P.z).toFixed(2), z: +P.z.toFixed(2), day: G.day + (h < 6 ? 0 : 1), by: P.uid || Net.uid, items: drop }); UI.dirty = true; },
   back() { this.spill(); Object.assign(P, { hp: 55, food: Math.max(40, P.food), water: Math.max(40, P.water), warm: 65, wet: 0, air: 100, heal: 0, dead: false, down: 0, spilt: false, watch: null, vx: 0, vz: 0, held: null, torch: false }); this.toBeach(); syncHand(); },
   // nobody is left standing: alone that's you, with friends it's the last of you. Then the night is lost and it's morning
   revive() { if (Net.on && !Net.host) return; const h = hourOf(G.time), t = G.time + (h < 6 ? 6 - h : 30 - h); if (!Net.on) G.deaths++; Net.emit('ashore', t); this.ashore(t); },
@@ -9079,7 +9140,7 @@ function render(dt = 1 / 60, k = 1) {
   else if (G.state === 'won') { hour = hourOf(G.time); const a = G.winA, s = 175 - Math.min(95, G.wonT * 9); ship.position.set(Math.cos(a) * s, G.sea - 1.6 + Math.sin(G.clock) * 0.25, Math.sin(a) * s); ship.rotation.set(Math.sin(G.clock * 0.7) * 0.02, Math.atan2(-Math.cos(a), -Math.sin(a)) + 0.35, Math.sin(G.clock * 0.9) * 0.03); camera.position.set(Beacon.x - Math.cos(a - 0.35) * 21, Beacon.y + 10, Beacon.z - Math.sin(a - 0.35) * 21); camera.lookAt(ship.position.x * 0.6, 8, ship.position.z * 0.6); }
   else { hour = hourOf(G.time); if (G.state === 'play') turn(); placeCamera(0, k); }
   const c = camera.position, under = G.state === 'intro' ? Intro.under : c.y < waterY(c.x, c.z) - 0.02; updateSky(hour, focus, under, Weather); RainFX.set(under ? 0 : Weather.rain, Weather.wind, G.state === 'intro' && Intro.dry, lerp(1, 0.4, skyNow.night) + Weather.flash); sunReach(G.state === 'title' || G.state === 'won'); Object.assign(Gfx.look, { under, fog: under ? 0 : Weather.fog, mist: under ? 0 : Weather.mist, haze: 1 + Weather.rain, drops: under || (P.roofed && G.state === 'play') || (G.state === 'intro' && Intro.dry) ? 0 : Weather.rain * clamp(0.55 + P.pitch, 0.25, 1), exp: G.state === 'intro' ? Intro.exp : 1, lights: under ? null : G.state === 'play' ? lures() : G.state === 'intro' ? Intro.glows : null });
-  refreshPools(c.x, c.z); Lawn.step(); Crew.draw(dt); Motion.draw(dt); stepLights(); if (G.state === 'intro') Intro.lights(); Rig.update(dt); UI.hud(dt); Gfx.frame();
+  refreshPools(c.x, c.z); Lawn.step(); Crew.draw(dt); Motion.draw(dt); Gulls.draw(dt); stepLights(); if (G.state === 'intro') Intro.lights(); Rig.update(dt); UI.hud(dt); Gfx.frame();
   Snd.world(dt, under);
 }
 

@@ -260,8 +260,7 @@ sea = new THREE.Mesh(seaGrid(), new THREE.ShaderMaterial({ transparent: true, si
 addEventListener('resize', resize); applyQuality();
 
 // ---- rain: streaks that wrap round the camera, all moved by the shader ----
-// what keeps it off: buildings, wrecks and the lighthouse, drawn from above along the way the rain falls into a small picture of
-// heights round the camera. Drops and splashes stop at whatever is up there (with its neighbours, so that none slips between two planks)
+// what keeps it off: buildings, wrecks and the lighthouse, drawn from above into a small picture of heights round the camera. Drops and splashes stop at whatever is up there (with its neighbours, so that none slips between two planks)
 const Shelter = {
   SPAN: 40, on: 0, t: 0, u: { uCov: { value: null }, uCC: { value: new THREE.Vector3() }, uCW: { value: new THREE.Vector2() }, uCOn: { value: 0 } },
   GLSL: `uniform sampler2D uCov; uniform vec3 uCC; uniform vec2 uCW; uniform float uCOn; float cov1(vec2 p){ vec4 t=texture2D(uCov,p); return t.a>.5?(floor(t.r*255.+.5)+t.g)/255.*80.:-999.; }
@@ -271,10 +270,10 @@ const Shelter = {
     this.scene.overrideMaterial = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: this.u, vertexShader: 'uniform vec3 uCC; uniform vec2 uCW; varying float vH; void main(){ vec3 r=(modelMatrix*vec4(position,1.)).xyz-uCC; vH=r.y; gl_Position=vec4((r.xz-uCW*r.y)/20.,(10.-r.y)/42.,1.); }', fragmentShader: 'varying float vH; void main(){ float h=clamp((vH+30.)/80.,0.,.9999)*255.; gl_FragColor=vec4(floor(h)/255.,fract(h),0.,1.); }' });
   },
   // drawn again a few times a second while it rains, if there is anything about
-  step(wind) {
+  step() {
     const c = camera.position, now = performance.now(); if (now - this.t < 250 && now > this.t && Math.hypot(c.x - this.u.uCC.value.x, c.z - this.u.uCC.value.z) < 1.5) return; this.t = now;
     const near = [], put = (m, x, z, r) => { if (m && Math.hypot(x - c.x, z - c.z) < 24 + r) near.push(m); }; for (const p of Build.list) if (p.kind !== 'campfire') put(p.mesh, p.x, p.z, 2); for (const w of G.sites) put(w.mesh, w.x, w.z, 26); if (Beacon.group) put(Beacon.group.children[0], Beacon.x, Beacon.z, 3);
-    if (!(this.u.uCOn.value = near.length ? 1 : 0)) return; if (!this.rt) this.init(); this.u.uCC.value.copy(c); this.u.uCW.value.copy(wind); this.scene.children = near; for (const m of near) m.updateMatrixWorld();
+    if (!(this.u.uCOn.value = near.length ? 1 : 0)) return; if (!this.rt) this.init(); this.u.uCC.value.copy(c); this.u.uCW.value.set(0, 0); this.scene.children = near; for (const m of near) m.updateMatrixWorld();
     const col = renderer.getClearColor(_c1).getHex(), a = renderer.getClearAlpha(), rt = renderer.getRenderTarget(); renderer.setClearColor(0, 0); renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, this.cam); renderer.setRenderTarget(rt); renderer.setClearColor(col, a);
     this.scene.children = [];
   }
@@ -293,7 +292,7 @@ const RainFX = (() => {
     vertexShader: `uniform float uTime,uAmt,uRoof,uPx,uSea; uniform sampler2D uH; varying float vA,vK; ${Shelter.GLSL} void main(){ float t=uTime*(1.9+position.x)+position.z*17., n=floor(t); vK=fract(t); vec2 h=fract(sin(vec2(dot(position.xy+mod(n,97.)*.0131,vec2(127.1,311.7)),dot(position.yx+mod(n,89.)*.0173,vec2(269.5,183.3))))*4375.5453), c=cameraPosition.xz, q=(sqrt(h.x)*11.+.5)*vec2(cos(h.y*6.2832),sin(h.y*6.2832)); float d=length(q); q+=c;
       float g=texture2D(uH,(q+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}).r; vA=step(position.z,uAmt*1.1)*smoothstep(11.5,6.,d)*(uRoof>.5?step(3.4,d):1.); vec3 w=vec3(q.x,max(g,uSea),q.y); float k=cover(w); if(k>w.y+.05) w+=vec3(uCW.x,1.,uCW.y)*(k-w.y); vec4 p=viewMatrix*vec4(w+vec3(0.,.05,0.),1.); gl_Position=projectionMatrix*p; gl_PointSize=uPx*(.13+.10*position.y)/max(.4,-p.z); if(vA<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
     fragmentShader: 'varying float vA,vK; uniform vec3 uTint; uniform float uK; float dot2(vec2 p,vec2 c,float r){ return smoothstep(r,r*.35,length(p-c)); } void main(){ vec2 p=gl_PointCoord*2.-1.; float up=vK*(1.-vK)*4., r=length(vec2(p.x,(p.y-.62)*2.6)), a=smoothstep(.15,.03,abs(r-vK*.85))*.7*step(-.1,p.y); a+=dot2(p,vec2(-.42*vK,.5-up*.9),.15)+dot2(p,vec2(.36*vK,.5-up*1.15),.13)+dot2(p,vec2(.05,.5-up*1.35),.12); gl_FragColor=vec4(uTint,min(a,1.)*vA*(1.-vK*vK)*min(uK*2.4,.8)); }' }, opt))); crowns.frustumCulled = false; crowns.renderOrder = 6; crowns.visible = false; scene.add(crowns);
-  return { u, mesh: m, set(amt, wind, roof, light) { m.visible = crowns.visible = amt > 0.02; if (!m.visible) return; u.uH.value = heightTex; u.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); u.uAmt.value = amt; u.uWind.value.set(0.08 + wind * 0.38, 0.05 + wind * 0.16); u.uRoof.value = roof ? 1 : 0; if (roof || G.state === 'intro') u.uCOn.value = 0; else Shelter.step(u.uWind.value); u.uTint.value.set('#dbe9ee').multiplyScalar(light); u.uK.value = (0.40 + 0.24 * clamp(light * 1.6 - 0.65, 0, 1)) * (Gfx.on ? 0.62 : 1); } };
+  return { u, mesh: m, set(amt, wind, roof, light) { m.visible = crowns.visible = amt > 0.02; if (!m.visible) return; u.uH.value = heightTex; u.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); u.uAmt.value = amt; u.uWind.value.set(0.08 + wind * 0.38, 0.05 + wind * 0.16); u.uRoof.value = roof ? 1 : 0; if (roof || G.state === 'intro') u.uCOn.value = 0; else Shelter.step(); u.uTint.value.set('#dbe9ee').multiplyScalar(light); u.uK.value = (0.40 + 0.24 * clamp(light * 1.6 - 0.65, 0, 1)) * (Gfx.on ? 0.62 : 1); } };
 })();
 
 const _c1 = new THREE.Color(), _c2 = new THREE.Color(), nightAt = h => (h %= 24) < 12 ? 1 - ss(4.6, 6, h) : ss(19.2, 20.8, h);   // 0 by day, 1 in the dark

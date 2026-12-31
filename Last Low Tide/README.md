@@ -35,6 +35,13 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
   `stack` in `ITEMS` is how many fit in one; tools and clothes are things like any other, with their own wear, and can go in chests and
   sacks. `Inv` is the only way in: `n`, `room`, `add`, `take`, `move`. The held thing follows the chosen slot (`syncHand`): `P.tool` is a
   tool or `'hands'`, `P.hand` something you use up. The pack shows what each thing is for and where to find it (`d` and `from` in `ITEMS`).
+- **What the tide leaves** (`washUp` in `nodes.js`): new every morning, further out and more of it as the days go by. Crates go from 8 on day 1
+  to 22 from day 12, one of them by every wreck, and gulls circle over the dry ones by day (`gulls.js`). New things go at the end of `washUp`,
+  so that a game saved in the middle of a day still knows what has been taken.
+- **Scrap**: rusty heaps (three new ones round every wreck each morning), crates, some Lanternjaws and Waders, and a pickaxe on any metal wreck
+  (`salvage` in `player.js`: 15 a day from each, for each player).
+- **What gets smashed** leaves half of what it cost lying there (`Build.spill`, `heap`).
+- **Campfires**: one wood is 48 seconds, three times less in the rain. Meat on a fire that goes out waits until it is lit again.
 - **Chests near a workbench or forge** (15 m) count for crafting, building, mending, fires and the lighthouse: `Inv.have`, `can`, `pay`.
 - **Steel plating**: made at a forge after the drilling rig (day 6). Any piece can take it, and nothing can break that piece again
   (`p.steel`, `PLATED` is how it looks). Creatures try it now and then, then feel along it for a way in (`soft` in `creatures.js`).
@@ -58,11 +65,11 @@ An axe takes your own buildings apart (4 hits, half the materials back). The gam
   A pack lands together, and once it is beaten or has given up there are at least 20 to 30 quiet seconds. Players are never told.
 - **Weather** (`plan` in `weather.js`): each day is a list of spells. Showers (one on day 1, then most days), long rain, storms (every
   king tide), fog in the morning (day 2 always) or fog that rolls in with the tide and stays (`murk`). Low mist at dawn and dusk.
-  Rain stops at whatever is over it (`Shelter` in `world.js`): buildings and wrecks near the camera are drawn from above, along the way
-  the rain falls, into a small picture of heights that the drops and splashes look up.
+  Rain stops at whatever is over it (`Shelter` in `world.js`): buildings and wrecks near the camera are drawn from above into a small
+  picture of heights that the drops and splashes look up.
 - **Being hit** (`hurtPlayer`): your voice, a red edge with a mark on the side it came from, the head knocked round, and what it cost
   beside the health bar. Falls hurt from about 7.5 m and never take more than 45.
-- **Dying** washes you ashore at dawn. Tools lose wear, materials stay in a sack where you fell until the next high tide,
+- **Dying** washes you ashore at dawn. Tools lose a tenth of their life (it never breaks them), materials stay in a sack where you fell until the next high tide,
   and what is in a chest is safe.
 - Pages, feats and keepsakes are kept from one island to the next.
 - **How things move**: the hands hang on a spring (`Rig.push`), blows are keyframes that land at 0.45 of a swing (`MOVES`) and stop dead for a
@@ -115,6 +122,7 @@ link. `src/net.js` explains the messages at its top. In short:
 | `src/gfx.js` | High and Ultra: contact shadows, fog and light in it, glow, grading, drops on the lens |
 | `src/scenery.js` | Grass, pebbles, flames: only there to look nice |
 | `src/items.js` | Items, tools, recipes, parts, story pages, feats: plain data to tune |
+| `src/gulls.js` | The gulls over the crates |
 | `src/inventory.js` | Slots, what you wear, chests, paying for things |
 | `src/pack.js` | The pack screen: slots, dragging, what a thing is, crafting, chests |
 | `src/weather.js` | Each day's weather, mist, lightning |
